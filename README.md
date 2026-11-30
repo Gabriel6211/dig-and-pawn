@@ -6,6 +6,8 @@ everything bit by bit.
 
 Built with [Phaser 3](https://phaser.io), TypeScript and Vite.
 
+**Play it:** https://dig-and-pawn.vercel.app (updates on every merge to `main`)
+
 ## Run it
 
 Requires Node.js 20+ and npm (macOS or Windows).
@@ -23,6 +25,18 @@ npm run dev       # start the dev server, then open the printed URL
 | `npm run lint`    | Check code with ESLint                                      |
 | `npm run format`  | Format all files with Prettier (`format:check` only checks) |
 | `npm test`        | Run the Vitest unit tests                                   |
+
+## How we work
+
+Every change goes through a pull request, never straight to `main`:
+
+1. Work on a branch (one roadmap task per branch, see `scripts/worktree.sh`).
+2. Open a pull request. Two things happen automatically:
+   - **Vercel** builds that branch and comments a **preview link** on the PR: play the change there.
+   - **GitHub Actions** runs lint, format check, tests and build (the "CI" check).
+3. Merge only when the preview plays well and CI is green. Vercel then updates the live URL.
+
+Hosting is Vercel's free Hobby plan (static files only, no server). See [DESIGN.md](DESIGN.md).
 
 ## Project layout
 
