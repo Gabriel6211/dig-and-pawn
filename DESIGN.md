@@ -21,16 +21,17 @@ All numbers are starting values for balancing, not final. Once they exist in cod
 3. [Run (detecting)](#run-detecting)
 4. [Dig minigame](#dig-minigame)
 5. [Bag](#bag)
-6. [Rarity](#rarity)
-7. [Items & condition](#items--condition)
-8. [Pawn shop](#pawn-shop)
-9. [Upgrades](#upgrades)
-10. [Locations](#locations)
-11. [Art direction](#art-direction)
-12. [Tech notes](#tech-notes)
-13. [Glossary](#glossary)
-14. [Open questions](#open-questions)
-15. [Decisions log](#decisions-log)
+6. [Run summary](#run-summary)
+7. [Rarity](#rarity)
+8. [Items & condition](#items--condition)
+9. [Pawn shop](#pawn-shop)
+10. [Upgrades](#upgrades)
+11. [Locations](#locations)
+12. [Art direction](#art-direction)
+13. [Tech notes](#tech-notes)
+14. [Glossary](#glossary)
+15. [Open questions](#open-questions)
+16. [Decisions log](#decisions-log)
 
 ## Pitch
 
@@ -155,8 +156,8 @@ card in `src/ui/itemCard.ts`.
 
 - The bag has limited slots: `GameState.bagSize`, **6 at the start**, more with Gear upgrades. It
   never holds more than its size: `addItem` refuses an item when it's full.
-- The bag belongs to the run: it starts empty every run. **(C7)** will move its items to the shop's
-  backroom at the end of the run; until then the run summary only counts them.
+- The bag belongs to the run: it starts empty every run. **(C7)** When the run ends, its items move
+  to the shop's backroom (see [Run summary](#run-summary)).
 - A successful dig turns the target's `ItemDef` into an `ItemInstance` (uid, condition, location,
   day). If there's room it goes straight in and an **item card** (name in its rarity colour, rarity,
   condition, estimated value) shows bottom right for 2 s while you keep walking.
@@ -171,6 +172,24 @@ card in `src/ui/itemCard.ts`.
   If time runs out during the full-bag choice, the new find is lost.
 - The card's condition shows its label (C5), e.g. "Good 65%", and its value comes from
   `estimatedValue()` (`src/systems/value.ts`), the one value formula.
+
+## Run summary
+
+**Decided (C7).** Rules in `src/systems/runSummary.ts` (tested), screen in
+`src/scenes/RunSummaryScene.ts`. Effects ("juice") come later in A10.
+
+- **When the run ends** (time up or Esc), `finishRun()` moves the bag's items to
+  `GameState.backroom`, adds 1 to the day and counts the run in `stats` (`runs`, `itemsFound`).
+  This happens **before** the summary shows, and the scene change autosaves, so reloading on the
+  summary screen can't lose the finds.
+- **One run = one day.** Every run advances the day by one, whether you found anything or not.
+- The summary lists the bag's items **rarest first** (same rarity: most valuable first): name in
+  its rarity colour, condition label and %, and estimated value. Under the list: how many went to
+  the backroom and their **total estimated value**. More than 8 rows shows "+N more".
+- **Run stats:** targets dug (digs finished, broken ones included; give-ups don't count) and items
+  broken.
+- "Back to shop" (click, Enter or Space) returns to the Shop, which shows the day and the
+  backroom's item count and value until C8 draws the backroom itself.
 
 ## Rarity
 
@@ -503,7 +522,6 @@ first.
 
 ## Open questions
 
-- **Days:** does every run advance the day by one? Can you do several runs per day?
 - **Idle side:** how idle should the game be? Is offline earnings (P7) in or out?
 - **Numbers:** condition thresholds, the condition curve, dealer cut.
 - **Customer types:** the full list and how each one values items.
@@ -571,3 +589,5 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-11-30 | Bag (C6) lives in the run, not the save; finds go in with an item card, a full bag asks what to drop, Tab/I views it                  | The bag is a run-time choice. Saving finds is the backroom's job (C7), so the save format doesn't change here.                                                                                                                                                                       |
 | 2026-11-30 | The run clock keeps ticking while the bag is open                                                                                     | Same speed vs care rule as the dig: stopping to reorganise costs time.                                                                                                                                                                                                               |
 | 2026-11-30 | Full-bag choice selects the cheapest item first and ignores presses in its first 0.3 s                                                | Space is pressed a lot at the end of a dig; a stray press should cost as little as possible.                                                                                                                                                                                         |
+| 2026-11-30 | Every run advances the day by one (C7)                                                                                                | Simplest rule that closes the "Days" open question. Items keep the day they were found; a later task can allow several runs per day if shop days (E2) need it.                                                                                                                       |
+| 2026-11-30 | Run finds move to the backroom when the run ends, before the summary shows                                                            | The scene change autosaves, so a reload or closed tab on the summary screen can't lose a run's finds. The summary only displays what was moved.                                                                                                                                      |

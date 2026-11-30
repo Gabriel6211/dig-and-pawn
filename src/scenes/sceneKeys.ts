@@ -9,6 +9,7 @@
  */
 import type { Bag } from '../systems/bag';
 import type { DigResult } from '../systems/dig';
+import type { RunStats } from '../systems/runSummary';
 import type { ItemDef, ItemInstance } from '../types/items';
 
 export const SceneKey = {
@@ -31,10 +32,17 @@ export interface RunData {
   locationId: string;
 }
 
-/** Data handed from Run to RunSummary. Placeholder until the real run exists. */
+/**
+ * Data handed from Run to RunSummary. The items are already in the backroom
+ * by then (finishRun()); the summary only shows them.
+ */
 export interface RunSummaryData {
   locationName: string;
-  itemsFound: number;
+  /** The day the run happened on (the save has already moved to the next). */
+  day: number;
+  /** What was in the bag at the end, in the order found. */
+  items: ItemInstance[];
+  stats: RunStats;
 }
 
 /** Data handed from Run to the Dig overlay. */
