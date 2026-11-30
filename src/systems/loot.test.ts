@@ -115,29 +115,63 @@ describe('rollTarget', () => {
     expect(roll(99)).toEqual(roll(99));
   });
 
-  it('only picks Beach items whose depth range fits the target', () => {
+  it('picks a Beach item that fits the depth whenever its rarity has one', () => {
     const beach = LOCATIONS[0];
+    const beachItems = ITEMS.filter((i) =>
+      beach.lootTable.itemIds.includes(i.id),
+    );
+    const fits = (item: ItemDef, depth: number) =>
+      item.depthRange[0] <= depth && depth <= item.depthRange[1];
     const rng = createRng(5);
     for (let i = 0; i < 2000; i++) {
       const depth = rng.int(0, 60);
       const item = rollTarget(beach, depth, {}, rng);
       expect(beach.lootTable.itemIds).toContain(item.id);
-      expect(item.depthRange[0]).toBeLessThanOrEqual(depth);
-      expect(item.depthRange[1]).toBeGreaterThanOrEqual(depth);
+      const sameKindFits = beachItems.some(
+        (other) =>
+          other.rarity === item.rarity &&
+          !!other.junk === !!item.junk &&
+          fits(other, depth),
+      );
+      if (sameKindFits) expect(fits(item, depth)).toBe(true);
     }
   });
 
-  it('never rolls a rarity that has no item at that depth', () => {
-    // The Beach legendary (Spanish escudo) is buried 35–60 cm.
-    const s = shares(5, {}, LOCATIONS[0], ITEMS);
-    expect(s.legendary).toBe(0);
-    expect(s.common + s.uncommon + s.junk).toBeGreaterThan(0.9);
+  it('on the real Beach, deeper means better loot and every rarity can still drop', () => {
+    const shallow = shares(10, {}, LOCATIONS[0], ITEMS);
+    const deep = shares(55, {}, LOCATIONS[0], ITEMS);
+    // No Beach junk is buried below 30 cm.
+    expect(deep.junk).toBe(0);
+    expect(shallow.junk).toBeCloseTo(0.5, 1);
+    // Among non-junk finds, rare-or-better goes up with depth...
+    const better = (s: ReturnType<typeof shares>) =>
+      rareOrBetter(s) / (1 - s.junk);
+    expect(better(deep)).toBeGreaterThan(better(shallow) * 1.5);
+    // ...but the location's weights still matter: commons don't vanish and
+    // legendaries stay rare.
+    expect(deep.common).toBeGreaterThan(0.2);
+    expect(deep.legendary).toBeLessThan(0.1);
+    expect(shallow.legendary).toBeGreaterThan(0);
   });
 
-  it('falls back to the closest item when nothing fits the depth', () => {
-    const item = rollTarget(LOCATIONS[0], 500, {}, createRng(1));
-    // The Spanish escudo goes deepest (60 cm).
-    expect(item.id).toBe('spanish-escudo');
+  it('falls back to the closest item of the rolled rarity when none fits', () => {
+    const rng = createRng(1);
+    const seen = new Set<string>();
+    for (let i = 0; i < 500; i++) {
+      seen.add(rollTarget(LOCATIONS[0], 500, {}, rng).id);
+    }
+    // At 500 cm only each rarity's deepest-reaching Beach item can win.
+    const deepest = [
+      'fishing-lure',
+      'wheat-penny',
+      'silver-ring',
+      'silver-dollar',
+      'wedding-band',
+      'pocket-watch',
+      'spanish-escudo',
+    ];
+    for (const id of seen) expect(deepest).toContain(id);
+    expect(seen).toContain('spanish-escudo');
   });
 });
 

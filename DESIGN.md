@@ -140,15 +140,18 @@ everywhere in the UI from one shared constant, `RARITY_COLORS` in `src/ui/colors
 - **Decided (C3):** `rollTarget(location, depthCm, modifiers, rng)` in `src/systems/loot.ts`
   rolls what a target holds, in this order:
   1. **Junk** with chance `junkRatio × (1 − discrimination)` (discrimination 0–1, so 0.5 halves
-     junk). Only junk whose depth range fits can drop; if none fits, the roll goes on as treasure.
+     junk). Only junk buried at that depth can drop, so deep targets are rarely trash (Beach junk
+     stops at 30 cm).
   2. A **rarity** by the location's weights, each multiplied by
      `1 + DEPTH_RARITY_SHIFT × depthCm × rank` (rank 0 = common … 4 = legendary,
      `DEPTH_RARITY_SHIFT` = 0.02 in `balance.ts`). At 50 cm rare is 3× and legendary 5× as
-     likely as at the surface.
-  3. An **item** of that rarity whose `depthRange` contains the depth, each equally likely.
-- **Decided (C3):** a rarity with no item at the target's depth is left out of the roll, so a
-  shallow Beach target can't be legendary (the escudo lies at 35–60 cm). If nothing at all fits
-  (deeper than every item), the item with the closest depth range drops.
+     likely as at the surface: **deeper means rarer**.
+  3. An **item** of that rarity whose `depthRange` contains the depth, each equally likely. If
+     none of that rarity fits, the one buried closest to that depth.
+- **Decided (C3):** the depth fit in step 3 is a preference, not a filter. A first version left
+  out every rarity with nothing at that depth, but the Beach items' depth ranges barely overlap,
+  so depth alone picked the rarity (55 cm gave 100% legendary, 30 cm no commons). Rolling rarity
+  first keeps the location's weights meaningful.
 - **Decided (C3):** it returns the `ItemDef`, not an `ItemInstance`. A target stores the def; the
   dig sets condition and the bag creates the instance.
 - Press F9 → **Roll 1000** to see Beach counts per rarity at 10, 30 and 55 cm.

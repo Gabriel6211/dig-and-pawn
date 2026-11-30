@@ -17,12 +17,12 @@ export interface LootModifiers {
  * Rolls what one buried target contains. Pure: the same inputs and the same
  * rng seed always give the same item, which makes loot easy to test and balance.
  *
- * 1. Junk first: chance = location.junkRatio × (1 − discrimination).
+ * 1. Junk first: chance = location.junkRatio × (1 − discrimination). Only
+ *    junk buried at this depth can drop, so deep targets are rarely trash.
  * 2. Otherwise a rarity, by the location's weights, shifted up for deeper
- *    targets. Rarities with no item buried at this depth are left out.
+ *    targets (see rarityWeightsAtDepth).
  * 3. Then one item of that rarity whose depthRange fits, each equally likely.
- *
- * If no item at all fits the depth, the item whose depth range is closest wins.
+ *    If none of that rarity fits, the one buried closest to this depth.
  */
 export function rollTarget(
   location: LocationDef,
@@ -42,19 +42,21 @@ export function rollTarget(
     return rng.pick(fittingJunk);
   }
 
-  const fittingTreasure = pool.filter((item) => !item.junk && fits(item));
+  const treasure = pool.filter((item) => !item.junk);
+  // Content validation guarantees every rarity with a weight has an item,
+  // but a filter keeps a custom item list from crashing pick() below.
   const weights = rarityWeightsAtDepth(location, depthCm).filter((entry) =>
-    fittingTreasure.some((item) => item.rarity === entry.value),
+    treasure.some((item) => item.rarity === entry.value),
   );
-  if (weights.length > 0) {
-    const rarity = rng.weighted(weights);
-    return rng.pick(fittingTreasure.filter((item) => item.rarity === rarity));
+  if (weights.length === 0) {
+    throw new Error(`rollTarget: location "${location.id}" has no treasure`);
   }
-
-  return closestByDepth(
-    pool.filter((item) => !item.junk),
-    depthCm,
-  );
+  const rarity = rng.weighted(weights);
+  const ofRarity = treasure.filter((item) => item.rarity === rarity);
+  const fitting = ofRarity.filter(fits);
+  return fitting.length > 0
+    ? rng.pick(fitting)
+    : closestByDepth(ofRarity, depthCm);
 }
 
 /**
@@ -84,11 +86,8 @@ function lootPool(location: LocationDef, items: readonly ItemDef[]): ItemDef[] {
   return pool;
 }
 
-/** Fallback when nothing is buried this deep (or this shallow). */
+/** Fallback when no item of the rolled rarity is buried at this depth. */
 function closestByDepth(items: readonly ItemDef[], depthCm: number): ItemDef {
-  if (items.length === 0) {
-    throw new Error('rollTarget: no non-junk item to fall back to');
-  }
   const distance = ({ depthRange: [min, max] }: ItemDef) =>
     depthCm < min ? min - depthCm : depthCm > max ? depthCm - max : 0;
   return items.reduce((best, item) =>
