@@ -19,9 +19,19 @@ const handledEvents = new WeakSet<KeyboardEvent>();
 export class Menu {
   private readonly buttons: Button[];
   private focusIndex = -1;
+  private readonly arrowKeys: boolean;
 
-  constructor(scene: Phaser.Scene, buttons: Button[]) {
+  /**
+   * `arrowKeys: false` leaves the arrow keys to the scene (e.g. a grid of
+   * items); Tab still moves between the buttons.
+   */
+  constructor(
+    scene: Phaser.Scene,
+    buttons: Button[],
+    options: { arrowKeys?: boolean } = {},
+  ) {
     this.buttons = buttons;
+    this.arrowKeys = options.arrowKeys ?? true;
     buttons.forEach((button, i) => button.on('hover', () => this.focus(i)));
 
     const keyboard = scene.input.keyboard;
@@ -58,11 +68,11 @@ export class Menu {
         break;
       case 'ArrowDown':
       case 'ArrowRight':
-        this.step(1);
+        if (this.arrowKeys) this.step(1);
         break;
       case 'ArrowUp':
       case 'ArrowLeft':
-        this.step(-1);
+        if (this.arrowKeys) this.step(-1);
         break;
       case 'Enter':
       case ' ':

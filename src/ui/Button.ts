@@ -95,6 +95,13 @@ export class Button extends Phaser.GameObjects.Container {
     return this;
   }
 
+  /** Changes the text, re-centred on whole pixels (e.g. a price that changes). */
+  setLabel(text: string): this {
+    this.label.setText(text);
+    this.label.x = -Math.floor(this.label.width / 2);
+    return this;
+  }
+
   /** Click from the keyboard: flash the pressed look briefly, then act. */
   press(): void {
     this.pressed = true;

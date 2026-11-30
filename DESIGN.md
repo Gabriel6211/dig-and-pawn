@@ -188,8 +188,8 @@ card in `src/ui/itemCard.ts`.
   the backroom and their **total estimated value**. More than 8 rows shows "+N more".
 - **Run stats:** targets dug (digs finished, broken ones included; give-ups don't count) and items
   broken.
-- "Back to shop" (click, Enter or Space) returns to the Shop, which shows the day and the
-  backroom's item count and value until C8 draws the backroom itself.
+- "Back to shop" (click, Enter or Space) returns to the Shop, where the finds wait in the
+  backroom (see [Backroom and quick sell](#backroom-and-quick-sell)).
 
 ## Rarity
 
@@ -317,9 +317,25 @@ The shop is the hub screen and where money comes from.
 
 ### Backroom and quick sell
 
-**Proposed (C8).** Items from runs land in the **backroom**. Any item can be sold instantly to a
-**dealer** for a fixed cut (about 40% of value), plus a "sell all junk" button. This is the
-baseline that shelves and haggling should beat.
+**Decided (C8).** Rules in `src/systems/dealer.ts` (tested), screen in `src/scenes/ShopScene.ts`.
+
+- Items from runs land in the **backroom** (`GameState.backroom`, no size limit yet). Any item
+  can be sold instantly to the **dealer** for a fixed cut: `DEALER_CUT` in `balance.ts`, **40%**.
+  This is the safe baseline that shelves (E1–E2) and haggling (E4) should beat.
+- `dealerPrice(item)` = `estimatedValue(item)` × 0.4, rounded, **at least $1**, so junk is never
+  worthless (a $1 bottle cap sells for $1). Example: a ~$52 rare sells for $21. Sell-price
+  modifiers apply through the value.
+- A sale removes the item, adds the money and counts it in `stats.totalEarned`. "Sell all junk"
+  sells every item flagged `junk` and nothing else. No confirmation step for now.
+- **Screen:** title, day and the backroom's count and total value; money is the HUD's (top left).
+  The backroom is an 8x4 grid of slots like the bag's, rarest first (as in the run summary); with
+  more than 32 items it scrolls (mouse wheel or arrow keys) and shows "1-32 of 40". The right
+  column shows the selected item's card, "Sell to dealer: $X", "Sell all junk (N): $Y" and the
+  last sale. "Go detecting" is at the bottom.
+- **Controls:** click a slot or use the arrow keys to select; Tab moves between the buttons and
+  Enter/Space presses one. Hovering a slot does **not** select it (moving the mouse across the
+  grid to the button would change the selection), and arrow keys never sell.
+- Money changes are saved by the usual autosave (scene change, blur, page close/reload).
 
 ### Display
 
@@ -523,7 +539,7 @@ first.
 ## Open questions
 
 - **Idle side:** how idle should the game be? Is offline earnings (P7) in or out?
-- **Numbers:** condition thresholds, the condition curve, dealer cut.
+- **Numbers:** condition thresholds, the condition curve, dealer cut (40% for now, E6 tunes it).
 - **Customer types:** the full list and how each one values items.
 - **Backroom:** unlimited, or a capacity that becomes an upgrade?
 - **Touch:** do we support phones and tablets (click-to-move), or desktop only?
@@ -591,3 +607,5 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-11-30 | Full-bag choice selects the cheapest item first and ignores presses in its first 0.3 s                                                | Space is pressed a lot at the end of a dig; a stray press should cost as little as possible.                                                                                                                                                                                         |
 | 2026-11-30 | Every run advances the day by one (C7)                                                                                                | Simplest rule that closes the "Days" open question. Items keep the day they were found; a later task can allow several runs per day if shop days (E2) need it.                                                                                                                       |
 | 2026-11-30 | Run finds move to the backroom when the run ends, before the summary shows                                                            | The scene change autosaves, so a reload or closed tab on the summary screen can't lose a run's finds. The summary only displays what was moved.                                                                                                                                      |
+| 2026-11-30 | Dealer quick sell (C8) pays 40% of estimated value (`DEALER_CUT`), rounded, at least $1                                               | Low enough that shelves and haggling clearly beat it, high enough that a run always earns something. The $1 floor keeps junk sellable (40% of $1 would round to $0).                                                                                                                 |
+| 2026-11-30 | Backroom slots are selected by click or arrow keys, not hover; Tab/Enter press the shop's buttons                                     | Hover-select (as in the bag) would change the selection while the mouse crosses the grid to the sell button. Keeping arrows on the grid and Enter on buttons means no key both moves and sells.                                                                                      |

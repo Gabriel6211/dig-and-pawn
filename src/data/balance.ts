@@ -144,3 +144,12 @@ export const SCRAP_VALUE_FACTOR = 0.05;
 
 /** No item is ever worth less than this many dollars. */
 export const MIN_ITEM_VALUE = 1;
+
+// --- Shop (C8) --------------------------------------------------------------
+
+/**
+ * What the dealer pays for an instant sale, as a fraction of the item's estimated value:
+ * 0.4 = 40%. Low on purpose: it's the safe baseline that display shelves (E1–E2) and
+ * haggling (E4) should beat. The dealer always pays at least MIN_ITEM_VALUE.
+ */
+export const DEALER_CUT = 0.4;
