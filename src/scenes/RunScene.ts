@@ -27,6 +27,7 @@ import {
   runDurationMs,
   type Direction,
 } from '../systems/run';
+import { finishRun, type RunStats } from '../systems/runSummary';
 import { COLORS, RARITY_COLORS } from '../ui/colors';
 import { CARD_HEIGHT, CARD_WIDTH, createItemCard } from '../ui/itemCard';
 import type { ItemInstance } from '../types/items';
@@ -129,6 +130,8 @@ export class RunScene extends Phaser.Scene {
   private runSeed = 0;
   /** Items found so far this run, for unique uids. */
   private finds = 0;
+  /** Digs finished and items broken, for the run summary (C7). */
+  private stats: RunStats = { targetsDug: 0, itemsBroken: 0 };
   /** True while the dig overlay is open: no walking, but the clock runs. */
   private digging = false;
   /** True while the bag overlay is open: no walking, but the clock runs. */
@@ -168,6 +171,7 @@ export class RunScene extends Phaser.Scene {
     this.reading = { strength: 0, target: null, canDig: false };
     this.bag = createBag(gameStore.get().bagSize);
     this.finds = 0;
+    this.stats = { targetsDug: 0, itemsBroken: 0 };
     this.digging = false;
     this.bagOpen = false;
     this.overlayClosedAt = 0;
@@ -469,8 +473,10 @@ export class RunScene extends Phaser.Scene {
       return;
     }
     const { item } = target;
+    this.stats.targetsDug++;
     // Three misses break the item and it's lost: nothing to count.
     if (result.condition === 0) {
+      this.stats.itemsBroken++;
       this.popUp(`${item.name} broke!`, COLORS.danger);
       return;
     }
@@ -697,10 +703,16 @@ export class RunScene extends Phaser.Scene {
     }
     this.playerBody.setVelocity(0, 0);
     this.beeper?.update(0, performance.now());
+    // The finds go into the save now, before the summary shows: the scene
+    // change below autosaves, so a reload on the summary can't lose them.
+    const day = gameStore.get().day;
+    const items = [...this.bag.items];
+    gameStore.update((state) => finishRun(state, items));
     const result: RunSummaryData = {
       locationName: this.location.name,
-      // Moving the bag into the shop's backroom is C7.
-      itemsFound: this.bag.items.length,
+      day,
+      items,
+      stats: { ...this.stats },
     };
     fadeTo(this, SceneKey.RunSummary, result);
   }
