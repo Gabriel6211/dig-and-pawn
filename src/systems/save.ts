@@ -15,8 +15,8 @@ import {
   SAVE_VERSION,
   type DisplayedItem,
   type GameState,
-  type SavedItem,
 } from './state';
+import type { ItemInstance } from '../types/items';
 import type { StorageAdapter } from './storage';
 
 export const SAVE_KEY = 'dig-and-pawn.save';
@@ -172,7 +172,7 @@ function arrayOf<T>(check: (value: unknown) => value is T) {
 
 const isStringArray = arrayOf(isString);
 
-function isSavedItem(value: unknown): value is SavedItem {
+function isItemInstance(value: unknown): value is ItemInstance {
   return (
     isRecord(value) &&
     isString(value.uid) &&
@@ -186,7 +186,7 @@ function isSavedItem(value: unknown): value is SavedItem {
 function isDisplaySlot(value: unknown): value is DisplayedItem | null {
   return (
     value === null ||
-    (isRecord(value) && isSavedItem(value.item) && isNumber(value.price))
+    (isRecord(value) && isItemInstance(value.item) && isNumber(value.price))
   );
 }
 
@@ -210,7 +210,7 @@ function readState(raw: Record<string, unknown>): GameState {
     version: SAVE_VERSION,
     money: read(raw, 'money', isNumber, fresh.money),
     day: read(raw, 'day', isNumber, fresh.day),
-    backroom: read(raw, 'backroom', arrayOf(isSavedItem), fresh.backroom),
+    backroom: read(raw, 'backroom', arrayOf(isItemInstance), fresh.backroom),
     displaySlots: read(
       raw,
       'displaySlots',
