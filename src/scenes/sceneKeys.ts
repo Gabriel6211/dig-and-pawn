@@ -4,10 +4,12 @@
  *
  * Flow: Boot -> Preload -> Shop -> LocationSelect -> Run -> RunSummary -> Shop
  * UI is an overlay (the HUD) that runs on top of the others from Shop onward.
- * Dig is an overlay Run launches on top of itself for one dig.
+ * Dig is an overlay Run launches on top of itself for one dig; Bag is one for
+ * looking in the bag or choosing what to drop when it's full.
  */
+import type { Bag } from '../systems/bag';
 import type { DigResult } from '../systems/dig';
-import type { ItemDef } from '../types/items';
+import type { ItemDef, ItemInstance } from '../types/items';
 
 export const SceneKey = {
   Boot: 'Boot',
@@ -17,6 +19,7 @@ export const SceneKey = {
   Run: 'Run',
   RunSummary: 'RunSummary',
   Dig: 'Dig',
+  Bag: 'Bag',
   UI: 'UI',
 } as const;
 
@@ -44,4 +47,18 @@ export interface DigData {
   remainingMs: () => number;
   /** Called once when the dig closes by itself or is abandoned. */
   onDone: (result: DigResult) => void;
+}
+
+/** Data handed from Run to the Bag overlay. */
+export interface BagData {
+  bag: Bag;
+  /**
+   * Set when a dig found this item but the bag is full: the overlay asks
+   * which bag item to drop for it, or to discard it. Unset = just looking.
+   */
+  newItem?: ItemInstance;
+  /** The run's time left, in ms; the run clock keeps ticking. */
+  remainingMs: () => number;
+  /** Called once when the overlay closes, with the bag as it is now. */
+  onDone: (bag: Bag) => void;
 }

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import './style.css';
 import { installDebugPanel } from './debug/debugPanel';
+import { BagScene } from './scenes/BagScene';
 import { BootScene } from './scenes/BootScene';
 import { DigScene } from './scenes/DigScene';
 import { LocationSelectScene } from './scenes/LocationSelectScene';
@@ -58,6 +59,7 @@ const game = new Phaser.Game({
     RunScene,
     RunSummaryScene,
     DigScene,
+    BagScene,
     UIScene,
   ],
 });

@@ -23,7 +23,7 @@ export class RunSummaryScene extends Phaser.Scene {
       title: 'RUN SUMMARY',
       lines: [
         `Location: ${this.summary.locationName}`,
-        `Items found: ${this.summary.itemsFound}`,
+        `Items in bag: ${this.summary.itemsFound}`,
       ],
       buttons: [
         { label: 'Back to shop', onClick: () => fadeTo(this, SceneKey.Shop) },

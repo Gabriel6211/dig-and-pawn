@@ -3,6 +3,13 @@ import { Beeper } from '../audio/beeper';
 import { LOCATIONS } from '../data/locations';
 import { debugFlags } from '../debug/debugFlags';
 import {
+  addItem,
+  createBag,
+  createItemInstance,
+  isFull,
+  type Bag,
+} from '../systems/bag';
+import {
   detectorStats,
   readDetector,
   spawnTargets,
@@ -21,10 +28,13 @@ import {
   type Direction,
 } from '../systems/run';
 import { COLORS, RARITY_COLORS } from '../ui/colors';
+import { CARD_HEIGHT, CARD_WIDTH, createItemCard } from '../ui/itemCard';
+import type { ItemInstance } from '../types/items';
 import { PIXEL_FONT } from '../ui/pixelFont';
 import { onLayout } from './resize';
 import {
   SceneKey,
+  type BagData,
   type DigData,
   type RunData,
   type RunSummaryData,
@@ -57,6 +67,8 @@ const HUD_STRIP_ALPHA = 0.6;
 /** The signal meter in the bottom-right corner. */
 const METER_WIDTH = 64;
 const METER_HEIGHT = 6;
+/** How long the item card stays up after a find, before it fades. */
+const FOUND_CARD_MS = 2000;
 /** No target is buried this close to where the player starts. */
 const START_CLEAR_RADIUS = 120;
 /** Targets stay this far from rocks and the sea, so you can stand on them. */
@@ -111,9 +123,24 @@ export class RunScene extends Phaser.Scene {
   private detector!: DetectorStats;
   private reading: Reading = { strength: 0, target: null, canDig: false };
   private beeper: Beeper | null = null;
-  private itemsFound = 0;
+  /** What you've found this run (C6). Never holds more than its size. */
+  private bag: Bag = createBag(0);
+  /** This run's seed, part of each found item's uid. */
+  private runSeed = 0;
+  /** Items found so far this run, for unique uids. */
+  private finds = 0;
   /** True while the dig overlay is open: no walking, but the clock runs. */
   private digging = false;
+  /** True while the bag overlay is open: no walking, but the clock runs. */
+  private bagOpen = false;
+  /**
+   * performance.now() when an overlay last closed. Key presses and clicks
+   * from before then belonged to the overlay (e.g. the Esc that closed the
+   * bag), so the run ignores them.
+   */
+  private overlayClosedAt = 0;
+  private bagText!: Phaser.GameObjects.BitmapText;
+  private foundCard: Phaser.GameObjects.Container | null = null;
   /** Debug drawing of each target (F9 → Show targets), by target id. */
   private targetMarkers = new Map<
     number,
@@ -139,8 +166,12 @@ export class RunScene extends Phaser.Scene {
     this.targets = [];
     this.targetMarkers = new Map();
     this.reading = { strength: 0, target: null, canDig: false };
-    this.itemsFound = 0;
+    this.bag = createBag(gameStore.get().bagSize);
+    this.finds = 0;
     this.digging = false;
+    this.bagOpen = false;
+    this.overlayClosedAt = 0;
+    this.foundCard = null;
     this.detector = detectorStats(gameStore.get());
   }
 
@@ -185,7 +216,7 @@ export class RunScene extends Phaser.Scene {
       this.endRun();
       return;
     }
-    if (this.digging) return;
+    if (this.overlayOpen) return;
 
     const held = (keys: Phaser.Input.Keyboard.Key[]) =>
       keys.some((key) => key.isDown);
@@ -277,15 +308,33 @@ export class RunScene extends Phaser.Scene {
       left: add(K.A, K.LEFT),
       right: add(K.D, K.RIGHT),
     };
-    // While digging, Esc, Space and clicks belong to the dig overlay.
-    keyboard.on('keydown-ESC', () => {
-      if (!this.digging) this.endRun();
+    // Tab would otherwise move the browser's focus out of the game.
+    keyboard.addCapture(K.TAB);
+    // While an overlay (dig or bag) is open, its keys and clicks belong to it.
+    const free = (at: number) => !this.overlayOpen && at > this.overlayClosedAt;
+    keyboard.on('keydown-ESC', (event: KeyboardEvent) => {
+      if (free(event.timeStamp)) this.endRun();
     });
     keyboard.on('keydown-SPACE', (event: KeyboardEvent) => {
-      if (!event.repeat) this.dig();
+      if (!event.repeat && free(event.timeStamp)) this.dig();
     });
+    const toggleBag = (event: KeyboardEvent) => {
+      if (!event.repeat && free(event.timeStamp)) this.openBag();
+    };
+    keyboard.on('keydown-TAB', toggleBag);
+    keyboard.on('keydown-I', toggleBag);
     keyboard.on('keydown-M', () => this.toggleMute());
-    this.input.on(Phaser.Input.Events.POINTER_DOWN, () => this.dig());
+    this.input.on(
+      Phaser.Input.Events.POINTER_DOWN,
+      (pointer: Phaser.Input.Pointer) => {
+        if (free(pointer.event?.timeStamp ?? performance.now())) this.dig();
+      },
+    );
+  }
+
+  /** True while the dig or bag overlay is open: walking and digging stop. */
+  private get overlayOpen(): boolean {
+    return this.digging || this.bagOpen;
   }
 
   /**
@@ -294,6 +343,7 @@ export class RunScene extends Phaser.Scene {
    */
   private buryTargets(): void {
     const seed = Date.now() >>> 0;
+    this.runSeed = seed;
     console.info(`[run] targets seed ${seed}`);
     const pad = (
       x: number,
@@ -384,7 +434,7 @@ export class RunScene extends Phaser.Scene {
    * out of the ground now: dug up, broken or abandoned, it's gone.
    */
   private dig(): void {
-    if (this.ended || this.digging) return;
+    if (this.ended || this.overlayOpen) return;
     const { target, canDig } = this.reading;
     if (!target || !canDig) {
       this.popUp('Nothing here', COLORS.textDim);
@@ -395,11 +445,7 @@ export class RunScene extends Phaser.Scene {
       marker.destroy();
     }
     this.targetMarkers.delete(target.id);
-    this.reading = { strength: 0, target: null, canDig: false };
-    this.digPrompt.setVisible(false);
-    this.meterFill.setSize(0, METER_HEIGHT);
-    this.beeper?.update(0, performance.now());
-    this.playerBody.setVelocity(0, 0);
+    this.stopForOverlay();
 
     this.digging = true;
     const data: DigData = {
@@ -414,6 +460,7 @@ export class RunScene extends Phaser.Scene {
   /** The dig closed: show what came out of the ground. */
   private finishDig(target: Target, result: DigResult): void {
     this.digging = false;
+    this.overlayClosedAt = performance.now();
     if (this.ended) return;
     // Walking resumes from a whole pixel (see update()).
     this.lastDir = { x: Number.NaN, y: Number.NaN };
@@ -427,9 +474,96 @@ export class RunScene extends Phaser.Scene {
       this.popUp(`${item.name} broke!`, COLORS.danger);
       return;
     }
-    // The bag (C6) will keep the item; for now the summary counts it.
-    this.itemsFound++;
-    this.popUp(`${item.name} ${result.condition}%`, RARITY_COLORS[item.rarity]);
+    const found = createItemInstance(
+      item,
+      result.condition,
+      this.location.id,
+      gameStore.get().day,
+      `${this.runSeed.toString(36)}-${++this.finds}`,
+    );
+    const bag = addItem(this.bag, found);
+    if (bag) {
+      this.setBag(bag);
+      this.showFoundCard(found);
+    } else {
+      // No room: choose what to drop, or discard the new find.
+      this.openBag(found);
+    }
+  }
+
+  /** Stops walking, the beep and the dig prompt while an overlay is open. */
+  private stopForOverlay(): void {
+    this.reading = { strength: 0, target: null, canDig: false };
+    this.digPrompt.setVisible(false);
+    this.meterFill.setSize(0, METER_HEIGHT);
+    this.beeper?.update(0, performance.now());
+    this.playerBody.setVelocity(0, 0);
+  }
+
+  /**
+   * Opens the bag overlay (BagScene). With `newItem` the bag is full and the
+   * player chooses what to drop for it; without, it's just a look inside.
+   */
+  private openBag(newItem?: ItemInstance): void {
+    if (this.ended || this.overlayOpen) return;
+    this.stopForOverlay();
+    this.bagOpen = true;
+    const data: BagData = {
+      bag: this.bag,
+      newItem,
+      remainingMs: () => this.remainingMs,
+      onDone: (bag) => {
+        this.bagOpen = false;
+        this.overlayClosedAt = performance.now();
+        this.lastDir = { x: Number.NaN, y: Number.NaN };
+        if (this.ended) return;
+        this.setBag(bag);
+        if (!newItem) return;
+        const kept = bag.items.includes(newItem);
+        this.popUp(
+          kept ? 'Swapped!' : 'Left it behind',
+          kept ? COLORS.gold : COLORS.textDim,
+        );
+      },
+    };
+    this.scene.launch(SceneKey.Bag, data);
+  }
+
+  private setBag(bag: Bag): void {
+    this.bag = bag;
+    this.showBagCount();
+  }
+
+  private showBagCount(): void {
+    this.bagText
+      .setText(`Bag ${this.bag.items.length}/${this.bag.size}`)
+      .setTint(isFull(this.bag) ? COLORS.gold : COLORS.text);
+  }
+
+  /**
+   * The item card for a find that went into the bag: bottom right, above the
+   * signal meter, for a couple of seconds. Walking goes on meanwhile.
+   */
+  private showFoundCard(item: ItemInstance): void {
+    this.foundCard?.destroy();
+    const { width, height } = this.scale;
+    const card = createItemCard(this, item)
+      .setScrollFactor(0, 0, true)
+      .setPosition(
+        width - HUD_MARGIN - CARD_WIDTH,
+        height - HUD_BOTTOM_HEIGHT - 4 - CARD_HEIGHT,
+      );
+    this.foundCard = card;
+    this.tweens.add({
+      targets: card,
+      alpha: 0,
+      delay: FOUND_CARD_MS,
+      duration: 400,
+      onComplete: () => {
+        card.destroy();
+        if (this.foundCard === card) this.foundCard = null;
+      },
+    });
   }
 
   /** A short line of text that floats up from the player and fades. */
@@ -465,7 +599,7 @@ export class RunScene extends Phaser.Scene {
   private showHint(): void {
     const sound = gameStore.get().settings.muted ? 'unmute' : 'mute';
     this.hint.setText(
-      `WASD/arrows: walk   Space: dig   M: ${sound}   Esc: leave`,
+      `WASD: walk  Space: dig  Tab/I: bag  M: ${sound}  Esc: leave`,
     );
   }
 
@@ -487,12 +621,8 @@ export class RunScene extends Phaser.Scene {
       .setScrollFactor(0);
     this.showTime();
 
-    const { bagSize } = gameStore.get();
-    // The bag itself comes with C6; until then it is always empty.
-    const bag = this.add
-      .bitmapText(0, 0, PIXEL_FONT, `Bag 0/${bagSize}`)
-      .setTint(COLORS.text)
-      .setScrollFactor(0);
+    this.bagText = this.add.bitmapText(0, 0, PIXEL_FONT, '').setScrollFactor(0);
+    this.showBagCount();
 
     this.hint = this.add
       .bitmapText(0, 0, PIXEL_FONT, '')
@@ -530,7 +660,7 @@ export class RunScene extends Phaser.Scene {
       topStrip.setSize(width, HUD_TOP_HEIGHT);
       bottomStrip.setSize(width, HUD_BOTTOM_HEIGHT).setPosition(0, height);
       this.timerText.setPosition(Math.floor(width / 2), HUD_MARGIN);
-      bag.setPosition(HUD_MARGIN, HUD_MARGIN + 12);
+      this.bagText.setPosition(HUD_MARGIN, HUD_MARGIN + 12);
       this.hint.setPosition(HUD_MARGIN, height - HUD_MARGIN);
       // The meter sits bottom-right: the top-right corner belongs to the
       // HUD overlay's key hint. The bar lines up with the label's capitals.
@@ -557,11 +687,17 @@ export class RunScene extends Phaser.Scene {
       this.scene.stop(SceneKey.Dig);
       this.digging = false;
     }
+    // Same for the bag: an undecided new find is left behind.
+    if (this.bagOpen) {
+      this.scene.stop(SceneKey.Bag);
+      this.bagOpen = false;
+    }
     this.playerBody.setVelocity(0, 0);
     this.beeper?.update(0, performance.now());
     const result: RunSummaryData = {
       locationName: this.location.name,
-      itemsFound: this.itemsFound,
+      // Moving the bag into the shop's backroom is C7.
+      itemsFound: this.bag.items.length,
     };
     fadeTo(this, SceneKey.RunSummary, result);
   }
