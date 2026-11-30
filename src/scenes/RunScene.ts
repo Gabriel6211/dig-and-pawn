@@ -1,6 +1,11 @@
 import Phaser from 'phaser';
 import { gameStore } from '../systems/gameStore';
-import { formatTime, moveDirection, runDurationMs } from '../systems/run';
+import {
+  formatTime,
+  moveDirection,
+  runDurationMs,
+  type Direction,
+} from '../systems/run';
 import { COLORS } from '../ui/colors';
 import { PIXEL_FONT } from '../ui/pixelFont';
 import { onLayout } from './resize';
@@ -77,6 +82,8 @@ export class RunScene extends Phaser.Scene {
   private timerText!: Phaser.GameObjects.BitmapText;
   private remainingMs = 0;
   private ended = false;
+  /** Last frame's walking direction, to notice when it changes. */
+  private lastDir: Direction = { x: 0, y: 0 };
 
   constructor() {
     super(SceneKey.Run);
@@ -88,6 +95,7 @@ export class RunScene extends Phaser.Scene {
     // Phaser reuses this object for every run, so reset per-run fields here.
     this.remainingMs = runDurationMs(gameStore.get());
     this.ended = false;
+    this.lastDir = { x: 0, y: 0 };
   }
 
   create(): void {
@@ -118,6 +126,17 @@ export class RunScene extends Phaser.Scene {
       held(this.keys.up),
       held(this.keys.down),
     );
+    // When the direction changes, snap the player to a whole pixel. Then on a
+    // diagonal both axes count up from the same point and round to the next
+    // pixel on the same frame. Otherwise x and y step on different frames
+    // and the square zig-zags (right, down, right...) and looks tilted.
+    if (dir.x !== this.lastDir.x || dir.y !== this.lastDir.y) {
+      this.playerBody.reset(
+        Math.round(this.playerBody.center.x),
+        Math.round(this.playerBody.center.y),
+      );
+      this.lastDir = dir;
+    }
     this.playerBody.setVelocity(dir.x * PLAYER_SPEED, dir.y * PLAYER_SPEED);
 
     this.remainingMs -= delta;
