@@ -79,7 +79,7 @@ describe('cursor', () => {
     expect(dig.direction).toBe(1);
     dig.targetStart = 0; // out of the way again
     dig.cursor = 0.9;
-    advance(dig, 400, rng); // 0.2 of travel: to the end and 0.1 back
+    advance(dig, (0.2 / DIG_FIRST_SPEED) * 1000, rng); // 0.2 of travel: to the end and 0.1 back
     expect(dig.cursor).toBeCloseTo(0.9);
     expect(dig.direction).toBe(-1);
   });

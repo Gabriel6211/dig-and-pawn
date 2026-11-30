@@ -83,8 +83,8 @@ export const DIG_FIRST_TARGET_WIDTH = 0.2;
 /** Each step's target is this times the last one: 0.85 makes it 15% smaller. */
 export const DIG_TARGET_SHRINK = 0.85;
 
-/** The first step's cursor speed, in bar widths per second (0.5 crosses in 2 s). */
-export const DIG_FIRST_SPEED = 0.5;
+/** The first step's cursor speed, in bar widths per second (0.6 crosses in 1.7 s). */
+export const DIG_FIRST_SPEED = 0.6;
 
 /** Each step's cursor is this times faster than the last: 1.15 = 15% faster. */
 export const DIG_SPEED_GROWTH = 1.15;

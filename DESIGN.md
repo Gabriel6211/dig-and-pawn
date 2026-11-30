@@ -129,8 +129,8 @@ and `src/scenes/DigScene.ts` (drawing, input). Numbers in `src/data/balance.ts`.
 - **Steps by rarity:** common 3, uncommon 4, rare 5, epic 6, legendary 7 (`DIG_STEPS`). Rarer
   finds are worth more, so they take more skill.
 - **Each step:** the zone is 0.2 of the bar at first and 15% smaller every step; the cursor
-  crosses the bar in 2 s at first and is 15% faster every step. By step 7 the zone is 0.08 of
-  the bar and the cursor crosses in 0.9 s.
+  crosses the bar in 1.7 s at first and is 15% faster every step. By step 7 the zone is 0.08
+  of the bar and the cursor crosses in 0.7 s.
 - **The opening press doesn't count:** the dig ignores any key or click from before it opened,
   so the Space that starts a dig is never taken as the first step's press.
 - **Condition by misses:** 0 misses = 100, 1 = 65, 2 = 30, and the **3rd miss breaks the item:
@@ -141,8 +141,8 @@ and `src/scenes/DigScene.ts` (drawing, input). Numbers in `src/data/balance.ts`.
 - **Controls:** Space or click to press, Esc to give up. The result handed back to the run is
   `{ condition 0–100, abandoned }`; the run shows "<item> 65%", "<item> broke!" (not counted) or
   "Gave up".
-- **Length:** a player who presses as soon as the cursor reaches each zone takes about 3.8 s for
-  a common item and longer for each rarity (about 7.5 s for legendary); a test checks this
+- **Length:** a player who presses as soon as the cursor reaches each zone takes about 3.2 s for
+  a common item and longer for each rarity (about 6.3 s for legendary); a test checks this
   (`dig.test.ts`).
 - **Not used (yet):** depth and ground hardness don't change the dig. Item fragility doesn't
   either; condition depends only on misses.
