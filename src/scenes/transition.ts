@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { gameStore } from '../systems/gameStore';
 import type { SceneKey } from './sceneKeys';
 
 /** How long each half of a transition takes (fade out, then fade in). */
@@ -18,6 +19,8 @@ export function fadeIn(scene: Phaser.Scene): void {
  * double-click can't start two transitions.
  *
  * Only this scene's camera fades: overlays like the HUD stay visible.
+ *
+ * Every scene change autosaves, since all of them come through here.
  */
 export function fadeTo(
   scene: Phaser.Scene,
@@ -26,6 +29,7 @@ export function fadeTo(
 ): void {
   if (leaving.has(scene)) return;
   leaving.add(scene);
+  gameStore.save();
   // Phaser reuses the same scene object next time it starts, so clear the flag
   // when this run of the scene ends.
   scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => leaving.delete(scene));

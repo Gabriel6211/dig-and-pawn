@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import './style.css';
+import { installDebugPanel } from './debug/debugPanel';
 import { BootScene } from './scenes/BootScene';
 import { LocationSelectScene } from './scenes/LocationSelectScene';
 import { PreloadScene } from './scenes/PreloadScene';
@@ -8,6 +9,7 @@ import { RunSummaryScene } from './scenes/RunSummaryScene';
 import { ShopScene } from './scenes/ShopScene';
 import { UIScene } from './scenes/UIScene';
 import { MIN_HEIGHT, MIN_WIDTH } from './scenes/layout';
+import { gameStore } from './systems/gameStore';
 import { computeViewport } from './systems/scaling';
 
 // The game is drawn small and scaled up by a whole number so every game pixel
@@ -59,3 +61,12 @@ window.addEventListener('resize', () => {
   game.scale.resize(width, height);
   game.scale.setZoom(zoom);
 });
+
+// Autosave (scene changes also save, see scenes/transition.ts):
+// - blur: the player switched to another window or tab.
+// - pagehide: the page is being closed or reloaded. Without it, a change made
+//   just before pressing reload would be lost.
+window.addEventListener('blur', () => gameStore.save());
+window.addEventListener('pagehide', () => gameStore.save());
+
+installDebugPanel();

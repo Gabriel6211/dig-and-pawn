@@ -1,0 +1,195 @@
+import { describe, expect, it, vi } from 'vitest';
+import { GameStore } from './gameStore';
+import {
+  BACKUP_KEY,
+  exportSave,
+  importSave,
+  loadGame,
+  migrate,
+  runMigrations,
+  SAVE_KEY,
+  saveGame,
+  type Migration,
+} from './save';
+import { createNewGame, SAVE_VERSION, type GameState } from './state';
+import { MemoryStorageAdapter, type StorageAdapter } from './storage';
+
+/** A game with some progress in every field, so round-trips check them all. */
+function playedGame(): GameState {
+  const item = {
+    uid: 'i1',
+    defId: 'bottle-cap',
+    condition: 80,
+    foundAt: 'beach',
+    foundDay: 2,
+  };
+  return {
+    ...createNewGame(),
+    money: 1234,
+    day: 5,
+    backroom: [item],
+    displaySlots: [{ item: { ...item, uid: 'i2' }, price: 40 }, null, null],
+    bagSize: 8,
+    purchasedUpgradeIds: ['bag-1'],
+    unlockedLocationIds: ['beach', 'park'],
+    stats: { runs: 4, itemsFound: 9, totalEarned: 2000 },
+    settings: { muted: true, reduceMotion: false },
+  };
+}
+
+// Silence the expected "[save] ..." warnings in test output.
+vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+describe('save and load', () => {
+  it('starts a new game when there is no save', () => {
+    const { state, status } = loadGame(new MemoryStorageAdapter());
+    expect(status).toBe('new');
+    expect(state).toEqual(createNewGame());
+  });
+
+  it('gets back exactly what was saved', () => {
+    const storage = new MemoryStorageAdapter();
+    expect(saveGame(storage, playedGame())).toBe(true);
+    const { state, status } = loadGame(storage);
+    expect(status).toBe('loaded');
+    expect(state).toEqual(playedGame());
+  });
+
+  it('round-trips through the game store', () => {
+    const storage = new MemoryStorageAdapter();
+    const first = new GameStore(storage);
+    first.load();
+    first.update((s) => {
+      s.money += 500;
+    });
+    first.save();
+
+    const second = new GameStore(storage);
+    expect(second.load()).toBe('loaded');
+    expect(second.get().money).toBe(500);
+  });
+});
+
+describe('migration', () => {
+  it('loads a version 1 save', () => {
+    const v1 = { ...playedGame(), version: 1 };
+    expect(migrate(v1)).toEqual(playedGame());
+  });
+
+  it('fills fields missing from an older save with new-game values', () => {
+    const v1 = { version: 1, money: 50, stats: { runs: 3 } };
+    expect(migrate(v1)).toEqual({
+      ...createNewGame(),
+      money: 50,
+      stats: { ...createNewGame().stats, runs: 3 },
+    });
+  });
+
+  it('runs every step from the save version up to the target', () => {
+    const steps: Record<number, Migration> = {
+      1: (save) => ({ ...save, coins: save.money }),
+      2: (save) => ({ ...save, gems: 0 }),
+    };
+    expect(runMigrations({ version: 1, money: 7 }, steps, 3)).toEqual({
+      version: 3,
+      money: 7,
+      coins: 7,
+      gems: 0,
+    });
+    // A version 2 save only needs the second step.
+    expect(runMigrations({ version: 2, money: 7 }, steps, 3)).toEqual({
+      version: 3,
+      money: 7,
+      gems: 0,
+    });
+  });
+
+  it('rejects a save with no way to migrate it', () => {
+    expect(runMigrations({ version: 1 }, {}, 2)).toBeNull();
+  });
+});
+
+describe('a broken save falls back to a new game', () => {
+  const broken: [string, string][] = [
+    ['invalid JSON', '{"money": 12'],
+    ['not an object', '"hello"'],
+    ['null', 'null'],
+    ['an array', '[1, 2]'],
+    ['no version', '{"money": 10}'],
+    ['a version from a newer game', JSON.stringify({ version: 999 })],
+    ['a wrong field type', JSON.stringify({ version: 1, money: 'lots' })],
+    ['a non-finite number', '{"version": 1, "money": 1e999}'],
+    ['a bad item', JSON.stringify({ version: 1, backroom: [{ uid: 'x' }] })],
+  ];
+
+  it.each(broken)('%s', (_name, text) => {
+    const storage = new MemoryStorageAdapter();
+    storage.save(SAVE_KEY, text);
+    const { state, status } = loadGame(storage);
+    expect(status).toBe('recovered');
+    expect(state).toEqual(createNewGame());
+    // The broken text is kept, not lost.
+    expect(storage.load(BACKUP_KEY)).toBe(text);
+  });
+
+  it('keeps working when storage fails', () => {
+    const failing: StorageAdapter = {
+      load: () => null,
+      save: () => false,
+      clear: () => {},
+    };
+    const store = new GameStore(failing);
+    expect(store.load()).toBe('new');
+    expect(store.save()).toBe(false);
+  });
+});
+
+describe('export and import', () => {
+  it('imports what it exported', () => {
+    const code = exportSave(playedGame());
+    expect(code).toMatch(/^[A-Za-z0-9+/]+=*$/);
+    expect(importSave(code)).toEqual(playedGame());
+  });
+
+  it('copes with non-ASCII text and surrounding whitespace', () => {
+    const game = { ...createNewGame(), unlockedLocationIds: ['plage-été'] };
+    expect(importSave(`  ${exportSave(game)}\n`)).toEqual(game);
+  });
+
+  it.each(['', 'not base64!!', btoa('{"money": 5}'), btoa('garbage')])(
+    'rejects %j',
+    (code) => {
+      expect(importSave(code)).toBeNull();
+    },
+  );
+});
+
+describe('game store', () => {
+  it('tells subscribers about changes until they unsubscribe', () => {
+    const store = new GameStore(new MemoryStorageAdapter());
+    const seen: number[] = [];
+    const unsubscribe = store.subscribe((s) => seen.push(s.money));
+    store.update((s) => {
+      s.money = 10;
+    });
+    unsubscribe();
+    store.update((s) => {
+      s.money = 20;
+    });
+    expect(seen).toEqual([10]);
+  });
+
+  it('reset starts a new game and saves it', () => {
+    const storage = new MemoryStorageAdapter();
+    const store = new GameStore(storage);
+    store.replace(playedGame());
+    store.save();
+    store.reset();
+    expect(store.get()).toEqual(createNewGame());
+    expect(loadGame(storage).state).toEqual(createNewGame());
+  });
+
+  it('new games use the current save version', () => {
+    expect(createNewGame().version).toBe(SAVE_VERSION);
+  });
+});

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { gameStore } from '../systems/gameStore';
 import { COLORS } from '../ui/colors';
 import { PIXEL_FONT } from '../ui/pixelFont';
 import { onLayout } from './resize';
@@ -18,10 +19,13 @@ export class UIScene extends Phaser.Scene {
   }
 
   create(): void {
-    // Placeholder money; the economy task wires up the real value.
-    const money = this.add
-      .bitmapText(0, 0, PIXEL_FONT, '$0')
-      .setTint(COLORS.gold);
+    const money = this.add.bitmapText(0, 0, PIXEL_FONT).setTint(COLORS.gold);
+    const showMoney = () => money.setText(`$${gameStore.get().money}`);
+    showMoney();
+    // Redraw whenever the state changes; stop listening if the HUD closes.
+    const unsubscribe = gameStore.subscribe(showMoney);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, unsubscribe);
+
     const hint = this.add
       .bitmapText(0, 0, PIXEL_FONT, 'Tab / arrows + Enter also work')
       .setOrigin(1, 0) // measure from the right edge

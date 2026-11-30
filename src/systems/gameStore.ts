@@ -1,0 +1,75 @@
+/**
+ * The one place the live GameState lives while the game runs.
+ *
+ * - Scenes READ with gameStore.get() and CHANGE things with
+ *   gameStore.update(state => { state.money += 10 }).
+ * - Anything that shows state (like the HUD's money) calls subscribe() to
+ *   redraw whenever it changes.
+ * - Saving happens automatically on scene changes, when the window loses
+ *   focus and when the page is closed or reloaded (see main.ts and
+ *   scenes/transition.ts), so scenes don't need to call save() themselves.
+ */
+import { loadGame, saveGame, type LoadStatus } from './save';
+import { createNewGame, type GameState } from './state';
+import { LocalStorageAdapter, type StorageAdapter } from './storage';
+
+type Listener = (state: Readonly<GameState>) => void;
+
+export class GameStore {
+  private state: GameState = createNewGame();
+  private readonly listeners = new Set<Listener>();
+  private readonly storage: StorageAdapter;
+
+  constructor(storage: StorageAdapter) {
+    this.storage = storage;
+  }
+
+  /** Read the saved game (or start a new one). Call once, at boot. */
+  load(): LoadStatus {
+    const { state, status } = loadGame(this.storage);
+    this.replace(state);
+    return status;
+  }
+
+  /** Write the current state to storage. Returns false if that failed. */
+  save(): boolean {
+    return saveGame(this.storage, this.state);
+  }
+
+  get(): Readonly<GameState> {
+    return this.state;
+  }
+
+  /** Change the state, then tell every subscriber. */
+  update(change: (state: GameState) => void): void {
+    change(this.state);
+    this.notify();
+  }
+
+  /** Swap in a whole new state (used by import and reset). */
+  replace(state: GameState): void {
+    this.state = state;
+    this.notify();
+  }
+
+  /** Throw away all progress and start a new game, saved straight away. */
+  reset(): void {
+    this.replace(createNewGame());
+    this.save();
+  }
+
+  /** Call `listener` on every change. Returns a function that unsubscribes. */
+  subscribe(listener: Listener): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private notify(): void {
+    for (const listener of this.listeners) listener(this.state);
+  }
+}
+
+/** The game's store, saving to the browser's localStorage. */
+export const gameStore = new GameStore(new LocalStorageAdapter());
