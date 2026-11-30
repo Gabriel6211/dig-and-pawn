@@ -47,6 +47,11 @@ export class Beeper {
     if (!this.muted) this.play(beepPitchHz(strength));
   }
 
+  /** One beep at any pitch, e.g. a low clank when the shovel hits an item. */
+  tone(frequencyHz: number): void {
+    if (!this.muted) this.play(frequencyHz);
+  }
+
   private play(frequencyHz: number): void {
     const ctx = this.context;
     if (ctx.state !== 'running') return; // not unlocked by a click/key yet

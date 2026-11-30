@@ -68,8 +68,8 @@ What should make it fun:
    expansions and new locations. Then go back to step 1.
 
 Screen flow (**Decided**, F4): Boot → Preload → Shop (the hub) → Location select → Run → Run
-summary → Shop. The HUD is an overlay scene drawn on top of all of them. Dig as an overlay on Run
-stays **Proposed** (the dig task).
+summary → Shop. The HUD is an overlay scene drawn on top of all of them. Dig is an overlay on Run
+(**Decided**, C4).
 
 ## Run (detecting)
 
@@ -101,8 +101,8 @@ The active part of the game.
   300 Hz for a faint signal, up to 10 a second at 1200 Hz on top of a shallow target. **M**
   mutes it; the choice is saved in `settings.muted`.
 - **Decided (C2):** press **Space** (or click) within **12 px** of the strongest target to dig it.
-  Until the dig minigame (C4) exists, digging succeeds at once and the item's name floats up in
-  its rarity colour; the run summary counts it. The bag (C6) will keep the item.
+  **(C4)** This opens the [dig minigame](#dig-minigame); afterwards the item's name and condition
+  float up in its rarity colour and the run summary counts it. The bag (C6) will keep the item.
 - **Debug (C2):** F9 → **Show targets** draws each target with its depth; targets deeper than the
   detector reaches are grey.
 - **Proposed (P2):** better detectors add features: **discrimination** (junk gives no signal),
@@ -112,20 +112,51 @@ The active part of the game.
 
 ## Dig minigame
 
-**Proposed (C4)**; change it if a better idea comes up while prototyping, then log it.
+**Decided (C4).** Code: `src/systems/dig.ts` (rules, tested) and `src/scenes/DigScene.ts` (drawing,
+input). Numbers in `src/data/balance.ts`.
 
-- A side-view cross-section of soil drawn as a grid of layers. The item's silhouette is hidden
-  somewhere inside.
-- You remove tiles with tools. The **shovel** clears big areas fast but damages the item if it
-  hits it; the **trowel** is precise but slow. Tool stats come from upgrades.
-- A **pinpointer** hint gets stronger near the item, so you can find it without hitting it.
-- **Depth** adds layers, **ground hardness** (from the location) adds hits per tile, and the
-  item's **fragility** raises damage per hit.
-- **Condition** starts at 100 and drops with each hit to the item. At 0 the item breaks into scrap.
-- The run timer keeps ticking during a dig: speed vs care is the tension.
-- You can abandon a dig. The result is `{ condition 0–100, abandoned }`.
-- Target length: a dig takes roughly **5–15 seconds**.
-- Exact numbers: **TBD (C4)**.
+- **Where:** pressing Space on a target opens the dig as an overlay on top of the run (the beach
+  dims behind it). The target leaves the map as soon as the dig opens: found, broken or
+  abandoned, it's gone, so you can't abandon a damaged dig and retry it at 100.
+- **The run clock keeps ticking** during a dig (this answers the old "Dig timer" question): speed
+  vs care. If time runs out mid-dig, the dig is lost with the run.
+- **Grid:** a side view of the soil, 12 tiles wide (16 px tiles). Rows = 4 + ⌊depthCm / 10⌋, so a
+  2 cm target has 4 rows, 30 cm has 7 and 60 cm has 10.
+- **Soil:** each tile takes `groundHardness + ⌊row / 4⌋` hits: on the beach rows 0–3 take 1 hit,
+  rows 4–7 take 2 and rows 8–9 take 3. Layers are drawn sand, dirt, clay, and a half-dug tile
+  looks cracked.
+- **Item:** 2 tiles wide, 1 tall, at a random column in the bottom row or the one above. An item
+  tile shows as a faint grey bar once it or a neighbour is dug out, and fully once dug out. Its
+  rarity colour only shows when the dig ends.
+- **Reach:** you can only dig a tile in the top row or next to a dug-out tile, so you dig down
+  from the surface.
+- **Tools** (from `digTools(state)`, so upgrades change them in one place):
+
+  | Tool   | Blade                                | Swing  | Hurts the item?                   |
+  | ------ | ------------------------------------ | ------ | --------------------------------- |
+  | Shovel | 3 wide × 2 deep, centred on your aim | 600 ms | Yes, whenever the blade covers it |
+  | Trowel | 1 tile                               | 350 ms | Never                             |
+
+  Each swing takes 1 hit off every soil tile under the blade. The aim outline shows the blade:
+  gold when you can reach the tile, grey when you can't.
+
+- **Damage:** a shovel swing that covers any item tile costs `40 × (0.5 + fragility)` condition,
+  once per swing: 24 for a sturdy item (0.1), 40 at 0.5, 56 for a fragile one (0.9), so two
+  careless swings break a fragile item. Feedback: a red "-40", a low clank, a small screen shake
+  (off with "reduce motion") and the condition bar.
+- **Condition** starts at 100. At 0 the item breaks into scrap and the dig ends ("Broken!"). The
+  dig is **found** when every item tile is dug out ("Found! 76%").
+- **Pinpointer:** a meter and beep (the detector's beep) for the tile you aim at: 1 on the item,
+  falling in a straight line to 0 at 4 tiles away. Sweep it to find where to stop shovelling.
+- **Controls:** mouse to aim and click to dig, or arrows/WASD to aim and Space to dig. 1 / 2 / Q
+  pick the tool, Esc gives up. The result handed back to the run is
+  `{ condition 0–100, abandoned }`; the run shows "<item> 76%", "<item> broke!" or "Gave up".
+- **Length:** a simulated careful player (shovel a shaft, then trowel, 250 ms to aim each click,
+  1.5 s to find the item with the pinpointer) takes about 4 s at 2 cm, 5 s at 10 cm, 7.5 s at
+  30 cm and 12 s at 60 cm, keeping the item at 100. Shovelling straight down at 30 cm takes
+  about 4.5 s and leaves a sturdy item at about 50. A test checks these ranges
+  (`dig.test.ts`).
+- **Debug:** F9 → **Show targets** also shows the item in the dig.
 
 ## Bag
 
@@ -433,7 +464,7 @@ first.
 | Pinpointer          | The hint during a dig that tells you how close you are to the item.                           |
 | Dig                 | The minigame that unearths a target and sets the item's condition.                            |
 | Fragility           | How easily an item is damaged when a tool hits it (0–1).                                      |
-| Ground hardness     | A location stat: how many hits a soil tile takes.                                             |
+| Ground hardness     | A location stat: how many hits a top-layer soil tile takes in the dig (deeper layers add 1).  |
 | Condition           | 0–100. How intact an item is after the dig. Lower condition means lower value.                |
 | Scrap               | What a broken item (condition 0) is worth.                                                    |
 | Junk                | Low-value finds like bottle caps and pull tabs.                                               |
@@ -457,7 +488,6 @@ first.
 ## Open questions
 
 - **Days:** does every run advance the day by one? Can you do several runs per day?
-- **Dig timer:** does the run timer keep ticking during a dig (current proposal) or pause?
 - **Idle side:** how idle should the game be? Is offline earnings (P7) in or out?
 - **Numbers:** condition thresholds, the condition curve, dealer cut.
 - **Customer types:** the full list and how each one values items.
@@ -514,3 +544,7 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-11-30 | Detector signal = distance falloff × depth falloff, following the strongest target                                 | Multiplying makes depth upgrades matter twice: deeper targets become audible at all, and their weaker peak is harder to pinpoint. Following the strongest target (not a sum) keeps two nearby targets from sounding like one big one.                                                |
 | 2026-11-30 | You can dig within 12 px of a target, not above a signal threshold                                                 | A threshold would make deep targets, whose peak is only 25–50%, impossible to dig. A distance works for every depth and is easy to feel: the meter turns gold.                                                                                                                       |
 | 2026-11-30 | Beep is a generated Web Audio square wave on Phaser's audio context; mute is the saved `settings.muted`            | No sound files needed yet (A8 makes real sounds). Using Phaser's context means Phaser unlocks audio on the first click or key press, which browsers require. Mute already had a save field, so no save-format change.                                                                |
+| 2026-11-30 | Dig (C4): side-view soil grid; shovel 3×2 hurts the item, trowel 1 tile never does; pinpointer for the aimed tile  | The proposed mechanic played well in simulation: shovel down fast, then trowel near the item. A 2-tile item hidden in the bottom two rows keeps its position fuzzy, and the pinpointer is what tells you where to stop shovelling.                                                   |
+| 2026-11-30 | The run clock keeps ticking during a dig; time running out loses the dig                                           | Makes speed vs care the core tension. Closes the "Dig timer" open question.                                                                                                                                                                                                          |
+| 2026-11-30 | A target leaves the map when its dig opens, even if abandoned                                                      | Otherwise you could abandon a damaged dig and retry it at 100 condition.                                                                                                                                                                                                             |
+| 2026-11-30 | Dig length checked by a simulated player in `dig.test.ts`                                                          | "5–15 s" can't be checked by a unit test of one swing. The simulation charges each swing its tool time plus 250 ms to aim, so changing a number in `balance.ts` that breaks the target length fails CI.                                                                              |

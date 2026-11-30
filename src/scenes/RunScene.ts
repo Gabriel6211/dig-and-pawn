@@ -11,6 +11,7 @@ import {
   type Rect,
   type Target,
 } from '../systems/detector';
+import type { DigResult } from '../systems/dig';
 import { gameStore } from '../systems/gameStore';
 import { createRng } from '../systems/rng';
 import {
@@ -22,7 +23,12 @@ import {
 import { COLORS, RARITY_COLORS } from '../ui/colors';
 import { PIXEL_FONT } from '../ui/pixelFont';
 import { onLayout } from './resize';
-import { SceneKey, type RunData, type RunSummaryData } from './sceneKeys';
+import {
+  SceneKey,
+  type DigData,
+  type RunData,
+  type RunSummaryData,
+} from './sceneKeys';
 import { fadeIn, fadeTo } from './transition';
 
 /** The beach is 4x the 480x270 screen: 1920x1080 game pixels. */
@@ -106,6 +112,8 @@ export class RunScene extends Phaser.Scene {
   private reading: Reading = { strength: 0, target: null, canDig: false };
   private beeper: Beeper | null = null;
   private itemsFound = 0;
+  /** True while the dig overlay is open: no walking, but the clock runs. */
+  private digging = false;
   /** Debug drawing of each target (F9 → Show targets), by target id. */
   private targetMarkers = new Map<
     number,
@@ -132,6 +140,7 @@ export class RunScene extends Phaser.Scene {
     this.targetMarkers = new Map();
     this.reading = { strength: 0, target: null, canDig: false };
     this.itemsFound = 0;
+    this.digging = false;
     this.detector = detectorStats(gameStore.get());
   }
 
@@ -169,6 +178,15 @@ export class RunScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     if (this.ended) return;
 
+    // The run's clock keeps ticking during a dig: speed vs care.
+    this.remainingMs -= delta;
+    this.showTime();
+    if (this.remainingMs <= 0) {
+      this.endRun();
+      return;
+    }
+    if (this.digging) return;
+
     const held = (keys: Phaser.Input.Keyboard.Key[]) =>
       keys.some((key) => key.isDown);
     const dir = moveDirection(
@@ -191,10 +209,6 @@ export class RunScene extends Phaser.Scene {
     this.playerBody.setVelocity(dir.x * PLAYER_SPEED, dir.y * PLAYER_SPEED);
 
     this.updateDetector();
-
-    this.remainingMs -= delta;
-    this.showTime();
-    if (this.remainingMs <= 0) this.endRun();
   }
 
   /** Draws sand and sea, and returns the things you can't walk through. */
@@ -263,7 +277,10 @@ export class RunScene extends Phaser.Scene {
       left: add(K.A, K.LEFT),
       right: add(K.D, K.RIGHT),
     };
-    keyboard.on('keydown-ESC', () => this.endRun());
+    // While digging, Esc, Space and clicks belong to the dig overlay.
+    keyboard.on('keydown-ESC', () => {
+      if (!this.digging) this.endRun();
+    });
     keyboard.on('keydown-SPACE', (event: KeyboardEvent) => {
       if (!event.repeat) this.dig();
     });
@@ -363,11 +380,11 @@ export class RunScene extends Phaser.Scene {
 
   /**
    * Space or click: dig up the target under you, if you're close enough.
-   * Until the dig minigame (C4) exists, digging always succeeds at once and
-   * shows what you found; the bag (C6) will keep the item.
+   * Opens the dig minigame (DigScene) on top of the run. The target is taken
+   * out of the ground now: dug up, broken or abandoned, it's gone.
    */
   private dig(): void {
-    if (this.ended) return;
+    if (this.ended || this.digging) return;
     const { target, canDig } = this.reading;
     if (!target || !canDig) {
       this.popUp('Nothing here', COLORS.textDim);
@@ -380,8 +397,42 @@ export class RunScene extends Phaser.Scene {
     this.targetMarkers.delete(target.id);
     this.reading = { strength: 0, target: null, canDig: false };
     this.digPrompt.setVisible(false);
+    this.meterFill.setSize(0, METER_HEIGHT);
+    this.beeper?.update(0, performance.now());
+    this.playerBody.setVelocity(0, 0);
+
+    this.digging = true;
+    const data: DigData = {
+      depthCm: target.depthCm,
+      groundHardness: this.location.groundHardness,
+      item: target.item,
+      remainingMs: () => this.remainingMs,
+      onDone: (result) => this.finishDig(target, result),
+    };
+    this.scene.launch(SceneKey.Dig, data);
+  }
+
+  /** The dig closed: show what came out of the ground. */
+  private finishDig(target: Target, result: DigResult): void {
+    this.digging = false;
+    if (this.ended) return;
+    // Walking resumes from a whole pixel (see update()).
+    this.lastDir = { x: Number.NaN, y: Number.NaN };
+    if (result.abandoned) {
+      this.popUp('Gave up', COLORS.textDim);
+      return;
+    }
+    // The bag (C6) will keep the item; for now the summary counts it.
     this.itemsFound++;
-    this.popUp(target.item.name, RARITY_COLORS[target.item.rarity]);
+    const { item } = target;
+    if (result.condition === 0) {
+      this.popUp(`${item.name} broke!`, COLORS.danger);
+    } else {
+      this.popUp(
+        `${item.name} ${result.condition}%`,
+        RARITY_COLORS[item.rarity],
+      );
+    }
   }
 
   /** A short line of text that floats up from the player and fades. */
@@ -504,6 +555,11 @@ export class RunScene extends Phaser.Scene {
   private endRun(): void {
     if (this.ended) return;
     this.ended = true;
+    // Time ran out mid-dig: the dig is lost with the run.
+    if (this.digging) {
+      this.scene.stop(SceneKey.Dig);
+      this.digging = false;
+    }
     this.playerBody.setVelocity(0, 0);
     this.beeper?.update(0, performance.now());
     const result: RunSummaryData = {

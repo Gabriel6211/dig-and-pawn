@@ -62,3 +62,61 @@ export const TARGET_MIN_SPACING_PX = 128;
 
 /** Targets stay this far from the map's edges (2 tiles), so none hug the border. */
 export const TARGET_EDGE_MARGIN_PX = 32;
+
+// --- Dig minigame (C4) -----------------------------------------------------
+
+/** The dig grid is this many soil tiles wide. */
+export const DIG_COLUMNS = 12;
+
+/** Every dig has at least this many rows of soil... */
+export const DIG_BASE_ROWS = 4;
+
+/** ...plus one row per this many cm of depth: 2 cm → 4 rows, 30 cm → 7, 60 cm → 10. */
+export const DIG_CM_PER_ROW = 10;
+
+/**
+ * Every this many rows down, the soil gets one hit harder. On the beach (hardness 1) rows
+ * 0–3 take 1 hit, rows 4–7 take 2, rows 8–9 take 3.
+ */
+export const DIG_ROWS_PER_LAYER = 4;
+
+/** How many tiles wide the buried item is. It is one tile tall. */
+export const DIG_ITEM_WIDTH = 2;
+
+/** The pinpointer starts beeping this many tiles from the item. */
+export const PINPOINTER_RANGE_TILES = 4;
+
+/** What one dig tool does with each swing. */
+export interface ToolStats {
+  /** Tiles the blade covers: width (centred on the tile you aim at) × depth (downwards). */
+  width: number;
+  depth: number;
+  /** Hits each covered soil tile takes per swing. */
+  power: number;
+  /** Time between swings, in ms. */
+  swingMs: number;
+  /**
+   * Condition lost when the blade covers the item, before fragility: the item loses
+   * itemDamage × (0.5 + fragility): 24 for a sturdy item (0.1), 56 for a fragile one (0.9),
+   * so two careless swings break a fragile item.
+   */
+  itemDamage: number;
+}
+
+/** Shovel: clears a 3×2 block per swing, but hurts the item if the blade touches it. */
+export const SHOVEL: ToolStats = {
+  width: 3,
+  depth: 2,
+  power: 1,
+  swingMs: 600,
+  itemDamage: 40,
+};
+
+/** Trowel: one tile at a time, quick, and never damages the item. */
+export const TROWEL: ToolStats = {
+  width: 1,
+  depth: 1,
+  power: 1,
+  swingMs: 350,
+  itemDamage: 0,
+};

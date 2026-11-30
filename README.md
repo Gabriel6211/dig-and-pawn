@@ -48,7 +48,8 @@ src/
   main.ts      Phaser game config (480x270, pixel-perfect scaling)
   scenes/      Phaser scenes: draw things and handle input only
                Boot -> Preload -> Shop -> LocationSelect -> Run -> RunSummary -> Shop,
-               plus UIScene (the HUD overlay); transition.ts fades between them
+               plus UIScene (the HUD overlay) and DigScene (the dig, over Run);
+               transition.ts fades between them
   systems/     Pure game logic (economy, loot, haggling, saves) + tests
   data/        Content: items, locations, upgrades
   ui/          Reusable UI pieces (Button, Menu keyboard focus, pixel font)
