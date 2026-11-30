@@ -72,6 +72,13 @@ const FLOOR_COLOR = 0x3b2f2a;
 const WALL_COLOR = 0x2f2522;
 const TABLE_COLOR = 0x6b4f3a;
 
+/**
+ * Key events this scene already acted on. Phaser can deliver the same event
+ * more than once when keys arrive within one frame (see ui/Menu.ts); without
+ * this, typing "105" quickly gave "$11010".
+ */
+const handledEvents = new WeakSet<KeyboardEvent>();
+
 type Selection =
   { kind: 'backroom'; index: number } | { kind: 'shelf'; slot: number };
 
@@ -394,6 +401,8 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private handleKey(event: KeyboardEvent): void {
+    if (handledEvents.has(event)) return;
+    handledEvents.add(event);
     if (/^[0-9]$/.test(event.key)) {
       this.typeDigit(event.key);
       return;
