@@ -1,12 +1,25 @@
 import Phaser from 'phaser';
+import { Beeper } from '../audio/beeper';
+import { LOCATIONS } from '../data/locations';
+import { debugFlags } from '../debug/debugFlags';
+import {
+  detectorStats,
+  readDetector,
+  spawnTargets,
+  type DetectorStats,
+  type Reading,
+  type Rect,
+  type Target,
+} from '../systems/detector';
 import { gameStore } from '../systems/gameStore';
+import { createRng } from '../systems/rng';
 import {
   formatTime,
   moveDirection,
   runDurationMs,
   type Direction,
 } from '../systems/run';
-import { COLORS } from '../ui/colors';
+import { COLORS, RARITY_COLORS } from '../ui/colors';
 import { PIXEL_FONT } from '../ui/pixelFont';
 import { onLayout } from './resize';
 import { SceneKey, type RunData, type RunSummaryData } from './sceneKeys';
@@ -35,6 +48,13 @@ const HUD_TOP_HEIGHT = 32;
 const HUD_BOTTOM_HEIGHT = 20;
 const HUD_STRIP = 0x14181c;
 const HUD_STRIP_ALPHA = 0.6;
+/** The signal meter in the bottom-right corner. */
+const METER_WIDTH = 64;
+const METER_HEIGHT = 6;
+/** No target is buried this close to where the player starts. */
+const START_CLEAR_RADIUS = 120;
+/** Targets stay this far from rocks and the sea, so you can stand on them. */
+const BLOCKED_PADDING = 10;
 
 const SAND = 0xd9c48c;
 const WET_SAND = 0xb8a26e;
@@ -71,7 +91,8 @@ interface DirectionKeys {
  * (solid, never move), and the edge of the world is a wall too.
  */
 export class RunScene extends Phaser.Scene {
-  private runData: RunData = { locationName: 'Beach' };
+  private location = LOCATIONS[0];
+  private player!: Phaser.Physics.Arcade.Image;
   private playerBody!: Phaser.Physics.Arcade.Body;
   private keys!: DirectionKeys;
   private timerText!: Phaser.GameObjects.BitmapText;
@@ -79,6 +100,20 @@ export class RunScene extends Phaser.Scene {
   private ended = false;
   /** Last frame's walking direction, to notice when it changes. */
   private lastDir: Direction = { x: 0, y: 0 };
+  /** What's still buried this run. Dug targets are removed. */
+  private targets: Target[] = [];
+  private detector!: DetectorStats;
+  private reading: Reading = { strength: 0, target: null, canDig: false };
+  private beeper: Beeper | null = null;
+  private itemsFound = 0;
+  /** Debug drawing of each target (F9 → Show targets), by target id. */
+  private targetMarkers = new Map<
+    number,
+    (Phaser.GameObjects.Rectangle | Phaser.GameObjects.BitmapText)[]
+  >();
+  private meterFill!: Phaser.GameObjects.Rectangle;
+  private digPrompt!: Phaser.GameObjects.BitmapText;
+  private hint!: Phaser.GameObjects.BitmapText;
 
   constructor() {
     super(SceneKey.Run);
@@ -86,17 +121,26 @@ export class RunScene extends Phaser.Scene {
 
   /** init() runs before create() and receives the data passed to start(). */
   init(data: Partial<RunData>): void {
-    this.runData = { locationName: data.locationName ?? 'Beach' };
+    this.location =
+      LOCATIONS.find((location) => location.id === data.locationId) ??
+      LOCATIONS[0];
     // Phaser reuses this object for every run, so reset per-run fields here.
     this.remainingMs = runDurationMs(gameStore.get());
     this.ended = false;
     this.lastDir = { x: 0, y: 0 };
+    this.targets = [];
+    this.targetMarkers = new Map();
+    this.reading = { strength: 0, target: null, canDig: false };
+    this.itemsFound = 0;
+    this.detector = detectorStats(gameStore.get());
   }
 
   create(): void {
     this.physics.world.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
     const solids = this.buildBeach();
     const player = this.createPlayer(solids);
+    this.buryTargets();
+    this.createBeeper();
     this.createControls();
 
     // The camera is locked to the player (no lag) and stops at the world
@@ -145,6 +189,8 @@ export class RunScene extends Phaser.Scene {
       this.lastDir = dir;
     }
     this.playerBody.setVelocity(dir.x * PLAYER_SPEED, dir.y * PLAYER_SPEED);
+
+    this.updateDetector();
 
     this.remainingMs -= delta;
     this.showTime();
@@ -199,6 +245,7 @@ export class RunScene extends Phaser.Scene {
       WORLD_HEIGHT / 2,
       PLAYER_TEXTURE,
     );
+    this.player = player;
     this.playerBody = player.body as Phaser.Physics.Arcade.Body;
     this.playerBody.setCollideWorldBounds(true);
     this.physics.add.collider(player, solids);
@@ -217,6 +264,161 @@ export class RunScene extends Phaser.Scene {
       right: add(K.D, K.RIGHT),
     };
     keyboard.on('keydown-ESC', () => this.endRun());
+    keyboard.on('keydown-SPACE', (event: KeyboardEvent) => {
+      if (!event.repeat) this.dig();
+    });
+    keyboard.on('keydown-M', () => this.toggleMute());
+    this.input.on(Phaser.Input.Events.POINTER_DOWN, () => this.dig());
+  }
+
+  /**
+   * Buries this run's targets. Each run gets a new seed, so targets move
+   * between runs; the seed is logged so a strange run can be replayed.
+   */
+  private buryTargets(): void {
+    const seed = Date.now() >>> 0;
+    console.info(`[run] targets seed ${seed}`);
+    const pad = (
+      x: number,
+      y: number,
+      width: number,
+      height: number,
+    ): Rect => ({
+      x: x - BLOCKED_PADDING,
+      y: y - BLOCKED_PADDING,
+      width: width + 2 * BLOCKED_PADDING,
+      height: height + 2 * BLOCKED_PADDING,
+    });
+    const waterTop = WORLD_HEIGHT - WATER_HEIGHT;
+    this.targets = spawnTargets(
+      this.location,
+      {
+        width: WORLD_WIDTH,
+        height: WORLD_HEIGHT,
+        blocked: [
+          pad(0, waterTop, WORLD_WIDTH, WATER_HEIGHT),
+          ...OBSTACLES.map(([x, y, w, h]) => pad(x, y, w, h)),
+        ],
+        keepClear: { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2 },
+        keepClearRadius: START_CLEAR_RADIUS,
+      },
+      {},
+      createRng(seed),
+    );
+
+    // Debug markers: a dot per target and its depth. Dim when it's deeper
+    // than the detector reaches (you'd walk over it without a beep).
+    for (const target of this.targets) {
+      const reachable = target.depthCm <= this.detector.maxDepthCm;
+      const colour = reachable ? RARITY_COLORS[target.item.rarity] : 0x555555;
+      const dot = this.add.rectangle(target.x, target.y, 4, 4, colour);
+      const label = this.add
+        .bitmapText(
+          target.x + 4,
+          target.y - 4,
+          PIXEL_FONT,
+          `${target.depthCm}cm`,
+        )
+        .setTint(colour);
+      this.targetMarkers.set(target.id, [dot, label]);
+    }
+  }
+
+  /**
+   * The beep uses Phaser's own Web Audio context: Phaser "unlocks" it on the
+   * first click or key press (browsers keep sound off until the player
+   * interacts with the page). No Web Audio (very old browser): no beep.
+   */
+  private createBeeper(): void {
+    const sound = this.sound;
+    this.beeper =
+      sound instanceof Phaser.Sound.WebAudioSoundManager
+        ? new Beeper(sound.context, gameStore.get().settings.muted)
+        : null;
+  }
+
+  /** Reads the detector at the player's spot and updates beep, meter and prompt. */
+  private updateDetector(): void {
+    const position = {
+      x: Math.round(this.player.x),
+      y: Math.round(this.player.y),
+    };
+    this.reading = readDetector(position, this.targets, this.detector);
+    const { strength, canDig } = this.reading;
+
+    this.beeper?.update(strength, performance.now());
+    this.meterFill
+      .setSize(Math.round(strength * METER_WIDTH), METER_HEIGHT)
+      .setFillStyle(canDig ? COLORS.gold : COLORS.barFull);
+    this.digPrompt
+      .setVisible(canDig)
+      .setPosition(position.x, position.y - PLAYER_HEIGHT / 2 - 4);
+
+    for (const markers of this.targetMarkers.values()) {
+      for (const marker of markers) {
+        marker.setVisible(debugFlags.showTargets);
+      }
+    }
+  }
+
+  /**
+   * Space or click: dig up the target under you, if you're close enough.
+   * Until the dig minigame (C4) exists, digging always succeeds at once and
+   * shows what you found; the bag (C6) will keep the item.
+   */
+  private dig(): void {
+    if (this.ended) return;
+    const { target, canDig } = this.reading;
+    if (!target || !canDig) {
+      this.popUp('Nothing here', COLORS.textDim);
+      return;
+    }
+    this.targets = this.targets.filter((t) => t !== target);
+    for (const marker of this.targetMarkers.get(target.id) ?? []) {
+      marker.destroy();
+    }
+    this.targetMarkers.delete(target.id);
+    this.reading = { strength: 0, target: null, canDig: false };
+    this.digPrompt.setVisible(false);
+    this.itemsFound++;
+    this.popUp(target.item.name, RARITY_COLORS[target.item.rarity]);
+  }
+
+  /** A short line of text that floats up from the player and fades. */
+  private popUp(text: string, tint: number): void {
+    const label = this.add
+      .bitmapText(
+        Math.round(this.player.x),
+        Math.round(this.player.y) - PLAYER_HEIGHT,
+        PIXEL_FONT,
+        text,
+      )
+      .setOrigin(0.5, 1)
+      .setTint(tint);
+    this.tweens.add({
+      targets: label,
+      y: label.y - 16,
+      alpha: 0,
+      delay: 600,
+      duration: 600,
+      onComplete: () => label.destroy(),
+    });
+  }
+
+  private toggleMute(): void {
+    gameStore.update((state) => {
+      state.settings.muted = !state.settings.muted;
+    });
+    const { muted } = gameStore.get().settings;
+    this.beeper?.setMuted(muted);
+    this.showHint();
+  }
+
+  private showHint(): void {
+    const sound = gameStore.get().settings.muted ? 'unmute' : 'mute';
+    this.hint.setText(
+      `WASD/arrows: walk   Space: dig   M: ${sound}   Esc: leave`,
+    );
   }
 
   private createHud(): void {
@@ -244,11 +446,35 @@ export class RunScene extends Phaser.Scene {
       .setTint(COLORS.text)
       .setScrollFactor(0);
 
-    const hint = this.add
-      .bitmapText(0, 0, PIXEL_FONT, 'WASD/arrows: walk   Esc: leave')
+    this.hint = this.add
+      .bitmapText(0, 0, PIXEL_FONT, '')
       .setOrigin(0, 1)
       .setTint(COLORS.textDim)
       .setScrollFactor(0);
+    this.showHint();
+
+    // Signal meter: a bar that fills with the strongest signal and turns
+    // gold when you're close enough to dig.
+    const meterLabel = this.add
+      .bitmapText(0, 0, PIXEL_FONT, 'SIGNAL')
+      .setOrigin(1, 1)
+      .setTint(COLORS.text)
+      .setScrollFactor(0);
+    const meterBack = this.add
+      .rectangle(0, 0, METER_WIDTH, METER_HEIGHT, COLORS.barEmpty)
+      .setOrigin(1, 0)
+      .setScrollFactor(0);
+    this.meterFill = this.add
+      .rectangle(0, 0, 0, METER_HEIGHT, COLORS.barFull)
+      .setOrigin(0, 0)
+      .setScrollFactor(0);
+
+    // Shown above the player (in the world) when a target is in dig range.
+    this.digPrompt = this.add
+      .bitmapText(0, 0, PIXEL_FONT, 'Space: dig')
+      .setOrigin(0.5, 1)
+      .setTint(COLORS.gold)
+      .setVisible(false);
 
     // Anchored to screen edges (see layout.ts). The HUD overlay's money sits
     // top-left, so the bag goes just under it.
@@ -257,7 +483,15 @@ export class RunScene extends Phaser.Scene {
       bottomStrip.setSize(width, HUD_BOTTOM_HEIGHT).setPosition(0, height);
       this.timerText.setPosition(Math.floor(width / 2), HUD_MARGIN);
       bag.setPosition(HUD_MARGIN, HUD_MARGIN + 12);
-      hint.setPosition(HUD_MARGIN, height - HUD_MARGIN);
+      this.hint.setPosition(HUD_MARGIN, height - HUD_MARGIN);
+      // The meter sits bottom-right: the top-right corner belongs to the
+      // HUD overlay's key hint. The bar lines up with the label's capitals.
+      const meterRight = width - HUD_MARGIN;
+      const meterLeft = meterRight - METER_WIDTH;
+      const meterTop = height - HUD_MARGIN - 7;
+      meterLabel.setPosition(meterLeft - 4, height - HUD_MARGIN);
+      meterBack.setPosition(meterRight, meterTop);
+      this.meterFill.setPosition(meterLeft, meterTop);
     });
   }
 
@@ -271,10 +505,10 @@ export class RunScene extends Phaser.Scene {
     if (this.ended) return;
     this.ended = true;
     this.playerBody.setVelocity(0, 0);
-    // Nothing can be found yet (targets and digging come in C2-C6).
+    this.beeper?.update(0, performance.now());
     const result: RunSummaryData = {
-      locationName: this.runData.locationName,
-      itemsFound: 0,
+      locationName: this.location.name,
+      itemsFound: this.itemsFound,
     };
     fadeTo(this, SceneKey.RunSummary, result);
   }

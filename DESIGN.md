@@ -83,15 +83,28 @@ The active part of the game.
   touch is not built yet (see [Open questions](#open-questions)).
 - **Decided (C1):** the run length comes from `runDurationMs(state)` (`src/systems/run.ts`), not a
   saved field, so upgrades (C9) change it in one place.
-- **Proposed (C2):** each location spawns a number of **targets** at random spots, each with a
-  depth in cm and a pre-rolled item (see [Items](#items--condition)).
-- **Proposed (C2):** the detector has a **radius** (px) and a **max depth** (cm).
-  Signal strength = falloff by distance × falloff by depth. Targets deeper than max depth give no
-  signal, so depth upgrades reveal deeper, better items.
-- **Proposed (C2):** feedback is a signal meter in the HUD plus a beep (generated with the Web
-  Audio API) whose rate and pitch rise with strength. There is a mute toggle. Goal: you can find
-  targets with your eyes closed.
-- **Proposed (C2):** press Space (or click) when the signal is strong enough to start digging.
+- **Decided (C2):** each run buries the location's `targetCount` targets (12 on the Beach) at
+  random free spots: not in the sea, not within 10 px of a rock or log, at least 128 px apart (more than the detector radius), at least 32 px
+  from the map's edges, and
+  not within 120 px of the player's start. Each has a depth of 2–60 cm, more often shallow
+  (about 70% within 30 cm), and its item is rolled at spawn by `rollTarget()` (C3). A new seed
+  each run, logged to the console. Code: `spawnTargets()` in `src/systems/detector.ts`.
+- **Decided (C2):** the detector has a **radius** (96 px, 6 tiles) and a **max depth** (30 cm),
+  from `detectorStats(state)` so upgrades (C9, P2) change them in one place. Signal strength
+  (0–1) = distance falloff × depth falloff: distance falls in a straight line from 1 on top of
+  the target to 0 at the radius; depth falls from 1 at the surface to 0.25 at max depth
+  (`DETECTOR_DEPTH_FALLOFF` = 0.75). Deeper than max depth gives no signal at all. The detector
+  follows the **strongest** target, not the sum. A deep target peaks lower and its signal changes
+  less per step, so it is harder to pinpoint. Numbers are in `src/data/balance.ts`.
+- **Decided (C2):** feedback is a signal meter in the HUD (bottom right, gold when you can dig) and
+  a beep generated with the Web Audio API (`src/audio/beeper.ts`): about 1 beep a second at
+  300 Hz for a faint signal, up to 10 a second at 1200 Hz on top of a shallow target. **M**
+  mutes it; the choice is saved in `settings.muted`.
+- **Decided (C2):** press **Space** (or click) within **12 px** of the strongest target to dig it.
+  Until the dig minigame (C4) exists, digging succeeds at once and the item's name floats up in
+  its rarity colour; the run summary counts it. The bag (C6) will keep the item.
+- **Debug (C2):** F9 → **Show targets** draws each target with its depth; targets deeper than the
+  detector reaches are grey.
 - **Proposed (P2):** better detectors add features: **discrimination** (junk gives no signal),
   **target ID** (the HUD guesses the metal before you dig), better pinpointer, and their own beep.
 - **Proposed (P8, optional):** a daily modifier makes runs differ (low tide exposes more targets,
@@ -498,3 +511,6 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-11-30 | Moving things are images (textures), not shapes; walking speed is a whole number of pixels per frame (120 px/s)    | Phaser snaps images to whole pixels but not shapes, so a moving rectangle shimmered. Speeds like 100 px/s (1.67 px a frame) move in uneven 1-2-2-1 steps that look like stutter.                                                                                                     |
 | 2026-11-30 | The player snaps to a whole pixel whenever the walking direction changes                                           | On a diagonal (1.41 px a frame per axis), x and y with different sub-pixel leftovers round on different frames, so the square zig-zagged and looked tilted. Starting both axes from a whole pixel makes them step together.                                                          |
 | 2026-11-30 | Run camera locked to the player (no lerp), following the player's position snapped to a whole pixel                | The task asked for a slight lag, but with pixel art the lag made the square shift by 1 px against the screen (3–4 screen px at the usual zoom). Owner chose the lock. Diagonal steps stay uneven (1.41 px a frame) until the walk animation is made in the art phase.                |
+| 2026-11-30 | Detector signal = distance falloff × depth falloff, following the strongest target                                 | Multiplying makes depth upgrades matter twice: deeper targets become audible at all, and their weaker peak is harder to pinpoint. Following the strongest target (not a sum) keeps two nearby targets from sounding like one big one.                                                |
+| 2026-11-30 | You can dig within 12 px of a target, not above a signal threshold                                                 | A threshold would make deep targets, whose peak is only 25–50%, impossible to dig. A distance works for every depth and is easy to feel: the meter turns gold.                                                                                                                       |
+| 2026-11-30 | Beep is a generated Web Audio square wave on Phaser's audio context; mute is the saved `settings.muted`            | No sound files needed yet (A8 makes real sounds). Using Phaser's context means Phaser unlocks audio on the first click or key press, which browsers require. Mute already had a save field, so no save-format change.                                                                |

@@ -19,7 +19,8 @@ export type SceneKey = (typeof SceneKey)[keyof typeof SceneKey];
 
 /** Data handed from LocationSelect to Run. */
 export interface RunData {
-  locationName: string;
+  /** A LocationDef id from src/data/locations.ts, e.g. 'beach'. */
+  locationId: string;
 }
 
 /** Data handed from Run to RunSummary. Placeholder until the real run exists. */

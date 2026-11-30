@@ -29,3 +29,36 @@ export const DEPTH_RARITY_SHIFT = 0.06;
  * surface, a 30 cm target 25%.
  */
 export const JUNK_FADE_DEPTH_CM = 40;
+
+// --- Detector (C2) ---------------------------------------------------------
+
+/** How far from a target the starting detector picks it up, in game pixels (6 tiles). */
+export const DETECTOR_BASE_RADIUS_PX = 96;
+
+/** The deepest the starting detector can sense, in cm. Deeper targets give no signal. */
+export const DETECTOR_BASE_DEPTH_CM = 30;
+
+/**
+ * How much depth weakens the signal. A target at the surface peaks at full strength; one at
+ * the detector's max depth peaks at 1 − 0.75 = 25%. A weak peak is harder to pinpoint: the
+ * beeps change less with each step.
+ */
+export const DETECTOR_DEPTH_FALLOFF = 0.75;
+
+/** You can dig when standing this close to the strongest target, in game pixels. */
+export const DIG_RANGE_PX = 12;
+
+/**
+ * Targets are buried between these depths (cm), more often near the shallow end: about 70%
+ * are within the starting detector's 30 cm, so depth upgrades reveal the rest.
+ */
+export const TARGET_DEPTH_CM: readonly [min: number, max: number] = [2, 60];
+
+/**
+ * Targets are at least this far apart (8 tiles). It's more than the detector's radius, so
+ * standing on one target you never hear another, and finds spread over the whole beach.
+ */
+export const TARGET_MIN_SPACING_PX = 128;
+
+/** Targets stay this far from the map's edges (2 tiles), so none hug the border. */
+export const TARGET_EDGE_MARGIN_PX = 32;
