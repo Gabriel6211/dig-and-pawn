@@ -1,0 +1,84 @@
+import Phaser from 'phaser';
+import type { Button } from './Button';
+import { moveFocus } from './focusOrder';
+
+const KeyCodes = Phaser.Input.Keyboard.KeyCodes;
+
+/** Key events already acted on. A WeakSet forgets them once they're unused. */
+const handledEvents = new WeakSet<KeyboardEvent>();
+
+/**
+ * Keyboard control for a scene's buttons:
+ * - Tab / arrow keys move the focus outline (Shift+Tab goes back).
+ * - Enter / Space press the focused button.
+ * - Hovering a button with the mouse moves the focus to it too.
+ *
+ * Nothing is focused when a screen opens; the outline appears on the first
+ * key press or when the mouse hovers a button.
+ */
+export class Menu {
+  private readonly buttons: Button[];
+  private focusIndex = -1;
+
+  constructor(scene: Phaser.Scene, buttons: Button[]) {
+    this.buttons = buttons;
+    buttons.forEach((button, i) => button.on('hover', () => this.focus(i)));
+
+    const keyboard = scene.input.keyboard;
+    if (!keyboard) return; // the game was configured without a keyboard
+
+    // "Capture" stops the browser's own reaction to these keys: Tab would
+    // move focus out of the game, Space and arrows would scroll the page.
+    keyboard.addCapture([
+      KeyCodes.TAB,
+      KeyCodes.SPACE,
+      KeyCodes.UP,
+      KeyCodes.DOWN,
+    ]);
+    const onKey = (event: KeyboardEvent) => this.handleKey(event);
+    keyboard.on('keydown', onKey);
+    // Phaser reuses scene objects when a scene starts again, so remove the
+    // listener on shutdown or the old menu would keep reacting to keys.
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () =>
+      keyboard.off('keydown', onKey),
+    );
+  }
+
+  private handleKey(event: KeyboardEvent): void {
+    // Phaser can hand us the same key event more than once when several keys
+    // arrive within one frame (it re-reads its event queue on every new key).
+    // Without this, a quick Down + Enter moved two buttons and pressed the
+    // wrong one.
+    if (handledEvents.has(event)) return;
+    handledEvents.add(event);
+
+    switch (event.key) {
+      case 'Tab':
+        this.step(event.shiftKey ? -1 : 1);
+        break;
+      case 'ArrowDown':
+      case 'ArrowRight':
+        this.step(1);
+        break;
+      case 'ArrowUp':
+      case 'ArrowLeft':
+        this.step(-1);
+        break;
+      case 'Enter':
+      case ' ':
+        if (event.repeat) return; // holding the key down shouldn't spam clicks
+        if (this.focusIndex < 0) this.step(1);
+        else this.buttons[this.focusIndex].press();
+        break;
+    }
+  }
+
+  private step(direction: 1 | -1): void {
+    this.focus(moveFocus(this.focusIndex, this.buttons.length, direction));
+  }
+
+  private focus(index: number): void {
+    this.focusIndex = index;
+    this.buttons.forEach((button, i) => button.setFocused(i === index));
+  }
+}
