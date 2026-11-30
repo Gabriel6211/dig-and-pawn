@@ -88,6 +88,8 @@ export class DigScene extends Phaser.Scene {
   private conditionFill!: Phaser.GameObjects.Rectangle;
   private pinFill!: Phaser.GameObjects.Rectangle;
   private message!: Phaser.GameObjects.BitmapText;
+  /** Dark box behind the message, so it reads on bright sand. */
+  private messageBack!: Phaser.GameObjects.Rectangle;
 
   constructor() {
     super(SceneKey.Dig);
@@ -149,6 +151,10 @@ export class DigScene extends Phaser.Scene {
       'Click/Space: dig\nArrows: aim\n1/2/Q: tool\nEsc: give up',
       COLORS.textDim,
     );
+    this.messageBack = this.add
+      .rectangle(0, 0, 1, 1, PANEL, 0.9)
+      .setStrokeStyle(1, PANEL_BORDER)
+      .setVisible(false);
     this.message = text().setOrigin(0.5).setVisible(false);
 
     this.showTools();
@@ -182,10 +188,10 @@ export class DigScene extends Phaser.Scene {
       pinBack.setPosition(sideX, sideY + 11);
       this.pinFill.setPosition(sideX, sideY + 11);
       help.setPosition(sideX, y + PANEL_HEIGHT - PAD - 40);
-      this.message.setPosition(
-        this.gridX + (COLUMNS * TILE) / 2,
-        this.gridY + (this.dig.rows * TILE) / 2,
-      );
+      const messageX = this.gridX + (COLUMNS * TILE) / 2;
+      const messageY = this.gridY + (this.dig.rows * TILE) / 2;
+      this.message.setPosition(messageX, messageY);
+      this.messageBack.setPosition(messageX, messageY);
       this.draw();
     });
 
@@ -440,6 +446,9 @@ export class DigScene extends Phaser.Scene {
     this.message
       .setText(broken ? 'Broken!' : `Found! ${this.dig.condition}%`)
       .setTint(broken ? COLORS.danger : COLORS.gold)
+      .setVisible(true);
+    this.messageBack
+      .setSize(this.message.width + 16, this.message.height + 10)
       .setVisible(true);
     this.time.delayedCall(RESULT_MS, () => this.close());
   }
