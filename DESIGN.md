@@ -76,10 +76,13 @@ stays **Proposed** (the dig task).
 The active part of the game.
 
 - **Decided:** a run is timed, 60 s at the start. Run-time upgrades make it longer.
-- **Proposed (C1):** the world is about 4x the screen size, with sand, a water edge you can't
-  enter and a few obstacles. Move with WASD or arrow keys (click-to-move for touch is a stretch
-  goal). The camera follows with a slight lag. The HUD shows time left and bag slots used. The
-  run ends when time hits 0 or you press Esc, then the Run summary shows.
+- **Decided (C1):** the beach is 1920x1080 (4x the screen): sand, the sea along the bottom edge
+  (you can't walk in) and a few rocks and driftwood logs. Move with WASD or arrow keys at
+  120 px/s; diagonals are not faster. The camera is locked to the player (no lag) and stops at the map edges. The HUD shows time left (top centre, red in the last 10 s) and bag slots used.
+  The run ends when time hits 0 or you press Esc, then the Run summary shows. Click-to-move for
+  touch is not built yet (see [Open questions](#open-questions)).
+- **Decided (C1):** the run length comes from `runDurationMs(state)` (`src/systems/run.ts`), not a
+  saved field, so upgrades (C9) change it in one place.
 - **Proposed (C2):** each location spawns a number of **targets** at random spots, each with a
   depth in cm and a pre-rolled item (see [Items](#items--condition)).
 - **Proposed (C2):** the detector has a **radius** (px) and a **max depth** (cm).
@@ -489,3 +492,9 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-11-30 | Items list their `locationIds` and loot tables list their `itemIds`; validation makes them agree                   | The task asks for both. Writing it twice is easy to get wrong, so the test fails if they disagree.                                                                                                                                                                                   |
 | 2026-11-30 | Upgrade effects are `{ stat, add }` or `{ stat, multiply }` with `stat` from a fixed `ModifierStat` list           | A misspelt stat is a compile error instead of an upgrade that silently does nothing.                                                                                                                                                                                                 |
 | 2026-11-30 | Loot (C3): junk first, then depth-shifted rarity weights, then an item that fits the depth                         | Pure function, so it's tested over 10,000 rolls. Leaving out rarities with nothing at that depth means the rolled rarity always has an item, and depth matters: dig deeper for better loot.                                                                                          |
+| 2026-11-30 | Collisions with Phaser Arcade Physics, `fixedStep: false`                                                          | Box-against-box collision is all a top-down walk needs. Moving by the real frame time keeps walking smooth on 120 Hz screens, where a fixed 60 Hz physics step would stutter.                                                                                                        |
+| 2026-11-30 | Run length is computed by `runDurationMs(state)`, not stored in the save                                           | It's derived from upgrades, so storing it would duplicate data that could drift. No save format change needed.                                                                                                                                                                       |
+| 2026-11-30 | The run's HUD (timer, bag, key hint) is drawn in RunScene, pinned with `setScrollFactor(0)`                        | It only exists during a run and reads the run's own timer. The shared UIScene overlay keeps only things shown on every screen (money).                                                                                                                                               |
+| 2026-11-30 | Moving things are images (textures), not shapes; walking speed is a whole number of pixels per frame (120 px/s)    | Phaser snaps images to whole pixels but not shapes, so a moving rectangle shimmered. Speeds like 100 px/s (1.67 px a frame) move in uneven 1-2-2-1 steps that look like stutter.                                                                                                     |
+| 2026-11-30 | The player snaps to a whole pixel whenever the walking direction changes                                           | On a diagonal (1.41 px a frame per axis), x and y with different sub-pixel leftovers round on different frames, so the square zig-zagged and looked tilted. Starting both axes from a whole pixel makes them step together.                                                          |
+| 2026-11-30 | Run camera locked to the player (no lerp), following the player's position snapped to a whole pixel                | The task asked for a slight lag, but with pixel art the lag made the square shift by 1 px against the screen (3–4 screen px at the usual zoom). Owner chose the lock. Diagonal steps stay uneven (1.41 px a frame) until the walk animation is made in the art phase.                |

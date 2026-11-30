@@ -12,6 +12,7 @@ export const COLORS = {
   focus: 0xe8b23a,
   barEmpty: 0x27323a,
   barFull: 0x6fae7c,
+  danger: 0xd8574a,
 } as const;
 
 /**
