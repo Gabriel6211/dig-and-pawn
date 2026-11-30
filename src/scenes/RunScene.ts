@@ -25,6 +25,11 @@ const CAMERA_LERP = 0.1;
 /** The clock turns red in the last few seconds. */
 const WARNING_MS = 10_000;
 const HUD_MARGIN = 8;
+/** Heights of the dark strips behind the HUD: top fits money + bag. */
+const HUD_TOP_HEIGHT = 32;
+const HUD_BOTTOM_HEIGHT = 20;
+const HUD_STRIP = 0x14181c;
+const HUD_STRIP_ALPHA = 0.6;
 
 const SAND = 0xd9c48c;
 const WET_SAND = 0xb8a26e;
@@ -180,6 +185,15 @@ export class RunScene extends Phaser.Scene {
   private createHud(): void {
     // scrollFactor 0 = pinned to the screen instead of the world, so the HUD
     // doesn't scroll away when the camera follows the player.
+    // Dark see-through strips behind the HUD keep it readable on bright sand.
+    const topStrip = this.add
+      .rectangle(0, 0, 1, HUD_TOP_HEIGHT, HUD_STRIP, HUD_STRIP_ALPHA)
+      .setOrigin(0, 0)
+      .setScrollFactor(0);
+    const bottomStrip = this.add
+      .rectangle(0, 0, 1, HUD_BOTTOM_HEIGHT, HUD_STRIP, HUD_STRIP_ALPHA)
+      .setOrigin(0, 1)
+      .setScrollFactor(0);
     this.timerText = this.add
       .bitmapText(0, 0, PIXEL_FONT, '', 16)
       .setOrigin(0.5, 0)
@@ -202,6 +216,8 @@ export class RunScene extends Phaser.Scene {
     // Anchored to screen edges (see layout.ts). The HUD overlay's money sits
     // top-left, so the bag goes just under it.
     onLayout(this, (width, height) => {
+      topStrip.setSize(width, HUD_TOP_HEIGHT);
+      bottomStrip.setSize(width, HUD_BOTTOM_HEIGHT).setPosition(0, height);
       this.timerText.setPosition(Math.floor(width / 2), HUD_MARGIN);
       bag.setPosition(HUD_MARGIN, HUD_MARGIN + 12);
       hint.setPosition(HUD_MARGIN, height - HUD_MARGIN);
