@@ -126,6 +126,10 @@ export class ShopScene extends Phaser.Scene {
   private dealerButton!: Button;
   private junkButton!: Button;
   private openButton!: Button;
+  private toShelfButton!: Button;
+  private priceZone!: Phaser.GameObjects.Zone;
+  /** One line on the shop floor saying what's going on (open, closed, what to do). */
+  private floorSign!: Phaser.GameObjects.BitmapText;
   private customers!: ShopCustomers;
 
   constructor() {
@@ -256,6 +260,8 @@ export class ShopScene extends Phaser.Scene {
     this.shelves = this.add.graphics();
     this.content.add(this.shelves);
     this.title = this.text(0, 8, '', COLORS.gold);
+    // Between the tables and the customers' heads.
+    this.floorSign = this.text(0, TABLE_Y + TABLE_HEIGHT + 4);
 
     gameStore.get().displaySlots.forEach((_, slot) => {
       const x = this.shelfX(slot);
@@ -323,7 +329,9 @@ export class ShopScene extends Phaser.Scene {
 
     // Backroom item: put it on a shelf, or sell it to the dealer right away.
     this.backroomButtons = [
-      button(PANEL_X + 46, 92, 'To shelf', () => this.toShelf()),
+      (this.toShelfButton = button(PANEL_X + 46, 92, 'To shelf', () =>
+        this.toShelf(),
+      )),
       (this.dealerButton = button(PANEL_X + 160, 128, '', () =>
         this.sellToDealer(),
       )),
@@ -341,7 +349,10 @@ export class ShopScene extends Phaser.Scene {
       '0-9 type, Enter set, Esc cancel',
       COLORS.textDim,
     );
-    const boxZone = this.add
+    // Clicking the price box starts typing. It overlaps "To shelf" and
+    // "Dealer", so drawPanel() turns it off unless a shelf item is selected;
+    // otherwise it swallowed clicks on those buttons.
+    this.priceZone = this.add
       .zone(
         PRICE_BOX.x,
         CONTROLS_Y - BUTTON_HEIGHT / 2,
@@ -350,13 +361,13 @@ export class ShopScene extends Phaser.Scene {
       )
       .setOrigin(0)
       .setInteractive({ useHandCursor: true });
-    boxZone.on('pointerdown', () => {
+    this.priceZone.on('pointerdown', () => {
       if (this.selectedShelfItem()) {
         this.draft = '';
         this.redraw();
       }
     });
-    this.content.add(boxZone);
+    this.content.add(this.priceZone);
     this.shelfButtons = [
       small(PANEL_X + 12, '-5', -5),
       small(PANEL_X + 38, '-1', -1),
@@ -619,18 +630,35 @@ export class ShopScene extends Phaser.Scene {
 
   // --- Drawing ---------------------------------------------------------------
 
+  /** The open button and the floor sign: is the shop open, and what to do next. */
   private updateOpenButton(): void {
     const state = gameStore.get();
+    let sign: string;
+    let tint: number = COLORS.textDim;
     if (this.customers.isOpen) {
+      const time = formatTime(this.customers.remainingMs);
       const speed = this.customers.currentSpeed;
-      this.openButton.setLabel(
-        `Open ${formatTime(this.customers.remainingMs)}  x${speed}`,
-      );
+      this.openButton.setLabel(`Speed: x${speed} (click)`);
+      sign = `OPEN ${time} - customers are coming`;
+      tint = COLORS.barFull;
     } else if (canOpenShop(state)) {
       this.openButton.setLabel('Open shop (1 min)');
+      sign =
+        pricedSlots(state).length > 0
+          ? 'Ready: press Open shop. Customers come for 1 min.'
+          : 'Put items on shelves and price them, then Open shop.';
     } else {
-      this.openButton.setLabel('Closed till tomorrow');
+      this.openButton.setLabel('Closed for today');
+      sign = 'CLOSED today. Go detecting to start a new day.';
+      tint = COLORS.danger;
     }
+    if (this.floorSign.text !== sign) {
+      this.floorSign.setText(sign);
+      this.floorSign.x = Math.floor(
+        FLOOR.x + (DOOR.x - FLOOR.x - this.floorSign.width) / 2,
+      );
+    }
+    this.floorSign.setTint(tint);
   }
 
   /** Redraws everything that depends on the state and the selection. */
@@ -760,9 +788,13 @@ export class ShopScene extends Phaser.Scene {
     );
     if (backroomItem) {
       this.dealerButton.setLabel(`Dealer: $${dealerPrice(backroomItem)}`);
+      this.toShelfButton.setLabel(
+        state.displaySlots.includes(null) ? 'To shelf' : 'Shelves full',
+      );
     }
 
     const onShelf = shelf !== null && shelf !== undefined;
+    if (this.priceZone.input) this.priceZone.input.enabled = onShelf;
     this.shelfButtons.forEach((b) => b.setVisible(onShelf));
     this.priceHelp.setVisible(onShelf);
     this.priceText.setVisible(onShelf);

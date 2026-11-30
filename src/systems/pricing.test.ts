@@ -5,6 +5,7 @@ import {
   notebookLines,
   reactionFor,
   recordReaction,
+  startingPrice,
   valueHint,
 } from './pricing';
 import { createRng, type Rng } from './rng';
@@ -48,20 +49,21 @@ describe('judgePrice', () => {
     });
   });
 
-  it('lets customers see the value up to 10% off', () => {
-    // $115 is pricey to someone who sees $100, fair to someone who sees $110.
-    expect(judgePrice(chain, 115, rngOf(0.5, 0.99)).reaction).toBe('pricey');
-    expect(judgePrice(chain, 115, rngOf(1, 0.99)).reaction).toBe('fair');
+  it('always gives the same reaction to the same price', () => {
+    for (const roll of [0, 0.3, 0.6, 0.99]) {
+      expect(judgePrice(chain, 115, rngOf(roll)).reaction).toBe('pricey');
+      expect(judgePrice(chain, 109, rngOf(roll)).reaction).toBe('fair');
+    }
   });
 
   it('never buys when way too pricey, always buys a steal', () => {
-    expect(judgePrice(chain, 500, rngOf(0.5, 0)).buys).toBe(false);
-    expect(judgePrice(chain, 50, rngOf(0.5, 0.999)).buys).toBe(true);
+    expect(judgePrice(chain, 500, rngOf(0)).buys).toBe(false);
+    expect(judgePrice(chain, 50, rngOf(0.999)).buys).toBe(true);
   });
 
   it('buys a fair price 85% of the time', () => {
-    expect(judgePrice(chain, 100, rngOf(0.5, 0.84)).buys).toBe(true);
-    expect(judgePrice(chain, 100, rngOf(0.5, 0.86)).buys).toBe(false);
+    expect(judgePrice(chain, 100, rngOf(0.84)).buys).toBe(true);
+    expect(judgePrice(chain, 100, rngOf(0.86)).buys).toBe(false);
   });
 
   it('uses the condition: a worn chain at $100 is way too pricey', () => {
@@ -75,6 +77,24 @@ describe('judgePrice', () => {
     expect(
       judgePrice(item('r', 'class-ring'), 100, rngOf(0.5, 0)).reaction,
     ).toBe('steal');
+  });
+});
+
+describe('startingPrice', () => {
+  it('prices common and uncommon items at their value', () => {
+    expect(startingPrice(item('q', 'quarter'), undefined)).toBe(3);
+    // A worn silver ring: $24 × 0.524 = $12.58 → $13.
+    expect(startingPrice(item('s', 'silver-ring', 65), undefined)).toBe(13);
+  });
+
+  it('leaves rare and better unpriced', () => {
+    expect(startingPrice(chain, undefined)).toBe(0);
+    expect(startingPrice(item('e', 'spanish-escudo'), {})).toBe(0);
+  });
+
+  it('uses your last price for that kind of item first', () => {
+    expect(startingPrice(chain, { lastPrice: 95 })).toBe(95);
+    expect(startingPrice(item('q', 'quarter'), { lastPrice: 5 })).toBe(5);
   });
 });
 
@@ -103,6 +123,12 @@ describe('recordReaction', () => {
 });
 
 describe('valueHint', () => {
+  it('shows the value of common and uncommon items', () => {
+    // quarter: common, base 3 → $3. silver-ring: uncommon, base 12 → $24.
+    expect(valueHint(item('q', 'quarter'), undefined)).toBe('Value ~$3');
+    expect(valueHint(item('s', 'silver-ring'), undefined)).toBe('Value ~$24');
+  });
+
   it('shows ??? when nothing is known', () => {
     expect(valueHint(chain, undefined)).toBe('Value ???');
     expect(valueHint(chain, { lastPrice: 80 })).toBe('Value ???');

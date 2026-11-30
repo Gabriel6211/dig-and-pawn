@@ -6,7 +6,12 @@
 import { CUSTOMER_GAP_MS, MAX_PRICE } from '../data/balance';
 import { ITEMS } from '../data/items';
 import type { ItemDef, ItemInstance } from '../types/items';
-import { judgePrice, recordReaction, type Reaction } from './pricing';
+import {
+  judgePrice,
+  recordReaction,
+  startingPrice,
+  type Reaction,
+} from './pricing';
 import type { Rng } from './rng';
 import type { GameState } from './state';
 
@@ -16,17 +21,21 @@ export function clampPrice(price: number): number {
 }
 
 /**
- * Moves a backroom item to the first empty shelf. Its price starts at the last
- * price you set for that kind of item, or 0 (not priced) if it's new to you.
- * Returns the shelf index, or null if the item isn't in the backroom or every
- * shelf is taken.
+ * Moves a backroom item to the first empty shelf, priced by startingPrice():
+ * your last price for that kind of item, its value if it's common/uncommon,
+ * or 0 (no price) for a rarer item you've never priced. Returns the shelf
+ * index, or null if the item isn't in the backroom or every shelf is taken.
  */
-export function placeOnShelf(state: GameState, uid: string): number | null {
+export function placeOnShelf(
+  state: GameState,
+  uid: string,
+  defs: readonly ItemDef[] = ITEMS,
+): number | null {
   const slot = state.displaySlots.indexOf(null);
   const index = state.backroom.findIndex((item) => item.uid === uid);
   if (slot < 0 || index < 0) return null;
   const [item] = state.backroom.splice(index, 1);
-  const price = state.priceBook[item.defId]?.lastPrice ?? 0;
+  const price = startingPrice(item, state.priceBook[item.defId], defs);
   state.displaySlots[slot] = { item, price };
   return slot;
 }

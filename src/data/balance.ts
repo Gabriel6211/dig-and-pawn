@@ -169,13 +169,14 @@ export const CUSTOMER_GAP_MS: readonly [min: number, max: number] = [
 export const SHOP_FAST_FORWARD = 3;
 
 /**
- * Each customer sees an item's value a bit differently: real value × (1 ± this). It makes the
- * borders between reactions fuzzy, so a price near a border gets mixed reactions.
+ * These rarities go on a shelf already priced at their value, and their card shows it. Rarer
+ * items start with no price: working those out is the game.
  */
-export const CUSTOMER_VALUE_NOISE = 0.1;
+export const AUTO_PRICED_RARITIES: readonly Rarity[] = ['common', 'uncommon'];
 
 /**
- * How a customer reacts, by price ÷ the value they see. Up to `steal` (80%): "What a steal!";
+ * How a customer reacts, by price ÷ the item's value (every customer sees the real value, so
+ * the same price always gets the same reaction; only buying is a chance). Up to `steal` (80%): "What a steal!";
  * up to `fair` (110%): "Fair price."; up to `pricey` (140%): "Hmm, pricey..."; above: "Way
  * too pricey!". The best price sits just under the fair limit.
  */

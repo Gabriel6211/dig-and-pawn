@@ -2,14 +2,15 @@
  * Customers and the price notebook (C8). Pure rules, no Phaser, so they're
  * tested in pricing.test.ts.
  *
- * The player never sees an item's real value. They set a price, and each
- * customer reacts by comparing that price with the value THEY see (the real
- * value give or take CUSTOMER_VALUE_NOISE). Every reaction is written in the
- * price notebook, which turns into hints like "Fair ~$50-$60".
+ * Rare-or-better items hide their real value: the player sets a price, each
+ * customer reacts by comparing it with the value, and every reaction is
+ * written in the price notebook, which turns into hints like "Fair ~$50-$60".
+ * Common and uncommon items (AUTO_PRICED_RARITIES) show their value and go on
+ * the shelf already priced.
  */
 import {
+  AUTO_PRICED_RARITIES,
   BUY_CHANCE,
-  CUSTOMER_VALUE_NOISE,
   PRICE_REACTION_MAX,
 } from '../data/balance';
 import { ITEMS } from '../data/items';
@@ -28,7 +29,30 @@ export const REACTION_TEXT: Record<Reaction, string> = {
   tooPricey: 'Way too pricey!',
 };
 
-/** The reaction to a price, from price ÷ the value the customer sees. */
+/** True for items that are priced for you and show their value (common, uncommon). */
+export function isAutoPriced(
+  item: ItemInstance,
+  defs: readonly ItemDef[] = ITEMS,
+): boolean {
+  const def = defs.find((d) => d.id === item.defId);
+  if (!def) throw new Error(`isAutoPriced: unknown item id "${item.defId}"`);
+  return AUTO_PRICED_RARITIES.includes(def.rarity);
+}
+
+/**
+ * The price an item gets when it goes on a shelf: the last price you set for
+ * that kind of item; else its value if it's auto-priced; else 0 (no price).
+ */
+export function startingPrice(
+  item: ItemInstance,
+  notes: PriceNotes | undefined,
+  defs: readonly ItemDef[] = ITEMS,
+): number {
+  if (notes?.lastPrice !== undefined) return notes.lastPrice;
+  return isAutoPriced(item, defs) ? estimatedValue(item, {}, defs) : 0;
+}
+
+/** The reaction to a price, from price ÷ the item's value. */
 export function reactionFor(ratio: number): Reaction {
   if (ratio <= PRICE_REACTION_MAX.steal) return 'steal';
   if (ratio <= PRICE_REACTION_MAX.fair) return 'fair';
@@ -39,13 +63,13 @@ export function reactionFor(ratio: number): Reaction {
 export interface Verdict {
   reaction: Reaction;
   buys: boolean;
-  /** The price ÷ the REAL value: what gets written in the notebook. */
+  /** The price ÷ the value: what gets written in the notebook. */
   ratio: number;
 }
 
 /**
- * One customer looks at an item priced at `price` dollars. Uses two rolls:
- * how they see the value, then whether they buy.
+ * One customer looks at an item priced at `price` dollars. The reaction is
+ * always the same for the same price; one roll decides whether they buy.
  */
 export function judgePrice(
   item: ItemInstance,
@@ -53,14 +77,9 @@ export function judgePrice(
   rng: Rng,
   defs: readonly ItemDef[] = ITEMS,
 ): Verdict {
-  const value = estimatedValue(item, {}, defs);
-  const seen = value * (1 + (rng.float() * 2 - 1) * CUSTOMER_VALUE_NOISE);
-  const reaction = reactionFor(price / seen);
-  return {
-    reaction,
-    buys: rng.float() < BUY_CHANCE[reaction],
-    ratio: price / value,
-  };
+  const ratio = price / estimatedValue(item, {}, defs);
+  const reaction = reactionFor(ratio);
+  return { reaction, buys: rng.float() < BUY_CHANCE[reaction], ratio };
 }
 
 /**
@@ -113,6 +132,9 @@ export function valueHint(
   notes: PriceNotes | undefined,
   defs: readonly ItemDef[] = ITEMS,
 ): string {
+  if (isAutoPriced(item, defs)) {
+    return `Value ~$${estimatedValue(item, {}, defs)}`;
+  }
   if (!notes) return 'Value ???';
   const $ = (ratio: number) => dollars(item, ratio, defs);
   if (notes.fairMin !== undefined && notes.fairMax !== undefined) {
