@@ -78,7 +78,7 @@ The active part of the game.
 - **Decided:** a run is timed, 60 s at the start. Run-time upgrades make it longer.
 - **Decided (C1):** the beach is 1920x1080 (4x the screen): sand, the sea along the bottom edge
   (you can't walk in) and a few rocks and driftwood logs. Move with WASD or arrow keys at
-  100 px/s; diagonals are not faster. The camera follows with a slight lag (lerp 0.1) and stops at
+  120 px/s; diagonals are not faster. The camera follows with a slight lag (lerp 0.1) and stops at
   the map edges. The HUD shows time left (top centre, red in the last 10 s) and bag slots used.
   The run ends when time hits 0 or you press Esc, then the Run summary shows. Click-to-move for
   touch is not built yet (see [Open questions](#open-questions)).
@@ -496,3 +496,4 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-11-30 | Collisions with Phaser Arcade Physics, `fixedStep: false`                                                          | Box-against-box collision is all a top-down walk needs. Moving by the real frame time keeps walking smooth on 120 Hz screens, where a fixed 60 Hz physics step would stutter.                                                                                                        |
 | 2026-11-30 | Run length is computed by `runDurationMs(state)`, not stored in the save                                           | It's derived from upgrades, so storing it would duplicate data that could drift. No save format change needed.                                                                                                                                                                       |
 | 2026-11-30 | The run's HUD (timer, bag, key hint) is drawn in RunScene, pinned with `setScrollFactor(0)`                        | It only exists during a run and reads the run's own timer. The shared UIScene overlay keeps only things shown on every screen (money).                                                                                                                                               |
+| 2026-11-30 | Moving things are images (textures), not shapes; walking speed is a whole number of pixels per frame (120 px/s)    | Phaser snaps images to whole pixels but not shapes, so a moving rectangle shimmered. Speeds like 100 px/s (1.67 px a frame) move in uneven 1-2-2-1 steps that look like stutter.                                                                                                     |

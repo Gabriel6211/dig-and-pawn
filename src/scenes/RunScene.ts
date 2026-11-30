@@ -13,8 +13,13 @@ const WORLD_HEIGHT = 1080;
 /** The sea fills the bottom of the map; the player can't walk into it. */
 const WATER_HEIGHT = 160;
 const WET_SAND_HEIGHT = 24;
-/** Walking speed in game pixels per second. */
-const PLAYER_SPEED = 100;
+/**
+ * Walking speed in game pixels per second. 120 = exactly 2 px per frame at
+ * 60 Hz (1 px at 120 Hz). Speeds that aren't a whole number of pixels per
+ * frame move in uneven 1-2-2-1 steps once snapped to pixels, which stutters.
+ */
+const PLAYER_SPEED = 120;
+const PLAYER_TEXTURE = 'run-player';
 const PLAYER_WIDTH = 12;
 const PLAYER_HEIGHT = 16;
 /**
@@ -153,15 +158,21 @@ export class RunScene extends Phaser.Scene {
 
   private createPlayer(
     solids: Phaser.Physics.Arcade.StaticGroup,
-  ): Phaser.GameObjects.Rectangle {
-    const player = this.add.rectangle(
+  ): Phaser.Physics.Arcade.Image {
+    // The player is an image (a texture), not a rectangle shape: images snap
+    // to whole pixels with roundPixels, shapes don't, so a moving shape's
+    // edges shimmer between pixels and it looks wobbly.
+    if (!this.textures.exists(PLAYER_TEXTURE)) {
+      const g = this.make.graphics({}, false);
+      g.fillStyle(PLAYER).fillRect(0, 0, PLAYER_WIDTH, PLAYER_HEIGHT);
+      g.generateTexture(PLAYER_TEXTURE, PLAYER_WIDTH, PLAYER_HEIGHT);
+      g.destroy();
+    }
+    const player = this.physics.add.image(
       WORLD_WIDTH / 2,
       WORLD_HEIGHT / 2,
-      PLAYER_WIDTH,
-      PLAYER_HEIGHT,
-      PLAYER,
+      PLAYER_TEXTURE,
     );
-    this.physics.add.existing(player);
     this.playerBody = player.body as Phaser.Physics.Arcade.Body;
     this.playerBody.setCollideWorldBounds(true);
     this.physics.add.collider(player, solids);
