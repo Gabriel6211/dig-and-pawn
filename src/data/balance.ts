@@ -62,3 +62,41 @@ export const TARGET_MIN_SPACING_PX = 128;
 
 /** Targets stay this far from the map's edges (2 tiles), so none hug the border. */
 export const TARGET_EDGE_MARGIN_PX = 32;
+
+// --- Dig minigame (C4) -----------------------------------------------------
+// A timing bar: a cursor bounces back and forth along the bar without stopping. Press Space
+// while it's inside the target zone; then the next, smaller zone appears ahead of it and the
+// cursor speeds up. Positions and widths are fractions of the bar (0 = left end, 1 = right).
+
+/** Steps per dig by the item's rarity: 3 for common, one more per rarity. */
+export const DIG_STEPS: Record<Rarity, number> = {
+  common: 3,
+  uncommon: 4,
+  rare: 5,
+  epic: 6,
+  legendary: 7,
+};
+
+/** The first step's target zone, as a fraction of the bar (0.2 = a fifth of it). */
+export const DIG_FIRST_TARGET_WIDTH = 0.2;
+
+/** Each step's target is this times the last one: 0.85 makes it 15% smaller. */
+export const DIG_TARGET_SHRINK = 0.85;
+
+/** The first step's cursor speed, in bar widths per second (0.7 crosses in 1.4 s). */
+export const DIG_FIRST_SPEED = 0.7;
+
+/** Each step's cursor is this times faster than the last: 1.15 = 15% faster. */
+export const DIG_SPEED_GROWTH = 1.15;
+
+/**
+ * A new target appears at least this far ahead of the cursor (in bar widths of travel,
+ * counting bounces), so there's always time to react.
+ */
+export const DIG_MIN_REACTION_DISTANCE = 0.25;
+
+/**
+ * The item's condition after this many misses: 0 misses = 100, 1 = 65, 2 = 30. One more miss
+ * than the list covers (3) breaks the item and it's lost.
+ */
+export const DIG_CONDITION_AFTER_MISSES: readonly number[] = [100, 65, 30];
