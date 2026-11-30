@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemInstance } from '../types/items';
 import {
+  dealerCut,
   dealerPrice,
   isJunk,
   junkSale,
@@ -17,24 +18,47 @@ const item = (uid: string, defId: string, condition = 100): ItemInstance => ({
   foundDay: 1,
 });
 
+describe('dealerCut', () => {
+  it('is between 30% and 50% for every item', () => {
+    for (let i = 0; i < 500; i++) {
+      const cut = dealerCut(item(`uid-${i}`, 'gold-chain'));
+      expect(cut).toBeGreaterThanOrEqual(0.3);
+      expect(cut).toBeLessThan(0.5);
+    }
+  });
+
+  it('is the same every time for the same item', () => {
+    expect(dealerCut(item('abc', 'gold-chain'))).toBe(
+      dealerCut(item('abc', 'quarter')),
+    );
+  });
+
+  it('differs between items, so the offer does not reveal the value', () => {
+    const cuts = new Set(
+      Array.from({ length: 20 }, (_, i) => dealerCut(item(`u${i}`, 'quarter'))),
+    );
+    expect(cuts.size).toBeGreaterThan(15);
+  });
+});
+
 describe('dealerPrice', () => {
-  it('pays 40% of the estimated value, rounded', () => {
-    // gold-chain: rare, base 20, condition 65 → value $52 → 52 × 0.4 = 20.8 → $21.
-    expect(dealerPrice(item('a', 'gold-chain', 65))).toBe(21);
-    // spanish-escudo: legendary, base 60, mint → $1800 → $720.
-    expect(dealerPrice(item('b', 'spanish-escudo'))).toBe(720);
+  it("pays the item's cut of its value, rounded", () => {
+    // spanish-escudo: legendary, base 60, mint → $1800.
+    const escudo = item('b', 'spanish-escudo');
+    expect(dealerPrice(escudo)).toBe(Math.round(1800 * dealerCut(escudo)));
   });
 
   it('never pays less than $1', () => {
-    // bottle-cap: $1 → 0.4 would round to $0.
+    // bottle-cap: $1 → 30-50% would round to $0.
     expect(dealerPrice(item('a', 'bottle-cap'))).toBe(1);
   });
 
   it('applies sell-price modifiers through the value', () => {
-    // gold-chain mint = $100; ×1.5 = $150 → $60.
-    expect(
-      dealerPrice(item('a', 'gold-chain'), { sellPriceMultiplier: 1.5 }),
-    ).toBe(60);
+    // gold-chain mint = $100; ×1.5 = $150.
+    const chain = item('a', 'gold-chain');
+    expect(dealerPrice(chain, { sellPriceMultiplier: 1.5 })).toBe(
+      Math.round(150 * dealerCut(chain)),
+    );
   });
 });
 
@@ -54,11 +78,12 @@ describe('sellToDealer', () => {
     const state = createNewGame();
     state.money = 5;
     state.backroom = [item('a', 'gold-chain', 65), item('b', 'quarter')];
+    const price = dealerPrice(state.backroom[0]);
 
-    expect(sellToDealer(state, 'a')).toBe(21);
+    expect(sellToDealer(state, 'a')).toBe(price);
     expect(state.backroom.map((it) => it.uid)).toEqual(['b']);
-    expect(state.money).toBe(26);
-    expect(state.stats.totalEarned).toBe(21);
+    expect(state.money).toBe(5 + price);
+    expect(state.stats.totalEarned).toBe(price);
   });
 
   it('does nothing for a uid that is not in the backroom', () => {

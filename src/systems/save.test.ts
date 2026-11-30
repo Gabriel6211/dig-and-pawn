@@ -104,6 +104,26 @@ describe('migration', () => {
     });
   });
 
+  it('v1 -> v2 (C8) adds an empty price notebook and an unused shop day', () => {
+    const v1 = { ...playedGame(), version: 1 } as Record<string, unknown>;
+    delete v1.priceBook;
+    delete v1.lastShopDay;
+    const state = migrate(v1);
+    expect(state?.priceBook).toEqual({});
+    expect(state?.lastShopDay).toBe(0);
+  });
+
+  it('keeps the price notebook through a save and load', () => {
+    const game = {
+      ...playedGame(),
+      priceBook: {
+        'gold-chain': { fairMin: 0.9, fairMax: 1.05, lastPrice: 104 },
+      },
+      lastShopDay: 3,
+    };
+    expect(migrate(JSON.parse(JSON.stringify(game)))).toEqual(game);
+  });
+
   it('rejects a save with no way to migrate it', () => {
     expect(runMigrations({ version: 1 }, {}, 2)).toBeNull();
   });
@@ -120,6 +140,14 @@ describe('a broken save falls back to a new game', () => {
     ['a wrong field type', JSON.stringify({ version: 1, money: 'lots' })],
     ['a non-finite number', '{"version": 1, "money": 1e999}'],
     ['a bad item', JSON.stringify({ version: 1, backroom: [{ uid: 'x' }] })],
+    [
+      'a bad price note',
+      JSON.stringify({ version: 2, priceBook: { ring: { fairMin: 'x' } } }),
+    ],
+    [
+      'an unknown price note field',
+      JSON.stringify({ version: 2, priceBook: { ring: { guess: 1 } } }),
+    ],
   ];
 
   it.each(broken)('%s', (_name, text) => {

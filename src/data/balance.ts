@@ -148,8 +148,50 @@ export const MIN_ITEM_VALUE = 1;
 // --- Shop (C8) --------------------------------------------------------------
 
 /**
- * What the dealer pays for an instant sale, as a fraction of the item's estimated value:
- * 0.4 = 40%. Low on purpose: it's the safe baseline that display shelves (E1–E2) and
- * haggling (E4) should beat. The dealer always pays at least MIN_ITEM_VALUE.
+ * What the dealer pays for an instant sale, as a fraction of the item's estimated value. Each
+ * item gets its own fixed cut between these two (picked from its uid), so the offer is a
+ * lowball that doesn't give the real value away (a fixed 40% would: offer ÷ 0.4). Low on
+ * purpose: it's the "skip the customers" option that shelves should beat. The dealer always
+ * pays at least MIN_ITEM_VALUE.
  */
-export const DEALER_CUT = 0.4;
+export const DEALER_CUT_MIN = 0.3;
+export const DEALER_CUT_MAX = 0.5;
+
+/** How long a shop day lasts, in real milliseconds at normal speed. */
+export const SHOP_DAY_MS = 60_000;
+
+/** A new customer walks in every this-many ms (a random gap in this range). ~13 a day. */
+export const CUSTOMER_GAP_MS: readonly [min: number, max: number] = [
+  3_000, 6_000,
+];
+
+/** Fast-forward speed for the shop day. */
+export const SHOP_FAST_FORWARD = 3;
+
+/**
+ * Each customer sees an item's value a bit differently: real value × (1 ± this). It makes the
+ * borders between reactions fuzzy, so a price near a border gets mixed reactions.
+ */
+export const CUSTOMER_VALUE_NOISE = 0.1;
+
+/**
+ * How a customer reacts, by price ÷ the value they see. Up to `steal` (80%): "What a steal!";
+ * up to `fair` (110%): "Fair price."; up to `pricey` (140%): "Hmm, pricey..."; above: "Way
+ * too pricey!". The best price sits just under the fair limit.
+ */
+export const PRICE_REACTION_MAX = {
+  steal: 0.8,
+  fair: 1.1,
+  pricey: 1.4,
+} as const;
+
+/** The chance a customer buys, by their reaction. */
+export const BUY_CHANCE = {
+  steal: 1,
+  fair: 0.85,
+  pricey: 0.3,
+  tooPricey: 0,
+} as const;
+
+/** The highest asking price the price box accepts, in dollars. */
+export const MAX_PRICE = 99_999;

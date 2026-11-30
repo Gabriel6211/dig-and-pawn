@@ -1,0 +1,132 @@
+/**
+ * Shelves and the shop day (C8). Pure rules, no Phaser, so they're tested in
+ * shop.test.ts. Every function that takes `state` changes it in place, so call
+ * it inside gameStore.update().
+ */
+import { CUSTOMER_GAP_MS, MAX_PRICE } from '../data/balance';
+import { ITEMS } from '../data/items';
+import type { ItemDef, ItemInstance } from '../types/items';
+import { judgePrice, recordReaction, type Reaction } from './pricing';
+import type { Rng } from './rng';
+import type { GameState } from './state';
+
+/** A price the shop accepts: a whole number of dollars from 1 to MAX_PRICE. */
+export function clampPrice(price: number): number {
+  return Math.min(MAX_PRICE, Math.max(1, Math.round(price)));
+}
+
+/**
+ * Moves a backroom item to the first empty shelf. Its price starts at the last
+ * price you set for that kind of item, or 0 (not priced) if it's new to you.
+ * Returns the shelf index, or null if the item isn't in the backroom or every
+ * shelf is taken.
+ */
+export function placeOnShelf(state: GameState, uid: string): number | null {
+  const slot = state.displaySlots.indexOf(null);
+  const index = state.backroom.findIndex((item) => item.uid === uid);
+  if (slot < 0 || index < 0) return null;
+  const [item] = state.backroom.splice(index, 1);
+  const price = state.priceBook[item.defId]?.lastPrice ?? 0;
+  state.displaySlots[slot] = { item, price };
+  return slot;
+}
+
+/** Puts a shelf's item back in the backroom. Returns false if the shelf was empty. */
+export function removeFromShelf(state: GameState, slot: number): boolean {
+  const shelf = state.displaySlots[slot];
+  if (!shelf) return false;
+  state.backroom.push(shelf.item);
+  state.displaySlots[slot] = null;
+  return true;
+}
+
+/**
+ * Sets a shelf's asking price (made whole and kept between $1 and MAX_PRICE)
+ * and remembers it as the starting price for that kind of item. Returns the
+ * price set, or null if the shelf is empty.
+ */
+export function setShelfPrice(
+  state: GameState,
+  slot: number,
+  price: number,
+): number | null {
+  const shelf = state.displaySlots[slot];
+  if (!shelf) return null;
+  shelf.price = clampPrice(price);
+  const defId = shelf.item.defId;
+  state.priceBook[defId] = {
+    ...state.priceBook[defId],
+    lastPrice: shelf.price,
+  };
+  return shelf.price;
+}
+
+/** Shelves a customer could buy from: holding an item with a price set. */
+export function pricedSlots(state: GameState): number[] {
+  return state.displaySlots.flatMap((shelf, i) =>
+    shelf && shelf.price > 0 ? [i] : [],
+  );
+}
+
+export interface Visit {
+  item: ItemInstance;
+  price: number;
+  reaction: Reaction;
+  buys: boolean;
+}
+
+/**
+ * A customer looks at one shelf: they react to its price (written in the
+ * notebook) and maybe buy it, which takes it off the shelf and adds the money.
+ * Returns null if the shelf has nothing priced on it (sold or emptied since
+ * they picked it).
+ */
+export function customerVisit(
+  state: GameState,
+  slot: number,
+  rng: Rng,
+  defs: readonly ItemDef[] = ITEMS,
+): Visit | null {
+  const shelf = state.displaySlots[slot];
+  if (!shelf || shelf.price <= 0) return null;
+  const { item, price } = shelf;
+  const verdict = judgePrice(item, price, rng, defs);
+  state.priceBook[item.defId] = recordReaction(
+    state.priceBook[item.defId],
+    verdict.reaction,
+    verdict.ratio,
+  );
+  if (verdict.buys) {
+    state.displaySlots[slot] = null;
+    state.money += price;
+    state.stats.totalEarned += price;
+  }
+  return { item, price, reaction: verdict.reaction, buys: verdict.buys };
+}
+
+/** The shop opens once per day (one run = one day). */
+export function canOpenShop(state: GameState): boolean {
+  return state.lastShopDay < state.day;
+}
+
+/** Marks today's shop day as used. Returns false if it was already used. */
+export function openShop(state: GameState): boolean {
+  if (!canOpenShop(state)) return false;
+  state.lastShopDay = state.day;
+  return true;
+}
+
+/**
+ * When customers walk in during a shop day, in ms from the start: random gaps
+ * of CUSTOMER_GAP_MS, the first after one gap, all before `durationMs`.
+ */
+export function customerArrivals(rng: Rng, durationMs: number): number[] {
+  const [min, max] = CUSTOMER_GAP_MS;
+  const times: number[] = [];
+  let t = rng.int(min, max);
+  while (t < durationMs) {
+    times.push(t);
+    t += rng.int(min, max);
+  }
+  return times;
+}

@@ -1,16 +1,42 @@
 /**
- * Quick sell (C8): the dealer buys any backroom item on the spot for a fixed
- * cut of its value. Pure rules, no Phaser, so they're tested in dealer.test.ts.
+ * Quick sell (C8): the dealer buys any backroom item on the spot for a low
+ * cut of its value, for when you'd rather not wait for customers. Pure rules,
+ * no Phaser, so they're tested in dealer.test.ts.
  */
-import { DEALER_CUT, MIN_ITEM_VALUE } from '../data/balance';
+import {
+  DEALER_CUT_MAX,
+  DEALER_CUT_MIN,
+  MIN_ITEM_VALUE,
+} from '../data/balance';
 import { ITEMS } from '../data/items';
 import type { ItemDef, ItemInstance } from '../types/items';
 import type { GameState } from './state';
 import { estimatedValue, type ValueModifiers } from './value';
 
 /**
- * What the dealer pays for an item: DEALER_CUT of the estimated value the
- * player sees, rounded to whole dollars, never below MIN_ITEM_VALUE.
+ * A number from 0 to 1 that always comes out the same for the same text
+ * (FNV-1a hash). Used so each item keeps one dealer cut, even after a reload.
+ */
+function stableFraction(text: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0) / 4294967296;
+}
+
+/** This item's dealer cut: a fixed fraction between DEALER_CUT_MIN and DEALER_CUT_MAX. */
+export function dealerCut(item: ItemInstance): number {
+  return (
+    DEALER_CUT_MIN +
+    stableFraction(item.uid) * (DEALER_CUT_MAX - DEALER_CUT_MIN)
+  );
+}
+
+/**
+ * What the dealer pays for an item: its dealer cut of the real value,
+ * rounded to whole dollars, never below MIN_ITEM_VALUE.
  */
 export function dealerPrice(
   item: ItemInstance,
@@ -18,7 +44,7 @@ export function dealerPrice(
   defs: readonly ItemDef[] = ITEMS,
 ): number {
   const value = estimatedValue(item, modifiers, defs);
-  return Math.max(MIN_ITEM_VALUE, Math.round(value * DEALER_CUT));
+  return Math.max(MIN_ITEM_VALUE, Math.round(value * dealerCut(item)));
 }
 
 /** True for trash like bottle caps (items flagged `junk` in the data). */

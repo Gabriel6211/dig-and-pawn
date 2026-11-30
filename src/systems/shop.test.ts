@@ -1,0 +1,163 @@
+import { describe, expect, it } from 'vitest';
+import type { ItemInstance } from '../types/items';
+import { createRng, type Rng } from './rng';
+import {
+  canOpenShop,
+  clampPrice,
+  customerArrivals,
+  customerVisit,
+  openShop,
+  placeOnShelf,
+  pricedSlots,
+  removeFromShelf,
+  setShelfPrice,
+} from './shop';
+import { createNewGame, type GameState } from './state';
+
+const item = (uid: string, defId: string, condition = 100): ItemInstance => ({
+  uid,
+  defId,
+  condition,
+  foundAt: 'beach',
+  foundDay: 1,
+});
+
+function rngOf(...floats: number[]): Rng {
+  let i = 0;
+  return { ...createRng(1), float: () => floats[i++] ?? 0.5 };
+}
+
+/** A game with a gold chain ($100) and a quarter in the backroom. */
+function game(): GameState {
+  const state = createNewGame();
+  state.backroom = [item('chain', 'gold-chain'), item('q', 'quarter')];
+  return state;
+}
+
+describe('clampPrice', () => {
+  it('keeps prices whole and between $1 and $99999', () => {
+    expect(clampPrice(12.6)).toBe(13);
+    expect(clampPrice(0)).toBe(1);
+    expect(clampPrice(-5)).toBe(1);
+    expect(clampPrice(1_000_000)).toBe(99_999);
+  });
+});
+
+describe('shelves', () => {
+  it('moves a backroom item to the first empty shelf, unpriced if new', () => {
+    const state = game();
+    expect(placeOnShelf(state, 'chain')).toBe(0);
+    expect(state.backroom.map((it) => it.uid)).toEqual(['q']);
+    expect(state.displaySlots[0]).toEqual({
+      item: item('chain', 'gold-chain'),
+      price: 0,
+    });
+    expect(pricedSlots(state)).toEqual([]);
+  });
+
+  it('starts at the last price set for that kind of item', () => {
+    const state = game();
+    state.priceBook['gold-chain'] = { lastPrice: 95 };
+    placeOnShelf(state, 'chain');
+    expect(state.displaySlots[0]?.price).toBe(95);
+    expect(pricedSlots(state)).toEqual([0]);
+  });
+
+  it('refuses when every shelf is taken or the item is missing', () => {
+    const state = game();
+    state.displaySlots = [null];
+    expect(placeOnShelf(state, 'missing')).toBeNull();
+    expect(placeOnShelf(state, 'chain')).toBe(0);
+    expect(placeOnShelf(state, 'q')).toBeNull();
+    expect(state.backroom).toHaveLength(1);
+  });
+
+  it('puts a shelf item back in the backroom', () => {
+    const state = game();
+    placeOnShelf(state, 'chain');
+    expect(removeFromShelf(state, 0)).toBe(true);
+    expect(state.displaySlots[0]).toBeNull();
+    expect(state.backroom.map((it) => it.uid)).toEqual(['q', 'chain']);
+    expect(removeFromShelf(state, 0)).toBe(false);
+  });
+
+  it('sets a whole-dollar price and remembers it for that kind of item', () => {
+    const state = game();
+    placeOnShelf(state, 'chain');
+    expect(setShelfPrice(state, 0, 120.4)).toBe(120);
+    expect(state.displaySlots[0]?.price).toBe(120);
+    expect(state.priceBook['gold-chain']).toEqual({ lastPrice: 120 });
+    expect(setShelfPrice(state, 1, 50)).toBeNull();
+  });
+});
+
+describe('customerVisit', () => {
+  it('sells at the asking price and writes the reaction in the notebook', () => {
+    const state = game();
+    placeOnShelf(state, 'chain');
+    setShelfPrice(state, 0, 100);
+    const visit = customerVisit(state, 0, rngOf(0.5, 0));
+
+    expect(visit).toMatchObject({ price: 100, reaction: 'fair', buys: true });
+    expect(state.displaySlots[0]).toBeNull();
+    expect(state.money).toBe(100);
+    expect(state.stats.totalEarned).toBe(100);
+    expect(state.priceBook['gold-chain']).toEqual({
+      lastPrice: 100,
+      fairMin: 1,
+      fairMax: 1,
+    });
+  });
+
+  it('leaves the item when the customer passes, but still learns', () => {
+    const state = game();
+    placeOnShelf(state, 'chain');
+    setShelfPrice(state, 0, 300);
+    const visit = customerVisit(state, 0, rngOf(0.5, 0));
+
+    expect(visit).toMatchObject({ reaction: 'tooPricey', buys: false });
+    expect(state.displaySlots[0]?.price).toBe(300);
+    expect(state.money).toBe(0);
+    expect(state.priceBook['gold-chain']?.tooPriceyMin).toBe(3);
+  });
+
+  it('does nothing at an empty or unpriced shelf', () => {
+    const state = game();
+    expect(customerVisit(state, 0, rngOf())).toBeNull();
+    placeOnShelf(state, 'chain');
+    expect(customerVisit(state, 0, rngOf())).toBeNull();
+    expect(state.priceBook).toEqual({});
+  });
+});
+
+describe('shop day', () => {
+  it('opens once per day', () => {
+    const state = createNewGame();
+    expect(canOpenShop(state)).toBe(true);
+    expect(openShop(state)).toBe(true);
+    expect(canOpenShop(state)).toBe(false);
+    expect(openShop(state)).toBe(false);
+    state.day += 1; // a run ends the day
+    expect(canOpenShop(state)).toBe(true);
+  });
+
+  it('spaces customers 3-6 s apart within the day', () => {
+    const times = customerArrivals(createRng(42), 60_000);
+    expect(times.length).toBeGreaterThanOrEqual(9);
+    expect(times.length).toBeLessThanOrEqual(20);
+    expect(times[0]).toBeGreaterThanOrEqual(3_000);
+    times.forEach((t, i) => {
+      expect(t).toBeLessThan(60_000);
+      if (i > 0) {
+        expect(t - times[i - 1]).toBeGreaterThanOrEqual(3_000);
+        expect(t - times[i - 1]).toBeLessThanOrEqual(6_000);
+      }
+    });
+  });
+
+  it('gives the same customers for the same seed', () => {
+    expect(customerArrivals(createRng(7), 60_000)).toEqual(
+      customerArrivals(createRng(7), 60_000),
+    );
+  });
+});

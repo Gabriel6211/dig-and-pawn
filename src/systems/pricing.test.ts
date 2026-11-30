@@ -1,0 +1,145 @@
+import { describe, expect, it } from 'vitest';
+import type { ItemInstance } from '../types/items';
+import {
+  judgePrice,
+  notebookLines,
+  reactionFor,
+  recordReaction,
+  valueHint,
+} from './pricing';
+import { createRng, type Rng } from './rng';
+
+const item = (uid: string, defId: string, condition = 100): ItemInstance => ({
+  uid,
+  defId,
+  condition,
+  foundAt: 'beach',
+  foundDay: 1,
+});
+
+/** An Rng whose float() returns these numbers in order (then 0.5). */
+function rngOf(...floats: number[]): Rng {
+  let i = 0;
+  return { ...createRng(1), float: () => floats[i++] ?? 0.5 };
+}
+
+// gold-chain: rare, base 20 → $100 mint, $52 at condition 65.
+const chain = item('c', 'gold-chain');
+
+describe('reactionFor', () => {
+  it('maps price ÷ value to a reaction', () => {
+    expect(reactionFor(0.5)).toBe('steal');
+    expect(reactionFor(0.8)).toBe('steal');
+    expect(reactionFor(0.81)).toBe('fair');
+    expect(reactionFor(1.1)).toBe('fair');
+    expect(reactionFor(1.2)).toBe('pricey');
+    expect(reactionFor(1.4)).toBe('pricey');
+    expect(reactionFor(1.5)).toBe('tooPricey');
+  });
+});
+
+describe('judgePrice', () => {
+  it('compares the price with the value the customer sees', () => {
+    // 0.5 = sees the real value ($100); 0 = buy roll passes.
+    expect(judgePrice(chain, 100, rngOf(0.5, 0))).toEqual({
+      reaction: 'fair',
+      buys: true,
+      ratio: 1,
+    });
+  });
+
+  it('lets customers see the value up to 10% off', () => {
+    // $115 is pricey to someone who sees $100, fair to someone who sees $110.
+    expect(judgePrice(chain, 115, rngOf(0.5, 0.99)).reaction).toBe('pricey');
+    expect(judgePrice(chain, 115, rngOf(1, 0.99)).reaction).toBe('fair');
+  });
+
+  it('never buys when way too pricey, always buys a steal', () => {
+    expect(judgePrice(chain, 500, rngOf(0.5, 0)).buys).toBe(false);
+    expect(judgePrice(chain, 50, rngOf(0.5, 0.999)).buys).toBe(true);
+  });
+
+  it('buys a fair price 85% of the time', () => {
+    expect(judgePrice(chain, 100, rngOf(0.5, 0.84)).buys).toBe(true);
+    expect(judgePrice(chain, 100, rngOf(0.5, 0.86)).buys).toBe(false);
+  });
+
+  it('uses the condition: a worn chain at $100 is way too pricey', () => {
+    expect(
+      judgePrice(item('w', 'gold-chain', 65), 100, rngOf(0.5, 0)),
+    ).toMatchObject({ reaction: 'tooPricey', buys: false });
+  });
+
+  it('gives every item kind its own value', () => {
+    // class-ring: epic, base 25 → $300. $100 is a steal for it, fair for the chain.
+    expect(
+      judgePrice(item('r', 'class-ring'), 100, rngOf(0.5, 0)).reaction,
+    ).toBe('steal');
+  });
+});
+
+describe('recordReaction', () => {
+  it('keeps the tightest bounds seen for each reaction', () => {
+    let notes = recordReaction(undefined, 'fair', 1.0);
+    notes = recordReaction(notes, 'fair', 0.9);
+    notes = recordReaction(notes, 'fair', 0.95);
+    notes = recordReaction(notes, 'steal', 0.6);
+    notes = recordReaction(notes, 'steal', 0.7);
+    notes = recordReaction(notes, 'tooPricey', 2);
+    notes = recordReaction(notes, 'tooPricey', 1.6);
+    expect(notes).toEqual({
+      fairMin: 0.9,
+      fairMax: 1.0,
+      stealMax: 0.7,
+      tooPriceyMin: 1.6,
+    });
+  });
+
+  it('does not change the page it was given', () => {
+    const page = { lastPrice: 10 };
+    recordReaction(page, 'pricey', 1.2);
+    expect(page).toEqual({ lastPrice: 10 });
+  });
+});
+
+describe('valueHint', () => {
+  it('shows ??? when nothing is known', () => {
+    expect(valueHint(chain, undefined)).toBe('Value ???');
+    expect(valueHint(chain, { lastPrice: 80 })).toBe('Value ???');
+  });
+
+  it('shows the fair range in dollars for this item', () => {
+    const notes = { fairMin: 0.9, fairMax: 1.05 };
+    expect(valueHint(chain, notes)).toBe('Fair ~$90-$105');
+    // The same notes on a worn chain ($52) give lower prices.
+    expect(valueHint(item('w', 'gold-chain', 65), notes)).toBe('Fair ~$47-$55');
+  });
+
+  it('narrows from steal and pricey reactions before any fair one', () => {
+    expect(valueHint(chain, { stealMax: 0.7, priceyMin: 1.2 })).toBe(
+      'Fair: $70-$120',
+    );
+    expect(valueHint(chain, { stealMax: 0.7 })).toBe('Worth over $70');
+    expect(valueHint(chain, { tooPriceyMin: 1.5 })).toBe('Worth under $150');
+  });
+});
+
+describe('notebookLines', () => {
+  it('lists everything learned, in dollars', () => {
+    expect(
+      notebookLines(chain, {
+        stealMax: 0.7,
+        fairMin: 0.9,
+        fairMax: 1.05,
+        priceyMin: 1.2,
+        tooPriceyMin: 1.5,
+      }),
+    ).toEqual([
+      'Steal at $70',
+      'Fair at $90-$105',
+      'Pricey at $120',
+      'Too pricey at $150',
+    ]);
+    expect(notebookLines(chain, undefined)).toEqual([]);
+  });
+});
