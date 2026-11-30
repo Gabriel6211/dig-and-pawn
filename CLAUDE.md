@@ -37,11 +37,11 @@ Every pull request gets its own Vercel preview. Play-test there, not on a local 
   `gh pr view <PR> --json comments --jq '[.comments[]|select(.author.login=="vercel")][0].body' | grep -oE 'https://[a-z0-9-]+\.vercel\.app' | head -1`
 - Previews sit behind a Vercel login, so test in the owner's Chrome with the Claude in Chrome
   extension (`mcp__claude-in-chrome__*` tools; load the `claude-in-chrome` skill first).
-- **Pick the right Chrome first.** The owner works on two Macs, and the extension may be
-  connected on the work laptop, which must never be used for this project. Before opening the
-  first tab in a session, call `list_connected_browsers` and ask the owner which browser to use,
-  even when only one is connected. Use only the one they name (`select_browser`). If it isn't
-  connected, stop and ask.
+- **Use the MacBook Air's Chrome, without asking.** The owner works on two Macs. Before the first
+  tab, call `select_browser` with deviceId `ab8e4575-eb51-4bf0-beb1-4b19558eef3a` ("Gabriel’s
+  MacBook Air mia"; `list_connected_browsers` may show it only as "Browser 1"). Never use
+  `69696e32-92ea-458d-bd00-896421b754c6` ("MacBook Pro work", the work laptop), and don't use
+  `switch_browser`. Only if the Air's deviceId isn't connected: open nothing, stop and ask.
 - Then open a new tab, play through the task's "done when" items, read the console for errors,
   and close the tab when done.
 - Don't use headless browsers or Playwright, and don't try to get around the Vercel login.
