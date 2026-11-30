@@ -102,7 +102,7 @@ The active part of the game.
   mutes it; the choice is saved in `settings.muted`.
 - **Decided (C2):** press **Space** (or click) within **12 px** of the strongest target to dig it.
   **(C4)** This opens the [dig minigame](#dig-minigame); afterwards the item's name and condition
-  float up in its rarity colour and the run summary counts it. The bag (C6) will keep the item.
+  float up in its rarity colour. **(C6)** A find goes into the [bag](#bag).
 - **Debug (C2):** F9 → **Show targets** draws each target with its depth; targets deeper than the
   detector reaches are grey.
 - **Proposed (P2):** better detectors add features: **discrimination** (junk gives no signal),
@@ -150,14 +150,27 @@ and `src/scenes/DigScene.ts` (drawing, input). Numbers in `src/data/balance.ts`.
 
 ## Bag
 
-**Proposed (C6).**
+**Decided (C6).** Rules in `src/systems/bag.ts` (tested), overlay in `src/scenes/BagScene.ts`, item
+card in `src/ui/itemCard.ts`.
 
-- The bag has limited slots: **6 at the start**, more with Gear upgrades.
-- After a successful dig an item card shows: name, rarity colour, condition and estimated value.
-- If the bag is full, choose: drop an item from the bag, or discard the new one.
-- During a run, Tab or I opens the bag view: a grid of slots with rarity-coloured borders and
-  tooltips.
-- After the run, everything in the bag moves to the shop's **backroom** (C7).
+- The bag has limited slots: `GameState.bagSize`, **6 at the start**, more with Gear upgrades. It
+  never holds more than its size: `addItem` refuses an item when it's full.
+- The bag belongs to the run: it starts empty every run. **(C7)** will move its items to the shop's
+  backroom at the end of the run; until then the run summary only counts them.
+- A successful dig turns the target's `ItemDef` into an `ItemInstance` (uid, condition, location,
+  day). If there's room it goes straight in and an **item card** (name in its rarity colour, rarity,
+  condition, estimated value) shows bottom right for 2 s while you keep walking.
+- **Bag full:** the bag opens with the new find's card. Click a bag item (or select it with the
+  arrows and press Space/Enter) to drop it; the new item takes its slot. "Discard new" (or Esc)
+  leaves the new find behind. The cheapest bag item is selected first. Presses in the first 0.3 s
+  are ignored so mashing Space at the end of a dig can't drop something by accident.
+- **Tab or I** opens the bag view during a run: a 4-column grid of slots with rarity-coloured
+  borders; hover or arrow keys select a slot and its card shows as the tooltip. Tab, I or Esc
+  closes it.
+- **The run clock keeps ticking** while the bag is open (like the dig): walking stops, time doesn't.
+  If time runs out during the full-bag choice, the new find is lost.
+- The card's condition shows its label (C5), e.g. "Good 65%", and its value comes from
+  `estimatedValue()` (`src/systems/value.ts`), the one value formula.
 
 ## Rarity
 
@@ -555,3 +568,6 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-11-30 | A target leaves the map when its dig opens, even if abandoned                                                                         | Otherwise you could give up on a bad dig and retry it.                                                                                                                                                                                                                               |
 | 2026-11-30 | Condition labels: Mint 95+, Good 75+, Worn 45+, Damaged 1+, Broken 0                                                                  | Each C4 dig outcome (100, 65, 30) gets a different label, so every miss visibly costs something. Good is left for condition gains (cleaning).                                                                                                                                        |
 | 2026-11-30 | Value = baseValue × rarity × max(0.05, (condition/100)^1.5) × sellPriceMultiplier, rounded, min $1, in `estimatedValue`               | One function so prices can't drift. A smooth curve (not a multiplier per label) rewards any condition gain; the 1.5 exponent makes clean digs pay; 5% scrap keeps broken items worth something.                                                                                      |
+| 2026-11-30 | Bag (C6) lives in the run, not the save; finds go in with an item card, a full bag asks what to drop, Tab/I views it                  | The bag is a run-time choice. Saving finds is the backroom's job (C7), so the save format doesn't change here.                                                                                                                                                                       |
+| 2026-11-30 | The run clock keeps ticking while the bag is open                                                                                     | Same speed vs care rule as the dig: stopping to reorganise costs time.                                                                                                                                                                                                               |
+| 2026-11-30 | Full-bag choice selects the cheapest item first and ignores presses in its first 0.3 s                                                | Space is pressed a lot at the end of a dig; a stray press should cost as little as possible.                                                                                                                                                                                         |
