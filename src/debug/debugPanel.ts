@@ -1,5 +1,10 @@
-import { exportSave, importSave } from '../systems/save';
+import { LOCATIONS } from '../data/locations';
 import { gameStore } from '../systems/gameStore';
+import { rollTarget } from '../systems/loot';
+import { createRng } from '../systems/rng';
+import { exportSave, importSave } from '../systems/save';
+import { RARITIES, type Rarity } from '../types/items';
+import { rarityCss } from '../ui/colors';
 
 /**
  * A hidden developer panel, toggled with F9. It's plain HTML on top of the
@@ -9,6 +14,7 @@ import { gameStore } from '../systems/gameStore';
  * - Export the save as a base64 string (to keep a save, or attach to a bug).
  * - Import a string from Export.
  * - Reset to a new game.
+ * - Roll 1000 Beach targets at a few depths and count each rarity (C3).
  *
  * It ships in every build (just hidden), so it also works on Vercel previews.
  */
@@ -91,12 +97,21 @@ export function installDebugPanel(): void {
     say('Save imported.');
   });
 
+  const lootTable = document.createElement('div');
+  const rollButton = button('Roll 1000', () => {
+    const seed = Date.now() >>> 0;
+    showLootCounts(lootTable, seed);
+    say(`Rolled 1000 Beach targets per depth (seed ${seed}).`);
+  });
+
   panel.append(
     heading,
     money,
     row(button('+$100', addMoney(100)), button('+$1000', addMoney(1000))),
     row(exportButton, importButton, resetButton),
     textBox,
+    rollButton,
+    lootTable,
     status,
   );
   document.body.append(panel);
@@ -132,6 +147,50 @@ export function installDebugPanel(): void {
     }
     event.stopPropagation();
   });
+}
+
+const ROLL_DEPTHS_CM = [10, 30, 55];
+
+/**
+ * Rolls 1000 Beach targets at each of ROLL_DEPTHS_CM and fills `container`
+ * with a table of counts: one row per rarity (in its colour) plus junk.
+ * Deeper columns should show fewer commons and more rares.
+ */
+function showLootCounts(container: HTMLElement, seed: number): void {
+  const beach = LOCATIONS[0];
+  const rng = createRng(seed);
+  const columns = ROLL_DEPTHS_CM.map((depth) => {
+    const counts = new Map<Rarity | 'junk', number>();
+    for (let i = 0; i < 1000; i++) {
+      const item = rollTarget(beach, depth, {}, rng);
+      const key = item.junk ? 'junk' : item.rarity;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return counts;
+  });
+
+  const table = document.createElement('table');
+  table.style.borderSpacing = '8px 0';
+  const addRow = (label: string, cells: string[], color: string) => {
+    const tr = table.insertRow();
+    tr.style.color = color;
+    for (const text of [label, ...cells]) {
+      tr.insertCell().textContent = text;
+    }
+  };
+  addRow(
+    'depth',
+    ROLL_DEPTHS_CM.map((depth) => `${depth}cm`),
+    '#9aa59c',
+  );
+  for (const key of ['junk', ...RARITIES] as const) {
+    addRow(
+      key,
+      columns.map((counts) => String(counts.get(key) ?? 0)),
+      key === 'junk' ? '#9aa59c' : rarityCss(key),
+    );
+  }
+  container.replaceChildren(table);
 }
 
 function button(label: string, onClick: () => void): HTMLButtonElement {

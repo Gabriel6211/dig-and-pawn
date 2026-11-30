@@ -1,0 +1,101 @@
+import { DEPTH_RARITY_SHIFT } from '../data/balance';
+import { ITEMS } from '../data/items';
+import { RARITIES, type ItemDef, type Rarity } from '../types/items';
+import type { LocationDef } from '../types/locations';
+import type { Rng, WeightedEntry } from './rng';
+
+/**
+ * Player bonuses that change what a target contains. Filled from upgrades by
+ * getModifiers() once that exists (C9); for now callers pass them directly.
+ */
+export interface LootModifiers {
+  /** 0 (none) to 1 (perfect): the share of junk the detector filters out. */
+  discrimination?: number;
+}
+
+/**
+ * Rolls what one buried target contains. Pure: the same inputs and the same
+ * rng seed always give the same item, which makes loot easy to test and balance.
+ *
+ * 1. Junk first: chance = location.junkRatio × (1 − discrimination).
+ * 2. Otherwise a rarity, by the location's weights, shifted up for deeper
+ *    targets. Rarities with no item buried at this depth are left out.
+ * 3. Then one item of that rarity whose depthRange fits, each equally likely.
+ *
+ * If no item at all fits the depth, the item whose depth range is closest wins.
+ */
+export function rollTarget(
+  location: LocationDef,
+  depthCm: number,
+  modifiers: LootModifiers,
+  rng: Rng,
+  items: readonly ItemDef[] = ITEMS,
+): ItemDef {
+  const pool = lootPool(location, items);
+  const fits = (item: ItemDef) =>
+    item.depthRange[0] <= depthCm && depthCm <= item.depthRange[1];
+
+  const discrimination = clamp01(modifiers.discrimination ?? 0);
+  const junkChance = location.junkRatio * (1 - discrimination);
+  const fittingJunk = pool.filter((item) => item.junk && fits(item));
+  if (fittingJunk.length > 0 && rng.float() < junkChance) {
+    return rng.pick(fittingJunk);
+  }
+
+  const fittingTreasure = pool.filter((item) => !item.junk && fits(item));
+  const weights = rarityWeightsAtDepth(location, depthCm).filter((entry) =>
+    fittingTreasure.some((item) => item.rarity === entry.value),
+  );
+  if (weights.length > 0) {
+    const rarity = rng.weighted(weights);
+    return rng.pick(fittingTreasure.filter((item) => item.rarity === rarity));
+  }
+
+  return closestByDepth(
+    pool.filter((item) => !item.junk),
+    depthCm,
+  );
+}
+
+/**
+ * The location's rarity weights after the depth shift. Rarities with weight 0
+ * are left out. Exported so the debug panel and tests can show the odds.
+ */
+export function rarityWeightsAtDepth(
+  location: LocationDef,
+  depthCm: number,
+): WeightedEntry<Rarity>[] {
+  const depth = Math.max(0, depthCm);
+  return RARITIES.map((rarity, rank) => ({
+    value: rarity,
+    weight:
+      (location.lootTable.rarityWeights[rarity] ?? 0) *
+      (1 + DEPTH_RARITY_SHIFT * depth * rank),
+  })).filter((entry) => entry.weight > 0);
+}
+
+/** The location's items. Throws if it has none, since that's a content bug. */
+function lootPool(location: LocationDef, items: readonly ItemDef[]): ItemDef[] {
+  const ids = new Set(location.lootTable.itemIds);
+  const pool = items.filter((item) => ids.has(item.id));
+  if (pool.length === 0) {
+    throw new Error(`rollTarget: location "${location.id}" has no items`);
+  }
+  return pool;
+}
+
+/** Fallback when nothing is buried this deep (or this shallow). */
+function closestByDepth(items: readonly ItemDef[], depthCm: number): ItemDef {
+  if (items.length === 0) {
+    throw new Error('rollTarget: no non-junk item to fall back to');
+  }
+  const distance = ({ depthRange: [min, max] }: ItemDef) =>
+    depthCm < min ? min - depthCm : depthCm > max ? depthCm - max : 0;
+  return items.reduce((best, item) =>
+    distance(item) < distance(best) ? item : best,
+  );
+}
+
+function clamp01(value: number): number {
+  return Math.min(1, Math.max(0, value));
+}

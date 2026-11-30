@@ -1,3 +1,5 @@
+import type { Rarity } from '../types/items';
+
 /** Placeholder UI colours. A7 (art direction) will replace these. */
 export const COLORS = {
   text: 0xe8e4d8,
@@ -11,3 +13,20 @@ export const COLORS = {
   barEmpty: 0x27323a,
   barFull: 0x6fae7c,
 } as const;
+
+/**
+ * Rarity colours (C3). Use these everywhere an item's rarity is shown: text, slot borders,
+ * item cards. Phaser takes the number; HTML/CSS takes rarityCss().
+ */
+export const RARITY_COLORS: Record<Rarity, number> = {
+  common: 0x9d9d9d, // grey
+  uncommon: 0x4fbf4f, // green
+  rare: 0x4a8fe7, // blue
+  epic: 0xa45ee5, // purple
+  legendary: 0xe8b23a, // gold
+};
+
+/** A rarity colour as a CSS string, e.g. '#4a8fe7', for the HTML debug panel. */
+export function rarityCss(rarity: Rarity): string {
+  return `#${RARITY_COLORS[rarity].toString(16).padStart(6, '0')}`;
+}

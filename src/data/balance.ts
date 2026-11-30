@@ -14,3 +14,11 @@ export const RARITY_MULTIPLIER: Record<Rarity, number> = {
   epic: 12,
   legendary: 30,
 };
+
+/**
+ * How much deeper targets shift loot towards better rarities (C3). Each rarity's weight is
+ * multiplied by 1 + DEPTH_RARITY_SHIFT × depthCm × rank, where rank is 0 for common up to
+ * 4 for legendary. At 0.02, a 50 cm target makes rare 3× and legendary 5× as likely as at
+ * the surface; common is never boosted.
+ */
+export const DEPTH_RARITY_SHIFT = 0.02;
