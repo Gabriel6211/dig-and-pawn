@@ -8,6 +8,9 @@ Built with [Phaser 3](https://phaser.io), TypeScript and Vite.
 
 **Play it:** https://dig-and-pawn.vercel.app (updates on every merge to `main`; every pull request gets its own preview link)
 
+How the game works (mechanics, numbers, art and tech rules, decisions) is in
+**[DESIGN.md](DESIGN.md)**, the living design doc. Read it before changing anything.
+
 ## Run it
 
 Requires Node.js 20+ and npm (macOS or Windows).
@@ -52,7 +55,7 @@ public/assets/ Sprites, audio and fonts, served as-is
 docs/          Design notes and playtests
 ```
 
-Design decisions live in [DESIGN.md](DESIGN.md).
+Design decisions live in [DESIGN.md](DESIGN.md) (see its Decisions log).
 
 ## Licence
 

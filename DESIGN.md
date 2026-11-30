@@ -1,9 +1,394 @@
 # Dig & Pawn: Design
 
-_The full design document is written in roadmap task F3. Until then, this file only
-holds the decisions log._
+The living design document. **Every session reads this first.** It is the source of truth for
+_how the game works_; the [roadmap](https://claude.ai/artifact/FLvS2VMBbaX5MWgbtYVM7i) is the
+source of truth for _what to build next_.
+
+How to read the tags:
+
+- **Decided**: settled. Change it only with a new row in the [Decisions log](#decisions-log).
+- **Proposed (task)**: the current plan, written in the roadmap. The task that builds it may
+  change it; when it does, update this section and log the decision.
+- **TBD**: not designed yet. See [Open questions](#open-questions).
+
+All numbers are starting values for balancing, not final. Once they exist in code, the code
+(`src/data/balance.ts`) wins and this document describes the intent.
+
+## Contents
+
+1. [Pitch](#pitch)
+2. [Core loop](#core-loop)
+3. [Run (detecting)](#run-detecting)
+4. [Dig minigame](#dig-minigame)
+5. [Bag](#bag)
+6. [Rarity](#rarity)
+7. [Items & condition](#items--condition)
+8. [Pawn shop](#pawn-shop)
+9. [Upgrades](#upgrades)
+10. [Locations](#locations)
+11. [Art direction](#art-direction)
+12. [Tech notes](#tech-notes)
+13. [Glossary](#glossary)
+14. [Open questions](#open-questions)
+15. [Decisions log](#decisions-log)
+
+## Pitch
+
+**Decided.** A pixel-art incremental (idle-ish) metal detecting game, played in the browser.
+You run a small pawn shop that you stock with things you dig up yourself with a metal detector.
+You start with nothing (a cheap detector, a small bag, an empty shelf) and improve everything
+bit by bit, until you are digging up legendary relics on a shipwreck coast and haggling with
+collectors over them.
+
+What should make it fun:
+
+- **The hunt:** following a beep and never knowing what is down there.
+- **Care vs speed:** the run timer keeps ticking, but digging carelessly breaks the item.
+- **The shop game:** choosing a price, reading customers and haggling for a big sale.
+- **Visible growth:** each upgrade changes how a run or a shop day feels, not just a number.
+
+## Core loop
+
+**Decided.**
+
+1. **Pick a location.** Locations unlock by tier: beach first, later parks, farm fields, river
+   banks, old battlefields, ruins, shipwreck coast. Better locations hide more valuable items.
+2. **Go detecting.** A timed run (60 s at the start). Walk around; the detector signals hidden
+   targets.
+3. **Dig.** On a target, a dig minigame starts. Difficulty depends on depth and ground. Digging
+   badly damages or breaks the item, lowering its value.
+4. **Bag it.** Found items go into a bag with limited slots. When it's full, drop something to
+   make room.
+5. **Stock the shop.** Back at the pawn shop, put items on display shelves at a price you choose.
+   Too high and nobody buys; too low and it sells fast for less. Passive sales happen when you
+   open the shop after each run.
+6. **Haggle.** For expensive items a client may negotiate: it can earn a lot, or make the client
+   angry enough to leave.
+7. **Upgrade.** Spend money in the upgrade tree: better detectors, dig tools, a bigger bag, shop
+   expansions and new locations. Then go back to step 1.
+
+Screen flow (**Proposed (F4)**): Boot → Preload → Shop (the hub) → Location select → Run (with
+Dig as an overlay) → Run summary → Shop.
+
+## Run (detecting)
+
+The active part of the game.
+
+- **Decided:** a run is timed, 60 s at the start. Run-time upgrades make it longer.
+- **Proposed (C1):** the world is about 4x the screen size, with sand, a water edge you can't
+  enter and a few obstacles. Move with WASD or arrow keys (click-to-move for touch is a stretch
+  goal). The camera follows with a slight lag. The HUD shows time left and bag slots used. The
+  run ends when time hits 0 or you press Esc, then the Run summary shows.
+- **Proposed (C2):** each location spawns a number of **targets** at random spots, each with a
+  depth in cm and a pre-rolled item (see [Items](#items--condition)).
+- **Proposed (C2):** the detector has a **radius** (px) and a **max depth** (cm).
+  Signal strength = falloff by distance × falloff by depth. Targets deeper than max depth give no
+  signal, so depth upgrades reveal deeper, better items.
+- **Proposed (C2):** feedback is a signal meter in the HUD plus a beep (generated with the Web
+  Audio API) whose rate and pitch rise with strength. There is a mute toggle. Goal: you can find
+  targets with your eyes closed.
+- **Proposed (C2):** press Space (or click) when the signal is strong enough to start digging.
+- **Proposed (P2):** better detectors add features: **discrimination** (junk gives no signal),
+  **target ID** (the HUD guesses the metal before you dig), better pinpointer, and their own beep.
+- **Proposed (P8, optional):** a daily modifier makes runs differ (low tide exposes more targets,
+  softer ground after rain, rare hot spots).
+
+## Dig minigame
+
+**Proposed (C4)**; change it if a better idea comes up while prototyping, then log it.
+
+- A side-view cross-section of soil drawn as a grid of layers. The item's silhouette is hidden
+  somewhere inside.
+- You remove tiles with tools. The **shovel** clears big areas fast but damages the item if it
+  hits it; the **trowel** is precise but slow. Tool stats come from upgrades.
+- A **pinpointer** hint gets stronger near the item, so you can find it without hitting it.
+- **Depth** adds layers, **ground hardness** (from the location) adds hits per tile, and the
+  item's **fragility** raises damage per hit.
+- **Condition** starts at 100 and drops with each hit to the item. At 0 the item breaks into scrap.
+- The run timer keeps ticking during a dig: speed vs care is the tension.
+- You can abandon a dig. The result is `{ condition 0–100, abandoned }`.
+- Target length: a dig takes roughly **5–15 seconds**.
+- Exact numbers: **TBD (C4)**.
+
+## Bag
+
+**Proposed (C6).**
+
+- The bag has limited slots: **6 at the start**, more with Gear upgrades.
+- After a successful dig an item card shows: name, rarity colour, condition and estimated value.
+- If the bag is full, choose: drop an item from the bag, or discard the new one.
+- During a run, Tab or I opens the bag view: a grid of slots with rarity-coloured borders and
+  tooltips.
+- After the run, everything in the bag moves to the shop's **backroom** (C7).
+
+## Rarity
+
+**Decided:** every item has exactly one of five rarities. **Proposed (C3):** colours, used
+everywhere in the UI from one shared constant:
+
+| Rarity    | Colour | Multiplier |
+| --------- | ------ | ---------- |
+| Common    | Grey   | TBD (F6)   |
+| Uncommon  | Green  | TBD (F6)   |
+| Rare      | Blue   | TBD (F6)   |
+| Epic      | Purple | TBD (F6)   |
+| Legendary | Gold   | TBD (F6)   |
+
+- **Proposed (C3):** loot is rolled in this order: first a **junk** chance (lowered by
+  discrimination), then a rarity by weights (**deeper targets shift the odds up**), then an item
+  of that rarity whose depth range fits.
+- Each location's loot table sets its own rarity weights, so better locations drop better items.
+
+## Items & condition
+
+**Proposed (F6)**: items are data, not code. Two shapes:
+
+- **ItemDef** (what an item _is_): id, name, description, rarity, base value, material (iron,
+  copper, silver, gold, other), depth range in cm, fragility 0–1, which locations drop it, sprite
+  key, optional set id.
+- **ItemInstance** (one item you _found_): unique id, which ItemDef, condition 0–100, where and on
+  which day it was found.
+
+Junk (bottle caps, pull tabs) are ordinary items with low value. The Beach starts with about 20
+items including junk.
+
+**Condition** (**Proposed (C5)**): set by the dig. Labels:
+
+| Label   | Condition                          |
+| ------- | ---------------------------------- |
+| Mint    | 95+                                |
+| Good    | TBD                                |
+| Worn    | TBD                                |
+| Damaged | TBD                                |
+| Broken  | 0 (worth only its **scrap** value) |
+
+**Value** (**Proposed (C5)**): one function, `estimatedValue(item)`:
+
+```
+value = baseValue × rarityMultiplier × conditionCurve(condition) × player modifiers
+```
+
+All multipliers live in `src/data/balance.ts`.
+
+**Appraisal** (**Proposed (E5)**): the player sees value as a **range** (e.g. $40–$90), not an
+exact number, so pricing takes judgement. The range narrows with appraisal upgrades and with how
+many of that item you've sold. A paid expert appraisal reveals one item's exact value.
+
+**Collections** (**Proposed (P6)**): a book of every item found per location, with silhouettes
+for undiscovered items and the best condition found. Completing a **set** (e.g. all Roman coins)
+gives a permanent bonus. You can keep an item in your personal collection instead of selling it.
+
+## Pawn shop
+
+The shop is the hub screen and where money comes from.
+
+### Backroom and quick sell
+
+**Proposed (C8).** Items from runs land in the **backroom**. Any item can be sold instantly to a
+**dealer** for a fixed cut (about 40% of value), plus a "sell all junk" button. This is the
+baseline that shelves and haggling should beat.
+
+### Display
+
+**Proposed (E1).** A limited number of **display slots** (3 at the start, more with Shop upgrades).
+Move items from the backroom to a slot and back. Displayed items show a price tag. Displays and
+prices persist across reloads.
+
+### Pricing
+
+**Proposed (E1).** You set an **asking price** per displayed item, shown as a percentage of
+estimated value (about 50%–250%), with quick buttons: bargain, fair, high.
+
+### Passive sales (the shop day)
+
+**Proposed (E2).**
+
+- After each run, "Open shop" simulates a **shop day**: about 30–60 s of real time, with
+  fast-forward.
+- Customers arrive at a rate set by shop upgrades. Each looks at a random displayed item.
+- Buy chance falls as `priceRatio = price / perceivedValue` rises, along a logistic (S-shaped)
+  curve: items well under value sell almost instantly, overpriced items don't sell.
+- **Customer types** perceive value differently: tourists overvalue trinkets, collectors value
+  rare and better items. The full list is **TBD**.
+- End-of-day report: items sold, earnings, and items that got many looks but no sales.
+- **Proposed (E3):** customers react with speech bubbles ("Way too pricey", "Hmm, maybe",
+  "What a steal!") and each displayed item counts looks and passes, so the player learns whether
+  a price is right without a tutorial.
+- **Proposed (P7, optional):** offline earnings: the shop sells a little while the game is closed,
+  capped (e.g. 8 hours, a fraction of a real shop day) so active play always wins.
+
+### Haggling
+
+**Proposed (E4).**
+
+- During a shop day, some customers interested in rare-or-better items start a **haggle** instead
+  of a normal purchase.
+- The client has a hidden **max price** and a **patience** meter. You counter-offer; each counter
+  above their max costs patience, and greedy counters cost more. They raise their offer when you
+  come down.
+- Three possible endings: a sale above asking, a sale below, or the client leaves angry at 0
+  patience (and that client type visits less for a few days).
+- **Client archetypes:** collector (high max, little patience for lowballing), tourist
+  (impulsive), dealer (low max, very patient), scammer (lies about value; later).
+- UI: client portrait, current offer, your counter (a slider), patience bar, short mood lines.
+- Stats track your best deal.
+
+## Upgrades
+
+**Decided:** money buys upgrades in an **upgrade tree**: better detectors, dig tools, a bigger bag,
+shop expansions and new locations.
+
+- **Proposed (P1) branches:** Detector, Digging, Gear (bag), Shop, Knowledge (appraisal,
+  haggling). Nodes have prerequisites, so players choose a build.
+- **Proposed (F6):** upgrades are data. Each has an id, branch, name, description, cost,
+  prerequisites and a list of typed **effects**, e.g. `{ stat: 'bagSlots', add: 2 }`.
+- **Proposed (C9):** every system reads upgrades through one `getModifiers(state)` function, so no
+  scene adds up bonuses on its own.
+- **Proposed (C9) first upgrades:** +2 bag slots, +15 s run time, +10 cm detector depth, better
+  shovel accuracy. Each has 3 levels with rising costs.
+- **Proposed (P2) detectors:** 3–5 models, each a bundle of stats (battery/run time, depth,
+  radius, discrimination, target ID, pinpointer). Equipped in the shop. Deeper detection means
+  better loot but harder digs.
+- **Proposed (P3) shop upgrades:** more display slots, lighting and signage (more customers),
+  glass cabinet (attracts collectors), advertising, haggling patience, cleaning station (raises
+  condition). The shop visibly grows as you buy them.
+
+### Pacing targets
+
+**Proposed (E6)**, checked with a simulation script (`npm run sim`):
+
+- First upgrade affordable after 1–2 runs.
+- Second location after about 15–20 minutes of play.
+- Each tier takes roughly 1.5–2x longer to reach than the last.
+
+## Locations
+
+**Decided:** locations unlock by tier; better locations hide more valuable items. The Beach is
+first.
+
+**Proposed (P4)** tiers, adjustable:
+
+| Tier | Location                   | Notes                                              |
+| ---- | -------------------------- | -------------------------------------------------- |
+| 1    | Beach                      | Starting location. Lots of junk.                   |
+| 2    | City park                  |                                                    |
+| 3    | Farm field / old homestead |                                                    |
+| 4    | River bank                 |                                                    |
+| 5    | Old battlefield            | Historical relics: musket balls, buttons, buckles. |
+| 6    | Ancient ruins              |                                                    |
+| 7    | Shipwreck coast            |                                                    |
+
+- **Proposed (F6):** each location is data: id, name, tier, unlock cost, run time modifier,
+  ground hardness, target count, loot table (rarity weights and item ids) and junk ratio.
+- **Proposed (P4):** 15–25 items per location. Unlocking costs money, plus an optional requirement
+  (e.g. own a tier 2 detector).
+- **Proposed (P5):** a map screen with pins; locked places are dimmed and show cost and
+  requirement, so the map doubles as a view of what's coming.
+
+## Art direction
+
+- **Decided:** pixel art that looks good and runs smoothly in a browser.
+- **Decided:** base resolution 480x270 (16:9), scaled up by a whole number only, so every game
+  pixel is the same size. The game area grows to fill the window; see
+  [Tech notes](#tech-notes).
+- **Decided:** 16x16 tiles.
+- **Decided:** our own 5x8 bitmap pixel font, generated in code. A7 may replace it.
+- **Proposed (A1):** one palette of about 32 colours (from lospec.com) suited to sand, water,
+  earth and metal shine. Characters about 16x24, item icons 16x16 or 24x24. Light comes from the
+  top-left. Full rules go in `docs/ART.md`.
+- **Proposed (A2):** art is made in Aseprite (or the free LibreSprite) and exported as sprite
+  sheets with JSON; maps are made in Tiled.
+- **Proposed (A5):** item icons get the most care, since they're what players collect. Each rarity
+  has a frame in its colour; legendary gets a subtle shine.
+- **Proposed (A8):** retro sound effects (jsfxr, CC0 sounds), a shop theme and a theme per
+  location. Every asset's source and licence go in `CREDITS.md`.
+- **Proposed (A10):** "juice" (small effects that make actions feel good): screen shake on big
+  finds, dirt particles, money pop-ups. A "reduce motion" setting turns off shake and flashes.
+- Until Phase 4, everything is coloured rectangles. If the loop isn't fun with rectangles, art
+  won't fix it.
+
+## Tech notes
+
+**Decided** unless marked otherwise.
+
+- **Stack:** Phaser 3 (pinned to 3.x) + TypeScript + Vite, npm. ESLint, Prettier and Vitest.
+- **Hosting:** Vercel (Hobby plan, free) through its GitHub integration. Production deploys from
+  `main`; every pull request gets a preview URL to playtest before merging. GitHub Actions only
+  runs lint and tests (F2). The Hobby plan is for non-commercial use: if the game ever makes
+  money, move to Vercel Pro or a host that allows it (the build is plain static files).
+- **No backend in v1:** no server, database or accounts. Progress is saved in the player's browser.
+  Cloud saves are out of scope for now.
+- **Logic vs rendering:** game logic (economy, loot, haggling, saves) lives in pure TypeScript
+  modules in `src/systems` with Vitest tests. Phaser scenes in `src/scenes` only draw and handle
+  input. This keeps logic testable without a browser.
+- **Data-driven content:** items, locations and upgrades live in `src/data`, typed in `src/types`.
+  New content means adding data, not code. A validation test checks ids and references (F6).
+- **Tunables:** every balance number goes in `src/data/balance.ts` (C5, E6).
+- **Randomness:** one seeded random number generator (`src/systems/rng.ts`, F7). The same seed
+  gives the same results, so bugs are reproducible and tests can check exact outcomes.
+- **Saves (Proposed (F5)):** one typed `GameState` object holds all progress. It is saved through a
+  `StorageAdapter` interface (load / save / clear); the browser uses `localStorage`, and a future
+  desktop build (Electron, for Steam) can save to a file instead. Saves carry a version number and
+  a `migrate()` step so old saves keep working. Autosave on every scene change and on window blur.
+- **Screen size:** the game is drawn at 480x270 or larger and zoomed by a whole number
+  (`src/systems/scaling.ts`). When the window has room to spare, the game area grows instead of
+  showing black borders. Rule for every scene: keep essentials inside the centred 480x270 **safe
+  area**, anchor the HUD to the screen edges, let backgrounds fill the whole area, and re-layout on
+  `resize` (`src/scenes/layout.ts`).
+- **Platforms:** developed on macOS; must work on Windows. Browser now, maybe Steam later.
+
+## Glossary
+
+| Term                | Meaning                                                                                       |
+| ------------------- | --------------------------------------------------------------------------------------------- |
+| Run                 | One timed detecting trip to a location.                                                       |
+| Target              | A buried item waiting to be found. Has a position, a depth and a pre-rolled item.             |
+| Signal              | How strongly the detector reacts to the nearest target (distance and depth).                  |
+| Max depth           | The deepest a detector can sense. Deeper targets give no signal.                              |
+| Discrimination      | A detector feature that filters out junk signals.                                             |
+| Target ID           | A detector feature that guesses a target's metal before you dig.                              |
+| Pinpointer          | The hint during a dig that tells you how close you are to the item.                           |
+| Dig                 | The minigame that unearths a target and sets the item's condition.                            |
+| Fragility           | How easily an item is damaged when a tool hits it (0–1).                                      |
+| Ground hardness     | A location stat: how many hits a soil tile takes.                                             |
+| Condition           | 0–100. How intact an item is after the dig. Lower condition means lower value.                |
+| Scrap               | What a broken item (condition 0) is worth.                                                    |
+| Junk                | Low-value finds like bottle caps and pull tabs.                                               |
+| Bag                 | The limited inventory you carry during a run.                                                 |
+| Backroom            | The shop's storage. Run finds land here.                                                      |
+| Dealer / quick sell | Selling an item instantly for a fixed fraction of its value.                                  |
+| Display slot        | A shelf space in the shop where an item is offered at a price.                                |
+| Asking price        | The price you set on a displayed item.                                                        |
+| Estimated value     | What an item is worth, from the value formula. Shown as a range once appraisal exists.        |
+| Price ratio         | Asking price ÷ the customer's perceived value. Drives the buy chance.                         |
+| Shop day            | The simulated stretch of customers after you open the shop.                                   |
+| Haggle              | A negotiation with one client over one item.                                                  |
+| Patience            | How much countering a haggling client tolerates before leaving angry.                         |
+| Modifier            | A typed bonus from an upgrade, set or event, e.g. +2 bag slots. Combined by `getModifiers()`. |
+| Tier                | A location's rank. Higher tiers cost more and hold better loot.                               |
+| Loot table          | A location's rarity weights and the items it can drop.                                        |
+| Set                 | A group of collectable items that grants a bonus when complete.                               |
+| Safe area           | The centred 480x270 region that is always visible, whatever the window size.                  |
+| Seed                | The starting number for the random generator. Same seed, same results.                        |
+
+## Open questions
+
+- **Junk:** is junk its own category, or simply common items with a very low value?
+- **Days:** does every run advance the day by one? Can you do several runs per day?
+- **Dig timer:** does the run timer keep ticking during a dig (current proposal) or pause?
+- **Idle side:** how idle should the game be? Is offline earnings (P7) in or out?
+- **Numbers:** rarity multipliers, condition thresholds, the condition curve, dealer cut.
+- **Customer types:** the full list and how each one values items.
+- **Backroom:** unlimited, or a capacity that becomes an upgrade?
+- **Touch:** do we support phones and tablets (click-to-move), or desktop only?
+- **Currency:** dollars, or a fictional currency?
+- **Name:** "Dig & Pawn" is a working title.
+- **Monetisation:** if the game ever earns money, the Vercel Hobby plan no longer fits (see
+  Tech notes).
 
 ## Decisions log
+
+Add a row whenever a design or tech decision is made. Newest at the bottom.
 
 | Date       | Decision                                                                                    | Why                                                                                                                                                                                                                                                                                  |
 | ---------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -18,3 +403,6 @@ holds the decisions log._
 | 2026-11-30 | Phaser pinned to 3.x (3.90.0)                                                               | The project targets Phaser 3; don't upgrade to 4 by accident.                                                                                                                                                                                                                        |
 | 2026-11-30 | TypeScript 6.0.x instead of the template's 7.0                                              | `typescript-eslint` 8.x only supports TypeScript < 6.1. Bump once it supports 7.                                                                                                                                                                                                     |
 | 2026-11-30 | ESLint (recommended + typescript-eslint), Prettier (single quotes), Vitest                  | Simple defaults. `eslint-config-prettier` stops ESLint and Prettier disagreeing on format.                                                                                                                                                                                           |
+| 2026-11-30 | No backend, database or accounts in v1; saves in the browser behind a storage interface     | Keeps v1 simple and free. The interface lets a desktop (Steam) build save to a file later. Cloud saves are out of scope for now.                                                                                                                                                     |
+| 2026-11-30 | Pure logic in `src/systems` (tested), scenes only render; content as data in `src/data`     | Logic can be tested without a browser, and new content or balancing means editing data, not code.                                                                                                                                                                                    |
+| 2026-11-30 | DESIGN.md tags every rule Decided / Proposed (task) / TBD                                   | Most mechanics are still roadmap proposals. Tags show sessions what is settled and what a task may still change.                                                                                                                                                                     |
