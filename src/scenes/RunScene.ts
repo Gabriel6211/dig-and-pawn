@@ -498,6 +498,9 @@ export class RunScene extends Phaser.Scene {
     this.meterFill.setSize(0, METER_HEIGHT);
     this.beeper?.update(0, performance.now());
     this.playerBody.setVelocity(0, 0);
+    // The last find's card would show through the overlay's dimmed backdrop.
+    this.foundCard?.destroy();
+    this.foundCard = null;
   }
 
   /**

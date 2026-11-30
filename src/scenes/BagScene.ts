@@ -32,6 +32,9 @@ const BUTTON_HEIGHT = 16;
 const CHOICE_GRACE_MS = 300;
 const WARNING_MS = 10_000;
 
+/** Key events already acted on (see handleKey). */
+const handledEvents = new WeakSet<KeyboardEvent>();
+
 const PANEL = 0x1d2328;
 const PANEL_BORDER = 0x3a4a52;
 const SLOT_BACK = 0x111518;
@@ -210,6 +213,11 @@ export class BagScene extends Phaser.Scene {
   }
 
   private handleKey(event: KeyboardEvent): void {
+    // Phaser can hand over the same key event twice when keys arrive within
+    // one frame (see ui/Menu.ts). Without this, a quick Right + Space moved
+    // two slots and dropped the wrong item.
+    if (handledEvents.has(event)) return;
+    handledEvents.add(event);
     if (event.repeat || !this.isFresh(event.timeStamp)) return;
     const last = this.bag.size - 1;
     switch (event.key) {
