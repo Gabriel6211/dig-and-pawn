@@ -1,0 +1,253 @@
+/**
+ * Turning GameState into a saved string and back, safely.
+ *
+ * Loading never trusts what's stored: the text may be from an older version of
+ * the game, edited by hand, cut off half-way, or just garbage. So loading is:
+ *
+ *   text --JSON.parse--> unknown data --migrate()--> a valid GameState
+ *                                         (or null = can't be used)
+ *
+ * If a save can't be used, the game starts fresh, but the broken text is first
+ * copied to BACKUP_KEY so it isn't lost for good.
+ */
+import {
+  createNewGame,
+  SAVE_VERSION,
+  type DisplayedItem,
+  type GameState,
+  type SavedItem,
+} from './state';
+import type { StorageAdapter } from './storage';
+
+export const SAVE_KEY = 'dig-and-pawn.save';
+/** Where an unreadable save is kept, in case it can be fixed by hand later. */
+export const BACKUP_KEY = 'dig-and-pawn.save.broken';
+
+/** A migration step turns a save of version N into version N + 1. */
+export type Migration = (
+  save: Record<string, unknown>,
+) => Record<string, unknown>;
+
+/**
+ * MIGRATIONS[n] upgrades a version-n save to version n + 1. Empty for now:
+ * version 1 is the first format. When GameState changes, bump SAVE_VERSION
+ * and add a step here, e.g.
+ *
+ *   1: (save) => ({ ...save, gems: 0 }),
+ */
+export const MIGRATIONS: Record<number, Migration> = {};
+
+/** The text we store: plain JSON. */
+export function serialize(state: GameState): string {
+  return JSON.stringify(state);
+}
+
+/** Parse stored text into a GameState, or null if it can't be used. */
+export function deserialize(text: string): GameState | null {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  return migrate(raw);
+}
+
+/**
+ * Bring a save of any older version up to the current version and check every
+ * field. Returns null for saves that can't be used: not an object, a missing
+ * or unknown version (including one from a NEWER game version), or a field
+ * with the wrong type.
+ *
+ * Fields that are simply missing get their new-game value, so a save that
+ * predates a field still loads.
+ */
+export function migrate(raw: unknown): GameState | null {
+  const current = runMigrations(raw, MIGRATIONS, SAVE_VERSION);
+  if (!current) return null;
+  try {
+    return readState(current);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Apply migration steps one version at a time until `target`. Exported (with
+ * the steps as a parameter) so tests can check it with made-up migrations.
+ */
+export function runMigrations(
+  raw: unknown,
+  migrations: Record<number, Migration>,
+  target: number,
+): Record<string, unknown> | null {
+  if (!isRecord(raw)) return null;
+  const version = raw.version;
+  if (!isNumber(version) || !Number.isInteger(version) || version < 1) {
+    return null;
+  }
+  if (version > target) return null; // made by a newer game: don't guess
+  let save = raw;
+  for (let v = version; v < target; v++) {
+    const step = migrations[v];
+    if (!step) return null;
+    save = { ...step(save), version: v + 1 };
+  }
+  return save;
+}
+
+export type LoadStatus =
+  /** No save yet: a brand new game. */
+  | 'new'
+  /** The save loaded fine. */
+  | 'loaded'
+  /** A save existed but was unusable; it was backed up and a new game started. */
+  | 'recovered';
+
+export function loadGame(storage: StorageAdapter): {
+  state: GameState;
+  status: LoadStatus;
+} {
+  const text = storage.load(SAVE_KEY);
+  if (text === null) return { state: createNewGame(), status: 'new' };
+
+  const state = deserialize(text);
+  if (state) return { state, status: 'loaded' };
+
+  console.warn(`[save] save was unreadable; backed up to "${BACKUP_KEY}"`);
+  storage.save(BACKUP_KEY, text);
+  return { state: createNewGame(), status: 'recovered' };
+}
+
+export function saveGame(storage: StorageAdapter, state: GameState): boolean {
+  return storage.save(SAVE_KEY, serialize(state));
+}
+
+/**
+ * The save as one base64 string, easy to copy and paste (debug panel, bug
+ * reports). base64 only makes it paste-friendly; it is not encryption.
+ */
+export function exportSave(state: GameState): string {
+  const bytes = new TextEncoder().encode(serialize(state));
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+/** Read a string from exportSave(). Returns null if it isn't a usable save. */
+export function importSave(code: string): GameState | null {
+  try {
+    const binary = atob(code.trim());
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    return deserialize(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  } catch {
+    return null;
+  }
+}
+
+// --- Field checks ---------------------------------------------------------
+// read() returns a field's value if it has the right type, the new-game
+// default if it's missing, and throws if it has the wrong type.
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isString(value: unknown): value is string {
+  return typeof value === 'string';
+}
+
+function isBoolean(value: unknown): value is boolean {
+  return typeof value === 'boolean';
+}
+
+function arrayOf<T>(check: (value: unknown) => value is T) {
+  return (value: unknown): value is T[] =>
+    Array.isArray(value) && value.every(check);
+}
+
+const isStringArray = arrayOf(isString);
+
+function isSavedItem(value: unknown): value is SavedItem {
+  return (
+    isRecord(value) &&
+    isString(value.uid) &&
+    isString(value.defId) &&
+    isNumber(value.condition) &&
+    isString(value.foundAt) &&
+    isNumber(value.foundDay)
+  );
+}
+
+function isDisplaySlot(value: unknown): value is DisplayedItem | null {
+  return (
+    value === null ||
+    (isRecord(value) && isSavedItem(value.item) && isNumber(value.price))
+  );
+}
+
+function read<T>(
+  source: Record<string, unknown>,
+  key: string,
+  check: (value: unknown) => value is T,
+  fallback: T,
+): T {
+  const value = source[key];
+  if (value === undefined) return fallback;
+  if (!check(value)) throw new Error(`bad save field "${key}"`);
+  return value;
+}
+
+function readState(raw: Record<string, unknown>): GameState {
+  const fresh = createNewGame();
+  const stats = read(raw, 'stats', isRecord, {});
+  const settings = read(raw, 'settings', isRecord, {});
+  return {
+    version: SAVE_VERSION,
+    money: read(raw, 'money', isNumber, fresh.money),
+    day: read(raw, 'day', isNumber, fresh.day),
+    backroom: read(raw, 'backroom', arrayOf(isSavedItem), fresh.backroom),
+    displaySlots: read(
+      raw,
+      'displaySlots',
+      arrayOf(isDisplaySlot),
+      fresh.displaySlots,
+    ),
+    bagSize: read(raw, 'bagSize', isNumber, fresh.bagSize),
+    purchasedUpgradeIds: read(
+      raw,
+      'purchasedUpgradeIds',
+      isStringArray,
+      fresh.purchasedUpgradeIds,
+    ),
+    unlockedLocationIds: read(
+      raw,
+      'unlockedLocationIds',
+      isStringArray,
+      fresh.unlockedLocationIds,
+    ),
+    stats: {
+      runs: read(stats, 'runs', isNumber, fresh.stats.runs),
+      itemsFound: read(stats, 'itemsFound', isNumber, fresh.stats.itemsFound),
+      totalEarned: read(
+        stats,
+        'totalEarned',
+        isNumber,
+        fresh.stats.totalEarned,
+      ),
+    },
+    settings: {
+      muted: read(settings, 'muted', isBoolean, fresh.settings.muted),
+      reduceMotion: read(
+        settings,
+        'reduceMotion',
+        isBoolean,
+        fresh.settings.reduceMotion,
+      ),
+    },
+  };
+}

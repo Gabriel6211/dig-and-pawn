@@ -327,10 +327,16 @@ first.
 - **Tunables:** every balance number goes in `src/data/balance.ts` (C5, E6).
 - **Randomness:** one seeded random number generator (`src/systems/rng.ts`, F7). The same seed
   gives the same results, so bugs are reproducible and tests can check exact outcomes.
-- **Saves (Proposed (F5)):** one typed `GameState` object holds all progress. It is saved through a
-  `StorageAdapter` interface (load / save / clear); the browser uses `localStorage`, and a future
-  desktop build (Electron, for Steam) can save to a file instead. Saves carry a version number and
-  a `migrate()` step so old saves keep working. Autosave on every scene change and on window blur.
+- **Saves (F5):** one typed `GameState` object (`src/systems/state.ts`) holds all progress, and
+  `gameStore` (`src/systems/gameStore.ts`) is the only place the live copy lives: scenes read it
+  with `get()`, change it with `update()` and redraw on `subscribe()`. It is saved as JSON through a
+  `StorageAdapter` interface (load / save / clear); the browser uses `localStorage` under the key
+  `dig-and-pawn.save`, and a future desktop build (Electron, for Steam) can save to a file instead.
+  Saves carry a version number; `migrate()` (`src/systems/save.ts`) runs one step per version and
+  fills missing fields with new-game values, so old saves keep working. A save that can't be read
+  starts a new game and is copied to `dig-and-pawn.save.broken` first. Autosave on every scene
+  change, on window blur and on page close/reload. Press **F9** for the debug panel (add money,
+  export/import the save as base64, reset).
 - **Screen size:** the game is drawn at 480x270 or larger and zoomed by a whole number
   (`src/systems/scaling.ts`). When the window has room to spare, the game area grows instead of
   showing black borders. Rule for every scene: keep essentials inside the centred 480x270 **safe
@@ -412,3 +418,7 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-11-30 | Scene changes go through `fadeTo()` (`scenes/transition.ts`): 200 ms fade out, 200 ms fade in         | One place for transitions. Ignores extra clicks during the fade, so a double-click can't change scene twice.                                                                                                                                                                         |
 | 2026-11-30 | Placeholder `Button` + `Menu` in `src/ui`: mouse, plus Tab/arrows to focus and Enter/Space to press   | Keyboard and (later) gamepad players need focus. Hovering moves focus too, so only one button ever looks selected. Menu ignores repeated key events because Phaser can deliver the same event twice within one frame.                                                                |
 | 2026-11-30 | Seeded RNG: mulberry32 in `systems/rng.ts`; game logic takes an `Rng`, never calls `Math.random()`    | Same seed, same rolls: bugs can be replayed and tests can assert exact loot. mulberry32 is tiny and fast; 32 bits of state is plenty for a game.                                                                                                                                     |
+| 2026-11-30 | Saves: one `GameState` in `gameStore`, versioned JSON behind `StorageAdapter`                         | One plain object is easy to save, test and balance. A save field with the wrong type rejects the whole save (a silent per-field reset could hide a bug); a missing field gets its new-game value.                                                                                    |
+| 2026-11-30 | An unreadable save starts a new game but is backed up to `dig-and-pawn.save.broken` first             | Autosave would otherwise overwrite it within seconds, losing any chance to recover it by hand.                                                                                                                                                                                       |
+| 2026-11-30 | Autosave on scene change, window blur **and** `pagehide`                                              | Blur and scene changes alone miss a reload right after a change (e.g. adding money in the debug panel, then Cmd+R).                                                                                                                                                                  |
+| 2026-11-30 | F9 debug panel is plain HTML and ships in every build, hidden until F9                                | HTML gives a text box for import/export for free. Vercel previews are production builds, so a dev-only panel couldn't be tested there.                                                                                                                                               |
