@@ -6,7 +6,7 @@ everything bit by bit.
 
 Built with [Phaser 3](https://phaser.io), TypeScript and Vite.
 
-**Play it:** https://dig-and-pawn.vercel.app (updates on every merge to `main`)
+**Play it:** https://dig-and-pawn.vercel.app (updates on every merge to `main`; every pull request gets its own preview link)
 
 ## Run it
 
