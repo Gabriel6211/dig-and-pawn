@@ -25,3 +25,41 @@ export function integerZoom(
   const physicalScale = Math.max(1, Math.min(fitsX, fitsY));
   return physicalScale / dpr;
 }
+
+export interface Viewport {
+  /** CSS pixels per game pixel (always a whole number of physical pixels). */
+  zoom: number;
+  /** Game area in game pixels. Never smaller than the minimum size. */
+  width: number;
+  height: number;
+}
+
+/**
+ * Integer zoom PLUS a game area that grows to fill the window.
+ *
+ * The zoom is picked so the minimum area (480x270) always fits. Instead of
+ * leaving the leftover space as a black border, the game area is enlarged to
+ * cover it: a bigger window shows a bit more of the world around the edges.
+ * At most one game pixel of border can remain, because the area is rounded
+ * down to whole game pixels.
+ */
+export function computeViewport(
+  viewWidth: number,
+  viewHeight: number,
+  minWidth: number,
+  minHeight: number,
+  devicePixelRatio = 1,
+): Viewport {
+  const zoom = integerZoom(
+    viewWidth,
+    viewHeight,
+    minWidth,
+    minHeight,
+    devicePixelRatio,
+  );
+  return {
+    zoom,
+    width: Math.max(minWidth, Math.floor(viewWidth / zoom)),
+    height: Math.max(minHeight, Math.floor(viewHeight / zoom)),
+  };
+}

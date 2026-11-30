@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { PIXEL_FONT, registerPixelFont } from '../ui/pixelFont';
+import { MIN_WIDTH, safeArea, type Rect } from './layout';
 
 const TILE = 16;
 
@@ -36,28 +37,39 @@ const COIN_PALETTE: Record<string, number> = {
  * Later tasks replace this with real Boot/Preload scenes.
  */
 export class BootScene extends Phaser.Scene {
+  private grid!: Phaser.GameObjects.Graphics;
+  private content!: Phaser.GameObjects.Container;
   private scaleInfo!: Phaser.GameObjects.BitmapText;
+  private cornerLabel!: Phaser.GameObjects.BitmapText;
 
   constructor() {
     super('Boot');
   }
 
+  /** Build everything once. Positions are set in layout(). */
   create(): void {
-    const { width, height } = this.scale;
-
-    this.drawGrid(width, height);
     this.makeCoinTexture();
+    registerPixelFont(this);
+
+    // Background: redrawn to the full screen size on every layout().
+    this.grid = this.add.graphics();
+
+    // Safe-area content lives in a container, so children use simple 0..480 /
+    // 0..270 coordinates and layout() only has to move the container.
+    this.content = this.add.container();
 
     // The same 16x16 sprite at 1x, 2x and 3x. Every pixel should stay square.
-    this.add.image(TILE * 2 + 8, TILE * 5 + 8, 'coin');
-    this.add.image(TILE * 4, TILE * 6, 'coin').setScale(2);
-    this.add.image(TILE * 7 + 8, TILE * 6 + 8, 'coin').setScale(3);
+    const coins = [
+      this.add.image(TILE * 2 + 8, TILE * 5 + 8, 'coin'),
+      this.add.image(TILE * 4, TILE * 6, 'coin').setScale(2),
+      this.add.image(TILE * 7 + 8, TILE * 6 + 8, 'coin').setScale(3),
+    ];
 
     // A slowly moving coin: roundPixels makes it step one whole pixel at a time.
     const mover = this.add.image(TILE * 2, TILE * 11, 'coin');
     this.tweens.add({
       targets: mover,
-      x: width - TILE * 2,
+      x: MIN_WIDTH - TILE * 2,
       duration: 6000,
       yoyo: true,
       repeat: -1,
@@ -65,45 +77,82 @@ export class BootScene extends Phaser.Scene {
     });
 
     // Bitmap text: size 8 is the font's native size; 16 is an exact 2x.
-    registerPixelFont(this);
-    this.add
+    const title = this.add
       .bitmapText(TILE, TILE, PIXEL_FONT, 'DIG & PAWN', 16)
       .setTint(0xe8b23a);
-    this.add
+    const subtitle = this.add
       .bitmapText(
         TILE,
         TILE * 2 + 4,
         PIXEL_FONT,
-        '480x270 test scene - resize the window. Quick brown fox jumps!',
+        'Dashed box = 480x270 safe area. Resize the window!',
       )
       .setTint(0xc9d1c6);
+    this.content.add([...coins, mover, title, subtitle]);
+
+    // HUD-style text anchored to screen corners, outside the container.
     this.scaleInfo = this.add
-      .bitmapText(TILE, height - TILE * 2, PIXEL_FONT, '')
+      .bitmapText(0, 0, PIXEL_FONT, '')
       .setTint(0x7fa08f);
+    this.cornerLabel = this.add
+      .bitmapText(0, 0, PIXEL_FONT, 'top-right corner')
+      .setOrigin(1, 0) // measure from the text's right edge
+      .setTint(0x7fa08f);
+
+    this.layout(this.scale.width, this.scale.height);
+    this.scale.on('resize', this.onResize, this);
+    // Stop listening when the scene shuts down, or old scenes keep reacting.
+    this.events.once('shutdown', () =>
+      this.scale.off('resize', this.onResize, this),
+    );
   }
 
   update(): void {
     // zoom = CSS pixels per game pixel; x devicePixelRatio = physical pixels.
-    const shown = this.scale.displaySize;
     const physical = this.scale.zoom * window.devicePixelRatio;
     this.scaleInfo.setText(
-      `canvas: ${Math.round(shown.width)}x${Math.round(shown.height)}  ` +
-        `each game pixel = ${+physical.toFixed(2)}x${+physical.toFixed(2)} screen pixels`,
+      `game area: ${this.scale.width}x${this.scale.height} game px  ` +
+        `each game pixel = ${+physical.toFixed(2)}x${+physical.toFixed(2)} screen px`,
     );
   }
 
-  /** Grid lines as 1-pixel rectangles so each line covers exactly one pixel. */
-  private drawGrid(width: number, height: number): void {
-    const g = this.add.graphics();
+  private onResize(gameSize: Phaser.Structs.Size): void {
+    this.layout(gameSize.width, gameSize.height);
+  }
+
+  /** Position everything for the current screen size. */
+  private layout(width: number, height: number): void {
+    const safe = safeArea(width, height);
+    this.content.setPosition(safe.x, safe.y);
+    this.scaleInfo.setPosition(TILE, height - TILE);
+    this.cornerLabel.setPosition(width - TILE, TILE);
+    this.drawGrid(width, height, safe);
+  }
+
+  /**
+   * Fills the whole screen with a 16x16 grid lined up with the safe area, then
+   * outlines the safe area with a dashed line. Lines are 1-pixel rectangles so
+   * each covers exactly one pixel.
+   */
+  private drawGrid(width: number, height: number, safe: Rect): void {
+    const g = this.grid.clear();
     g.fillStyle(0x222a30);
-    for (let x = 0; x < width; x += TILE) g.fillRect(x, 0, 1, height);
-    for (let y = 0; y < height; y += TILE) g.fillRect(0, y, width, 1);
-    // Outline the full 480x270 area so you can see the edges of the game.
+    for (let x = safe.x % TILE; x < width; x += TILE)
+      g.fillRect(x, 0, 1, height);
+    for (let y = safe.y % TILE; y < height; y += TILE)
+      g.fillRect(0, y, width, 1);
+
     g.fillStyle(0x3f7f6f);
-    g.fillRect(0, 0, width, 1);
-    g.fillRect(0, height - 1, width, 1);
-    g.fillRect(0, 0, 1, height);
-    g.fillRect(width - 1, 0, 1, height);
+    const right = safe.x + safe.width - 1;
+    const bottom = safe.y + safe.height - 1;
+    for (let x = safe.x; x <= right; x += 4) {
+      g.fillRect(x, safe.y, 2, 1);
+      g.fillRect(x, bottom, 2, 1);
+    }
+    for (let y = safe.y; y <= bottom; y += 4) {
+      g.fillRect(safe.x, y, 1, 2);
+      g.fillRect(right, y, 1, 2);
+    }
   }
 
   /** Paint COIN_PIXELS into a reusable texture called 'coin'. */
