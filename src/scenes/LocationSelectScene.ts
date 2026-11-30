@@ -10,7 +10,7 @@ export class LocationSelectScene extends Phaser.Scene {
   }
 
   create(): void {
-    const beach: RunData = { locationName: 'Beach' };
+    const beach: RunData = { locationId: 'beach' };
     buildPlaceholderScreen(this, {
       title: 'CHOOSE A LOCATION',
       lines: ['Parks, fields and ruins unlock later.'],

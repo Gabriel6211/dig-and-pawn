@@ -5,6 +5,7 @@ import { createRng } from '../systems/rng';
 import { exportSave, importSave } from '../systems/save';
 import { RARITIES, type Rarity } from '../types/items';
 import { rarityCss } from '../ui/colors';
+import { debugFlags } from './debugFlags';
 
 /**
  * A hidden developer panel, toggled with F9. It's plain HTML on top of the
@@ -15,6 +16,7 @@ import { rarityCss } from '../ui/colors';
  * - Import a string from Export.
  * - Reset to a new game.
  * - Roll 1000 Beach targets at a few depths and count each rarity (C3).
+ * - Show targets: draw the run's hidden targets and their depth (C2).
  *
  * It ships in every build (just hidden), so it also works on Vercel previews.
  */
@@ -104,6 +106,13 @@ export function installDebugPanel(): void {
     say(`Rolled 1000 Beach targets per depth (seed ${seed}).`);
   });
 
+  const targetsLabel = () =>
+    `Show targets: ${debugFlags.showTargets ? 'on' : 'off'}`;
+  const targetsButton = button(targetsLabel(), () => {
+    debugFlags.showTargets = !debugFlags.showTargets;
+    targetsButton.textContent = targetsLabel();
+  });
+
   panel.append(
     heading,
     money,
@@ -112,6 +121,7 @@ export function installDebugPanel(): void {
     textBox,
     rollButton,
     lootTable,
+    targetsButton,
     status,
   );
   document.body.append(panel);
