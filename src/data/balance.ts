@@ -64,8 +64,9 @@ export const TARGET_MIN_SPACING_PX = 128;
 export const TARGET_EDGE_MARGIN_PX = 32;
 
 // --- Dig minigame (C4) -----------------------------------------------------
-// A timing bar: a cursor sweeps left to right once per step; press Space while it's inside
-// the target zone. Positions and widths are fractions of the bar (0 = left end, 1 = right).
+// A timing bar: a cursor bounces back and forth along the bar without stopping. Press Space
+// while it's inside the target zone; then the next, smaller zone appears ahead of it and the
+// cursor speeds up. Positions and widths are fractions of the bar (0 = left end, 1 = right).
 
 /** Steps per dig by the item's rarity: 3 for common, one more per rarity. */
 export const DIG_STEPS: Record<Rarity, number> = {
@@ -82,23 +83,20 @@ export const DIG_FIRST_TARGET_WIDTH = 0.2;
 /** Each step's target is this times the last one: 0.85 makes it 15% smaller. */
 export const DIG_TARGET_SHRINK = 0.85;
 
-/** The first step's cursor speed, in bar widths per second (0.6 crosses in 1.7 s). */
-export const DIG_FIRST_SPEED = 0.6;
+/** The first step's cursor speed, in bar widths per second (0.5 crosses in 2 s). */
+export const DIG_FIRST_SPEED = 0.5;
 
 /** Each step's cursor is this times faster than the last: 1.15 = 15% faster. */
 export const DIG_SPEED_GROWTH = 1.15;
 
 /**
- * Targets start at least this far from the left end, so the cursor never reaches one
- * before you can react.
+ * A new target appears at least this far ahead of the cursor (in bar widths of travel,
+ * counting bounces), so there's always time to react.
  */
-export const DIG_TARGET_MIN_START = 0.3;
+export const DIG_MIN_REACTION_DISTANCE = 0.25;
 
 /**
  * The item's condition after this many misses: 0 misses = 100, 1 = 65, 2 = 30. One more miss
  * than the list covers (3) breaks the item and it's lost.
  */
 export const DIG_CONDITION_AFTER_MISSES: readonly number[] = [100, 65, 30];
-
-/** Pause between steps, in ms, to show "Hit!" or "Miss" before the next sweep. */
-export const DIG_STEP_PAUSE_MS = 500;

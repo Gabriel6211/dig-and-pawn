@@ -1,18 +1,19 @@
 import Phaser from 'phaser';
 import { Beeper } from '../audio/beeper';
-import { DIG_CONDITION_AFTER_MISSES, DIG_STEP_PAUSE_MS } from '../data/balance';
+import { DIG_CONDITION_AFTER_MISSES } from '../data/balance';
 import {
   abandon,
+  advance,
   createDig,
   currentStep,
-  cursorPosition,
   digResult,
   digTools,
-  resolveStep,
+  press,
   type Dig,
+  type StepOutcome,
 } from '../systems/dig';
 import { gameStore } from '../systems/gameStore';
-import { createRng } from '../systems/rng';
+import { createRng, type Rng } from '../systems/rng';
 import { formatTime } from '../systems/run';
 import { COLORS, RARITY_COLORS } from '../ui/colors';
 import { PIXEL_FONT } from '../ui/pixelFont';
@@ -44,21 +45,26 @@ const HIT_HZ = 880;
 const MISS_HZ = 140;
 
 /** Each step's outcome, for the row of dots: null = not played yet. */
-type Outcome = 'hit' | 'miss' | null;
+type Outcome = StepOutcome | null;
 
 /**
  * The dig minigame overlay (C4), launched by RunScene on top of itself: a
- * timing bar. It moves the cursor, draws it and reports presses; the rules
+ * timing bar whose cursor bounces back and forth without stopping. This
+ * scene moves the cursor each frame, draws it and reports presses; the rules
  * live in systems/dig.ts. The run's clock keeps ticking underneath.
  */
 export class DigScene extends Phaser.Scene {
   private digData!: DigData;
   private dig!: Dig;
+  private rng!: Rng;
   private outcomes: Outcome[] = [];
-  /** 'sweep' = the cursor is moving; 'pause' = between steps; 'done' = closing. */
-  private phase: 'sweep' | 'pause' | 'done' = 'sweep';
-  /** Scene time (ms) when the current sweep started. */
-  private sweepStart = 0;
+  /** True once the dig has ended (showing the result) or is closing. */
+  private done = false;
+  /**
+   * When the dig opened (performance.now() time). Presses from before it,
+   * like the Space that opened the dig, are ignored.
+   */
+  private openedAt = 0;
   private beeper: Beeper | null = null;
   private barX = 0;
   private barY = 0;
@@ -81,13 +87,11 @@ export class DigScene extends Phaser.Scene {
     this.digData = data;
     const seed = Date.now() >>> 0;
     console.info(`[dig] seed ${seed}`);
-    this.dig = createDig(
-      data.item.rarity,
-      digTools(gameStore.get()),
-      createRng(seed),
-    );
+    this.rng = createRng(seed);
+    this.dig = createDig(data.item.rarity, digTools(gameStore.get()), this.rng);
     this.outcomes = this.dig.steps.map(() => null);
-    this.phase = 'sweep';
+    this.done = false;
+    this.openedAt = performance.now();
   }
 
   create(): void {
@@ -157,15 +161,14 @@ export class DigScene extends Phaser.Scene {
       this.conditionFill.setPosition(x + PAD, y + 115);
       help.setPosition(x + PANEL_WIDTH / 2, y + PANEL_HEIGHT - 6);
       this.showStep();
-      this.placeCursor(0);
+      this.placeCursor();
     });
 
     this.showCondition();
-    this.startSweep();
     this.createControls();
   }
 
-  update(time: number): void {
+  update(_time: number, delta: number): void {
     const remaining = this.digData.remainingMs();
     this.timeText
       .setText(`Time ${formatTime(remaining)}`)
@@ -173,68 +176,62 @@ export class DigScene extends Phaser.Scene {
     // The run's M key flips the saved mute setting; follow it.
     this.beeper?.setMuted(gameStore.get().settings.muted);
 
-    if (this.phase !== 'sweep') return;
-    const step = currentStep(this.dig);
-    if (!step) return;
-    const position = cursorPosition(step, time - this.sweepStart);
-    // Ran off the right end without a press: that's a miss.
-    if (position >= 1) {
-      this.placeCursor(1);
-      this.resolve(null);
-      return;
+    if (this.done) return;
+    // The cursor never stops. Passing through the target without a press
+    // is a miss, and the next step has then already started.
+    const index = this.dig.current;
+    if (advance(this.dig, delta, this.rng) === 'miss') {
+      this.showOutcome(index, 'miss');
     }
-    this.placeCursor(position);
+    this.placeCursor();
   }
 
   private createControls(): void {
     const keyboard = this.input.keyboard;
     if (!keyboard) throw new Error('DigScene needs a keyboard');
     keyboard.on('keydown-SPACE', (event: KeyboardEvent) => {
-      // Holding Space doesn't count: one press per step.
-      if (!event.repeat) this.press();
+      // Holding Space doesn't count: one press per key press.
+      if (!event.repeat) this.press(event.timeStamp);
     });
     keyboard.on('keydown-ESC', () => {
-      if (this.phase === 'done') return;
+      if (this.done) return;
       abandon(this.dig);
       this.close();
     });
-    this.input.on(Phaser.Input.Events.POINTER_DOWN, () => this.press());
-  }
-
-  private startSweep(): void {
-    this.phase = 'sweep';
-    this.sweepStart = this.time.now;
-    this.message.setText('');
-    this.showStep();
-    this.placeCursor(0);
-  }
-
-  /** Space or click: stop the cursor where it is. */
-  private press(): void {
-    if (this.phase !== 'sweep') return;
-    const step = currentStep(this.dig);
-    if (!step) return;
-    this.resolve(
-      Math.min(1, cursorPosition(step, this.time.now - this.sweepStart)),
+    this.input.on(
+      Phaser.Input.Events.POINTER_DOWN,
+      (pointer: Phaser.Input.Pointer) =>
+        this.press(pointer.event?.timeStamp ?? performance.now()),
     );
   }
 
-  /** Ends this step with a press at `position` (null = no press). */
-  private resolve(position: number | null): void {
+  /**
+   * Space or click. `at` is when the key or button went down; anything from
+   * before the dig opened (the Space that started it) is ignored.
+   */
+  private press(at: number): void {
+    if (this.done || at < this.openedAt) return;
     const index = this.dig.current;
-    const conditionBefore = this.dig.condition;
-    const hit = resolveStep(this.dig, position);
-    this.outcomes[index] = hit ? 'hit' : 'miss';
-    this.drawDots();
+    const outcome = press(this.dig, this.rng);
+    if (outcome) this.showOutcome(index, outcome);
+  }
+
+  /** Shows how step `index` ended. The next step is already running. */
+  private showOutcome(index: number, outcome: StepOutcome): void {
+    this.outcomes[index] = outcome;
+    this.showStep();
     this.showCondition();
 
-    if (hit) {
+    if (outcome === 'hit') {
       this.beeper?.tone(HIT_HZ);
       this.message.setText('Hit!').setTint(HIT);
     } else {
       this.beeper?.tone(MISS_HZ);
-      const lost = conditionBefore - this.dig.condition;
-      this.message.setText(`Miss! -${lost}`).setTint(COLORS.danger);
+      // Condition before this miss, minus condition now.
+      const before = DIG_CONDITION_AFTER_MISSES[this.dig.misses - 1];
+      this.message
+        .setText(`Miss! -${before - this.dig.condition}`)
+        .setTint(COLORS.danger);
       if (!gameStore.get().settings.reduceMotion) {
         this.cameras.main.shake(120, 0.004);
       }
@@ -242,10 +239,7 @@ export class DigScene extends Phaser.Scene {
 
     if (this.dig.status === 'found' || this.dig.status === 'broken') {
       this.showResult();
-      return;
     }
-    this.phase = 'pause';
-    this.time.delayedCall(DIG_STEP_PAUSE_MS, () => this.startSweep());
   }
 
   /** Draws the current step's target zone and the step counter. */
@@ -254,7 +248,7 @@ export class DigScene extends Phaser.Scene {
     if (step) {
       this.target
         .setPosition(
-          this.barX + Math.round(step.targetStart * BAR_WIDTH),
+          this.barX + Math.round(this.dig.targetStart * BAR_WIDTH),
           this.barY,
         )
         .setSize(
@@ -286,8 +280,8 @@ export class DigScene extends Phaser.Scene {
   }
 
   /** Whole pixels only, so the moving cursor doesn't shimmer. */
-  private placeCursor(position: number): void {
-    const x = this.barX + Math.round(Math.min(1, position) * BAR_WIDTH);
+  private placeCursor(): void {
+    const x = this.barX + Math.round(this.dig.cursor * BAR_WIDTH);
     this.cursor.setPosition(x - 1, this.barY - CURSOR_OVERHANG);
   }
 
@@ -304,7 +298,8 @@ export class DigScene extends Phaser.Scene {
 
   /** Shows "Found!" or "Broken!" in the message line, then closes. */
   private showResult(): void {
-    this.phase = 'done';
+    this.done = true;
+    this.target.setVisible(false);
     const broken = this.dig.status === 'broken';
     this.message
       .setText(
@@ -316,7 +311,7 @@ export class DigScene extends Phaser.Scene {
 
   /** Hands the result to the run and removes the overlay. */
   private close(): void {
-    this.phase = 'done';
+    this.done = true;
     const result = digResult(this.dig);
     this.scene.stop();
     this.digData.onDone(result);

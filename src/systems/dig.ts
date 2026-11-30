@@ -1,11 +1,13 @@
 /**
- * The dig minigame (C4): a timing bar. Each step a cursor sweeps the bar
- * once from left to right; press while it's inside the target zone. Every
- * step the target is smaller and the cursor faster. Rarer items take more
- * steps, and each miss damages the item; too many misses break it.
+ * The dig minigame (C4): a timing bar. A cursor bounces back and forth along
+ * the bar without ever stopping. Press while it's inside the target zone: a
+ * hit. Pressing outside it, or letting the cursor pass through it, is a
+ * miss. Either way the next step starts at once: a smaller zone appears
+ * ahead of the cursor and the cursor speeds up. Rarer items take more steps;
+ * each miss damages the item and too many break it.
  *
  * Pure: no Phaser, so everything here is tested in dig.test.ts. DigScene
- * only moves the cursor, draws it and reports presses.
+ * calls advance() every frame and press() on Space, and draws the result.
  *
  * Positions and widths are fractions of the bar: 0 is the left end, 1 the
  * right end.
@@ -14,9 +16,9 @@ import {
   DIG_CONDITION_AFTER_MISSES,
   DIG_FIRST_SPEED,
   DIG_FIRST_TARGET_WIDTH,
+  DIG_MIN_REACTION_DISTANCE,
   DIG_SPEED_GROWTH,
   DIG_STEPS,
-  DIG_TARGET_MIN_START,
   DIG_TARGET_SHRINK,
 } from '../data/balance';
 import type { Rarity } from '../types/items';
@@ -34,12 +36,10 @@ export interface DigTools {
   speedMultiplier: number;
 }
 
-/** One sweep of the cursor. */
+/** How hard one step is. */
 export interface DigStep {
-  /** Left edge of the target zone. */
-  targetStart: number;
   targetWidth: number;
-  /** Bar widths per second. */
+  /** Cursor speed in bar widths per second. */
   speed: number;
 }
 
@@ -49,6 +49,14 @@ export interface Dig {
   steps: DigStep[];
   /** Index of the step being played. */
   current: number;
+  /** Left edge of the current target zone. */
+  targetStart: number;
+  /** Cursor position, 0–1. */
+  cursor: number;
+  /** 1 = moving right, -1 = moving left. */
+  direction: 1 | -1;
+  /** True while the cursor is inside the current target (to notice it passing through). */
+  inTarget: boolean;
   misses: number;
   /** 100 = mint. Drops with each miss; 0 = broken. */
   condition: number;
@@ -62,41 +70,47 @@ export interface DigResult {
   abandoned: boolean;
 }
 
+/** How a step ended. */
+export type StepOutcome = 'hit' | 'miss';
+
+/** How many misses break the item: one more than DIG_CONDITION_AFTER_MISSES lists. */
+export const MISSES_TO_BREAK = DIG_CONDITION_AFTER_MISSES.length;
+
+/** advance() moves the cursor in slices no longer than this, so it can't skip a target. */
+const MAX_SLICE = 0.005;
+
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- used once C9 adds upgrades
 export function digTools(_state: Readonly<GameState>): DigTools {
   return { targetWidthMultiplier: 1, speedMultiplier: 1 };
 }
 
-/** How many misses break the item: one more than DIG_CONDITION_AFTER_MISSES lists. */
-export const MISSES_TO_BREAK = DIG_CONDITION_AFTER_MISSES.length;
-
-/**
- * A fresh dig for an item of this rarity. Each step's target sits at a
- * random spot, never closer to the left end than DIG_TARGET_MIN_START.
- */
+/** A fresh dig: the cursor starts at the left end moving right. */
 export function createDig(rarity: Rarity, tools: DigTools, rng: Rng): Dig {
   const steps: DigStep[] = [];
   for (let i = 0; i < DIG_STEPS[rarity]; i++) {
-    const targetWidth = Math.min(
-      1 - DIG_TARGET_MIN_START,
-      DIG_FIRST_TARGET_WIDTH *
-        DIG_TARGET_SHRINK ** i *
-        tools.targetWidthMultiplier,
-    );
-    const room = 1 - DIG_TARGET_MIN_START - targetWidth;
     steps.push({
-      targetStart: DIG_TARGET_MIN_START + rng.float() * room,
-      targetWidth,
+      targetWidth: Math.min(
+        0.5,
+        DIG_FIRST_TARGET_WIDTH *
+          DIG_TARGET_SHRINK ** i *
+          tools.targetWidthMultiplier,
+      ),
       speed: DIG_FIRST_SPEED * DIG_SPEED_GROWTH ** i * tools.speedMultiplier,
     });
   }
-  return {
+  const dig: Dig = {
     steps,
     current: 0,
+    targetStart: 0,
+    cursor: 0,
+    direction: 1,
+    inTarget: false,
     misses: 0,
     condition: 100,
     status: 'digging',
   };
+  placeTarget(dig, rng);
+  return dig;
 }
 
 /** The step being played, or null once the dig is over. */
@@ -104,43 +118,102 @@ export function currentStep(dig: Dig): DigStep | null {
   return dig.status === 'digging' ? dig.steps[dig.current] : null;
 }
 
-/**
- * Where the cursor is after `elapsedMs` of this step: 0 at the left end.
- * Past 1 it has run off the right end, which counts as a miss.
- */
-export function cursorPosition(step: DigStep, elapsedMs: number): number {
-  return (step.speed * elapsedMs) / 1000;
-}
-
-/** True when the cursor at `position` is inside the step's target zone. */
-export function isOnTarget(step: DigStep, position: number): boolean {
+/** True when the cursor is inside the current target zone. */
+export function isOnTarget(dig: Dig): boolean {
+  const step = currentStep(dig);
+  if (!step) return false;
   return (
-    position >= step.targetStart &&
-    position <= step.targetStart + step.targetWidth
+    dig.cursor >= dig.targetStart &&
+    dig.cursor <= dig.targetStart + step.targetWidth
   );
 }
 
 /**
- * Ends the current step: a press at `position`, or null when the cursor ran
- * off the end without one. Returns whether it was a hit. After the last
- * step the item is found; after MISSES_TO_BREAK misses it breaks at once.
+ * How far the cursor still travels (in bar widths, bouncing off the ends)
+ * before it enters the zone [start, end]. 0 when it's already inside.
  */
-export function resolveStep(dig: Dig, position: number | null): boolean {
-  const step = currentStep(dig);
-  if (!step) return false;
-  const hit = position !== null && isOnTarget(step, position);
-  if (!hit) {
+export function travelTo(
+  cursor: number,
+  direction: 1 | -1,
+  start: number,
+  end: number,
+): number {
+  if (cursor >= start && cursor <= end) return 0;
+  if (direction === 1) {
+    return cursor < start ? start - cursor : 1 - cursor + (1 - end);
+  }
+  return cursor > end ? cursor - end : cursor + start;
+}
+
+/**
+ * Puts the current step's target somewhere the cursor reaches only after
+ * DIG_MIN_REACTION_DISTANCE of travel, so there's time to react.
+ */
+function placeTarget(dig: Dig, rng: Rng): void {
+  const width = dig.steps[dig.current].targetWidth;
+  let start = 0;
+  for (let attempt = 0; attempt < 50; attempt++) {
+    start = rng.float() * (1 - width);
+    const travel = travelTo(dig.cursor, dig.direction, start, start + width);
+    if (travel >= DIG_MIN_REACTION_DISTANCE) break;
+  }
+  dig.targetStart = start;
+  dig.inTarget = false;
+}
+
+/** Ends the current step and starts the next one at once. */
+function endStep(dig: Dig, outcome: StepOutcome, rng: Rng): void {
+  if (outcome === 'miss') {
     dig.misses++;
     if (dig.misses >= MISSES_TO_BREAK) {
       dig.condition = 0;
       dig.status = 'broken';
-      return false;
+      return;
     }
     dig.condition = DIG_CONDITION_AFTER_MISSES[dig.misses];
   }
   dig.current++;
-  if (dig.current >= dig.steps.length) dig.status = 'found';
-  return hit;
+  if (dig.current >= dig.steps.length) {
+    dig.status = 'found';
+    return;
+  }
+  placeTarget(dig, rng);
+}
+
+/**
+ * Moves the cursor by `ms` of time, bouncing off the ends of the bar.
+ * Returns 'miss' when the cursor passed all the way through the target
+ * without a press (the next step has then already started), else null.
+ */
+export function advance(dig: Dig, ms: number, rng: Rng): 'miss' | null {
+  let left = (currentStep(dig)?.speed ?? 0) * (ms / 1000);
+  while (left > 0 && dig.status === 'digging') {
+    const slice = Math.min(left, MAX_SLICE);
+    left -= slice;
+    dig.cursor += slice * dig.direction;
+    if (dig.cursor > 1) {
+      dig.cursor = 2 - dig.cursor;
+      dig.direction = -1;
+    } else if (dig.cursor < 0) {
+      dig.cursor = -dig.cursor;
+      dig.direction = 1;
+    }
+    const on = isOnTarget(dig);
+    if (dig.inTarget && !on) {
+      endStep(dig, 'miss', rng);
+      return 'miss';
+    }
+    dig.inTarget = on;
+  }
+  return null;
+}
+
+/** Space or click: a hit if the cursor is inside the target. The next step starts at once. */
+export function press(dig: Dig, rng: Rng): StepOutcome | null {
+  if (dig.status !== 'digging') return null;
+  const outcome: StepOutcome = isOnTarget(dig) ? 'hit' : 'miss';
+  endStep(dig, outcome, rng);
+  return outcome;
 }
 
 /** Give up: nothing found. */

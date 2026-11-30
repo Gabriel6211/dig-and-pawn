@@ -120,17 +120,19 @@ and `src/scenes/DigScene.ts` (drawing, input). Numbers in `src/data/balance.ts`.
   abandoned, it's gone, so you can't give up on a bad dig and retry it.
 - **The run clock keeps ticking** during a dig: speed vs care. If time runs out mid-dig, the dig
   is lost with the run.
-- **How it plays:** a bar with a coloured target zone (in the item's rarity colour). Each step, a
-  cursor sweeps the bar **once** from left to right at a steady speed. Press **Space** (or click)
-  while it's inside the zone: a **hit**. Pressing outside it, or letting the cursor reach the
-  right end, is a **miss**. Hit or miss, the next step starts after a 0.5 s pause, with a
-  smaller zone and a faster cursor.
+- **How it plays:** a bar with a coloured target zone (in the item's rarity colour) and a cursor
+  that **bounces back and forth without ever stopping**. Press **Space** (or click) while it's
+  inside the zone: a **hit**. Pressing outside it, or letting the cursor pass through it, is a
+  **miss**. Hit or miss, the **next step starts at once**: a smaller zone appears ahead of the
+  cursor (at least 0.25 of the bar of travel away, counting bounces, so there's time to react)
+  and the cursor speeds up. No pause between steps.
 - **Steps by rarity:** common 3, uncommon 4, rare 5, epic 6, legendary 7 (`DIG_STEPS`). Rarer
   finds are worth more, so they take more skill.
 - **Each step:** the zone is 0.2 of the bar at first and 15% smaller every step; the cursor
-  crosses the bar in 1.7 s at first and is 15% faster every step. A zone never starts in the
-  left 30% of the bar, so there's always time to react. By step 7 the zone is 0.08 of the bar
-  and the cursor crosses in 0.7 s.
+  crosses the bar in 2 s at first and is 15% faster every step. By step 7 the zone is 0.08 of
+  the bar and the cursor crosses in 0.9 s.
+- **The opening press doesn't count:** the dig ignores any key or click from before it opened,
+  so the Space that starts a dig is never taken as the first step's press.
 - **Condition by misses:** 0 misses = 100, 1 = 65, 2 = 30, and the **3rd miss breaks the item:
   it's lost**, and the dig ends at once. Feedback: "Miss! -35", a low tone, a small screen shake
   (off with "reduce motion"), a red dot in the step row and the condition bar.
@@ -139,8 +141,9 @@ and `src/scenes/DigScene.ts` (drawing, input). Numbers in `src/data/balance.ts`.
 - **Controls:** Space or click to press, Esc to give up. The result handed back to the run is
   `{ condition 0–100, abandoned }`; the run shows "<item> 65%", "<item> broke!" (not counted) or
   "Gave up".
-- **Length:** a player who presses at the centre of every zone takes about 4.3 s for a common
-  item and longer for each rarity (about 9 s for legendary); a test checks this (`dig.test.ts`).
+- **Length:** a player who presses as soon as the cursor reaches each zone takes about 3.8 s for
+  a common item and longer for each rarity (about 7.5 s for legendary); a test checks this
+  (`dig.test.ts`).
 - **Not used (yet):** depth and ground hardness don't change the dig. Item fragility doesn't
   either; condition depends only on misses.
 
@@ -531,6 +534,7 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-11-30 | You can dig within 12 px of a target, not above a signal threshold                                                                    | A threshold would make deep targets, whose peak is only 25–50%, impossible to dig. A distance works for every depth and is easy to feel: the meter turns gold.                                                                                                                       |
 | 2026-11-30 | Beep is a generated Web Audio square wave on Phaser's audio context; mute is the saved `settings.muted`                               | No sound files needed yet (A8 makes real sounds). Using Phaser's context means Phaser unlocks audio on the first click or key press, which browsers require. Mute already had a save field, so no save-format change.                                                                |
 | 2026-11-30 | Dig (C4) is a timing bar: steps by rarity (3 common … 7 legendary), each smaller and faster; 1 miss = 65, 2 = 30, 3 = broken and lost | The owner's design, chosen over a first prototype (a side-view soil grid with shovel, trowel and pinpointer). It is quick to learn, and rarer items being harder to dig feels right.                                                                                                 |
-| 2026-11-30 | The cursor sweeps once per step; reaching the right end is a miss                                                                     | A bouncing cursor would let you wait for a perfect press forever, with no pressure but the run clock.                                                                                                                                                                                |
+| 2026-11-30 | The cursor bounces without stopping and the next step starts at once, ahead of the cursor; passing through the zone is a miss         | Owner playtest: pausing and restarting the sweep each step felt slow. A continuous cursor keeps the dig dynamic; the new zone always appears far enough ahead to react, and passing it counts as a miss so you can't wait forever.                                                   |
+| 2026-11-30 | The dig ignores presses from before it opened                                                                                         | Owner playtest: the Space that opened the dig also counted as the first step's press.                                                                                                                                                                                                |
 | 2026-11-30 | The run clock keeps ticking during a dig; time running out loses the dig                                                              | Makes speed vs care the core tension. Closes the "Dig timer" open question.                                                                                                                                                                                                          |
 | 2026-11-30 | A target leaves the map when its dig opens, even if abandoned                                                                         | Otherwise you could give up on a bad dig and retry it.                                                                                                                                                                                                                               |
