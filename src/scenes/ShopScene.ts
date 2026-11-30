@@ -538,6 +538,7 @@ export class ShopScene extends Phaser.Scene {
   private toBackroom(): void {
     if (this.selection.kind !== 'shelf') return;
     const { slot } = this.selection;
+    this.status = ''; // e.g. "The shelves are full." no longer applies
     gameStore.update((state) => {
       removeFromShelf(state, slot);
     });
