@@ -1,6 +1,12 @@
 import Phaser from 'phaser';
 import './style.css';
 import { BootScene } from './scenes/BootScene';
+import { LocationSelectScene } from './scenes/LocationSelectScene';
+import { PreloadScene } from './scenes/PreloadScene';
+import { RunScene } from './scenes/RunScene';
+import { RunSummaryScene } from './scenes/RunSummaryScene';
+import { ShopScene } from './scenes/ShopScene';
+import { UIScene } from './scenes/UIScene';
 import { MIN_HEIGHT, MIN_WIDTH } from './scenes/layout';
 import { computeViewport } from './systems/scaling';
 
@@ -32,7 +38,17 @@ const game = new Phaser.Game({
     zoom: start.zoom,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [BootScene],
+  // The first scene in the list starts automatically. Scenes later in the list
+  // draw on top of earlier ones, so the HUD overlay (UIScene) goes last.
+  scene: [
+    BootScene,
+    PreloadScene,
+    ShopScene,
+    LocationSelectScene,
+    RunScene,
+    RunSummaryScene,
+    UIScene,
+  ],
 });
 
 // On window resize (or moving to a screen with a different pixel density):
