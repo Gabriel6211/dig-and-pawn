@@ -124,21 +124,41 @@ The active part of the game.
 
 ## Rarity
 
-**Decided:** every item has exactly one of five rarities. **Proposed (C3):** colours, used
-everywhere in the UI from one shared constant. **Decided (F6):** value multipliers, in
-`RARITY_MULTIPLIER` (`src/data/balance.ts`); starting values, tune freely:
+**Decided:** every item has exactly one of five rarities. **Decided (C3):** colours, used
+everywhere in the UI from one shared constant, `RARITY_COLORS` in `src/ui/colors.ts`
+(`rarityCss()` for HTML). **Decided (F6):** value multipliers, in `RARITY_MULTIPLIER`
+(`src/data/balance.ts`); starting values, tune freely:
 
-| Rarity    | Colour | Multiplier |
-| --------- | ------ | ---------- |
-| Common    | Grey   | ×1         |
-| Uncommon  | Green  | ×2         |
-| Rare      | Blue   | ×5         |
-| Epic      | Purple | ×12        |
-| Legendary | Gold   | ×30        |
+| Rarity    | Colour           | Multiplier |
+| --------- | ---------------- | ---------- |
+| Common    | Grey `#9d9d9d`   | ×1         |
+| Uncommon  | Green `#4fbf4f`  | ×2         |
+| Rare      | Blue `#4a8fe7`   | ×5         |
+| Epic      | Purple `#a45ee5` | ×12        |
+| Legendary | Gold `#e8b23a`   | ×30        |
 
-- **Proposed (C3):** loot is rolled in this order: first a **junk** chance (lowered by
-  discrimination), then a rarity by weights (**deeper targets shift the odds up**), then an item
-  of that rarity whose depth range fits.
+- **Decided (C3):** `rollTarget(location, depthCm, modifiers, rng)` in `src/systems/loot.ts`
+  rolls what a target holds, in this order:
+  1. **Junk** with chance `junkRatio × (1 − discrimination) × (1 − depthCm / JUNK_FADE_DEPTH_CM)`
+     (discrimination 0–1, so 0.5 halves junk; `JUNK_FADE_DEPTH_CM` = 40 in `balance.ts`). Junk
+     sits near the surface: on the Beach about 38% at 10 cm, 13% at 30 cm, none from 40 cm down.
+     Only junk buried at that depth can drop.
+  2. A **rarity** by the location's weights, each multiplied by
+     `1 + DEPTH_RARITY_SHIFT × depthCm × rank` (rank 0 = common … 4 = legendary,
+     `DEPTH_RARITY_SHIFT` = 0.06 in `balance.ts`). At 30 cm rare is 4.6× and legendary 8.2× as
+     likely as at the surface: **deeper means rarer**.
+  3. An **item** of that rarity whose `depthRange` contains the depth, each equally likely. If
+     none of that rarity fits, the one buried closest to that depth.
+- **Decided (C3):** the depth fit in step 3 is a preference, not a filter. A first version left
+  out every rarity with nothing at that depth, but the Beach items' depth ranges barely overlap,
+  so depth alone picked the rarity (55 cm gave 100% legendary, 30 cm no commons). Rolling rarity
+  first keeps the location's weights meaningful.
+- **Decided (C3):** the depth effect must be easy to feel: with the first numbers (shift 0.02, no
+  junk fade) 10 cm and 30 cm looked the same in Roll 1000. Junk fading and a 0.06 shift make
+  30 cm clearly better (a test checks it).
+- **Decided (C3):** it returns the `ItemDef`, not an `ItemInstance`. A target stores the def; the
+  dig sets condition and the bag creates the instance.
+- Press F9 → **Roll 1000** to see Beach counts per rarity at 10, 30 and 55 cm.
 - Each location's loot table sets its own rarity weights, so better locations drop better items.
 
 ## Items & condition
@@ -468,3 +488,4 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-11-30 | Rarity multipliers ×1 / ×2 / ×5 / ×12 / ×30 (`src/data/balance.ts`)                                                | Roughly doubling-plus per step makes each rarity feel like a real jump. Starting values; E6 tunes them.                                                                                                                                                                              |
 | 2026-11-30 | Items list their `locationIds` and loot tables list their `itemIds`; validation makes them agree                   | The task asks for both. Writing it twice is easy to get wrong, so the test fails if they disagree.                                                                                                                                                                                   |
 | 2026-11-30 | Upgrade effects are `{ stat, add }` or `{ stat, multiply }` with `stat` from a fixed `ModifierStat` list           | A misspelt stat is a compile error instead of an upgrade that silently does nothing.                                                                                                                                                                                                 |
+| 2026-11-30 | Loot (C3): junk first, then depth-shifted rarity weights, then an item that fits the depth                         | Pure function, so it's tested over 10,000 rolls. Leaving out rarities with nothing at that depth means the rolled rarity always has an item, and depth matters: dig deeper for better loot.                                                                                          |
