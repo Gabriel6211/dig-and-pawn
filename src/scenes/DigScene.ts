@@ -177,12 +177,8 @@ export class DigScene extends Phaser.Scene {
     this.beeper?.setMuted(gameStore.get().settings.muted);
 
     if (this.done) return;
-    // The cursor never stops. Passing through the target without a press
-    // is a miss, and the next step has then already started.
-    const index = this.dig.current;
-    if (advance(this.dig, delta, this.rng) === 'miss') {
-      this.showOutcome(index, 'miss');
-    }
+    // The cursor never stops; only a press ends a step.
+    advance(this.dig, delta);
     this.placeCursor();
   }
 

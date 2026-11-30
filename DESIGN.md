@@ -122,10 +122,11 @@ and `src/scenes/DigScene.ts` (drawing, input). Numbers in `src/data/balance.ts`.
   is lost with the run.
 - **How it plays:** a bar with a coloured target zone (in the item's rarity colour) and a cursor
   that **bounces back and forth without ever stopping**. Press **Space** (or click) while it's
-  inside the zone: a **hit**. Pressing outside it, or letting the cursor pass through it, is a
-  **miss**. Hit or miss, the **next step starts at once**: a smaller zone appears ahead of the
-  cursor (at least 0.25 of the bar of travel away, counting bounces, so there's time to react)
-  and the cursor speeds up. No pause between steps.
+  inside the zone: a **hit**. Pressing outside it is a **miss**. Letting the cursor pass
+  through the zone without pressing costs nothing: it bounces back for another try. Hit or
+  miss, the **next step starts at once**: a smaller zone appears ahead of the cursor (at least
+  0.25 of the bar of travel away, counting bounces, so there's time to react) and the cursor
+  speeds up. No pause between steps.
 - **Steps by rarity:** common 3, uncommon 4, rare 5, epic 6, legendary 7 (`DIG_STEPS`). Rarer
   finds are worth more, so they take more skill.
 - **Each step:** the zone is 0.2 of the bar at first and 15% smaller every step; the cursor
@@ -548,6 +549,7 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-11-30 | Beep is a generated Web Audio square wave on Phaser's audio context; mute is the saved `settings.muted`                               | No sound files needed yet (A8 makes real sounds). Using Phaser's context means Phaser unlocks audio on the first click or key press, which browsers require. Mute already had a save field, so no save-format change.                                                                |
 | 2026-11-30 | Dig (C4) is a timing bar: steps by rarity (3 common … 7 legendary), each smaller and faster; 1 miss = 65, 2 = 30, 3 = broken and lost | The owner's design, chosen over a first prototype (a side-view soil grid with shovel, trowel and pinpointer). It is quick to learn, and rarer items being harder to dig feels right.                                                                                                 |
 | 2026-11-30 | The cursor bounces without stopping and the next step starts at once, ahead of the cursor; passing through the zone is a miss         | Owner playtest: pausing and restarting the sweep each step felt slow. A continuous cursor keeps the dig dynamic; the new zone always appears far enough ahead to react, and passing it counts as a miss so you can't wait forever.                                                   |
+| 2026-11-30 | Only a press that lands outside the zone is a miss; letting the cursor pass through the zone costs nothing                            | Owner playtest: losing condition for not pressing felt wrong. A miss should mean you pressed and missed. The run clock still ticking keeps waiting from being free.                                                                                                                  |
 | 2026-11-30 | The dig ignores presses from before it opened                                                                                         | Owner playtest: the Space that opened the dig also counted as the first step's press.                                                                                                                                                                                                |
 | 2026-11-30 | The run clock keeps ticking during a dig; time running out loses the dig                                                              | Makes speed vs care the core tension. Closes the "Dig timer" open question.                                                                                                                                                                                                          |
 | 2026-11-30 | A target leaves the map when its dig opens, even if abandoned                                                                         | Otherwise you could give up on a bad dig and retry it.                                                                                                                                                                                                                               |

@@ -18,7 +18,7 @@ import {
   travelTo,
   type Dig,
 } from './dig';
-import { createRng, type Rng } from './rng';
+import { createRng } from './rng';
 import { createNewGame } from './state';
 
 const tools = { targetWidthMultiplier: 1, speedMultiplier: 1 };
@@ -26,10 +26,10 @@ const newDig = (rarity: Rarity = 'common', seed = 1) =>
   createDig(rarity, tools, createRng(seed));
 
 /** Moves the cursor in 10 ms frames until it's inside the target. Returns ms taken. */
-function waitForTarget(dig: Dig, rng: Rng): number {
+function waitForTarget(dig: Dig): number {
   let ms = 0;
   while (!isOnTarget(dig)) {
-    advance(dig, 10, rng);
+    advance(dig, 10);
     ms += 10;
     if (ms > 20_000) throw new Error('never reached the target');
   }
@@ -71,15 +71,12 @@ describe('steps', () => {
 
 describe('cursor', () => {
   it('moves at the step speed and bounces off the ends', () => {
-    const rng = createRng(1);
     const dig = newDig();
-    dig.targetStart = 0.9; // out of the way
-    advance(dig, 1000, rng);
+    advance(dig, 1000);
     expect(dig.cursor).toBeCloseTo(DIG_FIRST_SPEED);
     expect(dig.direction).toBe(1);
-    dig.targetStart = 0; // out of the way again
     dig.cursor = 0.9;
-    advance(dig, (0.2 / DIG_FIRST_SPEED) * 1000, rng); // 0.2 of travel: to the end and 0.1 back
+    advance(dig, (0.2 / DIG_FIRST_SPEED) * 1000); // 0.2 of travel: to the end and 0.1 back
     expect(dig.cursor).toBeCloseTo(0.9);
     expect(dig.direction).toBe(-1);
   });
@@ -106,7 +103,7 @@ describe('cursor', () => {
         );
         expect(travel).toBeGreaterThanOrEqual(DIG_MIN_REACTION_DISTANCE);
         expect(dig.targetStart + width).toBeLessThanOrEqual(1);
-        waitForTarget(dig, rng);
+        waitForTarget(dig);
         press(dig, rng);
       }
     }
@@ -118,7 +115,7 @@ describe('hits and misses', () => {
     const rng = createRng(3);
     const dig = createDig('common', tools, rng);
     for (let i = 0; i < 3; i++) {
-      waitForTarget(dig, rng);
+      waitForTarget(dig);
       expect(press(dig, rng)).toBe('hit');
     }
     expect(dig.status).toBe('found');
@@ -128,7 +125,7 @@ describe('hits and misses', () => {
   it('starts the next step at once, without moving the cursor back', () => {
     const rng = createRng(3);
     const dig = createDig('common', tools, rng);
-    waitForTarget(dig, rng);
+    waitForTarget(dig);
     const at = dig.cursor;
     press(dig, rng);
     expect(dig.current).toBe(1);
@@ -142,21 +139,19 @@ describe('hits and misses', () => {
     expect(dig.condition).toBe(65);
     expect(press(dig, rng)).toBe('miss');
     expect(dig.condition).toBe(30);
-    waitForTarget(dig, rng);
+    waitForTarget(dig);
     press(dig, rng);
     expect(digResult(dig)).toEqual({ condition: 30, abandoned: false });
   });
 
-  it('letting the cursor pass through the target is a miss', () => {
+  it('letting the cursor pass through the target costs nothing', () => {
     const rng = createRng(3);
     const dig = createDig('common', tools, rng);
-    let outcome: 'miss' | null = null;
-    for (let ms = 0; ms < 10_000 && !outcome; ms += 10) {
-      outcome = advance(dig, 10, rng);
-    }
-    expect(outcome).toBe('miss');
-    expect(dig.current).toBe(1);
-    expect(dig.condition).toBe(65);
+    for (let ms = 0; ms < 10_000; ms += 10) advance(dig, 10); // many sweeps over the target
+    expect(dig.current).toBe(0);
+    expect(dig.misses).toBe(0);
+    expect(dig.condition).toBe(100);
+    expect(dig.status).toBe('digging');
   });
 
   it('breaks the item on the third miss, at once', () => {
@@ -195,7 +190,7 @@ describe('timing (simulated player)', () => {
       const rng = createRng(seed);
       const dig = createDig(rarity, tools, rng);
       while (dig.status === 'digging') {
-        total += waitForTarget(dig, rng);
+        total += waitForTarget(dig);
         press(dig, rng);
       }
     }
