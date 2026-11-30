@@ -10,29 +10,14 @@
  * MIGRATIONS so older saves still load.
  */
 
+import type { ItemInstance } from '../types/items';
+
 /** The save format version. Bump it whenever GameState's shape changes. */
 export const SAVE_VERSION = 1;
 
-/**
- * One found item, as stored in the save.
- * Placeholder until F6 defines the real ItemInstance; F6 replaces this type.
- */
-export interface SavedItem {
-  /** Unique id of this one item. */
-  uid: string;
-  /** Which item definition it is (an ItemDef id from src/data). */
-  defId: string;
-  /** 0-100, set by the dig. */
-  condition: number;
-  /** Location id where it was found. */
-  foundAt: string;
-  /** Day number when it was found. */
-  foundDay: number;
-}
-
 /** An item on a shop shelf, with the price the player chose. */
 export interface DisplayedItem {
-  item: SavedItem;
+  item: ItemInstance;
   price: number;
 }
 
@@ -53,7 +38,7 @@ export interface GameState {
   money: number;
   day: number;
   /** Items waiting in the shop's storage. */
-  backroom: SavedItem[];
+  backroom: ItemInstance[];
   /** One entry per shelf space; null means the slot is empty. */
   displaySlots: (DisplayedItem | null)[];
   bagSize: number;

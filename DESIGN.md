@@ -125,15 +125,16 @@ The active part of the game.
 ## Rarity
 
 **Decided:** every item has exactly one of five rarities. **Proposed (C3):** colours, used
-everywhere in the UI from one shared constant:
+everywhere in the UI from one shared constant. **Decided (F6):** value multipliers, in
+`RARITY_MULTIPLIER` (`src/data/balance.ts`); starting values, tune freely:
 
 | Rarity    | Colour | Multiplier |
 | --------- | ------ | ---------- |
-| Common    | Grey   | TBD (F6)   |
-| Uncommon  | Green  | TBD (F6)   |
-| Rare      | Blue   | TBD (F6)   |
-| Epic      | Purple | TBD (F6)   |
-| Legendary | Gold   | TBD (F6)   |
+| Common    | Grey   | ×1         |
+| Uncommon  | Green  | ×2         |
+| Rare      | Blue   | ×5         |
+| Epic      | Purple | ×12        |
+| Legendary | Gold   | ×30        |
 
 - **Proposed (C3):** loot is rolled in this order: first a **junk** chance (lowered by
   discrimination), then a rarity by weights (**deeper targets shift the odds up**), then an item
@@ -142,16 +143,45 @@ everywhere in the UI from one shared constant:
 
 ## Items & condition
 
-**Proposed (F6)**: items are data, not code. Two shapes:
+**Decided (F6)**: items are data, not code. Types in `src/types/items.ts`, data in
+`src/data/items.ts`. Two shapes:
 
-- **ItemDef** (what an item _is_): id, name, description, rarity, base value, material (iron,
-  copper, silver, gold, other), depth range in cm, fragility 0–1, which locations drop it, sprite
-  key, optional set id.
-- **ItemInstance** (one item you _found_): unique id, which ItemDef, condition 0–100, where and on
-  which day it was found.
+**ItemDef**: what an item _is_. One entry per kind of item, never changes at runtime.
 
-Junk (bottle caps, pull tabs) are ordinary items with low value. The Beach starts with about 20
-items including junk.
+| Field         | Type                                          | Meaning                                                   |
+| ------------- | --------------------------------------------- | --------------------------------------------------------- |
+| `id`          | string                                        | Unique, kebab-case (`gold-chain`).                        |
+| `name`        | string                                        | Shown to the player.                                      |
+| `description` | string                                        | Flavour text for the item card.                           |
+| `rarity`      | `common` `uncommon` `rare` `epic` `legendary` | See [Rarity](#rarity).                                    |
+| `baseValue`   | number ($)                                    | Before rarity, condition and player modifiers.            |
+| `material`    | `iron` `copper` `silver` `gold` `other`       | For target ID (P2).                                       |
+| `depthRange`  | `[min, max]` cm                               | How deep it can be buried. Deeper means harder digs.      |
+| `fragility`   | 0–1                                           | How much a tool hit damages it in the dig.                |
+| `locationIds` | location ids                                  | Where it drops. Must match those locations' loot tables.  |
+| `sprite`      | string                                        | Texture key of its icon (`item-<id>`).                    |
+| `junk`        | boolean, optional                             | Trash rolled by the location's junk ratio. Always common. |
+| `setId`       | string, optional                              | Collection set (P6).                                      |
+
+**ItemInstance**: one item you _found_, stored in the save.
+
+| Field       | Type        | Meaning                                         |
+| ----------- | ----------- | ----------------------------------------------- |
+| `uid`       | string      | Unique per find, so two identical rings differ. |
+| `defId`     | item id     | Which ItemDef it is.                            |
+| `condition` | 0–100       | Set by the dig. 0 = broken.                     |
+| `foundAt`   | location id | Where it was dug up.                            |
+| `foundDay`  | number      | In-game day it was found.                       |
+
+**Junk** (**Decided (F6)**): ordinary common items with `junk: true` and a value of $1–2
+(bottle caps, pull tabs, foil). The flag lets the loot roll pick junk first (by the location's
+junk ratio) and lets discrimination filter it out later. The Beach has 20 items: 6 junk, 5 common,
+3 uncommon, 3 rare, 2 epic, 1 legendary.
+
+**Validation** (**Decided (F6)**): `validateContent()` (`src/systems/contentValidation.ts`) checks
+the data and a test runs it on every `npm test`: ids are unique, every referenced id exists, items
+and loot tables agree, each rarity a location can drop has at least one non-junk item, a location
+with a junk ratio has junk, and numbers are in range. Adding content that breaks a rule fails CI.
 
 **Condition** (**Proposed (C5)**): set by the dig. Labels:
 
@@ -241,8 +271,13 @@ shop expansions and new locations.
 
 - **Proposed (P1) branches:** Detector, Digging, Gear (bag), Shop, Knowledge (appraisal,
   haggling). Nodes have prerequisites, so players choose a build.
-- **Proposed (F6):** upgrades are data. Each has an id, branch, name, description, cost,
-  prerequisites and a list of typed **effects**, e.g. `{ stat: 'bagSlots', add: 2 }`.
+- **Decided (F6):** upgrades are data (`src/types/upgrades.ts`, `src/data/upgrades.ts`). Fields:
+  `id`, `branch` (`detector` `digging` `gear` `shop` `knowledge`), `name`, `description`, `cost`,
+  `prerequisites` (upgrade ids) and `effects`, a list of typed modifiers: `{ stat, add }` or
+  `{ stat, multiply }`, e.g. `{ stat: 'bagSlots', add: 2 }`. `stat` is one of a fixed list
+  (`ModifierStat`: `bagSlots`, `runSeconds`, `detectorDepthCm`, `detectorRadius`,
+  `shovelAccuracy`, `displaySlots`, `customersPerDay`, `sellPriceMultiplier`), so a typo is a
+  type error. Add a stat to the list when a system needs one.
 - **Proposed (C9):** every system reads upgrades through one `getModifiers(state)` function, so no
   scene adds up bonuses on its own.
 - **Proposed (C9) first upgrades:** +2 bag slots, +15 s run time, +10 cm detector depth, better
@@ -279,8 +314,13 @@ first.
 | 6    | Ancient ruins              |                                                    |
 | 7    | Shipwreck coast            |                                                    |
 
-- **Proposed (F6):** each location is data: id, name, tier, unlock cost, run time modifier,
-  ground hardness, target count, loot table (rarity weights and item ids) and junk ratio.
+- **Decided (F6):** each location is data (`src/types/locations.ts`, `src/data/locations.ts`):
+  `id`, `name`, `tier`, `unlockCost`, `runSecondsModifier` (multiplier, 1 = unchanged),
+  `groundHardness` (hits per soil tile, 1 = sand), `targetCount`, `junkRatio` (0–1, chance a
+  target is junk) and `lootTable`: `rarityWeights` (relative odds per rarity, left out = never
+  drops) plus `itemIds` (every item that drops there, junk included).
+- **Beach (F6 placeholder numbers):** tier 1, free, ground hardness 1, 12 targets, junk ratio
+  0.5, rarity weights common 60 / uncommon 25 / rare 10 / epic 4 / legendary 1.
 - **Proposed (P4):** 15–25 items per location. Unlocking costs money, plus an optional requirement
   (e.g. own a tier 2 detector).
 - **Proposed (P5):** a map screen with pins; locked places are dimmed and show cost and
@@ -380,11 +420,10 @@ first.
 
 ## Open questions
 
-- **Junk:** is junk its own category, or simply common items with a very low value?
 - **Days:** does every run advance the day by one? Can you do several runs per day?
 - **Dig timer:** does the run timer keep ticking during a dig (current proposal) or pause?
 - **Idle side:** how idle should the game be? Is offline earnings (P7) in or out?
-- **Numbers:** rarity multipliers, condition thresholds, the condition curve, dealer cut.
+- **Numbers:** condition thresholds, the condition curve, dealer cut.
 - **Customer types:** the full list and how each one values items.
 - **Backroom:** unlimited, or a capacity that becomes an upgrade?
 - **Touch:** do we support phones and tablets (click-to-move), or desktop only?
@@ -397,28 +436,35 @@ first.
 
 Add a row whenever a design or tech decision is made. Newest at the bottom.
 
-| Date       | Decision                                                                                              | Why                                                                                                                                                                                                                                                                                  |
-| ---------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 2026-11-30 | Working title **Dig & Pawn**, repo `dig-and-pawn` (public)                                            | Can be renamed later. Public so the code can be shared and anyone can play the builds.                                                                                                                                                                                               |
-| 2026-11-30 | Licence: all rights reserved (`UNLICENSED` in package.json)                                           | The game may be sold on Steam later; code and art stay proprietary.                                                                                                                                                                                                                  |
-| 2026-11-30 | Base resolution 480x270, `pixelArt`, `roundPixels`                                                    | 16:9, scales exactly 4x to 1080p, so pixel art stays sharp.                                                                                                                                                                                                                          |
-| 2026-11-30 | Whole-number scaling (`systems/scaling.ts`) instead of `Scale.FIT`                                    | FIT allowed fractional scales (e.g. 2.08x) that made game pixels uneven. Counts physical pixels, so Retina and Windows 125%/150% stay even.                                                                                                                                          |
-| 2026-11-30 | Game area grows to fill the window (480x270 is the minimum), still whole-number zoom                  | Whole-number zoom alone left big black borders in a browser tab (a 1080p tab only fits 3x). Rule for every scene: essentials inside the centred 480x270 safe area, HUD anchored to screen edges, backgrounds fill the full size, re-layout on `resize` (see `src/scenes/layout.ts`). |
-| 2026-11-30 | Own 5x8 bitmap pixel font, generated in code (`ui/pixelFontGlyphs.ts`)                                | Browser fonts get smoothed; a bitmap font stays as crisp as the art. Drawn ourselves, so no licence to track. A7 may swap in a nicer font later.                                                                                                                                     |
-| 2026-11-30 | Vite `base: './'` (relative asset paths)                                                              | One build works on Vercel, itch.io, any sub-path and locally.                                                                                                                                                                                                                        |
-| 2026-11-30 | Hosting on Vercel (Hobby, free) via its GitHub integration; GitHub Actions only runs checks           | Production deploys from `main`, every PR gets a preview link to play before merging. Hobby is non-commercial only: if the game ever earns money, move to Vercel Pro or Cloudflare Pages (the build is plain static files). No Vercel functions or database in v1.                    |
-| 2026-11-30 | Phaser pinned to 3.x (3.90.0)                                                                         | The project targets Phaser 3; don't upgrade to 4 by accident.                                                                                                                                                                                                                        |
-| 2026-11-30 | TypeScript 6.0.x instead of the template's 7.0                                                        | `typescript-eslint` 8.x only supports TypeScript < 6.1. Bump once it supports 7.                                                                                                                                                                                                     |
-| 2026-11-30 | ESLint (recommended + typescript-eslint), Prettier (single quotes), Vitest                            | Simple defaults. `eslint-config-prettier` stops ESLint and Prettier disagreeing on format.                                                                                                                                                                                           |
-| 2026-11-30 | No backend, database or accounts in v1; saves in the browser behind a storage interface               | Keeps v1 simple and free. The interface lets a desktop (Steam) build save to a file later. Cloud saves are out of scope for now.                                                                                                                                                     |
-| 2026-11-30 | Pure logic in `src/systems` (tested), scenes only render; content as data in `src/data`               | Logic can be tested without a browser, and new content or balancing means editing data, not code.                                                                                                                                                                                    |
-| 2026-11-30 | DESIGN.md tags every rule Decided / Proposed (task) / TBD                                             | Most mechanics are still roadmap proposals. Tags show sessions what is settled and what a task may still change.                                                                                                                                                                     |
-| 2026-11-30 | Scene flow: Boot → Preload → Shop → LocationSelect → Run → RunSummary → Shop, plus a UI overlay scene | Shop is the hub the loop returns to. Scene names live in `scenes/sceneKeys.ts` so a typo is a type error. Data between scenes (location, run result) goes through `scene.start(key, data)` and the next scene's `init()`.                                                            |
-| 2026-11-30 | HUD is its own overlay scene (`UIScene`), last in the scene list                                      | It's drawn on top of every screen and doesn't fade or rebuild when the screen underneath changes. Launched once from Shop.                                                                                                                                                           |
-| 2026-11-30 | Scene changes go through `fadeTo()` (`scenes/transition.ts`): 200 ms fade out, 200 ms fade in         | One place for transitions. Ignores extra clicks during the fade, so a double-click can't change scene twice.                                                                                                                                                                         |
-| 2026-11-30 | Placeholder `Button` + `Menu` in `src/ui`: mouse, plus Tab/arrows to focus and Enter/Space to press   | Keyboard and (later) gamepad players need focus. Hovering moves focus too, so only one button ever looks selected. Menu ignores repeated key events because Phaser can deliver the same event twice within one frame.                                                                |
-| 2026-11-30 | Seeded RNG: mulberry32 in `systems/rng.ts`; game logic takes an `Rng`, never calls `Math.random()`    | Same seed, same rolls: bugs can be replayed and tests can assert exact loot. mulberry32 is tiny and fast; 32 bits of state is plenty for a game.                                                                                                                                     |
-| 2026-11-30 | Saves: one `GameState` in `gameStore`, versioned JSON behind `StorageAdapter`                         | One plain object is easy to save, test and balance. A save field with the wrong type rejects the whole save (a silent per-field reset could hide a bug); a missing field gets its new-game value.                                                                                    |
-| 2026-11-30 | An unreadable save starts a new game but is backed up to `dig-and-pawn.save.broken` first             | Autosave would otherwise overwrite it within seconds, losing any chance to recover it by hand.                                                                                                                                                                                       |
-| 2026-11-30 | Autosave on scene change, window blur **and** `pagehide`                                              | Blur and scene changes alone miss a reload right after a change (e.g. adding money in the debug panel, then Cmd+R).                                                                                                                                                                  |
-| 2026-11-30 | F9 debug panel is plain HTML and ships in every build, hidden until F9                                | HTML gives a text box for import/export for free. Vercel previews are production builds, so a dev-only panel couldn't be tested there.                                                                                                                                               |
+| Date       | Decision                                                                                                           | Why                                                                                                                                                                                                                                                                                  |
+| ---------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-11-30 | Working title **Dig & Pawn**, repo `dig-and-pawn` (public)                                                         | Can be renamed later. Public so the code can be shared and anyone can play the builds.                                                                                                                                                                                               |
+| 2026-11-30 | Licence: all rights reserved (`UNLICENSED` in package.json)                                                        | The game may be sold on Steam later; code and art stay proprietary.                                                                                                                                                                                                                  |
+| 2026-11-30 | Base resolution 480x270, `pixelArt`, `roundPixels`                                                                 | 16:9, scales exactly 4x to 1080p, so pixel art stays sharp.                                                                                                                                                                                                                          |
+| 2026-11-30 | Whole-number scaling (`systems/scaling.ts`) instead of `Scale.FIT`                                                 | FIT allowed fractional scales (e.g. 2.08x) that made game pixels uneven. Counts physical pixels, so Retina and Windows 125%/150% stay even.                                                                                                                                          |
+| 2026-11-30 | Game area grows to fill the window (480x270 is the minimum), still whole-number zoom                               | Whole-number zoom alone left big black borders in a browser tab (a 1080p tab only fits 3x). Rule for every scene: essentials inside the centred 480x270 safe area, HUD anchored to screen edges, backgrounds fill the full size, re-layout on `resize` (see `src/scenes/layout.ts`). |
+| 2026-11-30 | Own 5x8 bitmap pixel font, generated in code (`ui/pixelFontGlyphs.ts`)                                             | Browser fonts get smoothed; a bitmap font stays as crisp as the art. Drawn ourselves, so no licence to track. A7 may swap in a nicer font later.                                                                                                                                     |
+| 2026-11-30 | Vite `base: './'` (relative asset paths)                                                                           | One build works on Vercel, itch.io, any sub-path and locally.                                                                                                                                                                                                                        |
+| 2026-11-30 | Hosting on Vercel (Hobby, free) via its GitHub integration; GitHub Actions only runs checks                        | Production deploys from `main`, every PR gets a preview link to play before merging. Hobby is non-commercial only: if the game ever earns money, move to Vercel Pro or Cloudflare Pages (the build is plain static files). No Vercel functions or database in v1.                    |
+| 2026-11-30 | Phaser pinned to 3.x (3.90.0)                                                                                      | The project targets Phaser 3; don't upgrade to 4 by accident.                                                                                                                                                                                                                        |
+| 2026-11-30 | TypeScript 6.0.x instead of the template's 7.0                                                                     | `typescript-eslint` 8.x only supports TypeScript < 6.1. Bump once it supports 7.                                                                                                                                                                                                     |
+| 2026-11-30 | ESLint (recommended + typescript-eslint), Prettier (single quotes), Vitest                                         | Simple defaults. `eslint-config-prettier` stops ESLint and Prettier disagreeing on format.                                                                                                                                                                                           |
+| 2026-11-30 | No backend, database or accounts in v1; saves in the browser behind a storage interface                            | Keeps v1 simple and free. The interface lets a desktop (Steam) build save to a file later. Cloud saves are out of scope for now.                                                                                                                                                     |
+| 2026-11-30 | Pure logic in `src/systems` (tested), scenes only render; content as data in `src/data`                            | Logic can be tested without a browser, and new content or balancing means editing data, not code.                                                                                                                                                                                    |
+| 2026-11-30 | DESIGN.md tags every rule Decided / Proposed (task) / TBD                                                          | Most mechanics are still roadmap proposals. Tags show sessions what is settled and what a task may still change.                                                                                                                                                                     |
+| 2026-11-30 | Scene flow: Boot → Preload → Shop → LocationSelect → Run → RunSummary → Shop, plus a UI overlay scene              | Shop is the hub the loop returns to. Scene names live in `scenes/sceneKeys.ts` so a typo is a type error. Data between scenes (location, run result) goes through `scene.start(key, data)` and the next scene's `init()`.                                                            |
+| 2026-11-30 | HUD is its own overlay scene (`UIScene`), last in the scene list                                                   | It's drawn on top of every screen and doesn't fade or rebuild when the screen underneath changes. Launched once from Shop.                                                                                                                                                           |
+| 2026-11-30 | Scene changes go through `fadeTo()` (`scenes/transition.ts`): 200 ms fade out, 200 ms fade in                      | One place for transitions. Ignores extra clicks during the fade, so a double-click can't change scene twice.                                                                                                                                                                         |
+| 2026-11-30 | Placeholder `Button` + `Menu` in `src/ui`: mouse, plus Tab/arrows to focus and Enter/Space to press                | Keyboard and (later) gamepad players need focus. Hovering moves focus too, so only one button ever looks selected. Menu ignores repeated key events because Phaser can deliver the same event twice within one frame.                                                                |
+| 2026-11-30 | Seeded RNG: mulberry32 in `systems/rng.ts`; game logic takes an `Rng`, never calls `Math.random()`                 | Same seed, same rolls: bugs can be replayed and tests can assert exact loot. mulberry32 is tiny and fast; 32 bits of state is plenty for a game.                                                                                                                                     |
+| 2026-11-30 | Saves: one `GameState` in `gameStore`, versioned JSON behind `StorageAdapter`                                      | One plain object is easy to save, test and balance. A save field with the wrong type rejects the whole save (a silent per-field reset could hide a bug); a missing field gets its new-game value.                                                                                    |
+| 2026-11-30 | An unreadable save starts a new game but is backed up to `dig-and-pawn.save.broken` first                          | Autosave would otherwise overwrite it within seconds, losing any chance to recover it by hand.                                                                                                                                                                                       |
+| 2026-11-30 | Autosave on scene change, window blur **and** `pagehide`                                                           | Blur and scene changes alone miss a reload right after a change (e.g. adding money in the debug panel, then Cmd+R).                                                                                                                                                                  |
+| 2026-11-30 | F9 debug panel is plain HTML and ships in every build, hidden until F9                                             | HTML gives a text box for import/export for free. Vercel previews are production builds, so a dev-only panel couldn't be tested there.                                                                                                                                               |
+| ---------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| ---------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-11-30 | Content is typed data: `ItemDef`/`ItemInstance`, `LocationDef`, `UpgradeDef` in `src/types`, entries in `src/data` | New content and balancing mean editing data, not code. A validation test (`contentValidation`) catches broken ids and out-of-range numbers on every `npm test`.                                                                                                                      |
+| 2026-11-30 | Junk = common items flagged `junk: true` (not a separate category)                                                 | The loot roll needs to pick junk first by the location's junk ratio, and discrimination needs to filter it; one flag does both and keeps one item shape.                                                                                                                             |
+| 2026-11-30 | Rarity multipliers ×1 / ×2 / ×5 / ×12 / ×30 (`src/data/balance.ts`)                                                | Roughly doubling-plus per step makes each rarity feel like a real jump. Starting values; E6 tunes them.                                                                                                                                                                              |
+| 2026-11-30 | Items list their `locationIds` and loot tables list their `itemIds`; validation makes them agree                   | The task asks for both. Writing it twice is easy to get wrong, so the test fails if they disagree.                                                                                                                                                                                   |
+| 2026-11-30 | Upgrade effects are `{ stat, add }` or `{ stat, multiply }` with `stat` from a fixed `ModifierStat` list           | A misspelt stat is a compile error instead of an upgrade that silently does nothing.                                                                                                                                                                                                 |
