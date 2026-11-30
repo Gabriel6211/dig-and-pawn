@@ -404,7 +404,6 @@ export class RunScene extends Phaser.Scene {
     this.digging = true;
     const data: DigData = {
       depthCm: target.depthCm,
-      groundHardness: this.location.groundHardness,
       item: target.item,
       remainingMs: () => this.remainingMs,
       onDone: (result) => this.finishDig(target, result),
@@ -422,17 +421,15 @@ export class RunScene extends Phaser.Scene {
       this.popUp('Gave up', COLORS.textDim);
       return;
     }
-    // The bag (C6) will keep the item; for now the summary counts it.
-    this.itemsFound++;
     const { item } = target;
+    // Three misses break the item and it's lost: nothing to count.
     if (result.condition === 0) {
       this.popUp(`${item.name} broke!`, COLORS.danger);
-    } else {
-      this.popUp(
-        `${item.name} ${result.condition}%`,
-        RARITY_COLORS[item.rarity],
-      );
+      return;
     }
+    // The bag (C6) will keep the item; for now the summary counts it.
+    this.itemsFound++;
+    this.popUp(`${item.name} ${result.condition}%`, RARITY_COLORS[item.rarity]);
   }
 
   /** A short line of text that floats up from the player and fades. */

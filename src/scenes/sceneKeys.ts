@@ -36,8 +36,9 @@ export interface RunSummaryData {
 
 /** Data handed from Run to the Dig overlay. */
 export interface DigData {
+  /** Shown in the title only. */
   depthCm: number;
-  groundHardness: number;
+  /** Its rarity sets the number of steps. */
   item: ItemDef;
   /** The run's time left, in ms; the run clock keeps ticking during a dig. */
   remainingMs: () => number;

@@ -1,24 +1,15 @@
 import Phaser from 'phaser';
 import { Beeper } from '../audio/beeper';
-import { DIG_ROWS_PER_LAYER, type ToolStats } from '../data/balance';
-import { debugFlags } from '../debug/debugFlags';
+import { DIG_CONDITION_AFTER_MISSES, DIG_STEP_PAUSE_MS } from '../data/balance';
 import {
   abandon,
-  bladeTiles,
   createDig,
+  currentStep,
+  cursorPosition,
   digResult,
   digTools,
-  isCleared,
-  isExposed,
-  isItemTile,
-  isItemVisible,
-  pinpoint,
-  swing,
-  tileHits,
+  resolveStep,
   type Dig,
-  type DigTool,
-  type DigTools,
-  type Tile,
 } from '../systems/dig';
 import { gameStore } from '../systems/gameStore';
 import { createRng } from '../systems/rng';
@@ -29,67 +20,57 @@ import { safeArea } from './layout';
 import { onLayout } from './resize';
 import { SceneKey, type DigData } from './sceneKeys';
 
-const TILE = 16;
-const COLUMNS = 12;
-/** The panel is sized for the deepest dig (10 rows), so it never jumps around. */
-const MAX_ROWS = 10;
-const PAD = 10;
-const SIDE_WIDTH = 116;
-const GAP = 12;
-const TITLE_HEIGHT = 14;
-const PANEL_WIDTH = PAD + COLUMNS * TILE + GAP + SIDE_WIDTH + PAD;
-const PANEL_HEIGHT = PAD + TITLE_HEIGHT + MAX_ROWS * TILE + PAD;
-const BAR_WIDTH = SIDE_WIDTH;
-const BAR_HEIGHT = 6;
+const PANEL_WIDTH = 300;
+const PANEL_HEIGHT = 150;
+const PAD = 12;
+const BAR_WIDTH = PANEL_WIDTH - 2 * PAD;
+const BAR_HEIGHT = 14;
+const CURSOR_WIDTH = 2;
+const CURSOR_OVERHANG = 3;
+const CONDITION_HEIGHT = 6;
+const DOT = 8;
+const DOT_GAP = 4;
 /** How long "Found!" / "Broken!" shows before the dig closes. */
-const RESULT_MS = 1100;
+const RESULT_MS = 1200;
 /** The run clock turns red in its last seconds, here too. */
 const WARNING_MS = 10_000;
 
 const PANEL = 0x1d2328;
 const PANEL_BORDER = 0x3a4a52;
-const DUG = 0x2a1f17;
-/** Soil colour per layer (every DIG_ROWS_PER_LAYER rows): sand, dirt, clay. */
-const LAYER_COLOURS = [0xc9a96a, 0x9c7448, 0x74543a];
-const SHADE = 0x000000;
-/** The item before you know its rarity: plain metal grey. */
-const ITEM_HIDDEN = 0xc8ccd0;
-const CLANK_HZ = 140;
+const BAR_BACK = 0x111518;
+const CURSOR = 0xffffff;
+const HIT = 0x6fae7c;
+const HIT_HZ = 880;
+const MISS_HZ = 140;
 
-const TOOL_LABELS: Record<DigTool, [key: string, name: string, note: string]> =
-  {
-    shovel: ['1', 'Shovel', 'fast, hurts item'],
-    trowel: ['2', 'Trowel', 'slow, safe'],
-  };
+/** Each step's outcome, for the row of dots: null = not played yet. */
+type Outcome = 'hit' | 'miss' | null;
 
 /**
- * The dig minigame overlay (C4), launched by RunScene on top of itself. It
- * only draws the dig and forwards input; the rules live in systems/dig.ts.
- * The run's clock keeps ticking underneath.
+ * The dig minigame overlay (C4), launched by RunScene on top of itself: a
+ * timing bar. It moves the cursor, draws it and reports presses; the rules
+ * live in systems/dig.ts. The run's clock keeps ticking underneath.
  */
 export class DigScene extends Phaser.Scene {
   private digData!: DigData;
   private dig!: Dig;
-  private tools!: DigTools;
-  private tool: DigTool = 'shovel';
-  private cursor: Tile = { column: 0, row: 0 };
-  /** Scene time (ms) when the next swing is allowed. */
-  private nextSwingAt = 0;
-  private closing = false;
+  private outcomes: Outcome[] = [];
+  /** 'sweep' = the cursor is moving; 'pause' = between steps; 'done' = closing. */
+  private phase: 'sweep' | 'pause' | 'done' = 'sweep';
+  /** Scene time (ms) when the current sweep started. */
+  private sweepStart = 0;
   private beeper: Beeper | null = null;
-  /** Top-left corner of the grid on screen. */
-  private gridX = 0;
-  private gridY = 0;
+  private barX = 0;
+  private barY = 0;
 
-  private grid!: Phaser.GameObjects.Graphics;
   private timeText!: Phaser.GameObjects.BitmapText;
-  private toolTexts!: Record<DigTool, Phaser.GameObjects.BitmapText>;
+  private stepText!: Phaser.GameObjects.BitmapText;
+  private target!: Phaser.GameObjects.Rectangle;
+  private cursor!: Phaser.GameObjects.Rectangle;
+  private dots!: Phaser.GameObjects.Graphics;
   private conditionText!: Phaser.GameObjects.BitmapText;
   private conditionFill!: Phaser.GameObjects.Rectangle;
-  private pinFill!: Phaser.GameObjects.Rectangle;
   private message!: Phaser.GameObjects.BitmapText;
-  /** Dark box behind the message, so it reads on bright sand. */
-  private messageBack!: Phaser.GameObjects.Rectangle;
 
   constructor() {
     super(SceneKey.Dig);
@@ -101,18 +82,12 @@ export class DigScene extends Phaser.Scene {
     const seed = Date.now() >>> 0;
     console.info(`[dig] seed ${seed}`);
     this.dig = createDig(
-      {
-        depthCm: data.depthCm,
-        groundHardness: data.groundHardness,
-        fragility: data.item.fragility,
-      },
+      data.item.rarity,
+      digTools(gameStore.get()),
       createRng(seed),
     );
-    this.tools = digTools(gameStore.get());
-    this.tool = 'shovel';
-    this.cursor = { column: Math.floor(this.dig.columns / 2), row: 0 };
-    this.nextSwingAt = 0;
-    this.closing = false;
+    this.outcomes = this.dig.steps.map(() => null);
+    this.phase = 'sweep';
   }
 
   create(): void {
@@ -128,37 +103,38 @@ export class DigScene extends Phaser.Scene {
       .rectangle(0, 0, PANEL_WIDTH, PANEL_HEIGHT, PANEL)
       .setOrigin(0)
       .setStrokeStyle(1, PANEL_BORDER);
-    const title = this.add
-      .bitmapText(0, 0, PIXEL_FONT, `Dig: ${this.digData.depthCm} cm down`)
-      .setTint(COLORS.text);
-    this.grid = this.add.graphics();
-
     const text = (value = '', tint: number = COLORS.text) =>
       this.add.bitmapText(0, 0, PIXEL_FONT, value).setTint(tint);
-    const bar = (colour: number) =>
-      this.add.rectangle(0, 0, BAR_WIDTH, BAR_HEIGHT, colour).setOrigin(0);
-    this.timeText = text();
-    const toolsLabel = text('TOOL', COLORS.textDim);
-    this.toolTexts = { shovel: text(), trowel: text() };
-    const conditionLabel = text('CONDITION', COLORS.textDim);
-    this.conditionText = text();
-    const conditionBack = bar(COLORS.barEmpty);
-    this.conditionFill = bar(COLORS.barFull);
-    const pinLabel = text('PINPOINTER', COLORS.textDim);
-    const pinBack = bar(COLORS.barEmpty);
-    this.pinFill = bar(COLORS.gold).setSize(0, BAR_HEIGHT);
-    const help = text(
-      'Click/Space: dig\nArrows: aim\n1/2/Q: tool\nEsc: give up',
-      COLORS.textDim,
-    );
-    this.messageBack = this.add
-      .rectangle(0, 0, 1, 1, PANEL, 0.9)
-      .setStrokeStyle(1, PANEL_BORDER)
-      .setVisible(false);
-    this.message = text().setOrigin(0.5).setVisible(false);
 
-    this.showTools();
-    this.showCondition();
+    const title = text(`Dig: ${this.digData.depthCm} cm down`);
+    this.timeText = text().setOrigin(1, 0);
+    this.stepText = text('', COLORS.textDim);
+    this.dots = this.add.graphics();
+    const barBack = this.add
+      .rectangle(0, 0, BAR_WIDTH, BAR_HEIGHT, BAR_BACK)
+      .setOrigin(0)
+      .setStrokeStyle(1, PANEL_BORDER);
+    // The target zone shows the item's rarity colour: a rarer item means
+    // more steps anyway, so the colour just makes that readable.
+    this.target = this.add
+      .rectangle(0, 0, 1, BAR_HEIGHT, RARITY_COLORS[this.digData.item.rarity])
+      .setOrigin(0);
+    this.cursor = this.add
+      .rectangle(0, 0, CURSOR_WIDTH, BAR_HEIGHT + 2 * CURSOR_OVERHANG, CURSOR)
+      .setOrigin(0);
+    this.message = text().setOrigin(0.5, 0);
+    const conditionLabel = text('CONDITION', COLORS.textDim);
+    this.conditionText = text().setOrigin(1, 0);
+    const conditionBack = this.add
+      .rectangle(0, 0, BAR_WIDTH, CONDITION_HEIGHT, COLORS.barEmpty)
+      .setOrigin(0);
+    this.conditionFill = this.add
+      .rectangle(0, 0, BAR_WIDTH, CONDITION_HEIGHT, COLORS.barFull)
+      .setOrigin(0);
+    const help = text(
+      'Space/click in the zone: dig   Esc: give up',
+      COLORS.textDim,
+    ).setOrigin(0.5, 1);
 
     // The panel sits in the centred safe area (see layout.ts).
     onLayout(this, (width, height) => {
@@ -168,33 +144,24 @@ export class DigScene extends Phaser.Scene {
       const y = safe.y + Math.floor((safe.height - PANEL_HEIGHT) / 2);
       panel.setPosition(x, y);
       title.setPosition(x + PAD, y + PAD);
-      this.gridX = x + PAD;
-      this.gridY = y + PAD + TITLE_HEIGHT;
-
-      const sideX = this.gridX + COLUMNS * TILE + GAP;
-      let sideY = y + PAD;
-      this.timeText.setPosition(sideX, sideY);
-      sideY += 18;
-      toolsLabel.setPosition(sideX, sideY);
-      this.toolTexts.shovel.setPosition(sideX, sideY + 11);
-      this.toolTexts.trowel.setPosition(sideX, sideY + 33);
-      sideY += 58;
-      conditionLabel.setPosition(sideX, sideY);
-      this.conditionText.setPosition(sideX + 70, sideY);
-      conditionBack.setPosition(sideX, sideY + 11);
-      this.conditionFill.setPosition(sideX, sideY + 11);
-      sideY += 24;
-      pinLabel.setPosition(sideX, sideY);
-      pinBack.setPosition(sideX, sideY + 11);
-      this.pinFill.setPosition(sideX, sideY + 11);
-      help.setPosition(sideX, y + PANEL_HEIGHT - PAD - 40);
-      const messageX = this.gridX + (COLUMNS * TILE) / 2;
-      const messageY = this.gridY + (this.dig.rows * TILE) / 2;
-      this.message.setPosition(messageX, messageY);
-      this.messageBack.setPosition(messageX, messageY);
-      this.draw();
+      this.timeText.setPosition(x + PANEL_WIDTH - PAD, y + PAD);
+      this.stepText.setPosition(x + PAD, y + PAD + 18);
+      this.dots.setPosition(x + PAD + 60, y + PAD + 18);
+      this.barX = x + PAD;
+      this.barY = y + PAD + 40;
+      barBack.setPosition(this.barX, this.barY);
+      this.message.setPosition(x + PANEL_WIDTH / 2, this.barY + 26);
+      conditionLabel.setPosition(x + PAD, y + 104);
+      this.conditionText.setPosition(x + PANEL_WIDTH - PAD, y + 104);
+      conditionBack.setPosition(x + PAD, y + 115);
+      this.conditionFill.setPosition(x + PAD, y + 115);
+      help.setPosition(x + PANEL_WIDTH / 2, y + PANEL_HEIGHT - 6);
+      this.showStep();
+      this.placeCursor(0);
     });
 
+    this.showCondition();
+    this.startSweep();
     this.createControls();
   }
 
@@ -203,260 +170,153 @@ export class DigScene extends Phaser.Scene {
     this.timeText
       .setText(`Time ${formatTime(remaining)}`)
       .setTint(remaining <= WARNING_MS ? COLORS.danger : COLORS.text);
-    if (this.closing) return;
     // The run's M key flips the saved mute setting; follow it.
     this.beeper?.setMuted(gameStore.get().settings.muted);
-    const strength = pinpoint(this.dig, this.cursor.column, this.cursor.row);
-    this.beeper?.update(strength, time);
-    this.pinFill.setSize(Math.round(strength * BAR_WIDTH), BAR_HEIGHT);
+
+    if (this.phase !== 'sweep') return;
+    const step = currentStep(this.dig);
+    if (!step) return;
+    const position = cursorPosition(step, time - this.sweepStart);
+    // Ran off the right end without a press: that's a miss.
+    if (position >= 1) {
+      this.placeCursor(1);
+      this.resolve(null);
+      return;
+    }
+    this.placeCursor(position);
   }
 
   private createControls(): void {
     const keyboard = this.input.keyboard;
     if (!keyboard) throw new Error('DigScene needs a keyboard');
-    const moves = [
-      [['LEFT', 'A'], -1, 0],
-      [['RIGHT', 'D'], 1, 0],
-      [['UP', 'W'], 0, -1],
-      [['DOWN', 'S'], 0, 1],
-    ] as const;
-    for (const [keys, dc, dr] of moves) {
-      for (const key of keys) {
-        keyboard.on(`keydown-${key}`, () => this.moveCursor(dc, dr));
-      }
-    }
-    keyboard.on('keydown-SPACE', () => this.swingAtCursor());
-    keyboard.on('keydown-ONE', () => this.selectTool('shovel'));
-    keyboard.on('keydown-TWO', () => this.selectTool('trowel'));
-    keyboard.on('keydown-Q', () =>
-      this.selectTool(this.tool === 'shovel' ? 'trowel' : 'shovel'),
-    );
+    keyboard.on('keydown-SPACE', (event: KeyboardEvent) => {
+      // Holding Space doesn't count: one press per step.
+      if (!event.repeat) this.press();
+    });
     keyboard.on('keydown-ESC', () => {
-      if (this.closing) return;
+      if (this.phase === 'done') return;
       abandon(this.dig);
       this.close();
     });
+    this.input.on(Phaser.Input.Events.POINTER_DOWN, () => this.press());
+  }
 
-    this.input.on(
-      Phaser.Input.Events.POINTER_MOVE,
-      (pointer: Phaser.Input.Pointer) => this.aimAt(pointer),
+  private startSweep(): void {
+    this.phase = 'sweep';
+    this.sweepStart = this.time.now;
+    this.message.setText('');
+    this.showStep();
+    this.placeCursor(0);
+  }
+
+  /** Space or click: stop the cursor where it is. */
+  private press(): void {
+    if (this.phase !== 'sweep') return;
+    const step = currentStep(this.dig);
+    if (!step) return;
+    this.resolve(
+      Math.min(1, cursorPosition(step, this.time.now - this.sweepStart)),
     );
-    this.input.on(
-      Phaser.Input.Events.POINTER_DOWN,
-      (pointer: Phaser.Input.Pointer) => {
-        if (this.aimAt(pointer)) this.swingAtCursor();
-      },
-    );
   }
 
-  private moveCursor(dc: number, dr: number): void {
-    this.cursor = {
-      column: Phaser.Math.Clamp(this.cursor.column + dc, 0, COLUMNS - 1),
-      row: Phaser.Math.Clamp(this.cursor.row + dr, 0, this.dig.rows - 1),
-    };
-    this.draw();
-  }
-
-  /** Moves the cursor under the pointer. False when the pointer is off the grid. */
-  private aimAt(pointer: Phaser.Input.Pointer): boolean {
-    const column = Math.floor((pointer.x - this.gridX) / TILE);
-    const row = Math.floor((pointer.y - this.gridY) / TILE);
-    const onGrid =
-      column >= 0 && column < COLUMNS && row >= 0 && row < this.dig.rows;
-    if (!onGrid) return false;
-    if (column !== this.cursor.column || row !== this.cursor.row) {
-      this.cursor = { column, row };
-      this.draw();
-    }
-    return true;
-  }
-
-  private selectTool(tool: DigTool): void {
-    if (this.closing) return;
-    this.tool = tool;
-    this.showTools();
-    this.draw();
-  }
-
-  private swingAtCursor(): void {
-    if (this.closing || this.time.now < this.nextSwingAt) return;
-    const stats = this.tools[this.tool];
-    const { column, row } = this.cursor;
-    const blade = bladeTiles(this.dig, stats, column, row);
-    const outcome = swing(this.dig, stats, column, row);
-    if (!outcome.ok) return;
-    this.nextSwingAt = this.time.now + stats.swingMs;
-    this.flashBlade(blade, stats);
-    if (outcome.damage > 0) this.showDamage(outcome.damage);
+  /** Ends this step with a press at `position` (null = no press). */
+  private resolve(position: number | null): void {
+    const index = this.dig.current;
+    const conditionBefore = this.dig.condition;
+    const hit = resolveStep(this.dig, position);
+    this.outcomes[index] = hit ? 'hit' : 'miss';
+    this.drawDots();
     this.showCondition();
-    this.draw();
+
+    if (hit) {
+      this.beeper?.tone(HIT_HZ);
+      this.message.setText('Hit!').setTint(HIT);
+    } else {
+      this.beeper?.tone(MISS_HZ);
+      const lost = conditionBefore - this.dig.condition;
+      this.message.setText(`Miss! -${lost}`).setTint(COLORS.danger);
+      if (!gameStore.get().settings.reduceMotion) {
+        this.cameras.main.shake(120, 0.004);
+      }
+    }
+
     if (this.dig.status === 'found' || this.dig.status === 'broken') {
       this.showResult();
+      return;
     }
+    this.phase = 'pause';
+    this.time.delayedCall(DIG_STEP_PAUSE_MS, () => this.startSweep());
   }
 
-  /** A quick white flash over the tiles the blade hit. */
-  private flashBlade(blade: Tile[], stats: ToolStats): void {
-    const flash = this.add.graphics().fillStyle(0xffffff, 0.5);
-    for (const { column, row } of blade) {
-      flash.fillRect(
-        this.gridX + column * TILE,
-        this.gridY + row * TILE,
-        TILE,
-        TILE,
-      );
+  /** Draws the current step's target zone and the step counter. */
+  private showStep(): void {
+    const step = currentStep(this.dig);
+    if (step) {
+      this.target
+        .setPosition(
+          this.barX + Math.round(step.targetStart * BAR_WIDTH),
+          this.barY,
+        )
+        .setSize(
+          Math.max(1, Math.round(step.targetWidth * BAR_WIDTH)),
+          BAR_HEIGHT,
+        );
     }
-    this.tweens.add({
-      targets: flash,
-      alpha: 0,
-      duration: Math.min(200, stats.swingMs),
-      onComplete: () => flash.destroy(),
+    const shown = Math.min(this.dig.current + 1, this.dig.steps.length);
+    this.stepText.setText(`Step ${shown}/${this.dig.steps.length}`);
+    this.drawDots();
+  }
+
+  /** One dot per step: green hit, red miss, gold for the current one. */
+  private drawDots(): void {
+    const g = this.dots.clear();
+    this.outcomes.forEach((outcome, i) => {
+      const x = i * (DOT + DOT_GAP);
+      const current = i === this.dig.current && this.dig.status === 'digging';
+      const colour =
+        outcome === 'hit'
+          ? HIT
+          : outcome === 'miss'
+            ? COLORS.danger
+            : current
+              ? COLORS.gold
+              : COLORS.barEmpty;
+      g.fillStyle(colour).fillRect(x, 0, DOT, DOT);
     });
   }
 
-  /** The shovel hit the item: a clank, a red number and a small shake. */
-  private showDamage(damage: number): void {
-    this.beeper?.tone(CLANK_HZ);
-    const { item } = this.dig;
-    const x = this.gridX + (item.column + item.width / 2) * TILE;
-    const y = this.gridY + item.row * TILE;
-    const label = this.add
-      .bitmapText(x, y, PIXEL_FONT, `-${damage}`)
-      .setOrigin(0.5, 1)
-      .setTint(COLORS.danger);
-    this.tweens.add({
-      targets: label,
-      y: y - 14,
-      alpha: 0,
-      delay: 300,
-      duration: 500,
-      onComplete: () => label.destroy(),
-    });
-    if (!gameStore.get().settings.reduceMotion) {
-      this.cameras.main.shake(120, 0.004);
-    }
-  }
-
-  private showTools(): void {
-    for (const tool of ['shovel', 'trowel'] as const) {
-      const [key, name, note] = TOOL_LABELS[tool];
-      const selected = tool === this.tool;
-      this.toolTexts[tool]
-        .setText(`${selected ? '>' : ' '}${key} ${name}\n   ${note}`)
-        .setTint(selected ? COLORS.gold : COLORS.textDim);
-    }
+  /** Whole pixels only, so the moving cursor doesn't shimmer. */
+  private placeCursor(position: number): void {
+    const x = this.barX + Math.round(Math.min(1, position) * BAR_WIDTH);
+    this.cursor.setPosition(x - 1, this.barY - CURSOR_OVERHANG);
   }
 
   private showCondition(): void {
     const { condition } = this.dig;
-    const colour = condition < 50 ? COLORS.danger : COLORS.barFull;
+    const low = condition < DIG_CONDITION_AFTER_MISSES[1];
     this.conditionText
       .setText(`${condition}`)
-      .setTint(condition < 50 ? COLORS.danger : COLORS.text);
+      .setTint(low ? COLORS.danger : COLORS.text);
     this.conditionFill
-      .setSize(Math.round((condition / 100) * BAR_WIDTH), BAR_HEIGHT)
-      .setFillStyle(colour);
+      .setSize(Math.round((condition / 100) * BAR_WIDTH), CONDITION_HEIGHT)
+      .setFillStyle(low ? COLORS.danger : COLORS.barFull);
   }
 
-  /** Redraws the soil, the item (where you can see it) and the aim. */
-  private draw(): void {
-    const g = this.grid.clear();
-    const dig = this.dig;
-    const done = dig.status !== 'digging';
-    for (let row = 0; row < dig.rows; row++) {
-      const full = tileHits(this.digData.groundHardness, row);
-      const layer = Math.min(
-        LAYER_COLOURS.length - 1,
-        Math.floor(row / DIG_ROWS_PER_LAYER),
-      );
-      for (let column = 0; column < COLUMNS; column++) {
-        const x = this.gridX + column * TILE;
-        const y = this.gridY + row * TILE;
-        const left = dig.hits[row][column];
-        if (left === 0) {
-          g.fillStyle(DUG).fillRect(x, y, TILE, TILE);
-        } else {
-          g.fillStyle(LAYER_COLOURS[layer]).fillRect(x, y, TILE, TILE);
-          // Darker for each hit taken, so a half-dug tile looks cracked.
-          const taken = full - left;
-          if (taken > 0) {
-            g.fillStyle(SHADE, 0.2 * taken).fillRect(x + 3, y + 3, 10, 10);
-          }
-          // A thin dark line on top makes the rows read as tiles.
-          g.fillStyle(SHADE, 0.12).fillRect(x, y, TILE, 1);
-        }
-        const showItem =
-          isItemTile(dig, column, row) &&
-          (done || debugFlags.showTargets || isItemVisible(dig, column, row));
-        if (showItem) this.drawItemTile(g, column, row, x, y);
-      }
-    }
-    this.drawAim(g);
-  }
-
-  /** One tile of the item: a bar across its tiles, faint while still under soil. */
-  private drawItemTile(
-    g: Phaser.GameObjects.Graphics,
-    column: number,
-    row: number,
-    x: number,
-    y: number,
-  ): void {
-    const dig = this.dig;
-    const revealed = dig.status === 'found' || dig.status === 'broken';
-    const colour = revealed
-      ? RARITY_COLORS[this.digData.item.rarity]
-      : ITEM_HIDDEN;
-    const first = column === dig.item.column;
-    const last = column === dig.item.column + dig.item.width - 1;
-    const x0 = x + (first ? 2 : 0);
-    const x1 = x + TILE - (last ? 2 : 0);
-    const alpha = revealed || isCleared(dig, column, row) ? 1 : 0.45;
-    g.fillStyle(colour, alpha).fillRect(x0, y + 5, x1 - x0, 6);
-    // A broken item gets a gap in the middle.
-    if (dig.status === 'broken' && last) {
-      g.fillStyle(DUG).fillRect(x - 1, y + 4, 2, 8);
-    }
-  }
-
-  /** Outlines the tiles the current tool would hit: gold if reachable, grey if not. */
-  private drawAim(g: Phaser.GameObjects.Graphics): void {
-    if (this.dig.status !== 'digging') return;
-    const { column, row } = this.cursor;
-    const reachable = isExposed(this.dig, column, row);
-    const colour = reachable ? COLORS.gold : COLORS.textDim;
-    const blade = bladeTiles(this.dig, this.tools[this.tool], column, row);
-    for (const tile of blade) {
-      const aimed = tile.column === column && tile.row === row;
-      g.lineStyle(1, colour, aimed ? 1 : 0.5).strokeRect(
-        this.gridX + tile.column * TILE + 0.5,
-        this.gridY + tile.row * TILE + 0.5,
-        TILE - 1,
-        TILE - 1,
-      );
-    }
-  }
-
-  /** Shows "Found!" or "Broken!" over the grid, then closes. */
+  /** Shows "Found!" or "Broken!" in the message line, then closes. */
   private showResult(): void {
-    this.closing = true;
-    this.beeper?.update(0, this.time.now);
-    this.pinFill.setSize(0, BAR_HEIGHT);
+    this.phase = 'done';
     const broken = this.dig.status === 'broken';
     this.message
-      .setText(broken ? 'Broken!' : `Found! ${this.dig.condition}%`)
-      .setTint(broken ? COLORS.danger : COLORS.gold)
-      .setVisible(true);
-    this.messageBack
-      .setSize(this.message.width + 16, this.message.height + 10)
-      .setVisible(true);
+      .setText(
+        broken ? 'Broken! The item is lost' : `Found! ${this.dig.condition}%`,
+      )
+      .setTint(broken ? COLORS.danger : COLORS.gold);
     this.time.delayedCall(RESULT_MS, () => this.close());
   }
 
   /** Hands the result to the run and removes the overlay. */
   private close(): void {
-    this.closing = true;
-    this.beeper?.update(0, this.time.now);
+    this.phase = 'done';
     const result = digResult(this.dig);
     this.scene.stop();
     this.digData.onDone(result);

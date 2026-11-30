@@ -64,59 +64,41 @@ export const TARGET_MIN_SPACING_PX = 128;
 export const TARGET_EDGE_MARGIN_PX = 32;
 
 // --- Dig minigame (C4) -----------------------------------------------------
+// A timing bar: a cursor sweeps left to right once per step; press Space while it's inside
+// the target zone. Positions and widths are fractions of the bar (0 = left end, 1 = right).
 
-/** The dig grid is this many soil tiles wide. */
-export const DIG_COLUMNS = 12;
+/** Steps per dig by the item's rarity: 3 for common, one more per rarity. */
+export const DIG_STEPS: Record<Rarity, number> = {
+  common: 3,
+  uncommon: 4,
+  rare: 5,
+  epic: 6,
+  legendary: 7,
+};
 
-/** Every dig has at least this many rows of soil... */
-export const DIG_BASE_ROWS = 4;
+/** The first step's target zone, as a fraction of the bar (0.2 = a fifth of it). */
+export const DIG_FIRST_TARGET_WIDTH = 0.2;
 
-/** ...plus one row per this many cm of depth: 2 cm → 4 rows, 30 cm → 7, 60 cm → 10. */
-export const DIG_CM_PER_ROW = 10;
+/** Each step's target is this times the last one: 0.85 makes it 15% smaller. */
+export const DIG_TARGET_SHRINK = 0.85;
+
+/** The first step's cursor speed, in bar widths per second (0.6 crosses in 1.7 s). */
+export const DIG_FIRST_SPEED = 0.6;
+
+/** Each step's cursor is this times faster than the last: 1.15 = 15% faster. */
+export const DIG_SPEED_GROWTH = 1.15;
 
 /**
- * Every this many rows down, the soil gets one hit harder. On the beach (hardness 1) rows
- * 0–3 take 1 hit, rows 4–7 take 2, rows 8–9 take 3.
+ * Targets start at least this far from the left end, so the cursor never reaches one
+ * before you can react.
  */
-export const DIG_ROWS_PER_LAYER = 4;
+export const DIG_TARGET_MIN_START = 0.3;
 
-/** How many tiles wide the buried item is. It is one tile tall. */
-export const DIG_ITEM_WIDTH = 2;
+/**
+ * The item's condition after this many misses: 0 misses = 100, 1 = 65, 2 = 30. One more miss
+ * than the list covers (3) breaks the item and it's lost.
+ */
+export const DIG_CONDITION_AFTER_MISSES: readonly number[] = [100, 65, 30];
 
-/** The pinpointer starts beeping this many tiles from the item. */
-export const PINPOINTER_RANGE_TILES = 4;
-
-/** What one dig tool does with each swing. */
-export interface ToolStats {
-  /** Tiles the blade covers: width (centred on the tile you aim at) × depth (downwards). */
-  width: number;
-  depth: number;
-  /** Hits each covered soil tile takes per swing. */
-  power: number;
-  /** Time between swings, in ms. */
-  swingMs: number;
-  /**
-   * Condition lost when the blade covers the item, before fragility: the item loses
-   * itemDamage × (0.5 + fragility): 24 for a sturdy item (0.1), 56 for a fragile one (0.9),
-   * so two careless swings break a fragile item.
-   */
-  itemDamage: number;
-}
-
-/** Shovel: clears a 3×2 block per swing, but hurts the item if the blade touches it. */
-export const SHOVEL: ToolStats = {
-  width: 3,
-  depth: 2,
-  power: 1,
-  swingMs: 600,
-  itemDamage: 40,
-};
-
-/** Trowel: one tile at a time, quick, and never damages the item. */
-export const TROWEL: ToolStats = {
-  width: 1,
-  depth: 1,
-  power: 1,
-  swingMs: 350,
-  itemDamage: 0,
-};
+/** Pause between steps, in ms, to show "Hit!" or "Miss" before the next sweep. */
+export const DIG_STEP_PAUSE_MS = 500;
