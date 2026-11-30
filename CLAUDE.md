@@ -36,8 +36,14 @@ Every pull request gets its own Vercel preview. Play-test there, not on a local 
   newest build:
   `gh pr view <PR> --json comments --jq '[.comments[]|select(.author.login=="vercel")][0].body' | grep -oE 'https://[a-z0-9-]+\.vercel\.app' | head -1`
 - Previews sit behind a Vercel login, so test in the owner's Chrome with the Claude in Chrome
-  extension (`mcp__claude-in-chrome__*` tools; load the `claude-in-chrome` skill first). Open
-  a new tab, play through the task's "done when" items, and read the console for errors.
+  extension (`mcp__claude-in-chrome__*` tools; load the `claude-in-chrome` skill first).
+- **Pick the right Chrome first.** The owner works on two Macs, and the extension may be
+  connected on the work laptop, which must never be used for this project. Before opening the
+  first tab in a session, call `list_connected_browsers` and ask the owner which browser to use,
+  even when only one is connected. Use only the one they name (`select_browser`). If it isn't
+  connected, stop and ask.
+- Then open a new tab, play through the task's "done when" items, read the console for errors,
+  and close the tab when done.
 - Don't use headless browsers or Playwright, and don't try to get around the Vercel login.
   If the Chrome extension isn't connected, stop and ask the owner.
 - After pushing fixes, wait for the new build and test again before saying it's done.
