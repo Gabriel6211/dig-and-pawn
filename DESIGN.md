@@ -78,8 +78,7 @@ The active part of the game.
 - **Decided:** a run is timed, 60 s at the start. Run-time upgrades make it longer.
 - **Decided (C1):** the beach is 1920x1080 (4x the screen): sand, the sea along the bottom edge
   (you can't walk in) and a few rocks and driftwood logs. Move with WASD or arrow keys at
-  120 px/s; diagonals are not faster. The camera follows with a slight lag (lerp 0.1) and stops at
-  the map edges. The HUD shows time left (top centre, red in the last 10 s) and bag slots used.
+  120 px/s; diagonals are not faster. The camera is locked to the player (no lag) and stops at the map edges. The HUD shows time left (top centre, red in the last 10 s) and bag slots used.
   The run ends when time hits 0 or you press Esc, then the Run summary shows. Click-to-move for
   touch is not built yet (see [Open questions](#open-questions)).
 - **Decided (C1):** the run length comes from `runDurationMs(state)` (`src/systems/run.ts`), not a
@@ -498,3 +497,4 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-11-30 | The run's HUD (timer, bag, key hint) is drawn in RunScene, pinned with `setScrollFactor(0)`                        | It only exists during a run and reads the run's own timer. The shared UIScene overlay keeps only things shown on every screen (money).                                                                                                                                               |
 | 2026-11-30 | Moving things are images (textures), not shapes; walking speed is a whole number of pixels per frame (120 px/s)    | Phaser snaps images to whole pixels but not shapes, so a moving rectangle shimmered. Speeds like 100 px/s (1.67 px a frame) move in uneven 1-2-2-1 steps that look like stutter.                                                                                                     |
 | 2026-11-30 | The player snaps to a whole pixel whenever the walking direction changes                                           | On a diagonal (1.41 px a frame per axis), x and y with different sub-pixel leftovers round on different frames, so the square zig-zagged and looked tilted. Starting both axes from a whole pixel makes them step together.                                                          |
+| 2026-11-30 | Run camera locked to the player (no lerp), following the player's position snapped to a whole pixel                | The task asked for a slight lag, but with pixel art the lag made the square shift by 1 px against the screen (3–4 screen px at the usual zoom). Owner chose the lock. Diagonal steps stay uneven (1.41 px a frame) until the walk animation is made in the art phase.                |

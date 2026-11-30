@@ -27,11 +27,6 @@ const PLAYER_SPEED = 120;
 const PLAYER_TEXTURE = 'run-player';
 const PLAYER_WIDTH = 12;
 const PLAYER_HEIGHT = 16;
-/**
- * How much of the gap to the player the camera closes each frame (0..1).
- * Lower = the camera lags further behind, which feels smoother.
- */
-const CAMERA_LERP = 0.1;
 /** The clock turns red in the last few seconds. */
 const WARNING_MS = 10_000;
 const HUD_MARGIN = 8;
@@ -104,11 +99,23 @@ export class RunScene extends Phaser.Scene {
     const player = this.createPlayer(solids);
     this.createControls();
 
-    // The camera follows the player but stops at the world edges, so you
-    // never see past the map.
+    // The camera is locked to the player (no lag) and stops at the world
+    // edges, so you never see past the map. It follows a point snapped to the
+    // same whole pixel the player is drawn on: the renderer rounds sprites to
+    // the nearest pixel, so following the exact position could leave the
+    // player shaking by 1 px against the screen. POST_UPDATE runs after the
+    // physics step has moved the player, just before drawing.
+    const target = new Phaser.Math.Vector2();
+    const snapTarget = () =>
+      target.set(Math.round(player.x), Math.round(player.y));
+    snapTarget();
+    this.events.on(Phaser.Scenes.Events.POST_UPDATE, snapTarget);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () =>
+      this.events.off(Phaser.Scenes.Events.POST_UPDATE, snapTarget),
+    );
     const camera = this.cameras.main;
     camera.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-    camera.startFollow(player, true, CAMERA_LERP, CAMERA_LERP);
+    camera.startFollow(target, true);
 
     this.createHud();
     fadeIn(this);
