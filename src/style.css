@@ -1,0 +1,16 @@
+html,
+body,
+#app {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0b0d0f; /* letterbox colour around the 16:9 game */
+}
+
+canvas {
+  display: block;
+  /* Tell the browser not to smooth the canvas when it is stretched. */
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
