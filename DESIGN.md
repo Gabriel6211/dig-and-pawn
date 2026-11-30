@@ -95,7 +95,7 @@ The active part of the game.
   (`DETECTOR_DEPTH_FALLOFF` = 0.75). Deeper than max depth gives no signal at all. The detector
   follows the **strongest** target, not the sum. A deep target peaks lower and its signal changes
   less per step, so it is harder to pinpoint. Numbers are in `src/data/balance.ts`.
-- **Decided (C2):** feedback is a signal meter in the HUD (top right, gold when you can dig) and
+- **Decided (C2):** feedback is a signal meter in the HUD (bottom right, gold when you can dig) and
   a beep generated with the Web Audio API (`src/audio/beeper.ts`): about 1 beep a second at
   300 Hz for a faint signal, up to 10 a second at 1200 Hz on top of a shallow target. **M**
   mutes it; the choice is saved in `settings.muted`.

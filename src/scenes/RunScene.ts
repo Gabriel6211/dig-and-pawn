@@ -48,7 +48,7 @@ const HUD_TOP_HEIGHT = 32;
 const HUD_BOTTOM_HEIGHT = 20;
 const HUD_STRIP = 0x14181c;
 const HUD_STRIP_ALPHA = 0.6;
-/** The signal meter in the top-right corner. */
+/** The signal meter in the bottom-right corner. */
 const METER_WIDTH = 64;
 const METER_HEIGHT = 6;
 /** No target is buried this close to where the player starts. */
@@ -457,7 +457,7 @@ export class RunScene extends Phaser.Scene {
     // gold when you're close enough to dig.
     const meterLabel = this.add
       .bitmapText(0, 0, PIXEL_FONT, 'SIGNAL')
-      .setOrigin(1, 0)
+      .setOrigin(1, 1)
       .setTint(COLORS.text)
       .setScrollFactor(0);
     const meterBack = this.add
@@ -484,10 +484,14 @@ export class RunScene extends Phaser.Scene {
       this.timerText.setPosition(Math.floor(width / 2), HUD_MARGIN);
       bag.setPosition(HUD_MARGIN, HUD_MARGIN + 12);
       this.hint.setPosition(HUD_MARGIN, height - HUD_MARGIN);
+      // The meter sits bottom-right: the top-right corner belongs to the
+      // HUD overlay's key hint. The bar lines up with the label's capitals.
       const meterRight = width - HUD_MARGIN;
-      meterLabel.setPosition(meterRight, HUD_MARGIN);
-      meterBack.setPosition(meterRight, HUD_MARGIN + 12);
-      this.meterFill.setPosition(meterRight - METER_WIDTH, HUD_MARGIN + 12);
+      const meterLeft = meterRight - METER_WIDTH;
+      const meterTop = height - HUD_MARGIN - 7;
+      meterLabel.setPosition(meterLeft - 4, height - HUD_MARGIN);
+      meterBack.setPosition(meterRight, meterTop);
+      this.meterFill.setPosition(meterLeft, meterTop);
     });
   }
 
