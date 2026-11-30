@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Task worktrees (scripts/worktree.sh)
+.claude/worktrees/
