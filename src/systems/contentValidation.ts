@@ -1,0 +1,128 @@
+import { RARITIES, type ItemDef } from '../types/items';
+import type { LocationDef } from '../types/locations';
+import type { UpgradeDef } from '../types/upgrades';
+
+export interface Content {
+  items: readonly ItemDef[];
+  locations: readonly LocationDef[];
+  upgrades: readonly UpgradeDef[];
+}
+
+/**
+ * Checks the content data for mistakes the type checker can't catch: duplicate ids,
+ * references to ids that don't exist, and numbers out of range.
+ * Returns one readable message per problem; an empty list means the data is fine.
+ */
+export function validateContent({
+  items,
+  locations,
+  upgrades,
+}: Content): string[] {
+  const errors: string[] = [];
+
+  errors.push(...duplicateIds('item', items));
+  errors.push(...duplicateIds('location', locations));
+  errors.push(...duplicateIds('upgrade', upgrades));
+
+  const itemsById = new Map(items.map((item) => [item.id, item]));
+  const locationsById = new Map(locations.map((loc) => [loc.id, loc]));
+  const upgradeIds = new Set(upgrades.map((upgrade) => upgrade.id));
+
+  for (const item of items) {
+    const where = `item "${item.id}"`;
+    const [min, max] = item.depthRange;
+    if (min < 0 || min > max) {
+      errors.push(
+        `${where}: depthRange [${min}, ${max}] must be 0 ≤ min ≤ max`,
+      );
+    }
+    if (item.fragility < 0 || item.fragility > 1) {
+      errors.push(`${where}: fragility ${item.fragility} must be 0–1`);
+    }
+    if (item.baseValue < 0) {
+      errors.push(`${where}: baseValue ${item.baseValue} must not be negative`);
+    }
+    if (item.junk && item.rarity !== 'common') {
+      errors.push(`${where}: junk items must be common, not ${item.rarity}`);
+    }
+    for (const locationId of item.locationIds) {
+      const location = locationsById.get(locationId);
+      if (!location) {
+        errors.push(`${where}: unknown location "${locationId}"`);
+      } else if (!location.lootTable.itemIds.includes(item.id)) {
+        errors.push(
+          `${where}: lists location "${locationId}", but that location's loot table doesn't include it`,
+        );
+      }
+    }
+  }
+
+  for (const location of locations) {
+    const where = `location "${location.id}"`;
+    if (location.junkRatio < 0 || location.junkRatio > 1) {
+      errors.push(`${where}: junkRatio ${location.junkRatio} must be 0–1`);
+    }
+
+    const dropped: ItemDef[] = [];
+    for (const itemId of location.lootTable.itemIds) {
+      const item = itemsById.get(itemId);
+      if (!item) {
+        errors.push(`${where}: loot table has unknown item "${itemId}"`);
+      } else if (!item.locationIds.includes(location.id)) {
+        errors.push(
+          `${where}: loot table has item "${itemId}", but the item doesn't list this location`,
+        );
+      } else {
+        dropped.push(item);
+      }
+    }
+
+    for (const rarity of RARITIES) {
+      const weight = location.lootTable.rarityWeights[rarity] ?? 0;
+      if (weight < 0) {
+        errors.push(
+          `${where}: ${rarity} weight ${weight} must not be negative`,
+        );
+      }
+      const hasItem = dropped.some((i) => i.rarity === rarity && !i.junk);
+      if (weight > 0 && !hasItem) {
+        errors.push(`${where}: can drop ${rarity} but has no ${rarity} item`);
+      }
+    }
+    if (location.junkRatio > 0 && !dropped.some((i) => i.junk)) {
+      errors.push(`${where}: has a junk ratio but no junk items`);
+    }
+  }
+
+  for (const upgrade of upgrades) {
+    const where = `upgrade "${upgrade.id}"`;
+    if (upgrade.cost < 0) {
+      errors.push(`${where}: cost ${upgrade.cost} must not be negative`);
+    }
+    if (upgrade.effects.length === 0) {
+      errors.push(`${where}: has no effects`);
+    }
+    for (const prerequisite of upgrade.prerequisites) {
+      if (prerequisite === upgrade.id) {
+        errors.push(`${where}: lists itself as a prerequisite`);
+      } else if (!upgradeIds.has(prerequisite)) {
+        errors.push(`${where}: unknown prerequisite "${prerequisite}"`);
+      }
+    }
+  }
+
+  return errors;
+}
+
+function duplicateIds(
+  kind: string,
+  entries: readonly { id: string }[],
+): string[] {
+  const seen = new Set<string>();
+  const errors: string[] = [];
+  for (const { id } of entries) {
+    if (seen.has(id)) errors.push(`duplicate ${kind} id "${id}"`);
+    seen.add(id);
+  }
+  return errors;
+}
