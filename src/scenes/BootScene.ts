@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { PIXEL_FONT, registerPixelFont } from '../ui/pixelFont';
 
 const TILE = 16;
 
@@ -35,7 +36,7 @@ const COIN_PALETTE: Record<string, number> = {
  * Later tasks replace this with real Boot/Preload scenes.
  */
 export class BootScene extends Phaser.Scene {
-  private scaleInfo!: Phaser.GameObjects.Text;
+  private scaleInfo!: Phaser.GameObjects.BitmapText;
 
   constructor() {
     super('Boot');
@@ -63,34 +64,31 @@ export class BootScene extends Phaser.Scene {
       ease: 'Sine.easeInOut',
     });
 
-    this.add.text(TILE, TILE, 'DIG & PAWN', {
-      fontFamily: 'monospace',
-      fontSize: '16px',
-      color: '#e8b23a',
-    });
-    this.add.text(
-      TILE,
-      TILE * 2 + 4,
-      '480x270 test scene - resize the window',
-      {
-        fontFamily: 'monospace',
-        fontSize: '10px',
-        color: '#c9d1c6',
-      },
-    );
-    this.scaleInfo = this.add.text(TILE, height - TILE * 2, '', {
-      fontFamily: 'monospace',
-      fontSize: '10px',
-      color: '#7fa08f',
-    });
+    // Bitmap text: size 8 is the font's native size; 16 is an exact 2x.
+    registerPixelFont(this);
+    this.add
+      .bitmapText(TILE, TILE, PIXEL_FONT, 'DIG & PAWN', 16)
+      .setTint(0xe8b23a);
+    this.add
+      .bitmapText(
+        TILE,
+        TILE * 2 + 4,
+        PIXEL_FONT,
+        '480x270 test scene - resize the window. Quick brown fox jumps!',
+      )
+      .setTint(0xc9d1c6);
+    this.scaleInfo = this.add
+      .bitmapText(TILE, height - TILE * 2, PIXEL_FONT, '')
+      .setTint(0x7fa08f);
   }
 
   update(): void {
-    // displaySize = how big the canvas is on screen; width = the game's own size.
+    // zoom = CSS pixels per game pixel; x devicePixelRatio = physical pixels.
     const shown = this.scale.displaySize;
-    const zoom = shown.width / this.scale.width;
+    const physical = this.scale.zoom * window.devicePixelRatio;
     this.scaleInfo.setText(
-      `on screen: ${Math.round(shown.width)}x${Math.round(shown.height)}  scale: ${zoom.toFixed(2)}x`,
+      `canvas: ${Math.round(shown.width)}x${Math.round(shown.height)}  ` +
+        `each game pixel = ${+physical.toFixed(2)}x${+physical.toFixed(2)} screen pixels`,
     );
   }
 
