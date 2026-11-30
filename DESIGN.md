@@ -163,7 +163,8 @@ and `src/scenes/DigScene.ts` (drawing, input). Numbers in `src/data/balance.ts`.
 **Decided:** every item has exactly one of five rarities. **Decided (C3):** colours, used
 everywhere in the UI from one shared constant, `RARITY_COLORS` in `src/ui/colors.ts`
 (`rarityCss()` for HTML). **Decided (F6):** value multipliers, in `RARITY_MULTIPLIER`
-(`src/data/balance.ts`); starting values, tune freely:
+(`src/data/balance.ts`), used by `estimatedValue` (see [Value](#items--condition)); starting
+values, tune freely:
 
 | Rarity    | Colour           | Multiplier |
 | --------- | ---------------- | ---------- |
@@ -239,23 +240,35 @@ the data and a test runs it on every `npm test`: ids are unique, every reference
 and loot tables agree, each rarity a location can drop has at least one non-junk item, a location
 with a junk ratio has junk, and numbers are in range. Adding content that breaks a rule fails CI.
 
-**Condition** (**Proposed (C5)**): set by the dig. Labels:
+**Condition** (**Decided (C5)**): 0–100, set by the dig. `conditionLabel(condition)` in
+`src/systems/value.ts` names it; the thresholds are `CONDITION_LABEL_MIN` in `balance.ts`.
 
-| Label   | Condition                                                                |
-| ------- | ------------------------------------------------------------------------ |
-| Mint    | 95+                                                                      |
-| Good    | TBD                                                                      |
-| Worn    | TBD                                                                      |
-| Damaged | TBD                                                                      |
-| Broken  | 0: since C4 a broken dig loses the item, so nothing reaches the bag at 0 |
+| Label   | Condition | Value kept | C4 dig outcome                                         |
+| ------- | --------- | ---------- | ------------------------------------------------------ |
+| Mint    | 95–100    | 93–100%    | Clean dig (100)                                        |
+| Good    | 75–94     | 65–92%     | None yet (cleaning, P3)                                |
+| Worn    | 45–74     | 30–64%     | 1 miss (65)                                            |
+| Damaged | 1–44      | 5–29%      | 2 misses (30)                                          |
+| Broken  | 0         | 5% (scrap) | 3 misses: the item is lost, so nothing reaches the bag |
 
-**Value** (**Proposed (C5)**): one function, `estimatedValue(item)`:
+**Value** (**Decided (C5)**): one function, `estimatedValue(item, modifiers)` in
+`src/systems/value.ts`. Every system that needs a price (shop, haggling, balancing) calls it, so
+the numbers can't drift between files:
 
 ```
-value = baseValue × rarityMultiplier × conditionCurve(condition) × player modifiers
+value = baseValue × RARITY_MULTIPLIER[rarity] × conditionCurve(condition) × sellPriceMultiplier
+conditionCurve(c) = max(SCRAP_VALUE_FACTOR, (c / 100) ^ CONDITION_CURVE_EXPONENT)
 ```
 
-All multipliers live in `src/data/balance.ts`.
+- Rounded to whole dollars, never below `MIN_ITEM_VALUE` ($1).
+- `CONDITION_CURVE_EXPONENT` = 1.5: damage costs more than a straight line, so a clean dig pays
+  off (65 keeps 52%, 30 keeps 16%). `SCRAP_VALUE_FACTOR` = 0.05: a broken item is still scrap.
+- The curve is smooth, not one multiplier per label, so any condition gain (a future cleaning
+  upgrade) is worth something even when it doesn't change the label.
+- Player modifiers come in as `ValueModifiers` (`sellPriceMultiplier`, default 1). Callers pass
+  them directly until C9's `getModifiers()` exists.
+- Condition is clamped to 0–100; an unknown item id throws.
+- Example: a rare item with base $20 at condition 65 = 20 × 5 × 0.524 = $52.
 
 **Appraisal** (**Proposed (E5)**): the player sees value as a **range** (e.g. $40–$90), not an
 exact number, so pricing takes judgement. The range narrows with appraisal upgrades and with how
@@ -538,3 +551,5 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-11-30 | The dig ignores presses from before it opened                                                                                         | Owner playtest: the Space that opened the dig also counted as the first step's press.                                                                                                                                                                                                |
 | 2026-11-30 | The run clock keeps ticking during a dig; time running out loses the dig                                                              | Makes speed vs care the core tension. Closes the "Dig timer" open question.                                                                                                                                                                                                          |
 | 2026-11-30 | A target leaves the map when its dig opens, even if abandoned                                                                         | Otherwise you could give up on a bad dig and retry it.                                                                                                                                                                                                                               |
+| 2026-11-30 | Condition labels: Mint 95+, Good 75+, Worn 45+, Damaged 1+, Broken 0                                                                  | Each C4 dig outcome (100, 65, 30) gets a different label, so every miss visibly costs something. Good is left for condition gains (cleaning).                                                                                                                                        |
+| 2026-11-30 | Value = baseValue × rarity × max(0.05, (condition/100)^1.5) × sellPriceMultiplier, rounded, min $1, in `estimatedValue`               | One function so prices can't drift. A smooth curve (not a multiplier per label) rewards any condition gain; the 1.5 exponent makes clean digs pay; 5% scrap keeps broken items worth something.                                                                                      |

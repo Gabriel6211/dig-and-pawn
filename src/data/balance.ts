@@ -100,3 +100,47 @@ export const DIG_MIN_REACTION_DISTANCE = 0.25;
  * than the list covers (3) breaks the item and it's lost.
  */
 export const DIG_CONDITION_AFTER_MISSES: readonly number[] = [100, 65, 30];
+
+// --- Value (C5) -------------------------------------------------------------
+// value = baseValue × RARITY_MULTIPLIER[rarity] × conditionCurve(condition) × player modifiers.
+// See src/systems/value.ts.
+
+/** The condition labels the player sees, from best to worst. */
+export const CONDITION_LABELS = [
+  'Mint',
+  'Good',
+  'Worn',
+  'Damaged',
+  'Broken',
+] as const;
+export type ConditionLabel = (typeof CONDITION_LABELS)[number];
+
+/**
+ * The lowest condition (0–100) for each label. Anything below Damaged's minimum (so 0) is
+ * Broken. With the C4 dig, a clean dig (100) is Mint, 1 miss (65) Worn, 2 misses (30) Damaged.
+ */
+export const CONDITION_LABEL_MIN: Record<
+  Exclude<ConditionLabel, 'Broken'>,
+  number
+> = {
+  Mint: 95,
+  Good: 75,
+  Worn: 45,
+  Damaged: 1,
+};
+
+/**
+ * Shape of the condition curve: value factor = (condition / 100) ^ CONDITION_CURVE_EXPONENT.
+ * Above 1, damage costs more than a straight line would: at 1.5, condition 65 keeps 52% of the
+ * value and 30 keeps 16%, so a clean dig pays off.
+ */
+export const CONDITION_CURVE_EXPONENT = 1.5;
+
+/**
+ * The least an item keeps of its value, however damaged: a broken item still sells as scrap
+ * for 5% of its mint value.
+ */
+export const SCRAP_VALUE_FACTOR = 0.05;
+
+/** No item is ever worth less than this many dollars. */
+export const MIN_ITEM_VALUE = 1;
