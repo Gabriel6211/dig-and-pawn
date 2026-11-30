@@ -40,6 +40,13 @@ const game = new Phaser.Game({
     zoom: start.zoom,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
+  // Arcade Physics: simple box collisions (the player against water and
+  // rocks in the Run scene). fixedStep false = move by the real frame time,
+  // so walking stays smooth on 120 Hz screens too, not just 60 Hz ones.
+  physics: {
+    default: 'arcade',
+    arcade: { fixedStep: false },
+  },
   // The first scene in the list starts automatically. Scenes later in the list
   // draw on top of earlier ones, so the HUD overlay (UIScene) goes last.
   scene: [
