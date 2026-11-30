@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   // Relative asset paths ('./assets/...') so the same build works at any URL:
-  // GitHub Pages (/dig-and-pawn/), itch.io, or a local file server.
+  // Vercel, itch.io, a sub-path, or a local file server.
   base: './',
   build: {
     // Phaser alone is ~1.2 MB minified (~320 KB gzipped). That's expected for a
