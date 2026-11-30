@@ -54,5 +54,11 @@ export const DIG_RANGE_PX = 12;
  */
 export const TARGET_DEPTH_CM: readonly [min: number, max: number] = [2, 60];
 
-/** Targets are at least this far apart, so two signals don't blur into one. */
-export const TARGET_MIN_SPACING_PX = 64;
+/**
+ * Targets are at least this far apart (8 tiles). It's more than the detector's radius, so
+ * standing on one target you never hear another, and finds spread over the whole beach.
+ */
+export const TARGET_MIN_SPACING_PX = 128;
+
+/** Targets stay this far from the map's edges (2 tiles), so none hug the border. */
+export const TARGET_EDGE_MARGIN_PX = 32;

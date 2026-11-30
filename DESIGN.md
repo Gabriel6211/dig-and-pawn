@@ -84,7 +84,8 @@ The active part of the game.
 - **Decided (C1):** the run length comes from `runDurationMs(state)` (`src/systems/run.ts`), not a
   saved field, so upgrades (C9) change it in one place.
 - **Decided (C2):** each run buries the location's `targetCount` targets (12 on the Beach) at
-  random free spots: not in the sea, not within 10 px of a rock or log, at least 64 px apart and
+  random free spots: not in the sea, not within 10 px of a rock or log, at least 128 px apart (more than the detector radius), at least 32 px
+  from the map's edges, and
   not within 120 px of the player's start. Each has a depth of 2–60 cm, more often shallow
   (about 70% within 30 cm), and its item is rolled at spawn by `rollTarget()` (C3). A new seed
   each run, logged to the console. Code: `spawnTargets()` in `src/systems/detector.ts`.

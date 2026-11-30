@@ -4,6 +4,7 @@ import {
   DETECTOR_BASE_RADIUS_PX,
   DIG_RANGE_PX,
   TARGET_DEPTH_CM,
+  TARGET_EDGE_MARGIN_PX,
   TARGET_MIN_SPACING_PX,
 } from '../data/balance';
 import { ITEMS } from '../data/items';
@@ -67,7 +68,28 @@ describe('spawnTargets', () => {
     }
   });
 
-  it('keeps targets apart', () => {
+  it('keeps targets apart and away from the edges, for many seeds', () => {
+    for (let seed = 0; seed < 200; seed++) {
+      const spawned = spawnTargets(beach, area, {}, createRng(seed));
+      expect(spawned).toHaveLength(beach.targetCount);
+      for (const t of spawned) {
+        expect(t.x).toBeGreaterThanOrEqual(TARGET_EDGE_MARGIN_PX);
+        expect(t.x).toBeLessThanOrEqual(area.width - TARGET_EDGE_MARGIN_PX);
+        expect(t.y).toBeGreaterThanOrEqual(TARGET_EDGE_MARGIN_PX);
+      }
+      for (const a of spawned) {
+        for (const b of spawned) {
+          if (a === b) continue;
+          expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(
+            TARGET_MIN_SPACING_PX,
+          );
+        }
+      }
+    }
+  });
+
+  it('keeps targets further apart than the detector radius', () => {
+    expect(TARGET_MIN_SPACING_PX).toBeGreaterThan(DETECTOR_BASE_RADIUS_PX);
     for (const a of targets) {
       for (const b of targets) {
         if (a === b) continue;
@@ -85,10 +107,14 @@ describe('spawnTargets', () => {
   });
 
   it('returns fewer targets instead of hanging when there is no room', () => {
+    // Room for only a few targets 128 px apart.
+    const small = { ...area, blocked: [], width: 320, height: 320 };
+    const spawned = spawnTargets(beach, small, {}, createRng(1));
+    expect(spawned.length).toBeGreaterThan(0);
+    expect(spawned.length).toBeLessThan(beach.targetCount);
+    // Smaller than the edge margins: no room at all.
     const tiny = { ...area, width: 60, height: 60, keepClearRadius: 0 };
-    expect(spawnTargets(beach, tiny, {}, createRng(1)).length).toBeLessThan(
-      beach.targetCount,
-    );
+    expect(spawnTargets(beach, tiny, {}, createRng(1))).toEqual([]);
   });
 });
 

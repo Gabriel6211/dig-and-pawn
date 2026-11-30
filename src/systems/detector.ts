@@ -8,6 +8,7 @@ import {
   DETECTOR_DEPTH_FALLOFF,
   DIG_RANGE_PX,
   TARGET_DEPTH_CM,
+  TARGET_EDGE_MARGIN_PX,
   TARGET_MIN_SPACING_PX,
 } from '../data/balance';
 import type { ItemDef } from '../types/items';
@@ -57,8 +58,6 @@ export interface DetectorStats {
   maxDepthCm: number;
 }
 
-/** Targets aren't buried right at the map's edge. */
-const EDGE_MARGIN_PX = 16;
 /** Spawning tries this many random spots per target before giving up. */
 const TRIES_PER_TARGET = 200;
 
@@ -89,14 +88,16 @@ export function spawnTargets(
   rng: Rng,
 ): Target[] {
   const targets: Target[] = [];
+  const margin = TARGET_EDGE_MARGIN_PX;
+  if (area.width <= 2 * margin || area.height <= 2 * margin) return targets;
   const tooClose = (x: number, y: number) =>
     distance({ x, y }, area.keepClear) < area.keepClearRadius ||
     targets.some((t) => distance(t, { x, y }) < TARGET_MIN_SPACING_PX);
 
   for (let id = 0; id < location.targetCount; id++) {
     for (let attempt = 0; attempt < TRIES_PER_TARGET; attempt++) {
-      const x = rng.int(EDGE_MARGIN_PX, area.width - EDGE_MARGIN_PX);
-      const y = rng.int(EDGE_MARGIN_PX, area.height - EDGE_MARGIN_PX);
+      const x = rng.int(margin, area.width - margin);
+      const y = rng.int(margin, area.height - margin);
       if (area.blocked.some((r) => inside(r, x, y)) || tooClose(x, y)) {
         continue;
       }
