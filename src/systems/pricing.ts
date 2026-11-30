@@ -143,7 +143,9 @@ export function notebookLines(
     lines.push(`Steal at $${$(notes.stealMax)}`);
   }
   if (notes.fairMin !== undefined && notes.fairMax !== undefined) {
-    lines.push(`Fair at $${$(notes.fairMin)}-$${$(notes.fairMax)}`);
+    const low = $(notes.fairMin);
+    const high = $(notes.fairMax);
+    lines.push(low === high ? `Fair at $${low}` : `Fair at $${low}-$${high}`);
   }
   if (notes.priceyMin !== undefined) {
     lines.push(`Pricey at $${$(notes.priceyMin)}`);

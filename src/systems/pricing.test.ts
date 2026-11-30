@@ -142,4 +142,10 @@ describe('notebookLines', () => {
     ]);
     expect(notebookLines(chain, undefined)).toEqual([]);
   });
+
+  it('shows one price when only one fair price was seen', () => {
+    expect(notebookLines(chain, { fairMin: 1.09, fairMax: 1.09 })).toEqual([
+      'Fair at $109',
+    ]);
+  });
 });
