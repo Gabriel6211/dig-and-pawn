@@ -142,16 +142,24 @@ describe('rollTarget', () => {
     const deep = shares(55, {}, LOCATIONS[0], ITEMS);
     // No Beach junk is buried below 30 cm.
     expect(deep.junk).toBe(0);
-    expect(shallow.junk).toBeCloseTo(0.5, 1);
+    // Junk fades with depth: 0.5 × (1 − 10/40) at 10 cm.
+    expect(shallow.junk).toBeCloseTo(0.375, 1);
     // Among non-junk finds, rare-or-better goes up with depth...
     const better = (s: ReturnType<typeof shares>) =>
       rareOrBetter(s) / (1 - s.junk);
     expect(better(deep)).toBeGreaterThan(better(shallow) * 1.5);
     // ...but the location's weights still matter: commons don't vanish and
     // legendaries stay rare.
-    expect(deep.common).toBeGreaterThan(0.2);
+    expect(deep.common).toBeGreaterThan(0.1);
     expect(deep.legendary).toBeLessThan(0.1);
     expect(shallow.legendary).toBeGreaterThan(0);
+  });
+
+  it('on the real Beach, 30 cm is clearly better than 10 cm', () => {
+    const at10 = shares(10, {}, LOCATIONS[0], ITEMS);
+    const at30 = shares(30, {}, LOCATIONS[0], ITEMS);
+    expect(at30.junk).toBeLessThan(at10.junk / 2);
+    expect(rareOrBetter(at30)).toBeGreaterThan(rareOrBetter(at10) * 1.5);
   });
 
   it('falls back to the closest item of the rolled rarity when none fits', () => {

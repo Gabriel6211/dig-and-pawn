@@ -139,12 +139,13 @@ everywhere in the UI from one shared constant, `RARITY_COLORS` in `src/ui/colors
 
 - **Decided (C3):** `rollTarget(location, depthCm, modifiers, rng)` in `src/systems/loot.ts`
   rolls what a target holds, in this order:
-  1. **Junk** with chance `junkRatio × (1 − discrimination)` (discrimination 0–1, so 0.5 halves
-     junk). Only junk buried at that depth can drop, so deep targets are rarely trash (Beach junk
-     stops at 30 cm).
+  1. **Junk** with chance `junkRatio × (1 − discrimination) × (1 − depthCm / JUNK_FADE_DEPTH_CM)`
+     (discrimination 0–1, so 0.5 halves junk; `JUNK_FADE_DEPTH_CM` = 40 in `balance.ts`). Junk
+     sits near the surface: on the Beach about 38% at 10 cm, 13% at 30 cm, none from 40 cm down.
+     Only junk buried at that depth can drop.
   2. A **rarity** by the location's weights, each multiplied by
      `1 + DEPTH_RARITY_SHIFT × depthCm × rank` (rank 0 = common … 4 = legendary,
-     `DEPTH_RARITY_SHIFT` = 0.02 in `balance.ts`). At 50 cm rare is 3× and legendary 5× as
+     `DEPTH_RARITY_SHIFT` = 0.06 in `balance.ts`). At 30 cm rare is 4.6× and legendary 8.2× as
      likely as at the surface: **deeper means rarer**.
   3. An **item** of that rarity whose `depthRange` contains the depth, each equally likely. If
      none of that rarity fits, the one buried closest to that depth.
@@ -152,6 +153,9 @@ everywhere in the UI from one shared constant, `RARITY_COLORS` in `src/ui/colors
   out every rarity with nothing at that depth, but the Beach items' depth ranges barely overlap,
   so depth alone picked the rarity (55 cm gave 100% legendary, 30 cm no commons). Rolling rarity
   first keeps the location's weights meaningful.
+- **Decided (C3):** the depth effect must be easy to feel: with the first numbers (shift 0.02, no
+  junk fade) 10 cm and 30 cm looked the same in Roll 1000. Junk fading and a 0.06 shift make
+  30 cm clearly better (a test checks it).
 - **Decided (C3):** it returns the `ItemDef`, not an `ItemInstance`. A target stores the def; the
   dig sets condition and the bag creates the instance.
 - Press F9 → **Roll 1000** to see Beach counts per rarity at 10, 30 and 55 cm.
