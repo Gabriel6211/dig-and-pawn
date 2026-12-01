@@ -1022,7 +1022,7 @@ export class ShopScene extends Phaser.Scene {
       this.text(
         this.p(I.infoX + 6),
         this.p(I.frame.y + 67),
-        'EST. VALUE',
+        'VALUE',
         SHOP_THEME.label,
         small,
       ),
@@ -1128,6 +1128,7 @@ export class ShopScene extends Phaser.Scene {
       SHOP_THEME.primary,
       SHOP_THEME.primaryText,
       () => this.toShelf(),
+      { size: small },
     );
     this.dealerButton = flat(
       centre(1),
@@ -1138,6 +1139,7 @@ export class ShopScene extends Phaser.Scene {
       SHOP_THEME.wood,
       SHOP_THEME.text,
       () => this.sellToDealer(),
+      { size: small },
     );
     this.backroomButtons = [this.toShelfButton, this.dealerButton];
     this.appraiseButton = flat(
@@ -1184,6 +1186,7 @@ export class ShopScene extends Phaser.Scene {
         SHOP_THEME.chip,
         SHOP_THEME.text,
         () => this.nudgePrice(-5),
+        { size: small },
       ),
       flat(
         priceLeft + priceWidth + Math.floor(step / 2) + 1,
@@ -1194,6 +1197,7 @@ export class ShopScene extends Phaser.Scene {
         SHOP_THEME.chip,
         SHOP_THEME.text,
         () => this.nudgePrice(5),
+        { size: small },
       ),
       flat(
         centre(0),
@@ -1949,9 +1953,16 @@ export class ShopScene extends Phaser.Scene {
     this.rarityText.setPosition(this.p(I.infoX) + this.p(5), chipY + this.p(3));
 
     // Condition: label, "Good - 90%", and 10 segments.
-    // The condition's word takes the label's place, so both fit on one row.
-    this.inspectLabels[0].setText(conditionLabel(item.condition).toUpperCase());
-    this.conditionText.setText(`${item.condition}%`);
+    // "CONDITION ... Good 89%" as in the mockup; the label steps aside if
+    // a long word ("Excellent 100%") needs the whole row.
+    this.conditionText.setText(
+      `${conditionLabel(item.condition)} ${item.condition}%`,
+    );
+    this.inspectLabels[0].setText('CONDITION');
+    const roomLeft = this.p(I.infoWidth) - this.conditionText.width - this.p(8);
+    if (this.inspectLabels[0].width > roomLeft) {
+      this.inspectLabels[0].setText('');
+    }
     this.conditionText.x =
       this.p(I.infoX + I.infoWidth) - this.conditionText.width;
     const segY = this.p(f.y + 53);
@@ -1974,7 +1985,7 @@ export class ShopScene extends Phaser.Scene {
       this.p(I.infoWidth),
       this.p(33),
     );
-    // Just the amount: the label above already says "EST. VALUE".
+    // Just the amount: the label above already says "VALUE".
     const estimate = estimateFor(state, item);
     this.valueText.setFontSize(
       estimate.kind === 'range' ? this.smallFont : this.fontPx,
