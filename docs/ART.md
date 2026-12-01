@@ -215,11 +215,11 @@ white background). They were converted into `public/assets/sprites/char-player.p
 - **White background removed,** loose specks dropped, and each sheet split into its frames by
   connected shapes (him plus the detector in his hand), so no frame gets cut.
 - **72x72 frames,** feet on the bottom row, head centred. Tags in `char-player.json`:
-  `idle-down`, `idle-right`, `idle-up`, `walk-right`, `walk-down`, `walk-up`, `sweep-right`,
+  `idle-down`, `idle-right`, `idle-up`, `walk-right` (6 frames), `sweep-right`,
   `dig-right`. Left-facing is right mirrored (the code sets `flipX`).
 - **Shown at 1x**, so his pixels match the world's.
 
-**To add frames** (for example a real walk up/down), ask the AI with the same reference image
+**To add frames** (for example a walk up/down, which doesn't exist yet), ask the AI with the same reference image
 and wording, for 4 frames in one row, then convert them the same way and add a tag. `npm test`
 checks the sheet's export rules.
 

@@ -24,6 +24,8 @@ export function facingFor(
 
 export interface PlayerAnimState {
   facing: Facing;
+  /** The last way he faced sideways, for poses only drawn side-on. */
+  side: 'left' | 'right';
   /** A direction key is held. */
   moving: boolean;
   /** The dig minigame is open. */
@@ -43,15 +45,17 @@ export interface PlayerAnim {
  * The animation to play (tags in public/assets/sprites/char-player.json):
  * digging beats walking, walking beats standing; standing still over a
  * signal sweeps the detector to pinpoint it, otherwise the player idles.
- * Sweeping and digging are only drawn side-on, so facing up or down they
- * play facing right.
+ * Walking, sweeping and digging are only drawn side-on, so facing up or
+ * down they play towards the last side he faced (there are no up/down walk
+ * frames yet). Standing still, up and down have their own poses.
  */
 export function playerAnim(state: PlayerAnimState): PlayerAnim {
-  const flip = state.facing === 'left';
-  const side = state.facing === 'left' || state.facing === 'right';
-  const view = side ? 'right' : state.facing;
+  const flip = state.side === 'left';
   if (state.digging) return { tag: 'dig-right', flip };
-  if (state.moving) return { tag: `walk-${view}`, flip };
+  if (state.moving) return { tag: 'walk-right', flip };
   if (state.signal > 0) return { tag: 'sweep-right', flip };
-  return { tag: `idle-${view}`, flip };
+  if (state.facing === 'up' || state.facing === 'down') {
+    return { tag: `idle-${state.facing}`, flip: false };
+  }
+  return { tag: 'idle-right', flip };
 }

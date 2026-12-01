@@ -131,6 +131,8 @@ export class RunScene extends Phaser.Scene {
   private lastDir: Direction = { x: 0, y: 0 };
   /** Which way the player sprite faces. */
   private facing: Facing = 'down';
+  /** The last way he faced sideways (walking and sweeping are side-on). */
+  private side: 'left' | 'right' = 'right';
   /** What's still buried this run. Dug targets are removed. */
   private targets: Target[] = [];
   private detector!: DetectorStats;
@@ -183,6 +185,7 @@ export class RunScene extends Phaser.Scene {
     this.ended = false;
     this.lastDir = { x: 0, y: 0 };
     this.facing = 'down';
+    this.side = 'right';
     this.targets = [];
     this.targetMarkers = new Map();
     this.reading = { strength: 0, target: null, canDig: false };
@@ -284,8 +287,12 @@ export class RunScene extends Phaser.Scene {
    */
   private animatePlayer(dir: Direction): void {
     this.facing = facingFor(dir, this.facing);
+    if (this.facing === 'left' || this.facing === 'right') {
+      this.side = this.facing;
+    }
     const anim = playerAnim({
       facing: this.facing,
+      side: this.side,
       moving: dir.x !== 0 || dir.y !== 0,
       digging: this.digging,
       signal: this.reading.strength,
@@ -795,6 +802,7 @@ export class RunScene extends Phaser.Scene {
     // Stand still where he is, facing the same way.
     const still = playerAnim({
       facing: this.facing,
+      side: this.side,
       moving: false,
       digging: false,
       signal: 0,
