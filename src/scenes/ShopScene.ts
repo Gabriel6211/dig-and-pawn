@@ -75,8 +75,8 @@ const MAX_DIGITS = 5;
 const SLOT_BORDER = 0x3a4466; // palette 24
 const SLOT_BACK = COLORS.ink;
 /** The two windows under the shop floor: storage (left) and the item (right). */
-const STORAGE_PANEL = { x: 8, y: 118, width: 232, height: 118 };
-const ITEM_PANEL = { x: 244, y: 118, width: 228, height: 118 };
+const STORAGE_PANEL = { x: 8, y: 114, width: 230, height: 128 };
+const ITEM_PANEL = { x: 242, y: 114, width: 236, height: 128 };
 const FLOOR_COLOR = 0x3b2f2a;
 const WALL_COLOR = 0x2f2522;
 const TABLE_COLOR = 0x6b4f3a;
