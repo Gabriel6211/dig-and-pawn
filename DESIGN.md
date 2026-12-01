@@ -72,7 +72,8 @@ Screen flow (**Decided**, F4): Boot → Preload → Shop (the hub) → Location 
 summary → Shop. The HUD is an overlay scene drawn on top of all of them. Dig is an overlay on Run
 (**Decided**, C4). Upgrades is opened from the Shop and returns to it (**Decided**, C9). **Pause**
 is an overlay over everything, opened with P or the HUD's pause button from the Shop on
-(**Decided**, A8; see [Audio](#audio)).
+(**Decided**, A8; see [Audio](#audio)). **Confirm** is a yes/no overlay on Run (**Decided**, C10;
+see [Ending a run early](#ending-a-run-early)).
 
 ## Run (detecting)
 
@@ -84,7 +85,8 @@ The active part of the game.
   120 px/s; diagonals are not faster. The camera is locked to the player (no lag) and stops at the map edges. The HUD shows time left (top centre, red in the last 10 s) and bag slots used.
   **(A3)** The player collides with a box around the feet only (36x12), and their position is
   where they stand: the detector reads, and you dig, at the feet.
-  The run ends when time hits 0 or you press Esc, then the Run summary shows. Click-to-move for
+  The run ends when time hits 0 or you end it early (**(C10)** the "End run" button or Esc,
+  after a confirm; see below), then the Run summary shows. Click-to-move for
   touch is not built yet (see [Open questions](#open-questions)).
 - **Decided (A4):** the beach is a tile map made in Tiled (`public/assets/maps/beach.tmj`,
   120x68 tiles of 32 px = 3840x2176): dry sand, wet sand, surf, shallow and deep water with
@@ -133,6 +135,25 @@ The active part of the game.
   pinpointer is not built (see the roadmap follow-ups).
 - **Proposed (P8, optional):** a daily modifier makes runs differ (low tide exposes more targets,
   softer ground after rain, rare hot spots).
+
+### Ending a run early
+
+**Decided (C10).** So you never wait out the clock with nothing left to do.
+
+- An **"End run"** button sits in the run's top band, just left of the bag count. It and **Esc**
+  open a small question over the run: "End the run now? Your bag is kept." with **Yes** / **No**,
+  so a misclick doesn't end it. Esc (or No) closes it. Yes ends the run exactly like the
+  timer does: the bag goes to the backroom and the summary shows.
+- **Bag full:** when a find takes the last slot, the same kind of question asks "Bag full - head
+  back?" with **Head back** / **Keep looking**. It asks once, when the bag fills; swaps keep the
+  bag full, so it doesn't ask again. Rule: `becameFull()` in `src/systems/bag.ts`.
+- **Not during a dig.** While the dig, the bag or a question is open, the button is greyed out
+  and Esc keeps its job inside that overlay (give up the dig, close the bag). Chosen over "end
+  the run as a failed dig" so one Esc never does two things.
+- The question ignores presses in its first 0.3 s (like the full-bag choice), so mashing Space
+  at the end of a dig can't answer it. The run clock keeps ticking while it's open (like the
+  dig and the bag); P pauses.
+- Code: `src/scenes/ConfirmScene.ts` (the question), `RunScene.askEndRun()`.
 
 ## Dig minigame
 
@@ -209,7 +230,7 @@ card in `src/ui/itemCard.ts`.
 **Decided (C7).** Rules in `src/systems/runSummary.ts` (tested), screen in
 `src/scenes/RunSummaryScene.ts`. Effects ("juice") come later in A10.
 
-- **When the run ends** (time up or Esc), `finishRun()` moves the bag's items to
+- **When the run ends** (time up, or ended early, C10), `finishRun()` moves the bag's items to
   `GameState.backroom`, adds 1 to the day and counts the run in `stats` (`runs`, `itemsFound`).
   This happens **before** the summary shows, and the scene change autosaves, so reloading on the
   summary screen can't lose the finds.
@@ -218,6 +239,9 @@ card in `src/ui/itemCard.ts`.
   its rarity colour, condition label and %, and **(E5)** its value as the cards show it ("Value
   ~$X", "Est. $40-$95" or "Value $X"). Under the list: how many went to the backroom. More than
   8 rows shows "+N more". No total.
+- **(C10) Ended early:** a run ended with the button or Esc shows "Ended early - 0:23 left" on the
+  "to storage" line (`endedEarlyText()`). No reward or penalty for it in v1; a small bonus could
+  come later.
 - **Run stats:** targets dug (digs finished, broken ones included; give-ups don't count) and items
   broken.
 - "Back to shop" (click, Enter or Space) returns to the Shop, where the finds wait in the
@@ -982,3 +1006,4 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-12-01 | **A3:** the player is a detectorist generated with Meshy AI by the owner and converted by script into true pixel art (grid snapped, background removed, frames aligned)                                                                                                                      | After many self-drawn versions and an edited asset pack, the owner made this character with an AI tool and chose it.                                                                                                                                                                                                                              |
 | 2026-12-01 | **A3:** the player faces four ways at 1x; walking up or down plays the side walk towards the last side faced; standing still, up and down have their own poses                                                                                                                               | The owner asked for up/down walking back. The owner later asked for him twice as big, so he's shown at 2x (about 130 px).                                                                                                                                                                                                                         |
 | 2026-12-01 | **A3:** standing still over a signal plays the detector sweep; the collision box is the feet only                                                                                                                                                                                            | The sweep then shows you're pinpointing something. Feet-only collision is standard top-down: your head can overlap a rock you stand below.                                                                                                                                                                                                        |
+| 2026-12-01 | **C10:** a run can be ended early with an "End run" button or Esc, after a yes/no confirm; a full bag offers to head back once; both are disabled during a dig                                                                                                                               | The task asks for one confirm so a misclick can't end a run. Disabling it during a dig (instead of ending the run as a failed dig) keeps Esc's meaning in the dig (give up) and never makes one key press do two things. No bonus or penalty for time left in v1.                                                                                 |
