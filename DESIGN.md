@@ -495,6 +495,16 @@ bottom. Money is the HUD's (top left).
 - You can restock and reprice while the shop is open.
 - Reloading during a shop day ends that day (it was already marked as used).
 
+#### Looks and passes (E3)
+
+**Decided (E3).** Speech bubbles already teach each price (above). On top of them, every shelf
+item counts how many customers **looked** at it and how many **passed** (didn't buy), at its
+current price (`DisplayedItem.looks` / `passes`, saved). **Changing the price starts both again
+from 0**, so the numbers always describe the price on the tag. Hover a shelf and a small box under
+it says "4 looks, 3 passed" (or "No looks yet at $90"), coloured like the price tag; the selected
+shelf item's panel shows the same line for keyboard players once someone has looked. Many passes
+on a red or gold tag: lower the price. Quick sales on a green tag: you could ask more.
+
 #### Customer types
 
 **Decided (E2).** Rules in `src/systems/customers.ts` (`simulateCustomer`), numbers in
@@ -1007,3 +1017,4 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-12-01 | **A3:** the player faces four ways at 1x; walking up or down plays the side walk towards the last side faced; standing still, up and down have their own poses                                                                                                                               | The owner asked for up/down walking back. The owner later asked for him twice as big, so he's shown at 2x (about 130 px).                                                                                                                                                                                                                         |
 | 2026-12-01 | **A3:** standing still over a signal plays the detector sweep; the collision box is the feet only                                                                                                                                                                                            | The sweep then shows you're pinpointing something. Feet-only collision is standard top-down: your head can overlap a rock you stand below.                                                                                                                                                                                                        |
 | 2026-12-01 | **C10:** a run can be ended early with an "End run" button or Esc, after a yes/no confirm; a full bag offers to head back once; both are disabled during a dig                                                                                                                               | The task asks for one confirm so a misclick can't end a run. Disabling it during a dig (instead of ending the run as a failed dig) keeps Esc's meaning in the dig (give up) and never makes one key press do two things. No bonus or penalty for time left in v1.                                                                                 |
+| 2026-12-01 | **E3:** shelf items count looks and passes at their current price, shown on hover; a new price resets both                                                                                                                                                                                   | Owner's choice: counting since the item went on the shelf mixes old prices in, so "5 passes" would still show after a price cut. Bubbles already covered the reactions, so the counters were the only new part.                                                                                                                                   |

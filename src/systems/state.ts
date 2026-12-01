@@ -15,13 +15,20 @@ import { STARTING_DETECTOR_ID } from '../data/detectors';
 import { DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME } from './audioSettings';
 
 /** The save format version. Bump it whenever GameState's shape changes. */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 /** An item on a shop shelf, with the price the player chose. */
 export interface DisplayedItem {
   item: ItemInstance;
   /** Whole dollars. 0 = no price set yet: customers skip it. */
   price: number;
+  /**
+   * How many customers looked at it, and how many of them didn't buy, at the
+   * current price (E3). Changing the price starts both again from 0, so they
+   * always describe the price on the tag. Missing = 0.
+   */
+  looks?: number;
+  passes?: number;
 }
 
 /**

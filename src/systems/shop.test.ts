@@ -12,6 +12,7 @@ import {
   pricedSlots,
   removeFromShelf,
   setShelfPrice,
+  shelfCountersLine,
   swapOntoShelf,
 } from './shop';
 import { createNewGame, type GameState } from './state';
@@ -171,6 +172,58 @@ describe('customerVisit', () => {
     placeOnShelf(state, 'chain');
     expect(customerVisit(state, 0, 'tourist', rngOf())).toBeNull();
     expect(state.priceBook).toEqual({});
+  });
+});
+
+describe('look and pass counters (E3)', () => {
+  it('counts every look, and a pass when the customer does not buy', () => {
+    const state = game();
+    placeOnShelf(state, 'chain');
+    setShelfPrice(state, 0, 300); // way too pricey: never sells
+    customerVisit(state, 0, 'tourist', rngOf(0.5, 0));
+    customerVisit(state, 0, 'collector', rngOf(0.5, 0));
+    expect(state.displaySlots[0]).toMatchObject({ looks: 2, passes: 2 });
+    expect(shelfCountersLine(state.displaySlots[0])).toBe('2 looks, 2 passed');
+  });
+
+  it('counts a look without a pass when the customer buys', () => {
+    const state = game();
+    placeOnShelf(state, 'chain');
+    setShelfPrice(state, 0, 50); // a steal: always sells
+    const shelf = state.displaySlots[0];
+    customerVisit(state, 0, 'tourist', rngOf(0.5, 0));
+    expect(shelf).toMatchObject({ looks: 1 });
+    expect(shelf?.passes).toBeUndefined();
+  });
+
+  it('starts again from 0 when the price changes', () => {
+    const state = game();
+    placeOnShelf(state, 'chain');
+    setShelfPrice(state, 0, 300);
+    customerVisit(state, 0, 'tourist', rngOf(0.5, 0));
+    setShelfPrice(state, 0, 300.2); // still $300: keeps the counts
+    expect(state.displaySlots[0]?.looks).toBe(1);
+    setShelfPrice(state, 0, 120);
+    expect(state.displaySlots[0]?.looks).toBeUndefined();
+    expect(state.displaySlots[0]?.passes).toBeUndefined();
+    expect(shelfCountersLine(state.displaySlots[0])).toBe(
+      'No looks yet at $120',
+    );
+  });
+
+  it('says one look in the singular, and nothing for an empty shelf', () => {
+    expect(
+      shelfCountersLine({
+        item: item('c', 'gold-chain'),
+        price: 9,
+        looks: 1,
+        passes: 0,
+      }),
+    ).toBe('1 look, 0 passed');
+    expect(shelfCountersLine({ item: item('c', 'gold-chain'), price: 0 })).toBe(
+      'No price: customers skip it',
+    );
+    expect(shelfCountersLine(null)).toBeNull();
   });
 });
 
