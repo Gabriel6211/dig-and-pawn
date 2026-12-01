@@ -49,7 +49,8 @@ src/
   scenes/      Phaser scenes: draw things and handle input only
                Boot -> Preload -> Shop -> LocationSelect -> Run -> RunSummary -> Shop,
                plus UIScene (the HUD overlay), DigScene (the dig, over Run) and
-               PauseScene (P, over everything); transition.ts fades between them
+               PauseScene (P, over everything), ConfirmScene (yes/no over Run);
+               transition.ts fades between them
   audio/       Sound: effects made with jsfxr, music crossfades, the detector beep
   systems/     Pure game logic (economy, loot, haggling, saves) + tests
   data/        Content: items, locations, upgrades

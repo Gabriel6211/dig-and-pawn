@@ -6,7 +6,8 @@
  * Upgrades (C9) and Detectors (P2) are opened from Shop and return to it.
  * UI is an overlay (the HUD) that runs on top of the others from Shop onward.
  * Dig is an overlay Run launches on top of itself for one dig; Bag is one for
- * looking in the bag or choosing what to drop when it's full.
+ * looking in the bag or choosing what to drop when it's full. Confirm (C10) is
+ * a yes/no question over the run: "End the run now?" and "Bag full".
  * Pause (A8) is an overlay on top of everything, opened with P from Shop on.
  */
 import type { Bag } from '../systems/bag';
@@ -25,6 +26,7 @@ export const SceneKey = {
   RunSummary: 'RunSummary',
   Dig: 'Dig',
   Bag: 'Bag',
+  Confirm: 'Confirm',
   UI: 'UI',
   Pause: 'Pause',
 } as const;
@@ -48,6 +50,8 @@ export interface RunSummaryData {
   /** What was in the bag at the end, in the order found. */
   items: ItemInstance[];
   stats: RunStats;
+  /** Time left on the clock when the run ended, in ms; 0 when it ran out (C10). */
+  remainingMs: number;
 }
 
 /** Data handed from Run to the Dig overlay. */
@@ -74,4 +78,15 @@ export interface BagData {
   remainingMs: () => number;
   /** Called once when the overlay closes, with the bag as it is now. */
   onDone: (bag: Bag) => void;
+}
+
+/** Data handed from Run to the Confirm overlay (C10). */
+export interface ConfirmData {
+  title: string;
+  /** A second, dimmer line under the title. */
+  message?: string;
+  yesLabel: string;
+  noLabel: string;
+  /** Called once when it closes: true for yes, false for no (or Esc). */
+  onDone: (yes: boolean) => void;
 }

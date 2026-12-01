@@ -3,6 +3,7 @@ import './style.css';
 import { installDebugPanel } from './debug/debugPanel';
 import { BagScene } from './scenes/BagScene';
 import { BootScene } from './scenes/BootScene';
+import { ConfirmScene } from './scenes/ConfirmScene';
 import { DetectorsScene } from './scenes/DetectorsScene';
 import { DigScene } from './scenes/DigScene';
 import { LocationSelectScene } from './scenes/LocationSelectScene';
@@ -66,6 +67,7 @@ const game = new Phaser.Game({
     RunSummaryScene,
     DigScene,
     BagScene,
+    ConfirmScene,
     UIScene,
     PauseScene, // over everything, the HUD included
   ],

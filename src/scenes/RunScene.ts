@@ -13,6 +13,7 @@ import { debugFlags } from '../debug/debugFlags';
 import {
   addItem,
   bagSize,
+  becameFull,
   createBag,
   createItemInstance,
   isFull,
@@ -55,6 +56,7 @@ import {
   type TileAnimation,
   type TiledMap,
 } from '../systems/tiledMap';
+import { Button } from '../ui/Button';
 import { COLORS, RARITY_COLORS } from '../ui/colors';
 import { CARD_HEIGHT, CARD_WIDTH, createItemCard } from '../ui/itemCard';
 import type { ItemInstance } from '../types/items';
@@ -64,6 +66,7 @@ import { type Facing, facingFor, playerAnim } from '../systems/playerAnim';
 import {
   HUD_BAND_HEIGHT,
   HUD_BUTTON_SIZE,
+  HUD_CENTRE_Y,
   HUD_ICON_GAP,
   HUD_ICON_SCALE,
   HUD_ICON_Y,
@@ -76,6 +79,7 @@ import { onLayout } from './resize';
 import {
   SceneKey,
   type BagData,
+  type ConfirmData,
   type DigData,
   type RunData,
   type RunSummaryData,
@@ -111,6 +115,8 @@ const EDGE_GAP = 8;
 /** The clock turns red in the last few seconds. */
 const WARNING_MS = 10_000;
 /** Room the signal meter takes at the bottom (no strip behind it). */
+/** The "End run" button (C10): in the top band, left of the bag count. */
+const END_BUTTON_WIDTH = 128;
 const HUD_BOTTOM_HEIGHT = 40;
 const HUD_STRIP = COLORS.shade;
 const HUD_STRIP_ALPHA = 0.6;
@@ -134,7 +140,8 @@ interface DirectionKeys {
 
 /**
  * The timed detecting run: walk around the beach until the clock runs out
- * (or press Esc to leave early), then go to the run summary.
+ * (or end it early with the "End run" button or Esc, C10), then go to the
+ * run summary.
  *
  * The ground comes from the location's Tiled map (A4, src/data/maps.ts).
  * Collisions use Phaser's Arcade Physics: simple axis-aligned boxes. The
@@ -176,6 +183,8 @@ export class RunScene extends Phaser.Scene {
   private digging = false;
   /** True while the bag overlay is open: no walking, but the clock runs. */
   private bagOpen = false;
+  /** True while a yes/no question is open (C10): no walking, the clock runs. */
+  private confirmOpen = false;
   /**
    * performance.now() when an overlay last closed. Key presses and clicks
    * from before then belonged to the overlay (e.g. the Esc that closed the
@@ -184,6 +193,8 @@ export class RunScene extends Phaser.Scene {
   private overlayClosedAt = 0;
   private bagText!: Phaser.GameObjects.BitmapText;
   private bagIcon!: Phaser.GameObjects.Image;
+  /** "End run" (C10). Greyed out while an overlay is open. */
+  private endButton!: Button;
   private foundCard: Phaser.GameObjects.Container | null = null;
   /** Debug drawing of each target (F9 → Show targets), by target id. */
   /** Debug outlines of the map's solid and spawn areas (F9 → Show targets). */
@@ -220,6 +231,7 @@ export class RunScene extends Phaser.Scene {
     this.stats = { targetsDug: 0, itemsBroken: 0 };
     this.digging = false;
     this.bagOpen = false;
+    this.confirmOpen = false;
     this.overlayClosedAt = 0;
     this.foundCard = null;
     this.debugAreas = null;
@@ -270,6 +282,7 @@ export class RunScene extends Phaser.Scene {
       this.endRun();
       return;
     }
+    this.showEndButton();
     if (this.overlayOpen) {
       this.animatePlayer({ x: 0, y: 0 });
       return;
@@ -429,7 +442,7 @@ export class RunScene extends Phaser.Scene {
     // While an overlay (dig or bag) is open, its keys and clicks belong to it.
     const free = (at: number) => !this.overlayOpen && at > this.overlayClosedAt;
     keyboard.on('keydown-ESC', (event: KeyboardEvent) => {
-      if (free(event.timeStamp)) this.endRun();
+      if (!event.repeat && free(event.timeStamp)) this.askEndRun();
     });
     keyboard.on('keydown-SPACE', (event: KeyboardEvent) => {
       if (!event.repeat && free(event.timeStamp)) this.dig();
@@ -442,15 +455,20 @@ export class RunScene extends Phaser.Scene {
     keyboard.on('keydown-M', () => this.toggleMute());
     this.input.on(
       Phaser.Input.Events.POINTER_DOWN,
-      (pointer: Phaser.Input.Pointer) => {
+      (
+        pointer: Phaser.Input.Pointer,
+        over: Phaser.GameObjects.GameObject[],
+      ) => {
+        // A click on the End run button isn't a dig.
+        if (over.includes(this.endButton)) return;
         if (free(pointer.event?.timeStamp ?? performance.now())) this.dig();
       },
     );
   }
 
-  /** True while the dig or bag overlay is open: walking and digging stop. */
+  /** True while an overlay (dig, bag, question) is open: walking and digging stop. */
   private get overlayOpen(): boolean {
-    return this.digging || this.bagOpen;
+    return this.digging || this.bagOpen || this.confirmOpen;
   }
 
   /**
@@ -615,16 +633,66 @@ export class RunScene extends Phaser.Scene {
     );
     const bag = addItem(this.bag, found);
     if (bag) {
+      const filled = becameFull(this.bag, bag);
       this.setBag(bag);
       this.showFoundCard(found);
+      // The last slot just filled: offer to head back (C10). The player may
+      // keep looking to swap items for better finds.
+      if (filled) {
+        this.ask({
+          title: 'Bag full - head back?',
+          message: 'You can keep looking and swap items.',
+          yesLabel: 'Head back',
+          noLabel: 'Keep looking',
+        });
+      }
     } else {
       // No room: choose what to drop, or discard the new find.
       this.openBag(found);
     }
   }
 
+  /**
+   * Esc or the End run button: ask first, so a misclick doesn't end the run.
+   * Not during a dig or in the bag (C10: Esc gives up the dig or closes the
+   * bag there, and the button is greyed out).
+   */
+  private askEndRun(): void {
+    this.ask({
+      title: 'End the run now?',
+      message: 'Your bag is kept.',
+      yesLabel: 'Yes',
+      noLabel: 'No',
+    });
+  }
+
+  /** Opens a yes/no question (ConfirmScene) over the run; yes ends the run. */
+  private ask(question: Omit<ConfirmData, 'onDone'>): void {
+    if (this.ended || this.overlayOpen) return;
+    // Keep the find's card: it sits outside the question's panel.
+    this.stopForOverlay(true);
+    this.confirmOpen = true;
+    this.showEndButton();
+    const data: ConfirmData = {
+      ...question,
+      onDone: (yes) => {
+        this.confirmOpen = false;
+        this.overlayClosedAt = performance.now();
+        this.lastDir = { x: Number.NaN, y: Number.NaN };
+        if (yes) this.endRun();
+      },
+    };
+    this.scene.launch(SceneKey.Confirm, data);
+  }
+
+  /** The End run button works only when no overlay is open. */
+  private showEndButton(): void {
+    const usable = !this.ended && !this.overlayOpen;
+    if (usable !== this.endButton.isEnabled) this.endButton.setEnabled(usable);
+  }
+
   /** Stops walking, the beep and the dig prompt while an overlay is open. */
-  private stopForOverlay(): void {
+  private stopForOverlay(keepCard = false): void {
     this.reading = { strength: 0, target: null, canDig: false };
     this.digPrompt.setVisible(false);
     this.meterFill.setSize(0, METER_HEIGHT);
@@ -632,6 +700,7 @@ export class RunScene extends Phaser.Scene {
     this.beeper?.update(0, performance.now());
     this.playerBody.setVelocity(0, 0);
     // The last find's card would show through the overlay's dimmed backdrop.
+    if (keepCard) return;
     this.foundCard?.destroy();
     this.foundCard = null;
   }
@@ -688,6 +757,11 @@ export class RunScene extends Phaser.Scene {
     this.bagIcon.setPosition(
       this.bagText.x - HUD_ICON_GAP - 8 * HUD_ICON_SCALE,
       HUD_ICON_Y,
+    );
+    // End run (C10) sits just left of the bag icon, on the band's centre line.
+    this.endButton?.setPosition(
+      this.bagIcon.x - 2 * HUD_ICON_GAP - END_BUTTON_WIDTH / 2,
+      HUD_CENTRE_Y,
     );
   }
 
@@ -774,6 +848,14 @@ export class RunScene extends Phaser.Scene {
       .bitmapText(0, 0, PIXEL_FONT, '', HUD_TEXT_SIZE)
       .setScrollFactor(0);
     this.showBagCount();
+
+    this.endButton = new Button(this, 0, 0, {
+      label: 'End run',
+      width: END_BUTTON_WIDTH,
+      height: HUD_BUTTON_SIZE,
+      onClick: () => this.askEndRun(),
+    }).setScrollFactor(0, 0, true);
+    this.placeBag();
 
     // Signal meter: a bar that fills with the strongest signal and turns
     // gold when you're close enough to dig. The label is dark: it sits
@@ -865,6 +947,12 @@ export class RunScene extends Phaser.Scene {
       this.scene.stop(SceneKey.Bag);
       this.bagOpen = false;
     }
+    // And an unanswered question (time ran out while it was open).
+    if (this.confirmOpen) {
+      this.scene.stop(SceneKey.Confirm);
+      this.confirmOpen = false;
+    }
+    this.showEndButton();
     this.playerBody.setVelocity(0, 0);
     // Stand still where he is, facing the same way.
     const still = playerAnim({
@@ -887,6 +975,7 @@ export class RunScene extends Phaser.Scene {
       day,
       items,
       stats: { ...this.stats },
+      remainingMs: Math.max(0, this.remainingMs),
     };
     fadeTo(this, SceneKey.RunSummary, result);
   }

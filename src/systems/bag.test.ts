@@ -3,6 +3,7 @@ import { ITEMS } from '../data/items';
 import type { ItemInstance } from '../types/items';
 import {
   addItem,
+  becameFull,
   createBag,
   createItemInstance,
   dropItem,
@@ -62,6 +63,23 @@ describe('addItem', () => {
     const bag = bagWith(3, 1);
     addItem(bag, item('z'));
     expect(uids(bag)).toEqual(['a']);
+  });
+});
+
+describe('becameFull', () => {
+  it('is true for the find that takes the last slot', () => {
+    expect(becameFull(bagWith(3, 2), bagWith(3, 3))).toBe(true);
+  });
+
+  it('is false while there is still room', () => {
+    expect(becameFull(bagWith(3, 1), bagWith(3, 2))).toBe(false);
+  });
+
+  it('is false for a swap in a bag that was already full', () => {
+    const full = bagWith(2, 2);
+    const swapped = replaceItem(full, 'a', item('z'));
+    if (!swapped) throw new Error('swap failed');
+    expect(becameFull(full, swapped)).toBe(false);
   });
 });
 

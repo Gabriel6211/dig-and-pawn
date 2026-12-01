@@ -4,6 +4,7 @@
  */
 import { ITEMS } from '../data/items';
 import { RARITIES, type ItemDef, type ItemInstance } from '../types/items';
+import { formatTime } from './run';
 import type { GameState } from './state';
 import { estimatedValue, type ValueModifiers } from './value';
 
@@ -61,4 +62,15 @@ export function finishRun(
   state.day += 1;
   state.stats.runs += 1;
   state.stats.itemsFound += items.length;
+}
+
+/**
+ * The summary's "ended early" line (C10): the time that was left on the clock
+ * when the player ended the run, or null when the time ran out. No reward or
+ * penalty for it yet; it's only shown.
+ */
+export function endedEarlyText(remainingMs: number): string | null {
+  return remainingMs > 0
+    ? `Ended early - ${formatTime(remainingMs)} left`
+    : null;
 }
