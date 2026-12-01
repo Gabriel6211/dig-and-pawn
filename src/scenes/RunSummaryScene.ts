@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { estimateFor, estimateText } from '../systems/appraisal';
 import { gameStore } from '../systems/gameStore';
-import { sortByRarity } from '../systems/runSummary';
+import { endedEarlyText, sortByRarity } from '../systems/runSummary';
 import { conditionLabel } from '../systems/value';
 import { Button } from '../ui/Button';
 import { COLORS, paletteColor, RARITY_COLORS } from '../ui/colors';
@@ -47,6 +47,7 @@ export class RunSummaryScene extends Phaser.Scene {
     day: 1,
     items: [],
     stats: { targetsDug: 0, itemsBroken: 0 },
+    remainingMs: 0,
   };
   /** UI scale (see uiScale in layout.ts); the layout is rebuilt when it changes. */
   private k = 1;
@@ -61,6 +62,7 @@ export class RunSummaryScene extends Phaser.Scene {
       day: data.day ?? 1,
       items: data.items ?? [],
       stats: data.stats ?? { targetsDug: 0, itemsBroken: 0 },
+      remainingMs: data.remainingMs ?? 0,
     };
   }
 
@@ -166,6 +168,9 @@ export class RunSummaryScene extends Phaser.Scene {
         .setOrigin(0, 0),
     );
     text(LIST_LEFT, lineY + 10, `${items.length} to storage`, COLORS.text);
+    // Ended with the button or Esc (C10): how much time was left. Shown only.
+    const early = endedEarlyText(this.summary.remainingMs);
+    if (early) rightAligned(LIST_RIGHT, lineY + 10, early, COLORS.text);
 
     centred(
       400,

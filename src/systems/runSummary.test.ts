@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemInstance } from '../types/items';
-import { finishRun, sortByRarity, totalValue } from './runSummary';
+import {
+  endedEarlyText,
+  finishRun,
+  sortByRarity,
+  totalValue,
+} from './runSummary';
 import { deserialize, serialize } from './save';
 import { createNewGame } from './state';
 import { estimatedValue } from './value';
@@ -88,5 +93,17 @@ describe('finishRun', () => {
     const loaded = deserialize(serialize(state));
     expect(loaded?.backroom).toEqual(found);
     expect(loaded?.day).toBe(2);
+  });
+});
+
+describe('endedEarlyText', () => {
+  it('shows the time left, rounded up like the clock', () => {
+    expect(endedEarlyText(23_400)).toBe('Ended early - 0:24 left');
+    expect(endedEarlyText(75_000)).toBe('Ended early - 1:15 left');
+  });
+
+  it('is null when the time ran out', () => {
+    expect(endedEarlyText(0)).toBeNull();
+    expect(endedEarlyText(-16)).toBeNull();
   });
 });

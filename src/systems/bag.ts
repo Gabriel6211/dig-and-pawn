@@ -30,6 +30,15 @@ export function isFull(bag: Bag): boolean {
   return bag.items.length >= bag.size;
 }
 
+/**
+ * True when `after` is full but `before` wasn't: the find that took the last
+ * slot. The run offers to head back then (C10); swaps keep a full bag full,
+ * so the offer comes once.
+ */
+export function becameFull(before: Bag, after: Bag): boolean {
+  return !isFull(before) && isFull(after);
+}
+
 /** Puts an item in the bag, or returns null when there's no free slot. */
 export function addItem(bag: Bag, item: ItemInstance): Bag | null {
   if (isFull(bag)) return null;
