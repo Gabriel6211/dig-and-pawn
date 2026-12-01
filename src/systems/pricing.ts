@@ -217,3 +217,32 @@ export function notebookVerdict(
   if (notes.stealMax !== undefined && ratio <= notes.stealMax) return 'steal';
   return null;
 }
+
+/**
+ * Drops notebook entries that disagree with the reaction rules (reactionFor).
+ * Saves from before reactions were exact could hold a price noted as both
+ * "fair" and "pricey"; each stored fraction is checked again, so only true
+ * notes stay. Returns a new page.
+ */
+export function cleanNotes(notes: PriceNotes): PriceNotes {
+  const next: PriceNotes = { ...notes };
+  const check = (key: keyof PriceNotes, reaction: Reaction) => {
+    const value = next[key];
+    if (value !== undefined && reactionFor(value) !== reaction) {
+      delete next[key];
+    }
+  };
+  check('stealMax', 'steal');
+  check('fairMin', 'fair');
+  check('fairMax', 'fair');
+  check('priceyMin', 'pricey');
+  check('tooPriceyMin', 'tooPricey');
+  // A fair range needs both ends: if one was dropped, use the other for both.
+  next.fairMin ??= next.fairMax;
+  next.fairMax ??= next.fairMin;
+  if (next.fairMin === undefined) {
+    delete next.fairMin;
+    delete next.fairMax;
+  }
+  return next;
+}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemInstance } from '../types/items';
 import {
+  cleanNotes,
   judgePrice,
   notebookLines,
   notebookVerdict,
@@ -205,5 +206,39 @@ describe('notebookVerdict', () => {
   it('has no verdict without notes or without a price', () => {
     expect(notebookVerdict(ring, 300, undefined)).toBeNull();
     expect(notebookVerdict(ring, 0, { tooPriceyMin: 0.1 })).toBeNull();
+  });
+});
+
+describe('cleanNotes', () => {
+  it('drops notes that disagree with the reaction rules', () => {
+    // An old save: $109 on a $100 chain noted as both fair and pricey.
+    expect(
+      cleanNotes({
+        fairMin: 1.09,
+        fairMax: 1.09,
+        priceyMin: 1.09,
+        lastPrice: 109,
+      }),
+    ).toEqual({ fairMin: 1.09, fairMax: 1.09, lastPrice: 109 });
+  });
+
+  it('keeps one end of a fair range when the other was wrong', () => {
+    expect(cleanNotes({ fairMin: 0.75, fairMax: 1.05 })).toEqual({
+      fairMin: 1.05,
+      fairMax: 1.05,
+    });
+    expect(cleanNotes({ fairMin: 1.3, fairMax: 1.3 })).toEqual({});
+  });
+
+  it('leaves correct notes alone', () => {
+    const notes = {
+      stealMax: 0.7,
+      fairMin: 0.9,
+      fairMax: 1.05,
+      priceyMin: 1.2,
+      tooPriceyMin: 1.6,
+      lastPrice: 100,
+    };
+    expect(cleanNotes(notes)).toEqual(notes);
   });
 });

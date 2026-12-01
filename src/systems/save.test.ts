@@ -124,6 +124,18 @@ describe('migration', () => {
     expect(migrate(JSON.parse(JSON.stringify(game)))).toEqual(game);
   });
 
+  it('drops old price notes that disagree with the reaction rules', () => {
+    const game = {
+      ...playedGame(),
+      priceBook: {
+        'gold-chain': { fairMin: 1.09, fairMax: 1.09, priceyMin: 1.09 },
+      },
+    };
+    expect(migrate(JSON.parse(JSON.stringify(game)))?.priceBook).toEqual({
+      'gold-chain': { fairMin: 1.09, fairMax: 1.09 },
+    });
+  });
+
   it('rejects a save with no way to migrate it', () => {
     expect(runMigrations({ version: 1 }, {}, 2)).toBeNull();
   });

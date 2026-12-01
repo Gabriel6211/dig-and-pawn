@@ -18,6 +18,7 @@ import {
   type PriceNotes,
 } from './state';
 import type { ItemInstance } from '../types/items';
+import { cleanNotes } from './pricing';
 import type { StorageAdapter } from './storage';
 
 export const SAVE_KEY = 'dig-and-pawn.save';
@@ -242,7 +243,12 @@ function readState(raw: Record<string, unknown>): GameState {
       arrayOf(isDisplaySlot),
       fresh.displaySlots,
     ),
-    priceBook: read(raw, 'priceBook', isPriceBook, fresh.priceBook),
+    // Old notes that disagree with today's reaction rules are dropped.
+    priceBook: Object.fromEntries(
+      Object.entries(read(raw, 'priceBook', isPriceBook, fresh.priceBook)).map(
+        ([id, notes]) => [id, cleanNotes(notes)],
+      ),
+    ),
     lastShopDay: read(raw, 'lastShopDay', isNumber, fresh.lastShopDay),
     bagSize: read(raw, 'bagSize', isNumber, fresh.bagSize),
     purchasedUpgradeIds: read(
