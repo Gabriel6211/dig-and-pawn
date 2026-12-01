@@ -59,6 +59,8 @@ describe('steps', () => {
 
   it('gets its gear from digTools, which upgrades can change', () => {
     expect(digTools(createNewGame())).toEqual(tools);
+    // Harder ground (P4) moves the cursor faster.
+    expect(digTools(createNewGame(), 1.3).speedMultiplier).toBe(1.3);
     const easy = createDig(
       'common',
       { targetWidthMultiplier: 1.5, speedMultiplier: 0.5 },

@@ -48,8 +48,10 @@ describe('palette', () => {
 });
 
 describe('item icons', () => {
+  // Several items may share an icon (P4 placeholders until A9), but every
+  // item's icon must exist and every icon must belong to an item.
   it('exist for every item, and only for items', () => {
-    const sprites = ITEMS.map((item) => item.sprite).sort();
+    const sprites = [...new Set(ITEMS.map((item) => item.sprite))].sort();
     expect(Object.keys(ITEM_ICONS).sort()).toEqual(sprites);
   });
 

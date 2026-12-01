@@ -6,6 +6,8 @@ export interface Content {
   items: readonly ItemDef[];
   locations: readonly LocationDef[];
   upgrades: readonly UpgradeDef[];
+  /** Ids of every detector model, for locations that require one (P4). */
+  detectorIds: readonly string[];
 }
 
 /**
@@ -17,6 +19,7 @@ export function validateContent({
   items,
   locations,
   upgrades,
+  detectorIds,
 }: Content): string[] {
   const errors: string[] = [];
 
@@ -61,6 +64,15 @@ export function validateContent({
     const where = `location "${location.id}"`;
     if (location.junkRatio < 0 || location.junkRatio > 1) {
       errors.push(`${where}: junkRatio ${location.junkRatio} must be 0–1`);
+    }
+    if (location.groundHardness <= 0) {
+      errors.push(
+        `${where}: groundHardness ${location.groundHardness} must be above 0`,
+      );
+    }
+    const detector = location.requiresDetectorId;
+    if (detector !== undefined && !detectorIds.includes(detector)) {
+      errors.push(`${where}: requires unknown detector "${detector}"`);
     }
 
     const dropped: ItemDef[] = [];

@@ -123,7 +123,11 @@ export class DigScene extends Phaser.Scene {
     const seed = Date.now() >>> 0;
     console.info(`[dig] seed ${seed}`);
     this.rng = createRng(seed);
-    this.dig = createDig(data.item.rarity, digTools(gameStore.get()), this.rng);
+    this.dig = createDig(
+      data.item.rarity,
+      digTools(gameStore.get(), data.groundHardness),
+      this.rng,
+    );
     this.outcomes = this.dig.steps.map(() => null);
     this.done = false;
     this.openedAt = performance.now();

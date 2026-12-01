@@ -703,15 +703,21 @@ not instant. The targets, measured on the median simulated game:
 | Target                                               | Simulation (200 games)  |
 | ---------------------------------------------------- | ----------------------- |
 | First purchase after 1–2 runs                        | run 1 (Bigger Bag 1)    |
-| Tier 2 location after 15–20 minutes of play          | 18.3 min (run 8)        |
-| Upgrade level 2 ring takes 1.5–2x as long as level 1 | 13.8 vs 7.7 min: 1.79x  |
-| Upgrade level 3 ring takes 1.5–2x as long as level 2 | 22.1 vs 13.8 min: 1.61x |
-| Deep Probe takes 1.5–2x as long as Wide Sweep        | 22.5 vs 12.5 min: 1.80x |
-| Prospector Pro takes 1.5–2x as long as Deep Probe    | 42.2 vs 22.5 min: 1.87x |
+| Tier 2 location after 15–20 minutes of play          | 17.2 min (run 8)        |
+| Upgrade level 2 ring takes 1.5–2x as long as level 1 | 12.1 vs 7.9 min: 1.53x  |
+| Upgrade level 3 ring takes 1.5–2x as long as level 2 | 19.6 vs 12.1 min: 1.62x |
+| Deep Probe takes 1.5–2x as long as Wide Sweep        | 20.0 vs 12.5 min: 1.60x |
+| Prospector Pro takes 1.5–2x as long as Deep Probe    | 32.4 vs 20.0 min: 1.62x |
+| **(P4)** Old Battlefield 1.5–2x as long as City Park | 27.7 vs 17.2 min: 1.61x |
+| **(P4)** Ancient Ruins 1.5–2x as long as Battlefield | 45.4 vs 27.7 min: 1.64x |
+
+**(P4)** Numbers re-measured after P4 added the locations: the simulated player now detects at
+the best location they have unlocked, so the park's better loot speeds up everything after
+minute 17.
 
 - A **tier** of upgrades is a ring of the tree: level N of every track. It's reached when the
-  last of them is bought. "Time to reach" counts from the tier before. Only one location exists,
-  so location tiers past 2 are checked in P4.
+  last of them is bought. "Time to reach" counts from the tier before. **(P4)** Each paid
+  location is a tier of its own, checked the same way.
 - **How it's checked:** `npm run sim` plays 200 fresh saves (`--games N` for more) through the
   real rules in `src/systems/simulation.ts` and prints money per run, when each upgrade,
   detector and location is bought, the tiers and the targets (OK / MISS; exit code 1 on a miss).
@@ -719,7 +725,8 @@ not instant. The targets, measured on the median simulated game:
   fails CI. **After changing a cost or a `balance.ts` number, run `npm run sim`.**
 - **What's real:** target depths and loot, the detector's depth, radius and discrimination, the
   dig's zones and speeds and how misses become condition, the bag, item values, customers and
-  the shop day, the dealer, and buying. **What's modelled** (`AVERAGE_PLAYER`, assumptions about
+  the shop day, the dealer, buying, and **(P4)** each location's loot and ground (always at the
+  best location unlocked; unlocking follows the real rules). **What's modelled** (`AVERAGE_PLAYER`, assumptions about
   people): 8 s to find each target with the starter's radius (less with a wider coil), dig
   hits with chance 1 − e^(−time in zone ÷ 0.095 s) (95% on the first zone, about 40% on a
   legendary's last), every item priced at Fair (105% of value, as if the notebook were already
@@ -736,31 +743,54 @@ not instant. The targets, measured on the median simulated game:
 **Decided:** locations unlock by tier; better locations hide more valuable items. The Beach is
 first.
 
-**Proposed (P4)** tiers, adjustable:
+**Decided (P4)** tiers. The owner chose four places, not seven, so each one lasts longer and the
+progression doesn't fill up with places too quickly:
 
-| Tier | Location                   | Notes                                              |
-| ---- | -------------------------- | -------------------------------------------------- |
-| 1    | Beach                      | Starting location. Lots of junk.                   |
-| 2    | City park                  |                                                    |
-| 3    | Farm field / old homestead |                                                    |
-| 4    | River bank                 |                                                    |
-| 5    | Old battlefield            | Historical relics: musket balls, buttons, buckles. |
-| 6    | Ancient ruins              |                                                    |
-| 7    | Shipwreck coast            |                                                    |
+| Tier | Location        | Unlock                 | Ground          | Junk | Theme                                         |
+| ---- | --------------- | ---------------------- | --------------- | ---- | --------------------------------------------- |
+| 1    | Beach           | free                   | soft (1)        | 50%  | Lost jewellery, coins, lots of bottle caps.   |
+| 2    | City Park       | $220                   | firm (1.1)      | 40%  | Old coins, tokens, lost rings and brooches.   |
+| 3    | Old Battlefield | $900 + own Wide Sweep  | hard (1.2)      | 45%  | Musket balls, buttons, buckles, a sword hilt. |
+| 4    | Ancient Ruins   | $9500 + own Deep Probe | very hard (1.3) | 30%  | Roman coins, bronze, a gold torc.             |
+
+Farm field, river bank and shipwreck coast were dropped for now (a later task can add them).
 
 - **Decided (F6):** each location is data (`src/types/locations.ts`, `src/data/locations.ts`):
-  `id`, `name`, `tier`, `unlockCost`, `runSecondsModifier` (multiplier, 1 = unchanged),
-  `groundHardness` (hits per soil tile, 1 = sand), `targetCount`, `junkRatio` (0–1, chance a
-  target is junk) and `lootTable`: `rarityWeights` (relative odds per rarity, left out = never
-  drops) plus `itemIds` (every item that drops there, junk included).
-- **Beach (F6 placeholder numbers):** tier 1, free, ground hardness 1, 12 targets, junk ratio
-  0.5, rarity weights common 60 / uncommon 25 / rare 10 / epic 4 / legendary 1.
-- **Proposed (P4):** 15–25 items per location. Unlocking costs money, plus an optional requirement
-  (e.g. own a tier 2 detector).
-- **Decided (E6):** unlock costs per tier are in `TIER_UNLOCK_COSTS` (`balance.ts`): tier 2 costs
-  **$220**, so the average player buys it after about 18 minutes, between the level 2 upgrades
-  (see [Pacing targets](#pacing-targets)). P4 uses this table for each new location's
-  `unlockCost` and adds the higher tiers, checked with `npm run sim` once their loot exists.
+  `id`, `name`, `description` (P4, one line for the list), `tier`, `unlockCost`,
+  `requiresDetectorId` (P4, optional), `runSecondsModifier` (multiplier, 1 = unchanged; not
+  used yet, all 1), `groundHardness`, `groundTint` (P4), `targetCount`, `junkRatio` (0–1, chance
+  a target is junk) and `lootTable`: `rarityWeights` (relative odds per rarity, left out =
+  never drops) plus `itemIds` (every item that drops there, junk included).
+- **Decided (P4) loot:** 17 items per new location (the Beach keeps its 20), all five rarities plus junk. Treasure belongs to
+  one location only (a test checks it), so each place has distinct loot; junk can be shared
+  (bottle caps at the Beach and the Park, rusty nails at the Beach, Battlefield and Ruins).
+  Higher tiers have better rarity weights, and their best items are worth more (a test checks
+  that each tier's most valuable item beats the tier before's). The Park's values are close to
+  the Beach's: its gain is less junk and better odds. Values were set with `npm run sim`; a
+  richer Park made the whole mid-game too fast.
+- **Decided (P4) unlocking:** rules in `src/systems/locations.ts` (tested). `unlockProblem`
+  says why a location can't be unlocked yet, checked in order: the tier before is still locked
+  (tiers open in order), its required detector isn't owned, not enough money.
+  `unlockLocation` pays and adds the id to `unlockedLocationIds` (already in the save, so no
+  save change). A location with cost 0 is always open. The Battlefield needs the Wide Sweep
+  (the ground is full of iron, so you want discrimination) and the Ruins need the Deep Probe
+  (the best relics lie deep).
+- **Decided (P4) costs:** `TIER_UNLOCK_COSTS` in `balance.ts` ($0 / $220 / $900 / $9500), read by
+  each location's `unlockCost`. Set with the pacing simulation: each location takes 1.5–2x as
+  long to reach as the one before (see [Pacing targets](#pacing-targets)). The average player
+  reaches the Park at about 17 min, the Battlefield at 45 and the Ruins at 90.
+- **Decided (P4) ground:** `groundHardness` multiplies the dig cursor's speed (`digTools(state,
+groundHardness)`, `src/systems/dig.ts`): 1 = beach sand, 1.3 = 30% faster, so there is less
+  time to hit each zone and more items get damaged. It replaces F6's "hits per soil tile",
+  which belonged to a dig design that wasn't built. The location list shows it in words (soft,
+  firm, hard, very hard ground).
+- **Decided (P4) look for now:** every location reuses the beach map, tinted with its
+  `groundTint` (green park, brown battlefield, grey ruins), and the beach music; new items
+  reuse beach item icons. A9 gives each location its own tileset, map and icons.
+- **Decided (P4) location screen:** a list of every location (name, tier, one line, ground and
+  junk, and what's still needed) with **Go detecting** for unlocked places and **Unlock $X**
+  (green when you can, red when not) for locked ones. Esc or "Back to shop" returns. Code:
+  `src/scenes/LocationSelectScene.ts`.
 - **Proposed (P5):** a map screen with pins; locked places are dimmed and show cost and
   requirement, so the map doubles as a view of what's coming.
 
@@ -1081,3 +1111,6 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-12-01 | **E6:** level 2/3 upgrade costs, detector costs ($185 / $550 / $5000) and the tier 2 location ($220) tuned to the pacing targets; starting money, bag size and shelves moved to `balance.ts`                                                                                                 | First purchase after 1 run, tier 2 at about 18 min, and each tier 1.5–2x longer than the last. The tier 2 location is cheap because the average player buys the cheapest thing first; a costly one would come after the whole tree.                                                                                                               |
 | 2026-12-01 | **E7:** tips only at or under 110% of value (the top of "Fair"), chance 5% → 35% from 110% down to a steal, × customer type (tourist 1.5, collector 1, bargain hunter 0.3), amount 5–20% of the price                                                                                        | The roadmap suggested "below 100%", but the Fair button prices at 105%, so players using it would never see a tip. Rewarding fair as well as cheap prices still gives a reason not to max every price. The game has no dealer customer; bargain hunters take the "almost never tips" role.                                                        |
 | 2026-12-01 | Tips count in `stats.totalEarned` and separately in `stats.totalTips` (save v6); the day report keeps `earned` (sales) and `tips` apart                                                                                                                                                      | Money is money for the totals, but the report shows tips on their own so the player sees what fair pricing earned them.                                                                                                                                                                                                                           |
+| 2026-12-01 | **P4:** four locations, not seven: Beach, City Park, Old Battlefield, Ancient Ruins                                                                                                                                                                                                          | Owner's choice: too many places would spread the progression thin. Farm field, river bank and shipwreck coast can come later.                                                                                                                                                                                                                     |
+| 2026-12-01 | **P4:** `groundHardness` multiplies the dig cursor's speed; locations unlock in tier order, with an optional required detector; the new places reuse the beach map (tinted), music and item icons until A9                                                                                   | Harder ground needs a dig effect the minigame already has (speed). Tier order plus a detector requirement keeps unlocking simple to read. Placeholder art keeps this task to rules and data.                                                                                                                                                      |
+| 2026-12-01 | **P4:** unlock costs $220 / $900 / $9500; Park values about the Beach's, Battlefield values about 1.5x, Ruins 3–5x                                                                                                                                                                           | Set with `npm run sim` so every pacing target holds. A richer Park pushed upgrade level 3 and the Deep Probe too close to level 2 and the Wide Sweep.                                                                                                                                                                                             |

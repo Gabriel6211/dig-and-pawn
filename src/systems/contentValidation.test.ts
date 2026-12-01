@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DETECTORS } from '../data/detectors';
 import { ITEMS } from '../data/items';
 import { LOCATIONS } from '../data/locations';
 import { UPGRADES } from '../data/upgrades';
@@ -14,6 +15,7 @@ describe('game content', () => {
         items: ITEMS,
         locations: LOCATIONS,
         upgrades: UPGRADES,
+        detectorIds: DETECTORS.map((d) => d.id),
       }),
     ).toEqual([]);
   });
@@ -48,10 +50,12 @@ function location(overrides: Partial<LocationDef> = {}): LocationDef {
   return {
     id: 'park',
     name: 'Park',
+    description: '',
     tier: 1,
     unlockCost: 0,
     runSecondsModifier: 1,
     groundHardness: 1,
+    groundTint: 0xffffff,
     targetCount: 10,
     junkRatio: 0,
     lootTable: { rarityWeights: { common: 1 }, itemIds: ['coin'] },
@@ -80,6 +84,7 @@ function check(content: Partial<Content>): string[] {
     items: [item()],
     locations: [location()],
     upgrades: [upgrade()],
+    detectorIds: ['rusty'],
     ...content,
   });
 }
@@ -227,6 +232,16 @@ describe('validateContent', () => {
     expect(errors).toEqual([
       'upgrade "bag-2": same tree position (0,0) as "bag-1"',
       'upgrade "x": tree position (-1, 0) must be whole numbers >= 0',
+    ]);
+  });
+
+  it('catches bad ground and an unknown required detector', () => {
+    const errors = check({
+      locations: [location({ groundHardness: 0, requiresDetectorId: 'x' })],
+    });
+    expect(errors).toEqual([
+      'location "park": groundHardness 0 must be above 0',
+      'location "park": requires unknown detector "x"',
     ]);
   });
 });
