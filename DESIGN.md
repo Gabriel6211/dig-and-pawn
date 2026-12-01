@@ -442,9 +442,11 @@ and the customers' reactions say the rest. Price tags stay, on the cases' plates
 counter** (the player's idle frame, at the art's scale). **Customers come in through the
 door**: they step out of the doorway onto the floor, walk to a shelf, and go back out.
 
-**Customers (in progress):** the tourist is drawn (hand-placed pixel map, `src/art/customers.ts`,
-40x65, no dark outline) and waits for the owner's OK on the style; collectors and bargain
-hunters are still tinted blocks. Haggling portraits wait for E4 (there's no haggle screen yet).
+**Customers:** hand-placed pixel maps (`src/art/customers.ts`, 40x65, no dark outline, one
+standing pose each): the sunburnt tourist (style approved by the owner), the tweed collector with
+a loupe, and the bargain hunter with a tote bag and a coupon. Each comes in **3 colour variants**
+(palette swaps) picked at random as they walk in, so the shop doesn't look like one person on
+repeat. Walk, look, happy and angry frames are still to come. Haggling portraits wait for E4.
 
 ### Backroom and the dealer
 

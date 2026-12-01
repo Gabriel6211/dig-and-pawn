@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import paletteHex from '../../art/palette/endesga-32.hex?raw';
 import { ITEMS } from '../data/items';
 import type { Rarity } from '../types/items';
-import { CUSTOMER_ART } from './customers';
+import { CUSTOMER_TYPE_IDS } from '../systems/customers';
+import { CUSTOMER_ART, CUSTOMER_VARIANTS } from './customers';
 import { ITEM_ICONS } from './itemIcons';
 import { CLEAR, PALETTE, type PixelMap } from './palette';
 import {
@@ -174,6 +175,16 @@ describe('customers (A6)', () => {
       expect(map[map.length - 1].replaceAll(CLEAR, '')).not.toBe('');
     },
   );
+
+  it('every customer type has art, in more than one colour', () => {
+    for (const type of CUSTOMER_TYPE_IDS) {
+      const keys = CUSTOMER_VARIANTS[type];
+      expect(keys.length).toBeGreaterThan(1);
+      for (const key of keys) expect(CUSTOMER_ART[key]).toBeDefined();
+      // A variant really changes some colours.
+      expect(CUSTOMER_ART[keys[1]]).not.toEqual(CUSTOMER_ART[keys[0]]);
+    }
+  });
 
   // Near-black inside the figure (sunglasses) is fine; on its edge it reads
   // as the outline the owner didn't want.

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { CUSTOMER_VARIANTS } from '../art/customers';
 import { playSfx } from '../audio/audio';
 import { SHOP_DAY_MS } from '../data/balance';
 import { gameStore } from '../systems/gameStore';
@@ -54,16 +55,7 @@ const LOOK_MS = 900;
 const BUBBLE_MS = 1_600;
 /** Bubbles stay at least this far from the safe area's edges (design px). */
 const BUBBLE_MARGIN = 24;
-/** The customer's size in design pixels. */
-const CUSTOMER = { width: 20, height: 32 };
-/**
- * Customer art by type (A6). The tourist is the first drawn pose, waiting for
- * the owner's OK on the style; the others are still tinted blocks.
- */
-const CUSTOMER_ART: Partial<Record<CustomerType, string>> = {
-  tourist: 'char-tourist',
-};
-/** Placeholder colour per customer type, for types without art yet. */
+/** Each customer type's colour, in the day report's counts. */
 export const CUSTOMER_COLORS: Record<CustomerType, number> = {
   tourist: 0xd08c5a,
   collector: 0xc77dba,
@@ -106,8 +98,6 @@ export class ShopCustomers {
   private inside = 0;
   /** Today's report, filled as customers come and go. */
   report: DayReport = createDayReport();
-  /** The generated customer texture for this UI scale. */
-  private readonly texture: string;
 
   constructor(
     scene: Phaser.Scene,
@@ -117,19 +107,6 @@ export class ShopCustomers {
     this.scene = scene;
     this.floor = floor;
     this.onVisit = onVisit;
-    const p = (length: number) => px(length, floor.k);
-    const width = p(CUSTOMER.width);
-    const height = p(CUSTOMER.height);
-    // One texture per size, so a different UI scale doesn't reuse a wrong one.
-    this.texture = `customer-${width}x${height}`;
-    if (!scene.textures.exists(this.texture)) {
-      // A white 20x32 body with a skin-coloured head, tinted per customer.
-      const g = scene.make.graphics({}, false);
-      g.fillStyle(0xffffff).fillRect(0, p(10), width, height - p(10));
-      g.fillStyle(0xe8d0b0).fillRect(p(4), 0, width - 2 * p(4), p(10));
-      g.generateTexture(this.texture, width, height);
-      g.destroy();
-    }
   }
 
   /** A design length (960x540 pixels) at the shop's UI scale. */
@@ -207,16 +184,12 @@ export class ShopCustomers {
     recordVisitor(this.report, type);
     this.inside++;
 
-    const art = CUSTOMER_ART[type];
-    const customer = art
-      ? this.scene.add
-          .image(doorX, doorY, art)
-          .setOrigin(0.5, 1)
-          .setScale(artScale(this.floor.k))
-      : this.scene.add
-          .image(doorX, doorY, this.texture)
-          .setOrigin(0.5, 1)
-          .setTint(CUSTOMER_COLORS[type]);
+    // One of the type's colour variants (art/customers.ts), at the art's scale.
+    const art = this.rng.pick(CUSTOMER_VARIANTS[type]);
+    const customer = this.scene.add
+      .image(doorX, doorY, art)
+      .setOrigin(0.5, 1)
+      .setScale(artScale(this.floor.k));
     content.add(customer);
 
     // In through the door: step out of the doorway onto the floor, then
