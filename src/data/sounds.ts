@@ -53,18 +53,20 @@ export const SOUNDS = {
   },
   /** Dig: a hit in the zone. A shovel "chk" into sand plus a bright tick. */
   digHit: {
-    volume: 0.55,
+    // Loud and long enough to hear over the location music (playtest: the
+    // first version, 0.55 and ~0.1 s, was lost under it).
+    volume: 1,
     layers: [
       {
         wave: 'noise',
         hz: 1200,
-        sustain: 0.015,
-        decay: 0.09,
+        sustain: 0.03,
+        decay: 0.14,
         punch: 0.4,
         slide: -0.25,
         lowPass: 0.7,
       },
-      { wave: 'square', hz: 880, sustain: 0.02, decay: 0.06, volume: 0.5 },
+      { wave: 'square', hz: 880, sustain: 0.03, decay: 0.1, volume: 0.6 },
     ],
   },
   /** Dig: a press outside the zone. A dull clank, the shovel hitting rock. */
@@ -243,12 +245,17 @@ export const REVEAL_SOUNDS: Record<Rarity, SfxKey> = {
  * come from the signal (systems/detector.ts); the voice is the tone colour.
  * A better detector sounds smoother: buzzy square, bright saw, soft triangle,
  * clean sine.
+ *
+ * Volumes are set so every voice is about as loud as the location music
+ * (softer waves need a higher number to sound as loud), and each beep is
+ * 80 ms: shorter beeps were lost under the music in playtesting. The fastest
+ * beeps come every 100 ms, so they never overlap.
  */
 export const DETECTOR_VOICES: DetectorVoice[] = [
-  { wave: 'square', volume: 0.08, seconds: 0.05 },
-  { wave: 'sawtooth', volume: 0.07, seconds: 0.05 },
-  { wave: 'triangle', volume: 0.2, seconds: 0.06 },
-  { wave: 'sine', volume: 0.22, seconds: 0.06 },
+  { wave: 'square', volume: 0.2, seconds: 0.08 },
+  { wave: 'sawtooth', volume: 0.3, seconds: 0.08 },
+  { wave: 'triangle', volume: 0.35, seconds: 0.08 },
+  { wave: 'sine', volume: 0.28, seconds: 0.08 },
 ];
 
 /** The voice for a detector tier; tiers past the list use the best one. */
@@ -268,7 +275,8 @@ export const MUSIC = {
   beach: {
     title: 'Stage 1 (Juhani Junkala, CC0)',
     files: [`${MUSIC_DIR}/beach.ogg`, `${MUSIC_DIR}/beach.mp3`],
-    volume: 0.6,
+    // Quieter than the shop theme: during a run you listen for the beep.
+    volume: 0.45,
   },
 } satisfies Record<string, MusicTrack>;
 
