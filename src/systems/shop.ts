@@ -22,19 +22,21 @@ export function clampPrice(price: number): number {
 }
 
 /**
- * Moves a backroom item to the first empty shelf, priced by startingPrice():
- * your last price for that kind of item, its value if it's common/uncommon,
- * or 0 (no price) for a rarer item you've never priced. Returns the shelf
- * index, or null if the item isn't in the backroom or every shelf is taken.
+ * Moves a backroom item to a shelf, priced by startingPrice(): your last price
+ * for that kind of item, its value if it's common/uncommon, or 0 (no price)
+ * for a rarer item you've never priced. Goes on shelf `slot` if given (E1:
+ * click or drag onto a shelf), else on the first empty one. Returns the shelf
+ * index, or null if the item isn't in the backroom or the shelf is taken
+ * (every shelf, when no slot is given).
  */
 export function placeOnShelf(
   state: GameState,
   uid: string,
+  slot: number = state.displaySlots.indexOf(null),
   defs: readonly ItemDef[] = ITEMS,
 ): number | null {
-  const slot = state.displaySlots.indexOf(null);
   const index = state.backroom.findIndex((item) => item.uid === uid);
-  if (slot < 0 || index < 0) return null;
+  if (index < 0 || state.displaySlots[slot] !== null) return null;
   const [item] = state.backroom.splice(index, 1);
   const price = startingPrice(item, state.priceBook[item.defId], defs);
   state.displaySlots[slot] = { item, price };

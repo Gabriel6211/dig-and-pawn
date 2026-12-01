@@ -5,10 +5,12 @@ import {
   judgePrice,
   notebookLines,
   notebookVerdict,
+  quickPrices,
   reactionFor,
   recordReaction,
   startingPrice,
   valueHint,
+  valuePercent,
 } from './pricing';
 import { createRng, type Rng } from './rng';
 
@@ -240,5 +242,48 @@ describe('cleanNotes', () => {
       lastPrice: 100,
     };
     expect(cleanNotes(notes)).toEqual(notes);
+  });
+});
+
+describe('quickPrices', () => {
+  it('uses a share of the value for common and uncommon items', () => {
+    // silver-ring: uncommon, $24.
+    expect(quickPrices(item('s', 'silver-ring'), undefined)).toEqual({
+      bargain: 19,
+      fair: 25,
+      high: 31,
+    });
+    // Never below $1, even on a $3 quarter.
+    expect(quickPrices(item('q', 'quarter'), undefined)).toEqual({
+      bargain: 2,
+      fair: 3,
+      high: 4,
+    });
+  });
+
+  it('stays off for rarer items until customers have reacted', () => {
+    const none = { bargain: null, fair: null, high: null };
+    expect(quickPrices(chain, undefined)).toEqual(none);
+    expect(quickPrices(chain, { lastPrice: 80 })).toEqual(none);
+  });
+
+  it('uses the notebook for rarer items, in dollars for this item', () => {
+    const notes = { stealMax: 0.7, fairMin: 0.9, fairMax: 1.05 };
+    expect(quickPrices(chain, notes)).toEqual({
+      bargain: 70,
+      fair: 105,
+      high: null,
+    });
+    expect(quickPrices(chain, { ...notes, priceyMin: 1.2 }).high).toBe(120);
+    // A worn chain ($52) gets lower prices from the same notes.
+    expect(quickPrices(item('w', 'gold-chain', 65), notes).bargain).toBe(36);
+  });
+});
+
+describe('valuePercent', () => {
+  it('shows the price as a share of the value only when the value is shown', () => {
+    expect(valuePercent(item('s', 'silver-ring'), 24)).toBe(100);
+    expect(valuePercent(item('s', 'silver-ring'), 30)).toBe(125);
+    expect(valuePercent(chain, 100)).toBeNull();
   });
 });

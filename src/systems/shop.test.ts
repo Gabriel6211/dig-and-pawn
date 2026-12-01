@@ -73,6 +73,18 @@ describe('shelves', () => {
     expect(state.backroom).toHaveLength(1);
   });
 
+  it('places on a chosen shelf, but never over another item', () => {
+    const state = game();
+    expect(placeOnShelf(state, 'chain', 2)).toBe(2);
+    expect(state.displaySlots[0]).toBeNull();
+    expect(state.displaySlots[2]?.item.uid).toBe('chain');
+    expect(placeOnShelf(state, 'q', 2)).toBeNull();
+    expect(placeOnShelf(state, 'q', 9)).toBeNull();
+    expect(state.backroom.map((it) => it.uid)).toEqual(['q']);
+    // Without a shelf it still takes the first empty one.
+    expect(placeOnShelf(state, 'q')).toBe(0);
+  });
+
   it('puts a shelf item back in the backroom', () => {
     const state = game();
     placeOnShelf(state, 'chain');

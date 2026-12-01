@@ -12,6 +12,7 @@ import {
   AUTO_PRICED_RARITIES,
   BUY_CHANCE,
   PRICE_REACTION_MAX,
+  QUICK_PRICE_RATIO,
 } from '../data/balance';
 import { ITEMS } from '../data/items';
 import type { ItemDef, ItemInstance } from '../types/items';
@@ -176,6 +177,52 @@ export function notebookLines(
     lines.push(`Too pricey at $${$(notes.tooPriceyMin)}`);
   }
   return lines;
+}
+
+export type QuickPrice = keyof typeof QUICK_PRICE_RATIO;
+
+/**
+ * The prices behind the Bargain / Fair / High buttons (E1), in dollars for
+ * this item, or null for a button that can't be used yet.
+ *
+ * - Common and uncommon (value shown): QUICK_PRICE_RATIO of the value.
+ * - Rare and better (value hidden): what the price notebook knows, so the
+ *   buttons never give the value away. Bargain is the highest price called a
+ *   steal, Fair the highest called fair, High the lowest called pricey. Each
+ *   stays null until a customer has said it.
+ */
+export function quickPrices(
+  item: ItemInstance,
+  notes: PriceNotes | undefined,
+  defs: readonly ItemDef[] = ITEMS,
+): Record<QuickPrice, number | null> {
+  const $ = (ratio: number | undefined) =>
+    ratio === undefined ? null : dollars(item, ratio, defs);
+  if (isAutoPriced(item, defs)) {
+    return {
+      bargain: $(QUICK_PRICE_RATIO.bargain),
+      fair: $(QUICK_PRICE_RATIO.fair),
+      high: $(QUICK_PRICE_RATIO.high),
+    };
+  }
+  return {
+    bargain: $(notes?.stealMax),
+    fair: $(notes?.fairMax),
+    high: $(notes?.priceyMin),
+  };
+}
+
+/**
+ * The price as a whole percentage of the item's value (105 for $105 on a
+ * $100 item), or null for rare-or-better items, whose value stays hidden.
+ */
+export function valuePercent(
+  item: ItemInstance,
+  price: number,
+  defs: readonly ItemDef[] = ITEMS,
+): number | null {
+  if (!isAutoPriced(item, defs)) return null;
+  return Math.round((price / estimatedValue(item, {}, defs)) * 100);
 }
 
 /** What the notebook's verdict line says, by reaction. */

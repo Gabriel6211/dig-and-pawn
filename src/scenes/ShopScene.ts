@@ -12,8 +12,11 @@ import { gameStore } from '../systems/gameStore';
 import {
   notebookLines,
   notebookVerdict,
+  quickPrices,
   valueHint,
+  valuePercent,
   VERDICT_TEXT,
+  type QuickPrice,
 } from '../systems/pricing';
 import { formatTime } from '../systems/run';
 import { backroomOrder, type StorageSort } from '../systems/shop';
@@ -70,6 +73,14 @@ const CONTROLS_Y = 196;
 const SMALL_BUTTON = 24;
 const BUTTON_HEIGHT = 16;
 const PRICE_BOX = { x: 300, width: 60 };
+/** The Bargain / Fair / High row under the price box. */
+const QUICK_Y = CONTROLS_Y + 16;
+const QUICK_WIDTH = 72;
+const QUICK_LABELS: Record<QuickPrice, string> = {
+  bargain: 'Bargain',
+  fair: 'Fair',
+  high: 'High',
+};
 /** Digits the price box takes (MAX_PRICE has 5). */
 const MAX_DIGITS = 5;
 
@@ -135,6 +146,10 @@ export class ShopScene extends Phaser.Scene {
   private priceText!: Phaser.GameObjects.BitmapText;
   private priceHelp!: Phaser.GameObjects.BitmapText;
   private shelfButtons: Button[] = [];
+  private quickButtons: Record<QuickPrice, Button> | null = null;
+  /** The backroom item being dragged towards a shelf, if any. */
+  private dragging: ItemInstance | null = null;
+  private dragGhost!: Phaser.GameObjects.Graphics;
   private backroomButtons: Button[] = [];
   private dealerButton!: Button;
   private junkButton!: Button;
@@ -161,6 +176,8 @@ export class ShopScene extends Phaser.Scene {
     this.shelfPrices = [];
     this.infoLines = [];
     this.shelfButtons = [];
+    this.quickButtons = null;
+    this.dragging = null;
     this.backroomButtons = [];
   }
 
@@ -178,6 +195,11 @@ export class ShopScene extends Phaser.Scene {
     this.createFloor();
     this.createBackroom();
     this.createPanel();
+    // A drag starts only after the mouse moves a few pixels, so a plain
+    // click still just selects. The ghost is the item following the mouse.
+    this.input.dragDistanceThreshold = 4;
+    this.dragGhost = this.add.graphics().setVisible(false);
+    this.content.add(this.dragGhost);
 
     // The scene's own keys first, so a typed price's Enter can be claimed
     // before the Menu would press a button with it.
@@ -207,6 +229,7 @@ export class ShopScene extends Phaser.Scene {
         this.sortButton,
         ...this.backroomButtons,
         ...this.shelfButtons,
+        ...Object.values(this.quickButtons ?? {}),
         this.junkButton,
         upgrades,
         this.openButton,
@@ -289,11 +312,18 @@ export class ShopScene extends Phaser.Scene {
     gameStore.get().displaySlots.forEach((_, slot) => {
       const x = this.shelfX(slot);
       this.shelfPrices.push(this.text(x, TABLE_Y + 2));
+      // A drop zone: a backroom item dragged here lands on this shelf.
       const zone = this.add
         .zone(x - TABLE_WIDTH / 2, SHELF_ITEM_Y - 4, TABLE_WIDTH, 42)
         .setOrigin(0)
-        .setInteractive({ useHandCursor: true });
-      zone.on('pointerdown', () => this.select({ kind: 'shelf', slot }));
+        .setInteractive({ useHandCursor: true, dropZone: true })
+        .setData('slot', slot);
+      zone.on('pointerdown', () => {
+        // With a storage item selected, clicking an empty shelf puts it there.
+        const empty = gameStore.get().displaySlots[slot] === null;
+        if (empty && this.selectedBackroomItem()) this.toShelf(slot);
+        else this.select({ kind: 'shelf', slot });
+      });
       this.content.add(zone);
     });
   }
@@ -327,10 +357,30 @@ export class ShopScene extends Phaser.Scene {
       const zone = this.add
         .zone(x, y, SLOT, SLOT)
         .setOrigin(0)
-        .setInteractive({ useHandCursor: true });
+        .setInteractive({ useHandCursor: true, draggable: true });
       zone.on('pointerdown', () => {
         const index = this.scrollRow * COLUMNS + i;
         if (index < this.items.length) this.select({ kind: 'backroom', index });
+      });
+      // Drag and drop (E1): drag a storage item onto a shelf.
+      zone.on('dragstart', () => {
+        this.dragging = this.items[this.scrollRow * COLUMNS + i] ?? null;
+      });
+      zone.on('drag', (pointer: Phaser.Input.Pointer) =>
+        this.moveDragGhost(pointer),
+      );
+      zone.on(
+        'drop',
+        (_p: Phaser.Input.Pointer, target: Phaser.GameObjects.Zone) => {
+          const slot = target.getData('slot') as number | undefined;
+          if (this.dragging && slot !== undefined) {
+            this.toShelf(slot, this.dragging);
+          }
+        },
+      );
+      zone.on('dragend', () => {
+        this.dragging = null;
+        this.dragGhost.setVisible(false);
       });
       this.content.add(zone);
     }
@@ -375,7 +425,7 @@ export class ShopScene extends Phaser.Scene {
     this.priceText = this.text(0, CONTROLS_Y - 4);
     this.priceHelp = this.text(
       PANEL_X,
-      CONTROLS_Y + 12,
+      QUICK_Y + 12,
       '0-9 type, Enter set, Esc cancel',
       COLORS.textDim,
     );
@@ -405,6 +455,23 @@ export class ShopScene extends Phaser.Scene {
       small(PRICE_BOX.x + PRICE_BOX.width + 40, '+5', 5),
       button(PANEL_X + PANEL_WIDTH - 22, 44, 'Back', () => this.toBackroom()),
     ];
+    // Bargain / Fair / High: one click sets a ready-made price.
+    const quick = (index: number, kind: QuickPrice) => {
+      const x = PANEL_X + QUICK_WIDTH / 2 + index * (QUICK_WIDTH + 4);
+      const b = new Button(this, x, QUICK_Y, {
+        label: QUICK_LABELS[kind],
+        width: QUICK_WIDTH,
+        height: 12,
+        onClick: () => this.setQuickPrice(kind),
+      });
+      this.content.add(b);
+      return b;
+    };
+    this.quickButtons = {
+      bargain: quick(0, 'bargain'),
+      fair: quick(1, 'fair'),
+      high: quick(2, 'high'),
+    };
 
     this.junkButton = button(
       PANEL_X + PANEL_WIDTH / 2,
@@ -562,16 +629,22 @@ export class ShopScene extends Phaser.Scene {
       : undefined;
   }
 
-  private toShelf(): void {
-    const item = this.selectedBackroomItem();
+  /**
+   * Puts a storage item on shelf `target` (a click or drop on that shelf), or
+   * on the first free shelf ("To shelf").
+   */
+  private toShelf(target?: number, item = this.selectedBackroomItem()): void {
     if (!item) return;
     let slot: number | null = null;
     gameStore.update((state) => {
-      slot = placeOnShelf(state, item.uid);
+      slot = placeOnShelf(state, item.uid, target);
     });
     const placed = slot as number | null;
     if (placed === null) {
-      this.status = 'The shelves are full.';
+      this.status =
+        target === undefined
+          ? 'The shelves are full.'
+          : `Shelf ${target + 1} is taken. Press "Back" first.`;
       this.redraw();
       return;
     }
@@ -630,6 +703,40 @@ export class ShopScene extends Phaser.Scene {
       });
     }
     this.redraw();
+  }
+
+  /** Bargain / Fair / High. Rarer items need the notebook to know the price first. */
+  private setQuickPrice(kind: QuickPrice): void {
+    if (this.selection.kind !== 'shelf') return;
+    const { slot } = this.selection;
+    const shelf = gameStore.get().displaySlots[slot];
+    if (!shelf) return;
+    const price = quickPrices(
+      shelf.item,
+      gameStore.get().priceBook[shelf.item.defId],
+    )[kind];
+    this.draft = null;
+    if (price === null) {
+      this.status = `${QUICK_LABELS[kind]}: customers haven't said yet.`;
+      this.redraw();
+      return;
+    }
+    this.status = '';
+    gameStore.update((state) => {
+      setShelfPrice(state, slot, price);
+    });
+  }
+
+  /** Moves the dragged item's ghost under the mouse. */
+  private moveDragGhost(pointer: Phaser.Input.Pointer): void {
+    if (!this.dragging) return;
+    const border = RARITY_COLORS[itemDefOf(this.dragging).rarity];
+    const g = this.dragGhost.clear().setVisible(true);
+    drawSlot(g, -SLOT / 2, -SLOT / 2, SLOT, border, true);
+    g.setPosition(
+      Math.round(pointer.worldX - this.content.x),
+      Math.round(pointer.worldY - this.content.y),
+    );
   }
 
   /** The -5/-1/+1/+5 buttons. An unpriced item starts from $0. */
@@ -835,15 +942,18 @@ export class ShopScene extends Phaser.Scene {
       // The notebook: what customers said about this kind of item.
       const notes = state.priceBook[item.defId];
       // On a shelf: what the notebook says about the price asked right now.
+      // Common and uncommon also show it as a share of their value.
       if (shelf && shelf.price > 0) {
         const verdict = notebookVerdict(item, shelf.price, notes);
+        const percent = valuePercent(item, shelf.price);
+        const at =
+          percent === null
+            ? `At $${shelf.price}`
+            : `At $${shelf.price} (${percent}%)`;
         lines.push(
           verdict
-            ? [
-                `At $${shelf.price}: ${VERDICT_TEXT[verdict]}`,
-                REACTION_COLORS[verdict],
-              ]
-            : [`At $${shelf.price}: no reactions yet`, COLORS.textDim],
+            ? [`${at}: ${VERDICT_TEXT[verdict]}`, REACTION_COLORS[verdict]]
+            : [`${at}: no reactions yet`, COLORS.textDim],
         );
       }
       const learned = notebookLines(item, notes);
@@ -852,8 +962,9 @@ export class ShopScene extends Phaser.Scene {
       learned.forEach((line) => lines.push([line, COLORS.gold]));
     } else if (this.selection.kind === 'shelf') {
       lines.push([`Shelf ${this.selection.slot + 1}: empty`, COLORS.text]);
-      lines.push(['Pick an item in storage and', COLORS.textDim]);
-      lines.push(['press "To shelf".', COLORS.textDim]);
+      lines.push(['Pick an item in storage, then', COLORS.textDim]);
+      lines.push(['click this shelf (or drag it', COLORS.textDim]);
+      lines.push(['here).', COLORS.textDim]);
     }
     this.infoLines.forEach((text, i) => {
       const [value, tint] = lines[i] ?? ['', COLORS.text];
@@ -873,6 +984,9 @@ export class ShopScene extends Phaser.Scene {
     const onShelf = shelf !== null && shelf !== undefined;
     if (this.priceZone.input) this.priceZone.input.enabled = onShelf;
     this.shelfButtons.forEach((b) => b.setVisible(onShelf));
+    this.drawQuickButtons(onShelf ? shelf : null);
+    // The junk button's spot shows the typing help while pricing.
+    this.junkButton.setVisible(!onShelf);
     this.priceHelp.setVisible(onShelf);
     this.priceText.setVisible(onShelf);
     const g = this.priceBox.clear();
@@ -909,6 +1023,37 @@ export class ShopScene extends Phaser.Scene {
         ? `Dealer: all junk (${junk.count}) $${junk.earned}`
         : 'No junk in storage',
     );
+  }
+
+  /**
+   * Bargain / Fair / High with their prices. A button whose price isn't known
+   * yet is dim; the one matching the current price is gold.
+   */
+  private drawQuickButtons(
+    shelf: { item: ItemInstance; price: number } | null,
+  ): void {
+    if (!this.quickButtons) return;
+    const prices = shelf
+      ? quickPrices(shelf.item, gameStore.get().priceBook[shelf.item.defId])
+      : null;
+    for (const [kind, button] of Object.entries(this.quickButtons) as [
+      QuickPrice,
+      Button,
+    ][]) {
+      button.setVisible(prices !== null);
+      if (!prices || !shelf) continue;
+      const price = prices[kind];
+      button.setLabel(
+        price === null ? QUICK_LABELS[kind] : `${QUICK_LABELS[kind]} $${price}`,
+      );
+      button.setLabelTint(
+        price === null
+          ? COLORS.textDim
+          : price === shelf.price
+            ? COLORS.gold
+            : COLORS.text,
+      );
+    }
   }
 }
 
