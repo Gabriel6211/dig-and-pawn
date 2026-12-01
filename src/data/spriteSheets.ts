@@ -9,6 +9,9 @@
 export const SPRITE_SHEETS = [
   // Placeholder for A2's pipeline test; not exported from Aseprite. Redraw it.
   'fx-coin-spin',
+  // The player: Chroma Dave's Fantasy Ranger with a metal detector instead
+  // of a bow (see CREDITS.md and docs/ART.md).
+  'char-player',
 ] as const;
 
 export type SpriteSheetKey = (typeof SPRITE_SHEETS)[number];

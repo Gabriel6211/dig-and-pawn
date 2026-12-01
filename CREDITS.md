@@ -31,7 +31,13 @@ settings in `src/data/sounds.ts`. The detector beep is a Web Audio tone (`src/au
 
 - Palette: [Endesga 32](https://lospec.com/palette-list/endesga-32) by ENDESGA, from Lospec.
   Every sprite uses only its colours (files in `art/palette/`, rules in `docs/ART.md`). The
-  sprites themselves are our own.
+  sprites themselves are our own, except the player below.
+- **The player** (`public/assets/sprites/char-player.png`): the
+  [Fantasy Ranger](https://chroma-dave.itch.io/fantasy-ranger-character) by **Chroma Dave**
+  (free pack), edited by us: the bow and arrows replaced with a metal detector, plus our own
+  sweep and dig frames. Licence (from the pack's page, checked 2026-12-01): free to use in any
+  way, commercially too, except reselling the asset; credit not required but appreciated. The
+  ranger uses its own colours, not Endesga 32.
 
 ## Code and fonts
 

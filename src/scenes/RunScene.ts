@@ -52,7 +52,6 @@ import { COLORS, RARITY_COLORS } from '../ui/colors';
 import { CARD_HEIGHT, CARD_WIDTH, createItemCard } from '../ui/itemCard';
 import type { ItemInstance } from '../types/items';
 import { PIXEL_FONT } from '../ui/pixelFont';
-import { PLAYER_KEY, playerAnimKey } from '../ui/playerArt';
 import { type Facing, facingFor, playerAnimTag } from '../systems/playerAnim';
 import { onLayout } from './resize';
 import {
@@ -71,14 +70,22 @@ import { fadeIn, fadeTo } from './transition';
  */
 const PLAYER_SPEED = 240;
 /**
- * The player's collision box: just the feet (a 128x128 frame, docs/ART.md), so
+ * The player's collision box: just the feet, in the sprite's own pixels
+ * (a 48x48 frame shown at PLAYER_SCALE, docs/ART.md), so
  * the head can overlap a rock you're standing below, like in most top-down
  * games. The sprite's origin is its feet, so player.x/y is where you stand.
  */
-const FEET_WIDTH = 40;
-const FEET_HEIGHT = 16;
+const FEET_WIDTH = 14;
+const FEET_HEIGHT = 6;
+/** The player sheet's texture key (src/data/spriteSheets.ts). */
+const PLAYER_KEY = 'char-player';
+/**
+ * The player sprite is drawn at 30 px tall for a side-scroller; shown 2x so
+ * he's a good size on the 960x540 screen (owner's call, A3).
+ */
+const PLAYER_SCALE = 2;
 /** How tall the drawn character is, for things shown above its head. */
-const PLAYER_HEIGHT = 98;
+const PLAYER_HEIGHT = 62;
 /** The clock turns red in the last few seconds. */
 const WARNING_MS = 10_000;
 const HUD_MARGIN = 16;
@@ -126,7 +133,7 @@ export class RunScene extends Phaser.Scene {
   /** Last frame's walking direction, to notice when it changes. */
   private lastDir: Direction = { x: 0, y: 0 };
   /** Which way the player sprite faces. */
-  private facing: Facing = 'down';
+  private facing: Facing = 'right';
   /** What's still buried this run. Dug targets are removed. */
   private targets: Target[] = [];
   private detector!: DetectorStats;
@@ -178,7 +185,7 @@ export class RunScene extends Phaser.Scene {
     this.remainingMs = runDurationMs(gameStore.get());
     this.ended = false;
     this.lastDir = { x: 0, y: 0 };
-    this.facing = 'down';
+    this.facing = 'right';
     this.targets = [];
     this.targetMarkers = new Map();
     this.reading = { strength: 0, target: null, canDig: false };
@@ -281,12 +288,12 @@ export class RunScene extends Phaser.Scene {
   private animatePlayer(dir: Direction): void {
     this.facing = facingFor(dir, this.facing);
     const tag = playerAnimTag({
-      facing: this.facing,
       moving: dir.x !== 0 || dir.y !== 0,
       digging: this.digging,
       signal: this.reading.strength,
     });
-    this.player.play(playerAnimKey(tag), true);
+    this.player.setFlipX(this.facing === 'left');
+    this.player.play({ key: tag, repeat: -1 }, true);
   }
 
   /**
@@ -355,11 +362,16 @@ export class RunScene extends Phaser.Scene {
   private createPlayer(
     solids: Phaser.Physics.Arcade.StaticGroup,
   ): Phaser.Physics.Arcade.Sprite {
-    // An animated sprite (src/art/player.ts, made into a texture in Boot),
-    // standing on its feet: the origin is the bottom-centre of the frame.
+    // The player sheet (loaded in Preload), standing on its feet: the origin
+    // is the bottom-centre of the frame.
     const { x, y } = this.map.playerStart;
-    const player = this.physics.add.sprite(x, y, PLAYER_KEY).setOrigin(0.5, 1);
-    player.play(playerAnimKey('idle-down'));
+    const player = this.physics.add
+      .sprite(x, y, PLAYER_KEY)
+      .setOrigin(0.5, 1)
+      .setScale(PLAYER_SCALE);
+    // One animation per tag in the sheet, on this sprite only.
+    player.anims.createFromAseprite(PLAYER_KEY);
+    player.play({ key: 'idle', repeat: -1 });
     this.player = player;
     this.playerBody = player.body as Phaser.Physics.Arcade.Body;
     // The body is offset from the frame's top-left corner: centred, at the
@@ -782,7 +794,7 @@ export class RunScene extends Phaser.Scene {
       this.bagOpen = false;
     }
     this.playerBody.setVelocity(0, 0);
-    this.player.play(playerAnimKey(`idle-${this.facing}`), true);
+    this.player.play({ key: 'idle', repeat: -1 }, true);
     this.beeper?.update(0, performance.now());
     // The finds go into the save now, before the summary shows: the scene
     // change below autosaves, so a reload on the summary can't lose them.
