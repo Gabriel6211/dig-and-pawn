@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { UPGRADE_TRACKS, UPGRADES } from '../data/upgrades';
+import { TREE_ROOT, UPGRADE_TRACKS, UPGRADES } from '../data/upgrades';
 import type { UpgradeDef } from '../types/upgrades';
 import { bagSize } from './bag';
 import { detectorStats } from './detector';
@@ -56,11 +56,22 @@ describe('the C9 upgrade data', () => {
     expect(byId('bag-3')?.prerequisites).toEqual(['bag-2']);
   });
 
-  it('puts each track on its own tree row, one column per level', () => {
+  it('grows each track away from the hub, one cell per level', () => {
     const byId = (id: string) => UPGRADES.find((u) => u.id === id);
-    expect(byId('battery-1')).toMatchObject({ x: 0, y: 0 });
-    expect(byId('battery-3')).toMatchObject({ x: 2, y: 0 });
-    expect(byId('shelf-2')).toMatchObject({ x: 1, y: 4 });
+    expect(byId('battery-1')).toMatchObject({ x: 3, y: 2 }); // up
+    expect(byId('battery-3')).toMatchObject({ x: 3, y: 0 });
+    expect(byId('shovel-3')).toMatchObject({ x: 8, y: 3 }); // right
+    expect(byId('bag-3')).toMatchObject({ x: 4, y: 6 }); // down
+    expect(byId('shelf-3')).toMatchObject({ x: 0, y: 3 }); // left
+    for (const track of UPGRADE_TRACKS) {
+      expect(track.cells).toHaveLength(track.costs.length);
+    }
+  });
+
+  it('keeps the hub cell free', () => {
+    expect(
+      UPGRADES.filter((u) => u.x === TREE_ROOT.x && u.y === TREE_ROOT.y),
+    ).toEqual([]);
   });
 });
 
