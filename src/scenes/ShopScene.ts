@@ -1949,9 +1949,9 @@ export class ShopScene extends Phaser.Scene {
     this.rarityText.setPosition(this.p(I.infoX) + this.p(5), chipY + this.p(3));
 
     // Condition: label, "Good - 90%", and 10 segments.
-    this.conditionText.setText(
-      `${conditionLabel(item.condition)} - ${item.condition}%`,
-    );
+    // The condition's word takes the label's place, so both fit on one row.
+    this.inspectLabels[0].setText(conditionLabel(item.condition).toUpperCase());
+    this.conditionText.setText(`${item.condition}%`);
     this.conditionText.x =
       this.p(I.infoX + I.infoWidth) - this.conditionText.width;
     const segY = this.p(f.y + 53);
