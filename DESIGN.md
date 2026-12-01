@@ -84,12 +84,20 @@ The active part of the game.
   120 px/s; diagonals are not faster. The camera is locked to the player (no lag) and stops at the map edges. The HUD shows time left (top centre, red in the last 10 s) and bag slots used.
   The run ends when time hits 0 or you press Esc, then the Run summary shows. Click-to-move for
   touch is not built yet (see [Open questions](#open-questions)).
+- **Decided (A4):** the beach is a tile map made in Tiled (`public/assets/maps/beach.tmj`,
+  120x68 tiles of 32 px = 3840x2176): dry sand, wet sand, surf, shallow and deep water with
+  animated waves, rocks, driftwood, shells and a wooden pier you can walk out on. What you can't
+  walk through comes from the map's `collision` layer (rectangles over the sea, rocks and logs),
+  and the run starts at its `player-start` point. Maps are listed in `src/data/maps.ts`; how to
+  edit them is in [docs/ART.md › Maps](docs/ART.md#maps-tiled).
 - **Decided (C1):** the run length comes from `runDurationMs(state)` (`src/systems/run.ts`), not a
   saved field, so upgrades (C9) change it in one place.
 - **Decided (C2):** each run buries the location's `targetCount` targets (12 on the Beach) at
-  random free spots: not in the sea, not within 20 px of a rock or log, at least 256 px apart (more than the detector radius), at least 64 px
-  from the map's edges, and
-  not within 240 px of the player's start. Each has a depth of 2–60 cm, more often shallow
+  random free spots: **(A4)** only inside the map's spawn areas (rectangles on its `spawns`
+  layer, picked in proportion to their size), not within 20 px of anything on the `collision`
+  layer, at least 256 px apart (more than the detector radius), and
+  not within 240 px of the player's start. Spawn areas keep 64 px from the map's edges and stay
+  off the pier; a test checks the beach map follows these rules. Each has a depth of 2–60 cm, more often shallow
   (about 70% within 30 cm), and its item is rolled at spawn by `rollTarget()` (C3). A new seed
   each run, logged to the console. Code: `spawnTargets()` in `src/systems/detector.ts`.
 - **Decided (C2):** the detector has a **radius** (96 px, 6 tiles) and a **max depth** (30 cm),
@@ -111,7 +119,8 @@ The active part of the game.
   **(C4)** This opens the [dig minigame](#dig-minigame); afterwards the item's name and condition
   float up in its rarity colour. **(C6)** A find goes into the [bag](#bag).
 - **Debug (C2):** F9 → **Show targets** draws each target with its depth; targets deeper than the
-  detector reaches are grey.
+  detector reaches are grey. **(A4)** It also outlines the map's spawn areas in green and its
+  solid areas in red.
 - **Decided (P2):** better detectors add features. **Discrimination:** junk stays buried but
   gives no signal at all (no beep, no meter, no "Space: dig"), so you stop wasting digs on
   bottle caps. **Target ID:** a gold "ID: GOLD" line above the signal meter names the
@@ -679,7 +688,8 @@ first.
   sheet (PNG) plus JSON with animation tags; sources in `art/sprites/`, exports in
   `public/assets/sprites/`, listed in `src/data/spriteSheets.ts`. Steps in
   [docs/ART.md › Getting art into the game](docs/ART.md#getting-art-into-the-game).
-- **Proposed (A2):** maps are made in Tiled.
+- **Decided (A4):** maps are made in Tiled and saved as JSON (`.tmj`) with the tileset embedded;
+  see [docs/ART.md › Maps](docs/ART.md#maps-tiled).
 - **Decided (A5):** every item has a 24x24 icon (drawn at 2x since F8, so 48x48 on screen), shown in a 28x28 rarity frame (bevelled, lit
   from the top-left) wherever items appear: bag, shop storage, shelves and the dig's "Found!".
   The legendary frame sweeps a light band across itself every few seconds (off with "reduce
@@ -943,3 +953,7 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-12-01 | Save v4 adds `ownedDetectorIds` and `equippedDetectorId`; load cleans unknown ids                                                                                                                                                 | Equipping is a real choice that must survive a reload. Cleaning on load means a removed or renamed detector can't break a save.                                                                                                                                                                                                                   |
 | 2026-12-01 | Detectors screen shows range in metres (1 tile = 1 m) and stats in plain words; batteries range 45–90 s                                                                                                                           | Owner playtest: "px" meant nothing to a player, depth's purpose wasn't explained, and 60/60/60/75 s barely differed. Battery is now a trade-off (big coil drains it, the slow deep probe gets more).                                                                                                                                              |
 | 2026-12-01 | Wide Sweep keeps the starter's 30 cm and 60 s instead of 25 cm and 45 s                                                                                                                                                           | Owner playtest: the second tier wasn't worth $150 when it was worse than the free detector in two of three stats. A tier may give up one stat for a big gain elsewhere (Deep Probe: range for depth), but not be worse in most of them.                                                                                                           |
+| 2026-12-01 | **A4:** the beach is a Tiled map: layers `ground`, `decoration` (tiles), `collision` and `spawns` (rectangles; `spawns` also holds the `player-start` point)                                                                      | The roadmap's layers. Rectangles on an object layer are easy to draw in Tiled, read without Phaser (so a test checks the real map), and become Arcade Physics boxes like the old hand-placed obstacles.                                                                                                                                           |
+| 2026-12-01 | Targets spawn only inside the map's spawn rectangles, each picked in proportion to its area; the old "64 px from the edges" rule became a rule for drawing spawn areas, checked by a test                                         | Map makers decide where digging makes sense (not under the pier, not in the sea). Weighting by area keeps every patch of sand equally likely.                                                                                                                                                                                                     |
+| 2026-12-01 | Beach tileset drawn by a script (`scripts/build-beach-tileset.mjs`, 32x32, Endesga only) and the first map laid out by a one-off script; both are normal Tiled files now                                                          | Neither Tiled nor Aseprite was installed. A script keeps every tile reproducible and inside the palette; the map is a plain `.tmj` that opens and saves in Tiled.                                                                                                                                                                                 |
+| 2026-12-01 | Tile animations (the waves) are defined in Tiled and played by `RunScene` swapping tile indexes; timing from `animationFrame()`                                                                                                   | Phaser 3 draws Tiled maps but ignores their tile animations. Swapping indexes on the scene clock is a few lines and freezes with the pause menu.                                                                                                                                                                                                  |

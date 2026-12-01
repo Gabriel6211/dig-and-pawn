@@ -7,7 +7,6 @@ import {
   DIG_RANGE_PX,
   TARGET_ID_MIN_SIGNAL,
   TARGET_DEPTH_CM,
-  TARGET_EDGE_MARGIN_PX,
   TARGET_MIN_SPACING_PX,
 } from '../data/balance';
 import type { ItemDef, Material } from '../types/items';
@@ -40,10 +39,10 @@ export interface Point {
   y: number;
 }
 
-/** Where targets may go: the map's size, places they can't, and a spot to keep clear. */
+/** Where targets may go: the map's spawn areas, places they can't, and a spot to keep clear. */
 export interface SpawnArea {
-  width: number;
-  height: number;
+  /** Targets are only buried inside these (the map's `spawns` layer, A4). */
+  areas: readonly Rect[];
   /** Sea, rocks, logs: no target is buried inside these. */
   blocked: readonly Rect[];
   /** Usually the player's start, so the first beep isn't free. */
@@ -82,8 +81,9 @@ export function detectorStats(state: Readonly<GameState>): DetectorStats {
 }
 
 /**
- * Buries the location's targets at random free spots. Each has a depth
- * (more often shallow) and an item pre-rolled for that depth by rollTarget().
+ * Buries the location's targets at random free spots inside the spawn areas.
+ * Each has a depth (more often shallow) and an item pre-rolled for that depth
+ * by rollTarget().
  *
  * Spots are picked by "rejection sampling": try a random point, throw it
  * away if it's blocked or too close to another target, try again. If the map
@@ -96,17 +96,22 @@ export function spawnTargets(
   rng: Rng,
 ): Target[] {
   const targets: Target[] = [];
-  const margin = TARGET_EDGE_MARGIN_PX;
-  if (area.width <= 2 * margin || area.height <= 2 * margin) return targets;
+  // Bigger areas get picked more often, so every square metre of sand is
+  // equally likely to hide a target.
+  const areas = area.areas
+    .filter((r) => r.width >= 1 && r.height >= 1)
+    .map((r) => ({ value: r, weight: r.width * r.height }));
+  if (areas.length === 0) return targets;
   const tooClose = (x: number, y: number) =>
     distance({ x, y }, area.keepClear) < area.keepClearRadius ||
     targets.some((t) => distance(t, { x, y }) < TARGET_MIN_SPACING_PX);
 
   for (let id = 0; id < location.targetCount; id++) {
     for (let attempt = 0; attempt < TRIES_PER_TARGET; attempt++) {
-      const x = rng.int(margin, area.width - margin);
-      const y = rng.int(margin, area.height - margin);
-      if (area.blocked.some((r) => inside(r, x, y)) || tooClose(x, y)) {
+      const r = rng.weighted(areas);
+      const x = rng.int(Math.ceil(r.x), Math.floor(r.x + r.width) - 1);
+      const y = rng.int(Math.ceil(r.y), Math.floor(r.y + r.height) - 1);
+      if (area.blocked.some((b) => inside(b, x, y)) || tooClose(x, y)) {
         continue;
       }
       const depthCm = rollDepth(rng);

@@ -4,7 +4,6 @@ import {
   DIG_RANGE_PX,
   TARGET_ID_MIN_SIGNAL,
   TARGET_DEPTH_CM,
-  TARGET_EDGE_MARGIN_PX,
   TARGET_MIN_SPACING_PX,
 } from '../data/balance';
 import { ITEMS } from '../data/items';
@@ -32,9 +31,13 @@ const detector = {
   targetId: false,
 };
 const starter = DETECTORS[0];
+// Two spawn areas side by side, the sea along the bottom of the right one.
+const areas = [
+  { x: 64, y: 64, width: 1000, height: 952 },
+  { x: 1064, y: 64, width: 792, height: 952 },
+];
 const area: SpawnArea = {
-  width: 1920,
-  height: 1080,
+  areas,
   blocked: [{ x: 0, y: 900, width: 1920, height: 180 }],
   keepClear: { x: 960, y: 540 },
   keepClearRadius: 120,
@@ -90,15 +93,19 @@ describe('spawnTargets', () => {
     }
   });
 
-  it('keeps targets apart and away from the edges, for many seeds', () => {
+  it('keeps targets apart and inside the spawn areas, for many seeds', () => {
+    const insideAnArea = (t: Target) =>
+      areas.some(
+        (r) =>
+          t.x >= r.x &&
+          t.x < r.x + r.width &&
+          t.y >= r.y &&
+          t.y < r.y + r.height,
+      );
     for (let seed = 0; seed < 200; seed++) {
       const spawned = spawnTargets(beach, area, {}, createRng(seed));
       expect(spawned).toHaveLength(beach.targetCount);
-      for (const t of spawned) {
-        expect(t.x).toBeGreaterThanOrEqual(TARGET_EDGE_MARGIN_PX);
-        expect(t.x).toBeLessThanOrEqual(area.width - TARGET_EDGE_MARGIN_PX);
-        expect(t.y).toBeGreaterThanOrEqual(TARGET_EDGE_MARGIN_PX);
-      }
+      for (const t of spawned) expect(insideAnArea(t)).toBe(true);
       for (const a of spawned) {
         for (const b of spawned) {
           if (a === b) continue;
@@ -131,14 +138,36 @@ describe('spawnTargets', () => {
   });
 
   it('returns fewer targets instead of hanging when there is no room', () => {
-    // Room for only a few targets 128 px apart.
-    const small = { ...area, blocked: [], width: 320, height: 320 };
+    // Room for only a few targets TARGET_MIN_SPACING_PX apart.
+    const small: SpawnArea = {
+      ...area,
+      areas: [{ x: 0, y: 0, width: 400, height: 400 }],
+      blocked: [],
+      keepClearRadius: 0,
+    };
     const spawned = spawnTargets(beach, small, {}, createRng(1));
     expect(spawned.length).toBeGreaterThan(0);
     expect(spawned.length).toBeLessThan(beach.targetCount);
-    // Smaller than the edge margins: no room at all.
-    const tiny = { ...area, width: 60, height: 60, keepClearRadius: 0 };
-    expect(spawnTargets(beach, tiny, {}, createRng(1))).toEqual([]);
+    // No spawn areas, or one that's fully blocked: no room at all.
+    expect(
+      spawnTargets(beach, { ...small, areas: [] }, {}, createRng(1)),
+    ).toEqual([]);
+    const covered: SpawnArea = { ...small, blocked: small.areas };
+    expect(spawnTargets(beach, covered, {}, createRng(1))).toEqual([]);
+  });
+
+  it('never buries a target outside the spawn areas, even next to them', () => {
+    // A thin strip: every target must land inside it.
+    const strip: SpawnArea = {
+      areas: [{ x: 100, y: 500, width: 3000, height: 10 }],
+      blocked: [],
+      keepClear: { x: 0, y: 0 },
+      keepClearRadius: 0,
+    };
+    for (const t of spawnTargets(beach, strip, {}, createRng(3))) {
+      expect(t.y).toBeGreaterThanOrEqual(500);
+      expect(t.y).toBeLessThan(510);
+    }
   });
 });
 
