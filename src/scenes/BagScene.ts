@@ -3,7 +3,8 @@ import { replaceItem, type Bag } from '../systems/bag';
 import { formatTime } from '../systems/run';
 import { estimatedValue } from '../systems/value';
 import { Button } from '../ui/Button';
-import { COLORS, RARITY_COLORS } from '../ui/colors';
+import { COLORS } from '../ui/colors';
+import { ITEM_SLOT_SIZE, ItemSlot } from '../ui/itemArt';
 import {
   CARD_HEIGHT,
   CARD_WIDTH,
@@ -17,7 +18,7 @@ import { SceneKey, type BagData } from './sceneKeys';
 
 const PAD = 12;
 const COLUMNS = 4;
-const SLOT = 28;
+const SLOT = ITEM_SLOT_SIZE;
 const SLOT_GAP = 4;
 const GRID_WIDTH = COLUMNS * (SLOT + SLOT_GAP) - SLOT_GAP;
 const PANEL_WIDTH = PAD + GRID_WIDTH + PAD + CARD_WIDTH + PAD;
@@ -61,6 +62,8 @@ export class BagScene extends Phaser.Scene {
   private gridX = 0;
   private gridY = 0;
   private slots!: Phaser.GameObjects.Graphics;
+  /** One framed icon per bag slot, drawn over `slots`. */
+  private itemSlots: ItemSlot[] = [];
   private tooltip: Phaser.GameObjects.Container | null = null;
   private tooltipX = 0;
   private tooltipY = 0;
@@ -105,6 +108,10 @@ export class BagScene extends Phaser.Scene {
     this.timeText = text().setOrigin(1, 0);
     if (this.choosing) this.timeText.setVisible(false);
     this.slots = this.add.graphics();
+    this.itemSlots = Array.from(
+      { length: this.bag.size },
+      () => new ItemSlot(this, 0, 0),
+    );
     this.emptyText = text('Empty slot', COLORS.textDim);
     const tooltipLabel = text(
       this.choosing ? 'DROP THIS?' : '',
@@ -312,16 +319,13 @@ export class BagScene extends Phaser.Scene {
         g.fillStyle(COLORS.focus).fillRect(x - 2, y - 2, SLOT + 4, SLOT + 4);
         g.fillStyle(PANEL).fillRect(x - 1, y - 1, SLOT + 2, SLOT + 2);
       }
-      // Border in the item's rarity colour; empty slots get a dim one.
-      const border = item
-        ? RARITY_COLORS[itemDefOf(item).rarity]
-        : PANEL_BORDER;
-      g.fillStyle(border).fillRect(x, y, SLOT, SLOT);
+      // Empty slots get a dim border; a filled one gets its rarity frame
+      // and icon from the ItemSlot on top.
+      if (!item) g.fillStyle(PANEL_BORDER).fillRect(x, y, SLOT, SLOT);
       g.fillStyle(SLOT_BACK).fillRect(x + 2, y + 2, SLOT - 4, SLOT - 4);
-      if (item) {
-        // Placeholder icon until the art phase (A5): a rarity-coloured gem.
-        g.fillStyle(border).fillRect(x + 9, y + 9, SLOT - 18, SLOT - 18);
-      }
+      this.itemSlots[i]
+        .setPosition(x, y)
+        .setItem(item ? itemDefOf(item) : null);
     }
     this.discard?.setFocused(this.selected === this.bag.size);
 

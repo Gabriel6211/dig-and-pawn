@@ -53,7 +53,8 @@ src/
   audio/       Sound: effects made with jsfxr, music crossfades, the detector beep
   systems/     Pure game logic (economy, loot, haggling, saves) + tests
   data/        Content: items, locations, upgrades
-  ui/          Reusable UI pieces (Button, Menu keyboard focus, pixel font)
+  art/         Pixel art drawn in code: palette, item icons, rarity frames + tests
+  ui/          Reusable UI pieces (Button, Menu keyboard focus, pixel font, item slots)
   debug/       Hidden F9 debug panel (add money, export/import/reset the save)
   types/       Shared TypeScript types
 public/assets/ Sprites, audio and fonts, served as-is (exported art, see docs/ART.md)

@@ -205,17 +205,19 @@ card in `src/ui/itemCard.ts`.
 
 **Decided:** every item has exactly one of five rarities. **Decided (C3):** colours, used
 everywhere in the UI from one shared constant, `RARITY_COLORS` in `src/ui/colors.ts`
-(`rarityCss()` for HTML). **Decided (F6):** value multipliers, in `RARITY_MULTIPLIER`
+(`rarityCss()` for HTML). **Decided (A5):** the colours are Endesga 32 palette colours, read
+from the rarity frames' `RARITY_RAMP` (`src/art/rarityFrames.ts`), so text, frames and the dig
+zone always match. **Decided (F6):** value multipliers, in `RARITY_MULTIPLIER`
 (`src/data/balance.ts`), used by `estimatedValue` (see [Value](#items--condition)); starting
 values, tune freely:
 
-| Rarity    | Colour           | Multiplier |
-| --------- | ---------------- | ---------- |
-| Common    | Grey `#9d9d9d`   | ×1         |
-| Uncommon  | Green `#4fbf4f`  | ×2         |
-| Rare      | Blue `#4a8fe7`   | ×5         |
-| Epic      | Purple `#a45ee5` | ×12        |
-| Legendary | Gold `#e8b23a`   | ×30        |
+| Rarity    | Colour                   | Multiplier |
+| --------- | ------------------------ | ---------- |
+| Common    | Grey `#8b9bb4`           | ×1         |
+| Uncommon  | Green `#63c74d`          | ×2         |
+| Rare      | Blue `#0099db`           | ×5         |
+| Epic      | Magenta-purple `#b55088` | ×12        |
+| Legendary | Gold `#feae34`           | ×30        |
 
 - **Decided (C3):** `rollTarget(location, depthCm, modifiers, rng)` in `src/systems/loot.ts`
   rolls what a target holds, in this order:
@@ -564,8 +566,12 @@ first.
   `public/assets/sprites/`, listed in `src/data/spriteSheets.ts`. Steps in
   [docs/ART.md › Getting art into the game](docs/ART.md#getting-art-into-the-game).
 - **Proposed (A2):** maps are made in Tiled.
-- **Proposed (A5):** item icons get the most care, since they're what players collect. Each rarity
-  has a frame in its colour; legendary gets a subtle shine.
+- **Decided (A5):** every item has a 24x24 icon, shown in a 28x28 rarity frame (bevelled, lit
+  from the top-left) wherever items appear: bag, shop storage, shelves and the dig's "Found!".
+  The legendary frame sweeps a light band across itself every few seconds (off with "reduce
+  motion"). Icons and frames are pixel maps drawn in code (`src/art/`, see
+  [docs/ART.md](docs/ART.md#drawing-in-code)); a test checks every item has an icon in palette
+  colours with a closed outline.
 - **Decided (A8):** retro sound effects and chiptune music, see [Audio](#audio).
 - **Proposed (A10):** "juice" (small effects that make actions feel good): screen shake on big
   finds, dirt particles, money pop-ups. A "reduce motion" setting turns off shake and flashes.
@@ -691,8 +697,6 @@ first.
 - **Customer types:** the full list and how each one values items.
 - **Backroom:** unlimited, or a capacity that becomes an upgrade?
 - **Touch:** do we support phones and tablets (click-to-move), or desktop only?
-- **Epic colour (A5):** Endesga 32 has no bright violet. Use `#b55088` (in the palette, reads
-  as magenta) or keep a violet as the one UI-only exception? See [docs/ART.md](docs/ART.md#rarity-colours).
 - **Currency:** dollars, or a fictional currency?
 - **Name:** "Dig & Pawn" is a working title.
 - **Monetisation:** if the game ever earns money, the Vercel Hobby plan no longer fits (see
@@ -795,3 +799,7 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-11-30 | The tree pans by moving one container, with opaque header and panel strips on top, not with a second camera                                           | Simplest way to keep the title, panel and buttons still while the tree moves. The strips take clicks, so a node panned under them can't be clicked through.                                                                                                                          |
 | 2026-12-01 | Upgrade nodes are 24x24 icon slots with a hover popup (effect, now, cost) instead of price boxes and a bottom panel; buying confirms inside the popup | Owner's request. Item-icon size so A7 can draw upgrade icons with the same rules; initials stand in until then. A popup next to the node keeps the eye on the tree.                                                                                                                  |
 | 2026-12-01 | Tree nodes sit on a 16 px grid and are joined by straight lines at any angle (Bresenham, 1 px) instead of right-angled lines on a coarse grid         | Owner's request, from a reference skill tree where branches fan out diagonally. Drawing each pixel ourselves keeps diagonals crisp; Phaser's sloped lines are smoothed.                                                                                                              |
+| 2026-12-01 | Epic is `#b55088` (Endesga 32), not a violet; all rarity colours are palette colours                                                                  | Owner's pick. Keeps the one-palette rule with no exceptions; it still reads clearly apart from rare blue and legendary gold.                                                                                                                                                         |
+| 2026-12-01 | Item icons and rarity frames are pixel maps in TypeScript (`src/art/`), turned into textures at boot, not PNG files                                   | Drawn before A2's Aseprite pipeline landed. Text maps show every pixel in a PR diff and a test can check size, palette and outline. A PNG with the same texture key can replace a map later.                                                                                         |
+| 2026-12-01 | Shop slots grow from 24 to 28 px; storage shows 7 columns instead of 8                                                                                | A 24x24 icon needs the 28 px slot with its 2 px frame (docs/ART.md). 8 columns of 28 px would run into the item panel; extra rows already scroll.                                                                                                                                    |
+| 2026-12-01 | The legendary frame shine stops when "reduce motion" is on                                                                                            | It's a repeating flash; the setting exists to turn those off.                                                                                                                                                                                                                        |

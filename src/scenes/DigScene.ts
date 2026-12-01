@@ -17,6 +17,7 @@ import { gameStore } from '../systems/gameStore';
 import { createRng, type Rng } from '../systems/rng';
 import { formatTime } from '../systems/run';
 import { COLORS, RARITY_COLORS } from '../ui/colors';
+import { ITEM_SLOT_SIZE, ItemSlot } from '../ui/itemArt';
 import { PIXEL_FONT } from '../ui/pixelFont';
 import { safeArea } from './layout';
 import { onLayout } from './resize';
@@ -75,6 +76,8 @@ export class DigScene extends Phaser.Scene {
   private conditionText!: Phaser.GameObjects.BitmapText;
   private conditionFill!: Phaser.GameObjects.Rectangle;
   private message!: Phaser.GameObjects.BitmapText;
+  /** The item's icon, shown next to "Found!". */
+  private found!: ItemSlot;
 
   constructor() {
     super(SceneKey.Dig);
@@ -119,6 +122,7 @@ export class DigScene extends Phaser.Scene {
       .rectangle(0, 0, CURSOR_WIDTH, BAR_HEIGHT + 2 * CURSOR_OVERHANG, CURSOR)
       .setOrigin(0);
     this.message = text().setOrigin(0.5, 0);
+    this.found = new ItemSlot(this, 0, 0);
     const conditionLabel = text('CONDITION', COLORS.textDim);
     this.conditionText = text().setOrigin(1, 0);
     const conditionBack = this.add
@@ -147,6 +151,7 @@ export class DigScene extends Phaser.Scene {
       this.barY = y + PAD + 40;
       barBack.setPosition(this.barX, this.barY);
       this.message.setPosition(x + PANEL_WIDTH / 2, this.barY + 26);
+      this.placeFound();
       conditionLabel.setPosition(x + PAD, y + 104);
       this.conditionText.setPosition(x + PANEL_WIDTH - PAD, y + 104);
       conditionBack.setPosition(x + PAD, y + 115);
@@ -295,7 +300,22 @@ export class DigScene extends Phaser.Scene {
         broken ? 'Broken! The item is lost' : `Found! ${this.dig.condition}%`,
       )
       .setTint(broken ? COLORS.danger : COLORS.gold);
+    // The reward moment: the item appears in its rarity frame.
+    if (!broken) this.found.setItem(this.digData.item);
+    this.placeFound();
     this.time.delayedCall(RESULT_MS, () => this.close());
+  }
+
+  /** Puts the found item's icon just left of the (centred) message. */
+  private placeFound(): void {
+    const gap = 6;
+    this.found.setPosition(
+      Math.round(
+        this.message.x - this.message.width / 2 - gap - ITEM_SLOT_SIZE,
+      ),
+      // Centred on the message line, clear of the bar's cursor above.
+      this.message.y + 4 - ITEM_SLOT_SIZE / 2,
+    );
   }
 
   /** Hands the result to the run and removes the overlay. */
