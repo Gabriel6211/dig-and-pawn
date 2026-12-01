@@ -1,11 +1,15 @@
 import Phaser from 'phaser';
 import { gameStore } from '../systems/gameStore';
+import { Button } from '../ui/Button';
 import { COLORS } from '../ui/colors';
 import { PIXEL_FONT } from '../ui/pixelFont';
+import { togglePause } from './PauseScene';
 import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
 
 const MARGIN = 8;
+/** The pause button, a small square in the top-right corner. */
+const PAUSE_SIZE = 16;
 
 /**
  * The HUD: an overlay scene that runs at the same time as the screen below it
@@ -31,10 +35,25 @@ export class UIScene extends Phaser.Scene {
       .setOrigin(1, 0) // measure from the right edge
       .setTint(COLORS.textDim);
 
+    // Pause (A8): the "II" button or P, on every screen from here on.
+    const pause = new Button(this, 0, 0, {
+      label: 'II',
+      width: PAUSE_SIZE,
+      height: PAUSE_SIZE,
+      onClick: () => togglePause(this),
+    });
+    this.input.keyboard?.on('keydown-P', (event: KeyboardEvent) => {
+      if (!event.repeat) togglePause(this);
+    });
+
     // Anchored to the screen corners, not the safe area (see layout.ts).
     onLayout(this, (width) => {
       money.setPosition(MARGIN, MARGIN);
-      hint.setPosition(width - MARGIN, MARGIN);
+      pause.setPosition(
+        width - MARGIN / 2 - PAUSE_SIZE / 2,
+        MARGIN / 2 + PAUSE_SIZE / 2,
+      );
+      hint.setPosition(width - PAUSE_SIZE - MARGIN, MARGIN);
     });
   }
 }

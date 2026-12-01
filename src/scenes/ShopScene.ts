@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
+import { playMusic, playSfx } from '../audio/audio';
 import { SHOP_FAST_FORWARD } from '../data/balance';
+import { SHOP_MUSIC } from '../data/sounds';
 import {
   dealerPrice,
   junkSale,
@@ -166,6 +168,7 @@ export class ShopScene extends Phaser.Scene {
     // The HUD overlay starts the first time we reach the shop and then stays
     // running on top of every scene that follows.
     if (!this.scene.isActive(SceneKey.UI)) this.scene.launch(SceneKey.UI);
+    playMusic(SHOP_MUSIC);
     // Fast-forward changes these; a new visit starts at normal speed.
     this.time.timeScale = 1;
     this.tweens.timeScale = 1;
@@ -592,14 +595,20 @@ export class ShopScene extends Phaser.Scene {
     const name = itemDefOf(item).name;
     gameStore.update((state) => {
       const price = sellToDealer(state, item.uid);
-      if (price !== null) this.status = `Dealer took ${name}: +$${price}`;
+      if (price !== null) {
+        this.status = `Dealer took ${name}: +$${price}`;
+        playSfx('cashRegister');
+      }
     });
   }
 
   private sellJunk(): void {
     gameStore.update((state) => {
       const { count, earned } = sellAllJunk(state);
-      if (count > 0) this.status = `Dealer took ${count} junk: +$${earned}`;
+      if (count > 0) {
+        this.status = `Dealer took ${count} junk: +$${earned}`;
+        playSfx('cashRegister');
+      }
     });
   }
 

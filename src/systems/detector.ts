@@ -16,7 +16,7 @@ import type { LocationDef } from '../types/locations';
 import { rollTarget, type LootModifiers } from './loot';
 import type { Rng } from './rng';
 import type { GameState } from './state';
-import { getModifiers } from './upgrades';
+import { getModifiers, trackLevel } from './upgrades';
 
 /** Something buried: where it is, how deep, and what it is (rolled at spawn). */
 export interface Target {
@@ -72,6 +72,15 @@ export function detectorStats(state: Readonly<GameState>): DetectorStats {
     radiusPx: DETECTOR_BASE_RADIUS_PX + modifiers.detectorRadius,
     maxDepthCm: DETECTOR_BASE_DEPTH_CM + modifiers.detectorDepthCm,
   };
+}
+
+/**
+ * The detector's tier, 1 for the starting detector. It picks the beep's voice
+ * (DETECTOR_VOICES in src/data/sounds.ts). Until P2 adds detector models,
+ * each Deeper Coil level counts as one tier up, so the upgrade sounds new.
+ */
+export function detectorTier(state: Readonly<GameState>): number {
+  return 1 + trackLevel(state, 'coil');
 }
 
 /**

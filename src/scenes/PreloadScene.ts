@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { initAudio } from '../audio/audio';
+import { MUSIC } from '../data/sounds';
 import { COLORS } from '../ui/colors';
 import { PIXEL_FONT } from '../ui/pixelFont';
 import { onLayout } from './resize';
@@ -13,8 +15,9 @@ const BAR_HEIGHT = 6;
  * data file there with this.load.*, and the bar fills as they arrive. create()
  * runs once everything has loaded.
  *
- * Nothing is queued yet, so the bar fills straight away. Later tasks only add
- * this.load.image(...) lines here.
+ * Queued so far: the music (A8). Phaser picks the first file in each list the
+ * browser can play (.ogg, else .mp3). Sound effects aren't files: create()
+ * renders them (see src/audio/audio.ts).
  */
 export class PreloadScene extends Phaser.Scene {
   constructor() {
@@ -22,6 +25,10 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   preload(): void {
+    for (const [key, track] of Object.entries(MUSIC)) {
+      this.load.audio(key, track.files);
+    }
+
     const bar = this.add.graphics();
     const label = this.add
       .bitmapText(0, 0, PIXEL_FONT, 'Loading...')
@@ -53,6 +60,7 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   create(): void {
+    initAudio(this.game);
     fadeTo(this, SceneKey.Shop);
   }
 }

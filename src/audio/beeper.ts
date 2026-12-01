@@ -1,34 +1,40 @@
 import { beepIntervalMs, beepPitchHz } from '../systems/detector';
-
-/** How long one beep lasts, in seconds. */
-const BEEP_SECONDS = 0.05;
-/** Loudness, 0–1. Square waves are harsh, so keep it low. */
-const VOLUME = 0.08;
+import type { DetectorVoice } from '../types/sounds';
 
 /**
- * The detector's beep, generated with the Web Audio API (no sound files).
+ * The detector's beep, generated with the Web Audio API (no sound files): its
+ * pitch and speed follow the signal continuously, which a recorded sound
+ * can't do.
  *
  * Web Audio works like a chain of guitar pedals: an OscillatorNode makes a
  * tone at a pitch, a GainNode turns its volume up and down, and the chain ends
- * at the speakers (`context.destination`). Each beep is a fresh oscillator
- * that plays for 50 ms and is thrown away.
+ * at the speakers. Each beep is a fresh oscillator that plays for a few
+ * milliseconds and is thrown away.
  *
  * Call update() every frame with the signal strength. It decides when the next
  * beep is due: faster and higher as the signal grows, silent at 0.
+ *
+ * The voice (wave shape, loudness, length) comes from the detector's tier
+ * (DETECTOR_VOICES in src/data/sounds.ts); `volume()` is the effects volume,
+ * read on every beep so the Pause panel and M apply straight away.
  */
 export class Beeper {
   private readonly context: AudioContext;
-  private muted: boolean;
+  private readonly destination: AudioNode;
+  private readonly voice: DetectorVoice;
+  private readonly volume: () => number;
   /** Time of the last beep, in ms (performance time), or null when silent. */
   private lastBeepAt: number | null = null;
 
-  constructor(context: AudioContext, muted: boolean) {
-    this.context = context;
-    this.muted = muted;
-  }
-
-  setMuted(muted: boolean): void {
-    this.muted = muted;
+  constructor(
+    output: { context: AudioContext; destination: AudioNode },
+    voice: DetectorVoice,
+    volume: () => number,
+  ) {
+    this.context = output.context;
+    this.destination = output.destination;
+    this.voice = voice;
+    this.volume = volume;
   }
 
   update(strength: number, nowMs: number): void {
@@ -44,29 +50,27 @@ export class Beeper {
       if (nowMs - this.lastBeepAt < beepIntervalMs(strength)) return;
     }
     this.lastBeepAt = nowMs;
-    if (!this.muted) this.play(beepPitchHz(strength));
-  }
-
-  /** One beep at any pitch, e.g. a low clank when the shovel hits an item. */
-  tone(frequencyHz: number): void {
-    if (!this.muted) this.play(frequencyHz);
+    this.play(beepPitchHz(strength));
   }
 
   private play(frequencyHz: number): void {
     const ctx = this.context;
     if (ctx.state !== 'running') return; // not unlocked by a click/key yet
+    const peak = this.voice.volume * this.volume();
+    if (peak <= 0) return;
     const start = ctx.currentTime;
+    const end = start + this.voice.seconds;
     const oscillator = ctx.createOscillator();
-    oscillator.type = 'square'; // the buzzy, retro-game tone
+    oscillator.type = this.voice.wave;
     oscillator.frequency.value = frequencyHz;
     const gain = ctx.createGain();
     // Fade in and out over a few ms: starting or stopping a wave at full
     // volume makes an audible click.
     gain.gain.setValueAtTime(0, start);
-    gain.gain.linearRampToValueAtTime(VOLUME, start + 0.005);
-    gain.gain.linearRampToValueAtTime(0, start + BEEP_SECONDS);
-    oscillator.connect(gain).connect(ctx.destination);
+    gain.gain.linearRampToValueAtTime(peak, start + 0.005);
+    gain.gain.linearRampToValueAtTime(0, end);
+    oscillator.connect(gain).connect(this.destination);
     oscillator.start(start);
-    oscillator.stop(start + BEEP_SECONDS);
+    oscillator.stop(end);
   }
 }

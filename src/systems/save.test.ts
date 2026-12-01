@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME } from './audioSettings';
 import { GameStore } from './gameStore';
 import {
   BACKUP_KEY,
@@ -33,7 +34,12 @@ function playedGame(): GameState {
     purchasedUpgradeIds: ['bag-1'],
     unlockedLocationIds: ['beach', 'park'],
     stats: { runs: 4, itemsFound: 9, totalEarned: 2000 },
-    settings: { muted: true, reduceMotion: false },
+    settings: {
+      muted: true,
+      musicVolume: 0.3,
+      sfxVolume: 1,
+      reduceMotion: false,
+    },
   };
 }
 
@@ -111,6 +117,37 @@ describe('migration', () => {
     const state = migrate(v1);
     expect(state?.priceBook).toEqual({});
     expect(state?.lastShopDay).toBe(0);
+  });
+
+  it('v2 -> v3 (A8) adds default volumes and keeps the other settings', () => {
+    const v2 = {
+      ...playedGame(),
+      version: 2,
+      settings: { muted: true, reduceMotion: true },
+    };
+    expect(migrate(v2)?.settings).toEqual({
+      muted: true,
+      musicVolume: DEFAULT_MUSIC_VOLUME,
+      sfxVolume: DEFAULT_SFX_VOLUME,
+      reduceMotion: true,
+    });
+  });
+
+  it('keeps the chosen volumes through a save and load', () => {
+    const game = playedGame();
+    expect(migrate(JSON.parse(JSON.stringify(game)))?.settings).toEqual(
+      game.settings,
+    );
+  });
+
+  it('snaps a stored volume outside 0–1 back into range', () => {
+    const game = {
+      ...playedGame(),
+      settings: { ...playedGame().settings, musicVolume: 3, sfxVolume: -1 },
+    };
+    const settings = migrate(JSON.parse(JSON.stringify(game)))?.settings;
+    expect(settings?.musicVolume).toBe(1);
+    expect(settings?.sfxVolume).toBe(0);
   });
 
   it('keeps the price notebook through a save and load', () => {

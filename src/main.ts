@@ -5,6 +5,7 @@ import { BagScene } from './scenes/BagScene';
 import { BootScene } from './scenes/BootScene';
 import { DigScene } from './scenes/DigScene';
 import { LocationSelectScene } from './scenes/LocationSelectScene';
+import { PauseScene } from './scenes/PauseScene';
 import { PreloadScene } from './scenes/PreloadScene';
 import { RunScene } from './scenes/RunScene';
 import { RunSummaryScene } from './scenes/RunSummaryScene';
@@ -63,6 +64,7 @@ const game = new Phaser.Game({
     DigScene,
     BagScene,
     UIScene,
+    PauseScene, // over everything, the HUD included
   ],
 });
 

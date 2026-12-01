@@ -18,6 +18,11 @@ import {
   type PriceNotes,
 } from './state';
 import type { ItemInstance } from '../types/items';
+import {
+  clampVolume,
+  DEFAULT_MUSIC_VOLUME,
+  DEFAULT_SFX_VOLUME,
+} from './audioSettings';
 import { cleanNotes } from './pricing';
 import type { StorageAdapter } from './storage';
 
@@ -37,6 +42,19 @@ export type Migration = (
 export const MIGRATIONS: Record<number, Migration> = {
   // v2 (C8): the price notebook and the once-a-day shop.
   1: (save) => ({ ...save, priceBook: {}, lastShopDay: 0 }),
+  // v3 (A8): music and effects volumes. A save with no settings at all is
+  // left alone; readState() gives it every new-game setting.
+  2: (save) =>
+    isRecord(save.settings)
+      ? {
+          ...save,
+          settings: {
+            musicVolume: DEFAULT_MUSIC_VOLUME,
+            sfxVolume: DEFAULT_SFX_VOLUME,
+            ...save.settings,
+          },
+        }
+      : save,
 };
 
 /** The text we store: plain JSON. */
@@ -275,6 +293,12 @@ function readState(raw: Record<string, unknown>): GameState {
     },
     settings: {
       muted: read(settings, 'muted', isBoolean, fresh.settings.muted),
+      musicVolume: clampVolume(
+        read(settings, 'musicVolume', isNumber, fresh.settings.musicVolume),
+      ),
+      sfxVolume: clampVolume(
+        read(settings, 'sfxVolume', isNumber, fresh.settings.sfxVolume),
+      ),
       reduceMotion: read(
         settings,
         'reduceMotion',

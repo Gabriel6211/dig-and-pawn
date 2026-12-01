@@ -70,7 +70,9 @@ What should make it fun:
 
 Screen flow (**Decided**, F4): Boot → Preload → Shop (the hub) → Location select → Run → Run
 summary → Shop. The HUD is an overlay scene drawn on top of all of them. Dig is an overlay on Run
-(**Decided**, C4). Upgrades is opened from the Shop and returns to it (**Decided**, C9).
+(**Decided**, C4). Upgrades is opened from the Shop and returns to it (**Decided**, C9). **Pause**
+is an overlay over everything, opened with P or the HUD's "II" button from the Shop on
+(**Decided**, A8; see [Audio](#audio)).
 
 ## Run (detecting)
 
@@ -101,7 +103,8 @@ The active part of the game.
 - **Decided (C2):** feedback is a signal meter in the HUD (bottom right, gold when you can dig) and
   a beep generated with the Web Audio API (`src/audio/beeper.ts`): about 1 beep a second at
   300 Hz for a faint signal, up to 10 a second at 1200 Hz on top of a shallow target. **M**
-  mutes it; the choice is saved in `settings.muted`.
+  mutes it; the choice is saved in `settings.muted`. **(A8)** M now mutes all sound, and the
+  beep's tone colour changes with the detector tier (see [Audio](#audio)).
 - **Decided (C2):** press **Space** (or click) within **12 px** of the strongest target to dig it.
   **(C4)** This opens the [dig minigame](#dig-minigame); afterwards the item's name and condition
   float up in its rarity colour. **(C6)** A find goes into the [bag](#bag).
@@ -522,12 +525,52 @@ first.
   sheets with JSON; maps are made in Tiled.
 - **Proposed (A5):** item icons get the most care, since they're what players collect. Each rarity
   has a frame in its colour; legendary gets a subtle shine.
-- **Proposed (A8):** retro sound effects (jsfxr, CC0 sounds), a shop theme and a theme per
-  location. Every asset's source and licence go in `CREDITS.md`.
+- **Decided (A8):** retro sound effects and chiptune music, see [Audio](#audio).
 - **Proposed (A10):** "juice" (small effects that make actions feel good): screen shake on big
   finds, dirt particles, money pop-ups. A "reduce motion" setting turns off shake and flashes.
 - Until Phase 4, everything is coloured rectangles. If the loop isn't fun with rectangles, art
   won't fix it.
+
+### Audio
+
+**Decided (A8).** Data in `src/data/sounds.ts`, playback in `src/audio/audio.ts`, volume rules in
+`src/systems/audioSettings.ts` (tested). Every asset's source and licence is in
+[CREDITS.md](CREDITS.md).
+
+- **Effects are made by us with jsfxr** (public domain), from settings stored as data and
+  rendered into sounds while the loading screen runs. No effect files, nothing to license, and a
+  sound is tuned by editing numbers.
+
+  | Action                                 | Sound                                                       |
+  | -------------------------------------- | ----------------------------------------------------------- |
+  | Detector                               | The C2 beep; its voice depends on the detector tier (below) |
+  | Dig hit / miss                         | Shovel "chk" / dull clank                                   |
+  | Item found                             | A jingle with one more note per rarity; legendary: fanfare  |
+  | Item breaks (3rd miss)                 | Crunch and a falling groan                                  |
+  | Sale (customer, dealer, sell all junk) | Cash register                                               |
+  | "Way too pricey!"                      | An annoyed grumble (E4's angry haggler will reuse it)       |
+  | Upgrade bought                         | Rising power-up sweep                                       |
+  | Any button (mouse or keyboard)         | Click                                                       |
+
+  The last dig step plays the result (jingle or crunch) instead of hit/miss.
+
+- **Detector voice by tier:** square (tier 1), sawtooth, triangle, sine (tier 4): a better
+  detector sounds smoother. Pitch and speed still follow the signal. Until P2 adds detector
+  models, `detectorTier(state)` is 1 + the Deeper Coil level, so buying it changes the beep.
+- **Music:** CC0 chiptune loops by Juhani Junkala: a shop theme (Shop, Upgrades, Location select)
+  and one theme per location (`LOCATION_MUSIC`; a test checks every location has one). Tracks
+  crossfade over 0.6 s and keep playing through the run summary. `.ogg` first (loops without a
+  gap), `.mp3` as the fallback.
+- **Volumes** (`GameState.settings`, save v3): `musicVolume` (default 50%) and `sfxVolume` (80%,
+  the beep included), 0–100% in 10% steps, plus `muted`, which silences both and keeps the
+  levels. Changes apply at once.
+- **Pause** (P or "II", top right, on every screen from the Shop on): stops everything underneath
+  (run clock, dig, bag, shop day) while the music keeps playing; holds Music −/+, Effects −/+,
+  Mute (M) and Resume (P, Esc). Esc in a run still ends the run when not paused. R1 adds the
+  full settings screen and moves these there.
+- **Autoplay rule:** browsers block sound until the player clicks or presses a key. Phaser
+  unlocks audio on that first input; until then effects are skipped (not saved up) and the music
+  starts on that first input.
 
 ## Tech notes
 
@@ -693,3 +736,8 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-11-30 | Palette: Endesga 32 (Lospec), every piece of art uses only its 32 colours; files in `art/palette/`                                    | Owner's pick. Warm sand/earth ramps, strong water blues, a long grey ramp for silver and iron, bright golds. One fixed palette keeps art drawn at different times consistent.                                                                                                        |
 | 2026-11-30 | Item icons are 24x24 (one size everywhere); characters about 16x24 in a 32x32 frame; light from the top-left; rules in `docs/ART.md`  | A 24x24 icon fills the existing 28 px bag slot inside its 2 px rarity border, so icons are never scaled. The bigger frame leaves room for the detector sweep and the shovel.                                                                                                         |
 | 2026-11-30 | Outlines: 1 px `#181425` on characters and items, the prop's own darkest shade on props, none on tiles                                | Dark outlines make small sprites readable at 1x; tiles need to join seamlessly; coloured outlines keep props from looking like stickers on the ground.                                                                                                                               |
+| 2026-11-30 | Sound effects are generated with jsfxr from settings in `src/data/sounds.ts`, rendered at load time; no effect files                  | Our own sounds: nothing to license or download, tiny, and tuned by editing numbers. The detector beep stays a live Web Audio tone because its pitch follows the signal.                                                                                                              |
+| 2026-11-30 | Music: CC0 chiptune loops (Juhani Junkala), a shop theme and one per location, `.ogg` first with an `.mp3` fallback                   | Owner's choice over composing in code. CC0 allows selling the game later. `.ogg` loops without a gap; Safari may need the `.mp3`.                                                                                                                                                    |
+| 2026-11-30 | Volumes `musicVolume` / `sfxVolume` (0–1, 10% steps) in `GameState.settings`, save v3; `muted` (M) silences both and keeps the levels | The task asks for saved volumes. Steps of 10% keep the numbers clean; mute separate from the levels means unmuting restores them.                                                                                                                                                    |
+| 2026-11-30 | A Pause overlay (P or "II", every screen) pauses all running scenes and holds the volume controls until R1                            | Owner's choice: volumes live in a pause menu. Pausing Phaser scenes freezes every clock (run, dig, bag, shop day) without touching their code. Paused scenes resume one frame later so the closing key can't leak into them.                                                         |
+| 2026-11-30 | The beep's voice follows the detector tier, which is 1 + Deeper Coil level until P2 adds detector models                              | The task asks for a beep per tier and only one detector exists; tying it to the coil makes that upgrade audible. P2 replaces the tier source.                                                                                                                                        |

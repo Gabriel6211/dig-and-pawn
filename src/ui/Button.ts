@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { playSfx } from '../audio/audio';
 import { COLORS } from './colors';
 import { PIXEL_FONT } from './pixelFont';
 import { GLYPH_HEIGHT } from './pixelFontGlyphs';
@@ -18,6 +19,7 @@ export interface ButtonOptions {
  *   releasing over it clicks. Dragging off before releasing cancels the click.
  * - Keyboard: a Menu (ui/Menu.ts) draws the focus outline with setFocused()
  *   and calls press() on Enter/Space.
+ * - Either way a click plays the UI click sound (A8).
  *
  * Emits 'hover' when the mouse enters it, so the Menu can move keyboard focus
  * there too and only one button ever looks selected.
@@ -82,6 +84,7 @@ export class Button extends Phaser.GameObjects.Container {
       if (!this.pressed) return;
       this.pressed = false;
       this.draw();
+      playSfx('uiClick');
       this.onClick();
     });
 
@@ -116,6 +119,7 @@ export class Button extends Phaser.GameObjects.Container {
       this.pressed = false;
       this.draw();
     });
+    playSfx('uiClick');
     this.onClick();
   }
 
