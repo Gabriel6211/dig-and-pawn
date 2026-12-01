@@ -217,7 +217,11 @@ white background). They were converted into `public/assets/sprites/char-player.p
 - **72x72 frames,** feet on the bottom row, head centred. Tags in `char-player.json`:
   `idle-down`, `idle-right`, `idle-up`, `walk-right` (6 frames), `sweep-right`,
   `dig-right`. Left-facing is right mirrored (the code sets `flipX`).
-- **Shown at 1x**, so his pixels match the world's.
+- **Shown at 2x** in the Run scene (`PLAYER_SCALE`), about 130 px tall; his pixels are 2x2
+  game pixels (owner's call).
+- **Smoother walk from the same frames:** frames are lined up on the jacket's centre (the AI
+  draws the head less steadily), and the walk runs at 60 ms a frame so his feet keep pace with
+  his 240 px/s walking speed instead of sliding.
 
 **To add frames** (for example a walk up/down, which doesn't exist yet), ask the AI with the same reference image
 and wording, for 4 frames in one row, then convert them the same way and add a tag. `npm test`

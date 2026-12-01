@@ -71,18 +71,21 @@ import { fadeIn, fadeTo } from './transition';
 const PLAYER_SPEED = 240;
 /**
  * The player's collision box: just the feet, in the sprite's own pixels
- * (a 72x72 frame, docs/ART.md), so
+ * (a 72x72 frame, docs/ART.md; at PLAYER_SCALE it's 36x12 on screen), so
  * the head can overlap a rock you're standing below, like in most top-down
  * games. The sprite's origin is its feet, so player.x/y is where you stand.
  */
-const FEET_WIDTH = 28;
-const FEET_HEIGHT = 10;
+const FEET_WIDTH = 18;
+const FEET_HEIGHT = 6;
 /** The player sheet's texture key (src/data/spriteSheets.ts). */
 const PLAYER_KEY = 'char-player';
-/** The player sprite is shown at 1x: one sprite pixel per game pixel. */
-const PLAYER_SCALE = 1;
+/**
+ * The player sprite is shown at 2x (about 130 px tall): each of its pixels
+ * is a 2x2 block of game pixels (owner's call, A3).
+ */
+const PLAYER_SCALE = 2;
 /** How tall the drawn character is, for things shown above its head. */
-const PLAYER_HEIGHT = 66;
+const PLAYER_HEIGHT = 132;
 /** The clock turns red in the last few seconds. */
 const WARNING_MS = 10_000;
 const HUD_MARGIN = 16;
