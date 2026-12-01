@@ -15,6 +15,7 @@ import {
   sellToDealer,
 } from '../systems/dealer';
 import { gameStore } from '../systems/gameStore';
+import type { DisplayedItem } from '../systems/state';
 import {
   notebookLines,
   notebookVerdict,
@@ -31,6 +32,7 @@ import {
   pricedSlots,
   removeFromShelf,
   setShelfPrice,
+  shelfCountersLine,
   swapOntoShelf,
   type Visit,
 } from '../systems/shop';
@@ -69,6 +71,8 @@ const TABLE_WIDTH = 96;
 const TABLE_HEIGHT = 24;
 const FEET_Y = 224;
 const BUBBLE_Y = 48;
+/** The shelf tooltip stays this far from the safe area's edges (design px). */
+const TIP_MARGIN = 24;
 
 // The backroom grid. Item slots (A5) are the 28 px rarity frame at a
 // whole-number scale (itemSlotScale: 2x = 56 px in the 960x540 design), so
@@ -204,6 +208,10 @@ export class ShopScene extends Phaser.Scene {
   private priceZone!: Phaser.GameObjects.Zone;
   /** One line on the shop floor saying what's going on (open, closed, what to do). */
   private floorSign!: Phaser.GameObjects.BitmapText;
+  /** The shelf under the mouse, for the looks/passes tooltip (E3). */
+  private hoveredShelf: number | null = null;
+  private shelfTip!: Phaser.GameObjects.BitmapText;
+  private shelfTipBox!: Phaser.GameObjects.Rectangle;
   private customers!: ShopCustomers;
 
   constructor() {
@@ -221,6 +229,7 @@ export class ShopScene extends Phaser.Scene {
     this.status = kept?.status ?? '';
     this.relayoutPending = false;
     this.reportPanel = null;
+    this.hoveredShelf = null;
     this.shelfPrices = [];
     this.shelfIcons = [];
     this.backroomIcons = [];
@@ -532,6 +541,14 @@ export class ShopScene extends Phaser.Scene {
     this.title = this.text(0, this.p(16), '', COLORS.gold);
     // Between the tables and the customers' heads.
     this.floorSign = this.text(0, this.p(TABLE_Y + TABLE_HEIGHT + 8));
+    // The looks/passes tooltip (E3) uses the sign's row while a shelf is
+    // hovered: the space above the shelves is for speech bubbles.
+    this.shelfTipBox = this.add
+      .rectangle(0, 0, 1, 1, SLOT_BACK)
+      .setOrigin(0)
+      .setVisible(false);
+    this.content.add(this.shelfTipBox);
+    this.shelfTip = this.text(0, this.floorSign.y).setVisible(false);
 
     gameStore.get().displaySlots.forEach((_, slot) => {
       const x = this.shelfX(slot);
@@ -562,6 +579,14 @@ export class ShopScene extends Phaser.Scene {
         const empty = gameStore.get().displaySlots[slot] === null;
         if (empty && this.selectedBackroomItem()) this.toShelf(slot);
         else this.select({ kind: 'shelf', slot });
+      });
+      zone.on('pointerover', () => {
+        this.hoveredShelf = slot;
+        this.drawShelfTip();
+      });
+      zone.on('pointerout', () => {
+        if (this.hoveredShelf === slot) this.hoveredShelf = null;
+        this.drawShelfTip();
       });
       this.content.add(zone);
     });
@@ -1181,6 +1206,7 @@ export class ShopScene extends Phaser.Scene {
     this.title.setText(`PAWN SHOP - Day ${state.day}`);
     this.title.x = Math.floor((this.p(MIN_WIDTH) - this.title.width) / 2);
     this.drawShelves();
+    this.drawShelfTip();
     this.drawBackroom();
     this.drawPanel();
     this.updateOpenButton();
@@ -1209,20 +1235,61 @@ export class ShopScene extends Phaser.Scene {
 
       const label = this.shelfPrices[slot];
       if (!shelf) label.setText('').setTint(COLORS.textDim);
-      else if (shelf.price > 0) {
-        // The tag's colour is the notebook's verdict on this price: red too
-        // pricey, gold pricey, white fair, green steal, dim when unknown.
-        const verdict = notebookVerdict(
-          shelf.item,
-          shelf.price,
-          gameStore.get().priceBook[shelf.item.defId],
-        );
+      else {
         label
-          .setText(`$${shelf.price}`)
-          .setTint(verdict ? REACTION_COLORS[verdict] : COLORS.textDim);
-      } else label.setText('$?').setTint(COLORS.textDim);
+          .setText(shelf.price > 0 ? `$${shelf.price}` : '$?')
+          .setTint(this.priceTint(shelf));
+      }
       label.x = Math.round(x - label.width / 2);
     });
+  }
+
+  /**
+   * The hovered shelf's look and pass counters at its current price (E3),
+   * e.g. "4 looks, 3 passed", coloured like its price tag. It updates live as
+   * customers look, and hides the floor sign while it's up.
+   */
+  private drawShelfTip(): void {
+    const slot = this.hoveredShelf;
+    const shelf = slot === null ? null : gameStore.get().displaySlots[slot];
+    const line = shelfCountersLine(shelf);
+    const show = slot !== null && shelf && line !== null;
+    this.shelfTip.setVisible(Boolean(show));
+    this.shelfTipBox.setVisible(Boolean(show));
+    this.floorSign.setVisible(!show);
+    if (!show) return;
+
+    const tint = this.priceTint(shelf);
+    const tip = this.shelfTip.setText(line).setTint(tint);
+    const margin = this.p(TIP_MARGIN);
+    tip.x = Phaser.Math.Clamp(
+      Math.round(this.shelfX(slot) - tip.width / 2),
+      margin,
+      this.p(MIN_WIDTH) - margin - tip.width,
+    );
+    const padX = this.p(6);
+    const height = Math.max(this.p(24), this.textHeight + 8);
+    this.shelfTipBox
+      .setPosition(
+        tip.x - padX,
+        tip.y - Math.floor((height - this.textHeight) / 2),
+      )
+      .setSize(tip.width + 2 * padX, height)
+      .setStrokeStyle(1, tint);
+  }
+
+  /**
+   * A shelf's price colour: the notebook's verdict on its price (red too
+   * pricey, gold pricey, white fair, green steal), dim when unknown or unpriced.
+   */
+  private priceTint(shelf: DisplayedItem): number {
+    if (shelf.price <= 0) return COLORS.textDim;
+    const verdict = notebookVerdict(
+      shelf.item,
+      shelf.price,
+      gameStore.get().priceBook[shelf.item.defId],
+    );
+    return verdict ? REACTION_COLORS[verdict] : COLORS.textDim;
   }
 
   private drawBackroom(): void {
@@ -1286,6 +1353,9 @@ export class ShopScene extends Phaser.Scene {
             ? [`${at}: ${VERDICT_TEXT[verdict]}`, REACTION_COLORS[verdict]]
             : [`${at}: no reactions yet`, COLORS.textDim],
         );
+        // E3: the same counters the hover tooltip shows.
+        const counters = shelfCountersLine(shelf);
+        if (counters) lines.push([counters, this.priceTint(shelf)]);
       }
       notebookLines(item, notes).forEach((line) =>
         lines.push([line, COLORS.gold]),

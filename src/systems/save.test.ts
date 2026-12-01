@@ -144,6 +144,41 @@ describe('migration', () => {
     expect(state?.equippedDetectorId).toBe('rusty');
   });
 
+  it('v4 -> v5 (E3) loads shelf items without look counters', () => {
+    const base = playedGame();
+    const v4 = {
+      ...base,
+      version: 4,
+      displaySlots: [{ item: base.backroom[0], price: 40 }, null, null],
+    };
+    expect(migrate(v4)?.displaySlots[0]).toEqual({
+      item: base.backroom[0],
+      price: 40,
+    });
+  });
+
+  it('keeps shelf look and pass counters (E3) through a save and load', () => {
+    const base = playedGame();
+    const game = {
+      ...base,
+      displaySlots: [
+        { item: base.backroom[0], price: 40, looks: 3, passes: 2 },
+        null,
+        null,
+      ],
+    };
+    expect(migrate(JSON.parse(JSON.stringify(game)))).toEqual(game);
+  });
+
+  it('rejects a shelf item whose look counter is not a number', () => {
+    const base = playedGame();
+    const game = {
+      ...base,
+      displaySlots: [{ item: base.backroom[0], price: 40, looks: 'lots' }],
+    };
+    expect(migrate(JSON.parse(JSON.stringify(game)))).toBeNull();
+  });
+
   it('drops unknown detectors and never equips one that is not owned', () => {
     const save = {
       ...playedGame(),

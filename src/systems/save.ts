@@ -59,6 +59,9 @@ export const MIGRATIONS: Record<number, Migration> = {
   // v4 (P2): owned and equipped detectors. Nothing to change: readState()
   // gives a save without them the starting detector.
   3: (save) => save,
+  // v5 (E3): look and pass counters on shelf items. Nothing to change: a
+  // shelf item without them has 0 of each.
+  4: (save) => save,
 };
 
 /** The text we store: plain JSON. */
@@ -211,7 +214,11 @@ function isItemInstance(value: unknown): value is ItemInstance {
 function isDisplaySlot(value: unknown): value is DisplayedItem | null {
   return (
     value === null ||
-    (isRecord(value) && isItemInstance(value.item) && isNumber(value.price))
+    (isRecord(value) &&
+      isItemInstance(value.item) &&
+      isNumber(value.price) &&
+      (value.looks === undefined || isNumber(value.looks)) &&
+      (value.passes === undefined || isNumber(value.passes)))
   );
 }
 

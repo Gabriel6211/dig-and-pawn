@@ -10,7 +10,7 @@ import { simulateCustomer, type CustomerType, type Reason } from './customers';
 import { recordReaction, startingPrice, type Reaction } from './pricing';
 import type { Rng } from './rng';
 import { sortByRarity } from './runSummary';
-import type { GameState } from './state';
+import type { DisplayedItem, GameState } from './state';
 
 /** A price the shop accepts: a whole number of dollars from 1 to MAX_PRICE. */
 export function clampPrice(price: number): number {
@@ -71,8 +71,9 @@ export function removeFromShelf(state: GameState, slot: number): boolean {
 
 /**
  * Sets a shelf's asking price (made whole and kept between $1 and MAX_PRICE)
- * and remembers it as the starting price for that kind of item. Returns the
- * price set, or null if the shelf is empty.
+ * and remembers it as the starting price for that kind of item. A new price
+ * starts the shelf's look and pass counters again (E3). Returns the price
+ * set, or null if the shelf is empty.
  */
 export function setShelfPrice(
   state: GameState,
@@ -81,7 +82,12 @@ export function setShelfPrice(
 ): number | null {
   const shelf = state.displaySlots[slot];
   if (!shelf) return null;
-  shelf.price = clampPrice(price);
+  const newPrice = clampPrice(price);
+  if (newPrice !== shelf.price) {
+    delete shelf.looks;
+    delete shelf.passes;
+  }
+  shelf.price = newPrice;
   const defId = shelf.item.defId;
   state.priceBook[defId] = {
     ...state.priceBook[defId],
@@ -108,7 +114,8 @@ export interface Visit {
 
 /**
  * A customer of type `customer` looks at one shelf: they react to its price
- * (written in the notebook) and maybe buy it (simulateCustomer), which takes
+ * (written in the notebook), are counted as a look (and a pass if they don't
+ * buy, E3), and maybe buy it (simulateCustomer), which takes
  * it off the shelf and adds the money. Returns null if the shelf has nothing
  * priced on it (sold or emptied since they picked it).
  */
@@ -128,6 +135,8 @@ export function customerVisit(
     decision.reaction,
     decision.ratio,
   );
+  shelf.looks = (shelf.looks ?? 0) + 1;
+  if (!decision.buys) shelf.passes = (shelf.passes ?? 0) + 1;
   if (decision.buys) {
     const page = state.priceBook[item.defId];
     page.sold = (page.sold ?? 0) + 1;
@@ -143,6 +152,21 @@ export function customerVisit(
     reason: decision.reason,
     buys: decision.buys,
   };
+}
+
+/**
+ * The look and pass counters shown when hovering a shelf (E3), e.g.
+ * "4 looks, 3 passed" or "No looks yet at $90". Null for an empty shelf.
+ */
+export function shelfCountersLine(
+  shelf: DisplayedItem | null | undefined,
+): string | null {
+  if (!shelf) return null;
+  if (shelf.price <= 0) return 'No price: customers skip it';
+  const looks = shelf.looks ?? 0;
+  if (looks === 0) return `No looks yet at $${shelf.price}`;
+  const passes = shelf.passes ?? 0;
+  return `${looks} ${looks === 1 ? 'look' : 'looks'}, ${passes} passed`;
 }
 
 /** The shop opens once per day (one run = one day). */
