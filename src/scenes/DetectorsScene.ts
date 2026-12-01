@@ -33,8 +33,6 @@ const PX_PER_METRE = 32;
 /** The parts of one detector's row that change when money or gear changes. */
 interface Row {
   detector: DetectorDef;
-  /** A sunken well (UI kit), lit up for the equipped detector. */
-  well: Panel;
   name: Phaser.GameObjects.BitmapText;
   button: Button;
 }
@@ -103,7 +101,7 @@ export class DetectorsScene extends Phaser.Scene {
         },
       );
       content.add([well, name, ...lines, button]);
-      this.rows.push({ detector, well, name, button });
+      this.rows.push({ detector, name, button });
     });
 
     const back = new Button(this, p(128), p(BUTTON_Y), {
@@ -181,10 +179,9 @@ export class DetectorsScene extends Phaser.Scene {
   /** Each row's button and highlight from the current money and gear. */
   private redraw(): void {
     const state = gameStore.get();
-    for (const { detector, well, name, button } of this.rows) {
+    for (const { detector, name, button } of this.rows) {
       const equipped = state.equippedDetectorId === detector.id;
       const owned = state.ownedDetectorIds.includes(detector.id);
-      well.setStyle(equipped ? 'inset-selected' : 'inset');
       name.setTint(equipped ? COLORS.gold : COLORS.text);
       if (equipped) {
         button.setLabel('Equipped').setLabelTint(COLORS.gold);

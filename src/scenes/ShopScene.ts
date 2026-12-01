@@ -111,7 +111,7 @@ const MAX_DIGITS = 5;
  */
 const STORAGE_WINDOW = { x: 12, y: 232, width: 472, height: 260 };
 const ITEM_WINDOW = { x: 484, y: 232, width: 472, height: 260 };
-/** The bottom row: Upgrades, Open shop, Go detecting. */
+/** The bottom row: Upgrades, Open shop, Go detecting, Detector. */
 const BOTTOM_ROW_Y = 512;
 const FLOOR_COLOR = 0x3b2f2a;
 const WALL_COLOR = 0x2f2522;
@@ -283,7 +283,7 @@ export class ShopScene extends Phaser.Scene {
     );
     const detectors = this.button(
       886,
-      504,
+      BOTTOM_ROW_Y,
       132,
       BUTTON_HEIGHT,
       'Detector',
