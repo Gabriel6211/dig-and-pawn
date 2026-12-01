@@ -2,11 +2,7 @@ import Phaser from 'phaser';
 import { playMusic, playSfx } from '../audio/audio';
 import { SHOP_FAST_FORWARD } from '../data/balance';
 import { SHOP_MUSIC } from '../data/sounds';
-import {
-  estimateFor,
-  expertAppraise,
-  expertFee,
-} from '../systems/appraisal';
+import { estimateFor, expertAppraise, expertFee } from '../systems/appraisal';
 import {
   dealerPrice,
   junkSale,
@@ -43,7 +39,6 @@ import {
   SHOP_ICONS,
   SHOP_THEME,
 } from '../ui/shopTheme';
-import { HUD_BUTTON_SIZE, HUD_CENTRE_Y, HUD_MARGIN } from '../ui/hud';
 import { CASE_H, CASE_W, DisplayCase } from './DisplayCase';
 import { COLORS, RARITY_COLORS } from '../ui/colors';
 import { ITEM_SLOT_SIZE, ItemSlot, itemSlotScale } from '../ui/itemArt';
@@ -51,12 +46,13 @@ import { itemDefOf } from '../ui/itemCard';
 import { claimKey, Menu } from '../ui/Menu';
 import { Panel } from '../ui/Panel';
 import { PIXEL_FONT, PIXEL_FONT_SIZE, TEXT_HEIGHT } from '../ui/pixelFont';
-import { artScale, fontSize, MIN_WIDTH, px, safeArea, uiScale } from './layout';
+import { fontSize, MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
+import { togglePause } from './PauseScene';
 import { DayReportPanel } from './DayReportPanel';
 import { REACTION_COLORS, ShopCustomers } from './ShopCustomers';
-import { DOOR, floorX, ShopRoom } from './ShopRoom';
+import { ShopRoom } from './ShopRoom';
 import { fadeIn, fadeTo } from './transition';
 
 // Everything is in design pixels of the 960x540 safe area. The scene scales
@@ -69,17 +65,22 @@ import { fadeIn, fadeTo } from './transition';
 const TIP_Y = 222;
 const FEET_Y = 274;
 const BUBBLE_Y = 52;
-/** The cases' feet stand here, just in front of the wall (brief §3). */
-const CASE_FEET_Y = 209;
-/** Case centres are this far apart, centred between the counter and door. */
+/** The cases' top (brief §3: y 164 at 1600 wide). */
+const CASES_TOP = 98.4;
+/** Case centres are this far apart, centred on the screen (brief: 4 cases). */
 const CASE_SPACING = 114;
-const CASES_CENTRE_X = 508;
+const CASES_CENTRE_X = 480;
+/** Cases stay between the counter and the door. */
+const CASES_LEFT = 214;
+const CASES_RIGHT = 790;
 /** The floor hint ribbon (brief §3), centred on the shop. */
 const RIBBON = { y: 248, height: 23 };
 /** HUD (brief §2): money/day plaque top left, PAWN SHOP sign top centre. */
-const PLAQUE = { x: 12, y: 11, height: 36 };
-const SIGN = { x: 390, y: 19, width: 180, height: 36, chainY: 6 };
+const PLAQUE = { x: 12, height: 36 };
+const SIGN = { x: 390, width: 180, height: 36 };
 const HUD_BUTTON = { width: 136, height: 32, gap: 8 };
+/** Every item in the top band is centred on this line. */
+const HUD_LINE_Y = 30;
 /** Extra Shelf can take the shop to this many shelves (3 + 3 levels). */
 const MAX_SHELVES = 6;
 /** The shelf tooltip stays this far from the safe area's edges (design px). */
@@ -332,7 +333,7 @@ export class ShopScene extends Phaser.Scene {
         content: this.content,
         k: this.k,
         shelfX: (slot) => this.shelfX(slot),
-        doorX: floorX(DOOR.x + DOOR.width / 2, this.k),
+        doorX: this.room.doorX,
         doorY: this.room.doorY,
         feetY: this.p(FEET_Y),
         bubbleY: this.p(BUBBLE_Y),
@@ -354,7 +355,6 @@ export class ShopScene extends Phaser.Scene {
       const safe = safeArea(width, height, this.k);
       this.content.setPosition(safe.x, safe.y);
       this.room.layout(width, safe.x, safe.y);
-      this.layoutHudButtons(width, safe.x, safe.y);
     });
     this.redraw();
     fadeIn(this);
@@ -415,7 +415,7 @@ export class ShopScene extends Phaser.Scene {
    * is 1x and the text 2x, like at 1080p, so it still fits the plates.
    */
   private get floorFontPx(): number {
-    return PIXEL_FONT_SIZE * artScale(this.k);
+    return this.fontPx;
   }
 
   /** How tall a line of text is, in game pixels. */
@@ -486,10 +486,18 @@ export class ShopScene extends Phaser.Scene {
   /** The x of shelf `slot`'s centre, in game pixels. */
   private shelfX(slot: number): number {
     const count = this.caseCount;
-    return floorX(
-      CASES_CENTRE_X + (slot - (count - 1) / 2) * CASE_SPACING,
-      this.k,
+    const width = CASE_W * 0.6;
+    // 5 or 6 cases are packed closer so they fit between counter and door.
+    const spacing = Math.min(
+      CASE_SPACING,
+      (CASES_RIGHT - CASES_LEFT - width) / Math.max(1, count - 1),
     );
+    const span = (count - 1) * spacing + width;
+    const centre = Math.min(
+      CASES_RIGHT - span / 2,
+      Math.max(CASES_LEFT + span / 2, CASES_CENTRE_X),
+    );
+    return this.p(centre + (slot - (count - 1) / 2) * spacing);
   }
 
   /** The cases on the floor: every shelf, plus a locked one if more can be bought. */
@@ -500,7 +508,7 @@ export class ShopScene extends Phaser.Scene {
 
   /** Small labels (brief §5): the font at 1x, in whole steps with the art. */
   private get smallFont(): number {
-    return (PIXEL_FONT_SIZE / 2) * artScale(this.k);
+    return (PIXEL_FONT_SIZE / 2) * Math.max(1, Math.round(this.k));
   }
 
   private get smallTextHeight(): number {
@@ -509,9 +517,8 @@ export class ShopScene extends Phaser.Scene {
 
   private createFloor(): void {
     const shelves = gameStore.get().displaySlots.length;
-    const shelfXs = gameStore.get().displaySlots.map((_, i) => this.shelfX(i));
     // The wall, floor and furniture (A6); onLayout stretches the wall and floor.
-    this.room = new ShopRoom(this, this.content, this.k, shelfXs);
+    this.room = new ShopRoom(this, this.content, this.k, this.smallFont);
     // The looks/passes tooltip (E3), on the floor in front of the cases: the
     // space above them is for speech bubbles.
     this.shelfTipBox = new Panel(this, 0, 0, 1, 1, 'tooltip', this.k);
@@ -519,16 +526,15 @@ export class ShopScene extends Phaser.Scene {
     this.content.add(this.shelfTipBox);
     this.shelfTip = this.text(0, this.p(TIP_Y)).setVisible(false);
 
-    // The display cases (brief §3), drawn at the art's whole-number scale
-    // like the rest of the room, feet on the floor.
-    const s = artScale(this.k);
+    // The display cases (brief §3), at the mockup's size and place.
+    const s = this.k;
     const itemScale = Math.max(1, Math.round((36 * s) / 24));
     for (let slot = 0; slot < this.caseCount; slot++) {
       const centre = this.shelfX(slot);
       const width = Math.round(CASE_W * 0.6 * s);
       const height = Math.round(CASE_H * 0.6 * s);
       const left = Math.round(centre - width / 2);
-      const top = this.p(CASE_FEET_Y) - height;
+      const top = this.p(CASES_TOP);
       const box = new DisplayCase(
         this,
         left,
@@ -577,8 +583,9 @@ export class ShopScene extends Phaser.Scene {
 
   /**
    * The HUD in the shop (brief §2): a wooden plaque with money and the day
-   * (top left; UIScene hides its own money here), the hanging PAWN SHOP sign
-   * (top centre), and Skill tree / Detector next to the pause button.
+   * (top left), the hanging PAWN SHOP sign (top centre), and Skill tree,
+   * Detector and pause (top right). All centred on one line, HUD_LINE_Y;
+   * UIScene hides its own money and pause while the shop is up.
    */
   private createHud(): void {
     this.hud = this.add.graphics();
@@ -586,27 +593,27 @@ export class ShopScene extends Phaser.Scene {
     const big = fontSize(PIXEL_FONT_SIZE, this.k);
     this.moneyText = this.text(0, 0, '', SHOP_THEME.gold, big);
     this.dayText = this.text(0, 0, '', SHOP_THEME.text, big);
+    const lineY = this.p(HUD_LINE_Y);
 
-    // The sign: wood on two gold chains, gold letters with a dark shadow.
+    // The sign: wood on two gold chains that run up off the top of the
+    // screen, gold letters with a dark shadow.
     const g = this.add.graphics();
     const line = Math.max(2, this.p(2));
+    const signTop = lineY - Math.round(this.p(SIGN.height) / 2);
+    const chain = Math.max(2, this.p(2));
+    const offTop = -this.p(MIN_WIDTH);
     g.fillStyle(0xc9a24a)
-      .fillRect(
-        this.p(SIGN.x + 36),
-        this.p(SIGN.chainY),
-        this.p(2),
-        this.p(SIGN.y - SIGN.chainY),
-      )
+      .fillRect(this.p(SIGN.x + 36), offTop, chain, signTop - offTop)
       .fillRect(
         this.p(SIGN.x + SIGN.width - 38),
-        this.p(SIGN.chainY),
-        this.p(2),
-        this.p(SIGN.y - SIGN.chainY),
+        offTop,
+        chain,
+        signTop - offTop,
       );
     pixelFrame(
       g,
       this.p(SIGN.x),
-      this.p(SIGN.y),
+      signTop,
       this.p(SIGN.width),
       this.p(SIGN.height),
       SHOP_THEME.wood,
@@ -618,23 +625,29 @@ export class ShopScene extends Phaser.Scene {
     const title = this.text(0, 0, 'PAWN SHOP', SHOP_THEME.gold, signSize);
     title.setPosition(
       Math.round(this.p(SIGN.x + SIGN.width / 2) - title.width / 2),
-      Math.round(
-        this.p(SIGN.y + SIGN.height / 2) -
-          (TEXT_HEIGHT * signSize) / PIXEL_FONT_SIZE / 2,
-      ),
+      Math.round(lineY - (TEXT_HEIGHT * signSize) / PIXEL_FONT_SIZE / 2),
     );
     shadow.setPosition(title.x + line, title.y + line);
 
-    const hudButton = (label: string, icon: PixelIcon, onClick: () => void) => {
-      const b = new Button(this, 0, 0, {
+    // Top right, from the safe area's right edge: pause, Detector, Skill tree.
+    const h = this.p(HUD_BUTTON.height);
+    const gap = this.p(HUD_BUTTON.gap);
+    const add = (
+      width: number,
+      label: string,
+      icon: PixelIcon,
+      fill: number,
+      onClick: () => void,
+    ) => {
+      const b = new Button(this, 0, lineY, {
         label,
-        width: this.p(HUD_BUTTON.width),
-        height: this.p(HUD_BUTTON.height),
+        width,
+        height: h,
         fontSize: fontSize(PIXEL_FONT_SIZE, this.k),
         k: this.k,
         onClick,
         flat: {
-          fill: SHOP_THEME.wood,
+          fill,
           text: SHOP_THEME.text,
           pixelIcon: icon,
           iconPixel: this.p(2),
@@ -643,25 +656,30 @@ export class ShopScene extends Phaser.Scene {
       this.content.add(b);
       return b;
     };
-    this.hudButtons = [
-      hudButton('Skill tree', SHOP_ICONS.skillTree, () =>
-        this.leaveTo(SceneKey.Upgrades),
-      ),
-      hudButton('Detector', SHOP_ICONS.detector, () =>
-        this.leaveTo(SceneKey.Detectors),
-      ),
-    ];
-  }
-
-  /** Skill tree and Detector sit left of the HUD's pause button (screen corner). */
-  private layoutHudButtons(width: number, safeX: number, safeY: number): void {
-    const w = this.p(HUD_BUTTON.width);
-    const gap = this.p(HUD_BUTTON.gap);
-    let right = width - safeX - HUD_MARGIN - HUD_BUTTON_SIZE - gap;
-    for (const b of [...this.hudButtons].reverse()) {
-      b.setPosition(right - Math.floor(w / 2), HUD_CENTRE_Y - safeY);
+    const pause = add(h, '', SHOP_ICONS.pause, 0x1a2038, () =>
+      togglePause(this),
+    );
+    const detector = add(
+      this.p(HUD_BUTTON.width),
+      'Detector',
+      SHOP_ICONS.detector,
+      SHOP_THEME.wood,
+      () => this.leaveTo(SceneKey.Detectors),
+    );
+    const skills = add(
+      this.p(HUD_BUTTON.width),
+      'Skill tree',
+      SHOP_ICONS.skillTree,
+      SHOP_THEME.wood,
+      () => this.leaveTo(SceneKey.Upgrades),
+    );
+    let right = this.p(MIN_WIDTH - PLAQUE.x);
+    for (const b of [pause, detector, skills]) {
+      const w = b === pause ? h : this.p(HUD_BUTTON.width);
+      b.x = right - Math.floor(w / 2);
       right -= w + gap;
     }
+    this.hudButtons = [skills, detector, pause];
   }
 
   /** The plaque's money and day, redrawn when they change. */
@@ -671,8 +689,8 @@ export class ShopScene extends Phaser.Scene {
     const line = Math.max(2, this.p(2));
     const unit = this.p(2);
     const x = this.p(PLAQUE.x);
-    const y = this.p(PLAQUE.y);
     const h = this.p(PLAQUE.height);
+    const y = this.p(HUD_LINE_Y) - Math.round(h / 2);
     this.moneyText.setText(`$${state.money}`);
     this.dayText.setText(`Day ${state.day}`);
     const textH = (TEXT_HEIGHT * this.moneyText.fontSize) / PIXEL_FONT_SIZE;
@@ -1595,7 +1613,7 @@ export class ShopScene extends Phaser.Scene {
       this.smallTextHeight + this.p(10),
     );
     const w = pad * 2 + dotSize + this.p(6) + this.ribbonText.width;
-    const x = Math.round(floorX(MIN_WIDTH / 2, this.k) - w / 2);
+    const x = Math.round(this.p(MIN_WIDTH / 2) - w / 2);
     const y = this.p(RIBBON.y);
     g.fillStyle(SHOP_THEME.outline, 0.9).fillRect(x, y, w, h);
     g.fillStyle(0x000000, 0.3).fillRect(x, y + h - this.p(2), w, this.p(2));

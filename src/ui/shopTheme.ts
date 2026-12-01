@@ -145,6 +145,13 @@ export const SHOP_ICONS = {
       [4, 4, 2, 2, T.gold],
     ],
   },
+  pause: {
+    size: 8,
+    rects: [
+      [1, 1, 2, 6, T.text],
+      [5, 1, 2, 6, T.text],
+    ],
+  },
   lock: {
     size: 10,
     rects: [

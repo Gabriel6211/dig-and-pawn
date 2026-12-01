@@ -26,7 +26,7 @@ import {
 import { COLORS } from '../ui/colors';
 import { Panel } from '../ui/Panel';
 import { PIXEL_FONT, PIXEL_FONT_SIZE, TEXT_HEIGHT } from '../ui/pixelFont';
-import { artScale, fontSize, MIN_WIDTH, px } from './layout';
+import { fontSize, MIN_WIDTH, px, shopSpriteScale } from './layout';
 import { addAsepriteSprite } from './sprites';
 
 /**
@@ -196,14 +196,14 @@ export class ShopCustomers {
     recordVisitor(this.report, type);
     this.inside++;
 
-    // At the art's whole-number scale, like the shop's furniture.
+    // Big and close up, like you behind the counter (shop redesign).
     const customer = addAsepriteSprite(
       this.scene,
       doorX,
       doorY,
       CUSTOMER_SHEETS[type],
       'idle-down',
-    ).setScale(artScale(this.floor.k));
+    ).setScale(shopSpriteScale(this.floor.k));
     content.add(customer);
 
     // In through the door: step out of the doorway onto the floor, then

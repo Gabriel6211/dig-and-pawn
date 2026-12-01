@@ -93,3 +93,12 @@ export function floorX(x: number, k: number): number {
   const unit = Math.min(artScale(k), k);
   return Math.round(px(480, k) + (x - 480) * unit);
 }
+
+/**
+ * How big characters are drawn in the shop (you behind the counter and the
+ * customers): about 1.6x the UI scale, in whole steps, so they look close up
+ * like in the shop redesign (2x on a laptop window).
+ */
+export function shopSpriteScale(k: number): number {
+  return Math.max(1, Math.round(1.6 * k));
+}

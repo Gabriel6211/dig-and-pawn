@@ -464,6 +464,14 @@ used at 0.6 (our 960x540).
   tree). The selected case gets a brass cap. The cash register is its own sprite, seen from the
   back, on the counter next to you. A **hint ribbon** on the floor says what to do next or what
   just happened (rule from the brief: text always sits on a solid plate).
+- **Close-up scale:** the room is drawn like the mockup, scaled with the screen, at its exact
+  positions: flat wall and floor with soft stripes (not 1x pixel tiles, which looked far away with
+  a high ceiling), the cases at the mockup's size, you and the customers at about 1.6x the UI
+  scale (`shopSpriteScale`, 2x on a laptop). Two lamps hang from the ceiling either side of the
+  sign with a soft warm light. Plaque, sign, Skill tree, Detector and pause share one centre
+  line; the shop draws its own pause button (UIScene hides its money and pause in the shop).
+  The A6 extras (rug, map, wall lamps, plant) are gone: the locked case shows what Extra Shelf
+  brings instead.
 - **The tray:** three framed panels. **Storage** (rarity borders and bars on slots, rarity filter
   chips, Sort, and Sell junk as a small button in the footer), **Item** (big framed icon, name,
   rarity chip, condition bar, estimated value with Appraise, then "Display in shop" with To shelf

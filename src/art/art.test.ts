@@ -11,7 +11,7 @@ import {
   RARITY_RAMP,
   rarityFrame,
 } from './rarityFrames';
-import { SHOP_INTERIOR, shopDecor } from './shopInterior';
+import { SHOP_INTERIOR } from './shopInterior';
 
 const ICON_SIZE = 24;
 const RARITIES: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
@@ -134,19 +134,4 @@ describe('shop interior (A6)', () => {
       expectPaletteOnly(map);
     },
   );
-
-  it('tiles have no transparent pixels, so they join seamlessly', () => {
-    for (const key of ['shop-wallpaper', 'shop-wainscot', 'shop-floor']) {
-      for (const [x, y, p] of pixels(SHOP_INTERIOR[key])) {
-        if (p === CLEAR) throw new Error(`${key} is clear at ${x},${y}`);
-      }
-    }
-  });
-
-  it('gets cosier with every extra shelf', () => {
-    const extras = (n: number) =>
-      Object.values(shopDecor(n)).filter(Boolean).length;
-    expect(shopDecor(3)).toEqual({ map: false, sconces: false, plant: false });
-    for (let n = 3; n < 6; n++) expect(extras(n + 1)).toBe(extras(n) + 1);
-  });
 });

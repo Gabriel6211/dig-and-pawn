@@ -48,12 +48,6 @@ export class UIScene extends Phaser.Scene {
       )
       .setTint(COLORS.gold);
     const showMoney = () => money.setText(`${gameStore.get().money}`);
-    // The shop shows money and day on its own plaque (shop redesign).
-    this.events.on(Phaser.Scenes.Events.UPDATE, () => {
-      const inShop = this.scene.isActive(SceneKey.Shop);
-      coin.setVisible(!inShop);
-      money.setVisible(!inShop);
-    });
     showMoney();
     // Redraw whenever the state changes; stop listening if the HUD closes.
     const unsubscribe = gameStore.subscribe(showMoney);
@@ -67,6 +61,13 @@ export class UIScene extends Phaser.Scene {
       width: HUD_BUTTON_SIZE,
       height: HUD_BUTTON_SIZE,
       onClick: () => togglePause(this),
+    });
+    // The shop shows money, day and pause in its own top band (shop redesign).
+    this.events.on(Phaser.Scenes.Events.UPDATE, () => {
+      const inShop = this.scene.isActive(SceneKey.Shop);
+      coin.setVisible(!inShop);
+      money.setVisible(!inShop);
+      pause.setVisible(!inShop);
     });
     this.input.keyboard?.on('keydown-P', (event: KeyboardEvent) => {
       if (!event.repeat) togglePause(this);
