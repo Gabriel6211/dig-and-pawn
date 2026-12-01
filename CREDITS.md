@@ -27,6 +27,12 @@ settings in `src/data/sounds.ts`. The detector beep is a Web Audio tone (`src/au
 | ---------------------------------------- | -------------------------------- | ------------------------- |
 | [jsfxr](https://github.com/chr15m/jsfxr) | Turns those settings into sounds | Public domain (Unlicense) |
 
+## Art
+
+- Palette: [Endesga 32](https://lospec.com/palette-list/endesga-32) by ENDESGA, from Lospec.
+  Every sprite uses only its colours (files in `art/palette/`, rules in `docs/ART.md`). The
+  sprites themselves are our own.
+
 ## Code and fonts
 
 - [Phaser 3](https://phaser.io): MIT licence.

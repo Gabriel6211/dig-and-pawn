@@ -333,5 +333,5 @@ from it.
 
 ## Credits
 
-- Palette: [Endesga 32](https://lospec.com/palette-list/endesga-32) by ENDESGA. When
-  `CREDITS.md` exists (A8), list it there too.
+- Palette: [Endesga 32](https://lospec.com/palette-list/endesga-32) by ENDESGA. Also listed
+  in `CREDITS.md`.
