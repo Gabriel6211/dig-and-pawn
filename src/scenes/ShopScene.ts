@@ -26,6 +26,7 @@ import {
   pricedSlots,
   removeFromShelf,
   setShelfPrice,
+  swapOntoShelf,
   type Visit,
 } from '../systems/shop';
 import { conditionLabel } from '../systems/value';
@@ -374,7 +375,7 @@ export class ShopScene extends Phaser.Scene {
         (_p: Phaser.Input.Pointer, target: Phaser.GameObjects.Zone) => {
           const slot = target.getData('slot') as number | undefined;
           if (this.dragging && slot !== undefined) {
-            this.toShelf(slot, this.dragging);
+            this.dropOnShelf(slot, this.dragging);
           }
         },
       );
@@ -644,13 +645,30 @@ export class ShopScene extends Phaser.Scene {
       this.status =
         target === undefined
           ? 'The shelves are full.'
-          : `Shelf ${target + 1} is taken. Press "Back" first.`;
+          : `Shelf ${target + 1} is taken. Drag an item on it to swap.`;
       this.redraw();
       return;
     }
     // Select it so its price can be typed straight away.
     this.status = '';
     this.select({ kind: 'shelf', slot: placed });
+  }
+
+  /**
+   * A storage item dropped on a shelf: it goes there, and whatever the shelf
+   * held goes back to storage (owner's request: an easy way to change it).
+   */
+  private dropOnShelf(slot: number, item: ItemInstance): void {
+    let out: ItemInstance | null | undefined;
+    gameStore.update((state) => {
+      out = swapOntoShelf(state, item.uid, slot);
+    });
+    const swapped = out as ItemInstance | null | undefined;
+    if (swapped === undefined) return;
+    this.status = swapped
+      ? `${itemDefOf(swapped).name} went back to storage.`
+      : '';
+    this.select({ kind: 'shelf', slot });
   }
 
   private toBackroom(): void {

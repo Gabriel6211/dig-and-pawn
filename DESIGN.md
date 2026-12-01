@@ -353,7 +353,8 @@ bottom. Money is the HUD's (top left).
 - **3 shelves** to start (`GameState.displaySlots`), **+1 per Extra Shelf level** (C9, up to 6;
   buying one adds an empty shelf to the save). Select a backroom
   item and press "To shelf" to put it on the first free shelf, or (E1) **click an empty shelf**
-  to put it there, or **drag** it from storage onto a shelf. "Back" returns it. Shelves and
+  to put it there, or **drag** it from storage onto a shelf. Dragging onto a shelf that already
+  holds an item **swaps** them: the old item goes back to storage. "Back" returns it. Shelves and
   prices persist across reloads.
 
 ### Pricing and the price notebook
@@ -750,4 +751,4 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-11-30 | A Pause overlay (P or "II", every screen) pauses all running scenes and holds the volume controls until R1                            | Owner's choice: volumes live in a pause menu. Pausing Phaser scenes freezes every clock (run, dig, bag, shop day) without touching their code. Paused scenes resume one frame later so the closing key can't leak into them.                                                         |
 | 2026-11-30 | The beep's voice follows the detector tier, which is 1 + Deeper Coil level until P2 adds detector models                              | The task asks for a beep per tier and only one detector exists; tying it to the coil makes that upgrade audible. P2 replaces the tier source.                                                                                                                                        |
 | 2026-11-30 | Price as % of value only for common/uncommon; for rarer items Bargain/Fair/High come from the price notebook                          | C8 hides the value of rare-or-better items (learning it is the game). A % of value would give it away, so for those the buttons reuse what customers already said. Owner approved.                                                                                                   |
-| 2026-11-30 | Items go on a chosen shelf by clicking an empty shelf or dragging onto it; "To shelf" still takes the first free one                  | E1 asks for drag or click. Both are small, and the old button keeps the keyboard path working. A taken shelf refuses the drop instead of swapping, to keep it simple.                                                                                                                |
+| 2026-11-30 | Items go on a chosen shelf by clicking an empty shelf or dragging onto it; "To shelf" still takes the first free one                  | E1 asks for drag or click. Both are small, and the old button keeps the keyboard path working. Dropping on a taken shelf swaps (owner playtest: an easy way to change what a shelf shows); clicking a taken shelf still just selects it, for pricing.                                |

@@ -43,6 +43,27 @@ export function placeOnShelf(
   return slot;
 }
 
+/**
+ * Puts a backroom item on shelf `slot`, swapping out whatever was there: the
+ * old item goes back to the backroom (E1, owner's request: drag onto a full
+ * shelf to change what it shows). The new item is priced like placeOnShelf().
+ * Returns the item swapped out (null if the shelf was empty), or undefined if
+ * the item isn't in the backroom or there's no such shelf.
+ */
+export function swapOntoShelf(
+  state: GameState,
+  uid: string,
+  slot: number,
+  defs: readonly ItemDef[] = ITEMS,
+): ItemInstance | null | undefined {
+  const shelf = state.displaySlots[slot];
+  const inBackroom = state.backroom.some((item) => item.uid === uid);
+  if (shelf === undefined || !inBackroom) return undefined;
+  if (shelf) removeFromShelf(state, slot);
+  placeOnShelf(state, uid, slot, defs);
+  return shelf?.item ?? null;
+}
+
 /** Puts a shelf's item back in the backroom. Returns false if the shelf was empty. */
 export function removeFromShelf(state: GameState, slot: number): boolean {
   const shelf = state.displaySlots[slot];
