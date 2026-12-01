@@ -59,8 +59,8 @@ const BUBBLE_MARGIN = 24;
 /**
  * Each customer type's sprite sheet (A6): made by the owner with an image AI
  * and converted by scripts/convert-customers.mjs, like the player. Tags:
- * idle-right, walk-right (mirrored to walk left), idle-up (from behind, e.g.
- * looking into a case) and idle-down (facing you).
+ * idle-right, walk-right (mirrored to walk left), idle-up / walk-up (from
+ * behind, e.g. looking into a case) and idle-down / walk-down (facing you).
  */
 const CUSTOMER_SHEETS: Record<CustomerType, SpriteSheetKey> = {
   tourist: 'char-tourist',
@@ -210,7 +210,7 @@ export class ShopCustomers {
     // over to the shelf. Leaving is the same the other way round.
     customer.setAlpha(0);
     this.scene.tweens.add({ targets: customer, alpha: 1, duration: 200 });
-    this.step(customer, feetY, 'idle-down', () =>
+    this.step(customer, feetY, 'walk-down', () =>
       this.walk(customer, targetX, () => {
         // Turned to the case, looking at the item.
         customer.setFlipX(false).play('idle-up');
@@ -222,7 +222,7 @@ export class ShopCustomers {
           }
           this.scene.time.delayedCall(BUBBLE_MS, () =>
             this.walk(customer, doorX, () =>
-              this.step(customer, doorY, 'idle-up', () => {
+              this.step(customer, doorY, 'walk-up', () => {
                 this.scene.tweens.add({
                   targets: customer,
                   alpha: 0,
@@ -295,10 +295,10 @@ export class ShopCustomers {
   private step(
     customer: Phaser.GameObjects.Sprite,
     y: number,
-    facing: 'idle-up' | 'idle-down',
+    facing: 'walk-up' | 'walk-down',
     onDone: () => void,
   ): void {
-    customer.setFlipX(false).play(facing);
+    customer.setFlipX(false).play({ key: facing, repeat: -1 });
     this.scene.tweens.add({
       targets: customer,
       y,

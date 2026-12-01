@@ -104,6 +104,90 @@
     "h": 72
    },
    "duration": 1000
+  },
+  "5": {
+   "frame": {
+    "x": 360,
+    "y": 0,
+    "w": 72,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 72,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 72,
+    "h": 72
+   },
+   "duration": 180
+  },
+  "6": {
+   "frame": {
+    "x": 432,
+    "y": 0,
+    "w": 72,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 72,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 72,
+    "h": 72
+   },
+   "duration": 180
+  },
+  "7": {
+   "frame": {
+    "x": 504,
+    "y": 0,
+    "w": 72,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 72,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 72,
+    "h": 72
+   },
+   "duration": 180
+  },
+  "8": {
+   "frame": {
+    "x": 576,
+    "y": 0,
+    "w": 72,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 72,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 72,
+    "h": 72
+   },
+   "duration": 180
   }
  },
  "meta": {
@@ -112,7 +196,7 @@
   "image": "char-bargain-hunter.png",
   "format": "RGBA8888",
   "size": {
-   "w": 360,
+   "w": 648,
    "h": 72
   },
   "scale": "1",
@@ -139,6 +223,18 @@
     "name": "idle-down",
     "from": 4,
     "to": 4,
+    "direction": "forward"
+   },
+   {
+    "name": "walk-up",
+    "from": 5,
+    "to": 6,
+    "direction": "forward"
+   },
+   {
+    "name": "walk-down",
+    "from": 7,
+    "to": 8,
     "direction": "forward"
    }
   ],

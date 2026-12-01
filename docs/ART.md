@@ -288,10 +288,11 @@ blurred background). `node scripts/convert-customers.mjs` turns it into
   steps, so it stops at the character's sharp edge even where the black outline has a gap.
 - **Shrunk to true pixels:** the AI's pixels aren't on an exact grid, so each new pixel takes the
   most common colour in the middle of a 2.45 px block (about the player's 65 px height).
-- **72x72 frames,** feet on the bottom row. Tags: `idle-right`, `walk-right` (a step frame and
-  the standing frame; mirrored to walk left), `idle-up` (from behind, looking into a case) and
-  `idle-down` (coming in). The bargain hunter's walking row is cut off at the bottom of the
-  image, so she walks on her standing frame until a new sheet gives her feet.
+- **72x72 frames,** feet on the bottom row. Tags: `idle-right` and `walk-right` (mirrored to walk
+  left), `idle-up` and `walk-up` (from behind: looking into a case, going back out the door),
+  `idle-down` and `walk-down` (facing you: coming in). Each walk is a step frame and the
+  standing frame. The bargain hunter's walking row is cut off at the bottom of the image, so
+  her walks bob her standing frame up 1 px until a new sheet gives her feet.
 
 ### Shop interior (A6)
 

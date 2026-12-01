@@ -444,8 +444,8 @@ door**: they step out of the doorway onto the floor, walk to a shelf, and go bac
 
 **Customers:** the tourist, the collector and the bargain hunter come from an AI-made sheet in
 the player's style, converted by `scripts/convert-customers.mjs` (docs/ART.md › Shop customers).
-They come out of the door facing you, walk (mirrored to go left), turn their back to look into a
-case, and go back out the door. One look per type for now (no colour variants). Haggling
+They walk out of the door towards you, walk sideways to a shelf (mirrored to go left), turn
+their back to look into the case, and walk back out the door. One look per type for now (no colour variants). Haggling
 portraits wait for E4.
 
 ### Backroom and the dealer

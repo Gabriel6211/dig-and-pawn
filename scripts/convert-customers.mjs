@@ -14,6 +14,9 @@
 //    the block is mostly background. Loose specks are dropped.
 // 3. Placed in a 72x72 frame, feet on the bottom row, centred.
 //
+// Tags: idle-right, walk-right (mirrored for left), idle-up / walk-up (from
+// behind), idle-down / walk-down (facing you).
+//
 // Run: node scripts/convert-customers.mjs
 
 import { writeFileSync } from 'node:fs';
@@ -42,8 +45,8 @@ const CUSTOMERS = {
   'char-tourist': { stand: 0, step: 1 },
   'char-collector': { stand: 2, step: 3 },
   // Her walking row runs off the bottom of the image (no feet): she walks
-  // on her standing frame for now.
-  'char-bargain-hunter': { stand: 4, step: 4 },
+  // with a bob on her standing frames until a new sheet gives her feet.
+  'char-bargain-hunter': { stand: 4, step: null },
 };
 
 const src = decodePng(SOURCE);
@@ -172,23 +175,31 @@ function cutOut(row, col) {
 }
 
 for (const [key, rows] of Object.entries(CUSTOMERS)) {
-  // Frame order: idle-right, walk-right (step, stand), idle-up, idle-down.
+  // Each walk is a step frame then the standing frame. Without a step row,
+  // the standing frame lifted 1 px stands in for the step (a bob).
+  const stepOf = (col) =>
+    rows.step === null ? [rows.stand, col, 1] : [rows.step, col, 0];
+  // [source row, source column, lift in px]
   const cells = [
-    [rows.stand, SIDE],
-    [rows.step, SIDE],
-    [rows.stand, SIDE],
-    [rows.stand, BACK],
-    [rows.stand, FRONT],
+    [rows.stand, SIDE, 0], // 0 idle-right
+    stepOf(SIDE), // 1-2 walk-right
+    [rows.stand, SIDE, 0],
+    [rows.stand, BACK, 0], // 3 idle-up (from behind)
+    [rows.stand, FRONT, 0], // 4 idle-down (facing you)
+    stepOf(BACK), // 5-6 walk-up
+    [rows.stand, BACK, 0],
+    stepOf(FRONT), // 7-8 walk-down
+    [rows.stand, FRONT, 0],
   ];
   const width = FRAME * cells.length;
   const sheet = new Uint8Array(width * FRAME * 4);
-  cells.forEach(([row, col], f) => {
+  cells.forEach(([row, col, lift], f) => {
     const art = cutOut(row, col);
     const h = art.length;
     const w = art[0].length;
     if (h > FRAME || w > FRAME) throw new Error(`${key}: ${w}x${h} too big`);
     const left = f * FRAME + Math.floor((FRAME - w) / 2);
-    const top = FRAME - h; // feet on the bottom row
+    const top = FRAME - h - lift; // feet on the bottom row
     art.forEach((line, j) =>
       line.forEach((c, i) => {
         if (!c) return;
@@ -208,7 +219,7 @@ for (const [key, rows] of Object.entries(CUSTOMERS)) {
         trimmed: false,
         spriteSourceSize: { x: 0, y: 0, w: FRAME, h: FRAME },
         sourceSize: { w: FRAME, h: FRAME },
-        duration: f === 1 || f === 2 ? 180 : 1000,
+        duration: [1, 2, 5, 6, 7, 8].includes(f) ? 180 : 1000,
       },
     ]),
   );
@@ -227,6 +238,8 @@ for (const [key, rows] of Object.entries(CUSTOMERS)) {
         tag('walk-right', 1, 2),
         tag('idle-up', 3, 3),
         tag('idle-down', 4, 4),
+        tag('walk-up', 5, 6),
+        tag('walk-down', 7, 8),
       ],
       layers: [],
       slices: [],
