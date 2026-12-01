@@ -255,6 +255,10 @@ export class UpgradesScene extends Phaser.Scene {
 
     this.setUpPanning();
     this.redraw();
+    // Money can change while the tree is open (e.g. the F9 debug panel), so
+    // recolour the nodes on every change; stop listening when the screen closes.
+    const unsubscribe = gameStore.subscribe(() => this.redraw());
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, unsubscribe);
     onLayout(this, (width, height) => this.layout(width, height));
     fadeIn(this);
   }
