@@ -211,7 +211,7 @@ export class ShopScene extends Phaser.Scene {
   /** The shelf under the mouse, for the looks/passes tooltip (E3). */
   private hoveredShelf: number | null = null;
   private shelfTip!: Phaser.GameObjects.BitmapText;
-  private shelfTipBox!: Phaser.GameObjects.Rectangle;
+  private shelfTipBox!: Panel;
   private customers!: ShopCustomers;
 
   constructor() {
@@ -543,10 +543,9 @@ export class ShopScene extends Phaser.Scene {
     this.floorSign = this.text(0, this.p(TABLE_Y + TABLE_HEIGHT + 8));
     // The looks/passes tooltip (E3) uses the sign's row while a shelf is
     // hovered: the space above the shelves is for speech bubbles.
-    this.shelfTipBox = this.add
-      .rectangle(0, 0, 1, 1, SLOT_BACK)
-      .setOrigin(0)
-      .setVisible(false);
+    // A tooltip panel like the customers' speech bubbles (A7's UI kit).
+    this.shelfTipBox = new Panel(this, 0, 0, 1, 1, 'tooltip', this.k);
+    this.shelfTipBox.setVisible(false);
     this.content.add(this.shelfTipBox);
     this.shelfTip = this.text(0, this.floorSign.y).setVisible(false);
 
@@ -1259,8 +1258,7 @@ export class ShopScene extends Phaser.Scene {
     this.floorSign.setVisible(!show);
     if (!show) return;
 
-    const tint = this.priceTint(shelf);
-    const tip = this.shelfTip.setText(line).setTint(tint);
+    const tip = this.shelfTip.setText(line).setTint(this.priceTint(shelf));
     const margin = this.p(TIP_MARGIN);
     tip.x = Phaser.Math.Clamp(
       Math.round(this.shelfX(slot) - tip.width / 2),
@@ -1274,8 +1272,7 @@ export class ShopScene extends Phaser.Scene {
         tip.x - padX,
         tip.y - Math.floor((height - this.textHeight) / 2),
       )
-      .setSize(tip.width + 2 * padX, height)
-      .setStrokeStyle(1, tint);
+      .resize(tip.width + 2 * padX, height);
   }
 
   /**
