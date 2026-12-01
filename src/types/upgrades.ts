@@ -1,6 +1,12 @@
-/** The upgrade tree's branches. */
-export type UpgradeBranch =
-  'detector' | 'digging' | 'gear' | 'shop' | 'knowledge';
+/** The upgrade tree's branches, in the order the tree shows them. */
+export const UPGRADE_BRANCHES = [
+  'detector',
+  'digging',
+  'gear',
+  'shop',
+  'knowledge',
+] as const;
+export type UpgradeBranch = (typeof UPGRADE_BRANCHES)[number];
 
 /**
  * Every number an upgrade can change. A fixed list, so a typo in the data is a type
@@ -32,4 +38,11 @@ export interface UpgradeDef {
   /** Ids of upgrades that must be bought first. */
   prerequisites: readonly string[];
   effects: readonly Modifier[];
+  /**
+   * Where the node sits on the tree (P1), in tree cells, not pixels: x is the
+   * column (0 = leftmost), y the row (0 = top). The scene turns cells into
+   * pixels, so node sizes can change without touching the data.
+   */
+  x: number;
+  y: number;
 }
