@@ -39,6 +39,12 @@ export interface UpgradeDef {
   prerequisites: readonly string[];
   effects: readonly Modifier[];
   /**
+   * Texture key of the node's 24x24 icon, e.g. 'upgrade-bag' (see docs/ART.md).
+   * Until the art exists (A7) the tree draws a placeholder with the name's
+   * initials, so an icon appears as soon as a file with this name is loaded.
+   */
+  icon: string;
+  /**
    * Where the node sits on the tree (P1), in tree cells, not pixels: x is the
    * column (0 = leftmost), y the row (0 = top). The scene turns cells into
    * pixels, so node sizes can change without touching the data.

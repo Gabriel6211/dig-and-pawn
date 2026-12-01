@@ -117,6 +117,7 @@ function trackLevels(track: UpgradeTrack): UpgradeDef[] {
     cost,
     prerequisites: i === 0 ? [] : [levelId(track.id, i)],
     effects: track.effects,
+    icon: `upgrade-${track.id}`, // every level of a track shares its icon
     x: track.cells[i].x,
     y: track.cells[i].y,
   }));

@@ -68,6 +68,7 @@ function upgrade(overrides: Partial<UpgradeDef> = {}): UpgradeDef {
     cost: 10,
     prerequisites: [],
     effects: [{ stat: 'bagSlots', add: 2 }],
+    icon: 'upgrade-bag',
     x: 0,
     y: 0,
     ...overrides,

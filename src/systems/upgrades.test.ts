@@ -68,6 +68,12 @@ describe('the C9 upgrade data', () => {
     }
   });
 
+  it('gives every level of a track the same icon, named like docs/ART.md', () => {
+    const byId = (id: string) => UPGRADES.find((u) => u.id === id);
+    expect(byId('bag-1')?.icon).toBe('upgrade-bag');
+    expect(byId('bag-3')?.icon).toBe('upgrade-bag');
+  });
+
   it('keeps the hub cell free', () => {
     expect(
       UPGRADES.filter((u) => u.x === TREE_ROOT.x && u.y === TREE_ROOT.y),
@@ -101,6 +107,7 @@ describe('getModifiers', () => {
       cost: 1,
       prerequisites: [],
       effects: [{ stat: 'sellPriceMultiplier', multiply }],
+      icon: 'upgrade-test',
       x: 0,
       y: 0,
     });
@@ -223,6 +230,7 @@ describe('nodeState', () => {
       cost: 0,
       prerequisites,
       effects: [{ stat: 'bagSlots', add: 1 }],
+      icon: 'upgrade-test',
       x: 0,
       y: 0,
     });
