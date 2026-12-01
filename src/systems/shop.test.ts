@@ -140,18 +140,48 @@ describe('customerVisit', () => {
     const state = game();
     placeOnShelf(state, 'chain');
     setShelfPrice(state, 0, 100);
-    const visit = customerVisit(state, 0, 'tourist', rngOf(0.5, 0));
+    // 0.5: they buy; 0.99: no tip.
+    const visit = customerVisit(state, 0, 'tourist', rngOf(0.5, 0.99));
 
-    expect(visit).toMatchObject({ price: 100, reaction: 'fair', buys: true });
+    expect(visit).toMatchObject({
+      price: 100,
+      reaction: 'fair',
+      buys: true,
+      tip: 0,
+    });
     expect(state.displaySlots[0]).toBeNull();
     expect(state.money).toBe(100);
     expect(state.stats.totalEarned).toBe(100);
+    expect(state.stats.totalTips).toBe(0);
     expect(state.priceBook['gold-chain']).toEqual({
       lastPrice: 100,
       fairMin: 1,
       fairMax: 1,
       sold: 1, // E5: counts the sale, which narrows the appraisal range
     });
+  });
+
+  it('adds a tip on top of a fair sale (E7)', () => {
+    const state = game();
+    placeOnShelf(state, 'chain');
+    setShelfPrice(state, 0, 100);
+    // 0.5: they buy; 0: they tip; 0: the smallest tip, 5%.
+    const visit = customerVisit(state, 0, 'tourist', rngOf(0.5, 0, 0));
+
+    expect(visit).toMatchObject({ price: 100, buys: true, tip: 5 });
+    expect(state.money).toBe(105);
+    expect(state.stats.totalEarned).toBe(105);
+    expect(state.stats.totalTips).toBe(5);
+  });
+
+  it('never tips an overpriced sale (E7)', () => {
+    const state = game();
+    placeOnShelf(state, 'chain');
+    setShelfPrice(state, 0, 120);
+    const visit = customerVisit(state, 0, 'tourist', rngOf(0, 0, 0));
+
+    expect(visit).toMatchObject({ reaction: 'pricey', buys: true, tip: 0 });
+    expect(state.money).toBe(120);
   });
 
   it('leaves the item when the customer passes, but still learns', () => {

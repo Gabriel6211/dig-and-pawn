@@ -20,7 +20,7 @@ import { STARTING_DETECTOR_ID } from '../data/detectors';
 import { DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME } from './audioSettings';
 
 /** The save format version. Bump it whenever GameState's shape changes. */
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 /** An item on a shop shelf, with the price the player chose. */
 export interface DisplayedItem {
@@ -60,7 +60,10 @@ export interface PriceNotes {
 export interface GameStats {
   runs: number;
   itemsFound: number;
+  /** Every dollar earned, tips included. */
   totalEarned: number;
+  /** The part of totalEarned that came from customers' tips (E7). */
+  totalTips: number;
 }
 
 export interface Settings {
@@ -114,7 +117,7 @@ export function createNewGame(): GameState {
     ownedDetectorIds: [STARTING_DETECTOR_ID],
     equippedDetectorId: STARTING_DETECTOR_ID,
     unlockedLocationIds: [STARTING_LOCATION_ID],
-    stats: { runs: 0, itemsFound: 0, totalEarned: 0 },
+    stats: { runs: 0, itemsFound: 0, totalEarned: 0, totalTips: 0 },
     settings: {
       muted: false,
       musicVolume: DEFAULT_MUSIC_VOLUME,

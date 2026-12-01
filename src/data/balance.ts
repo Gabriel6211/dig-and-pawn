@@ -350,3 +350,36 @@ export const TIER_UNLOCK_COSTS: Readonly<Record<number, number>> = {
   1: 0,
   2: 220,
 };
+
+// --- Tips (E7) --------------------------------------------------------------
+
+/**
+ * A happy customer sometimes adds a tip when they buy. Only at or under this price ÷ value: the
+ * top of "Fair price." (PRICE_REACTION_MAX.fair), so the Fair button (105%) can still tip but a
+ * "pricey" sale never does.
+ */
+export const TIP_MAX_RATIO = 1.1;
+
+/** The chance of a tip at TIP_MAX_RATIO, before the customer type's multiplier... */
+export const TIP_CHANCE_AT_FAIR = 0.05;
+/** ...rising in a straight line to this at a steal (PRICE_REACTION_MAX.steal) or cheaper. */
+export const TIP_CHANCE_AT_STEAL = 0.35;
+
+/** A tip is a random share of the price in this range (0.05 = 5%), rounded, at least $1. */
+export const TIP_PERCENT = { min: 0.05, max: 0.2 } as const;
+
+/**
+ * How much more (or less) often each customer type tips. Tourists are generous, bargain hunters
+ * almost never tip. The final chance is capped at 100%.
+ */
+export const TIP_TYPE_MULTIPLIER = {
+  tourist: 1.5,
+  collector: 1,
+  bargainHunter: 0.3,
+} as const satisfies Record<keyof typeof CUSTOMER_TYPES, number>;
+
+/**
+ * The starting tip-chance multiplier. Future shop upgrades (friendly clerk, nicer shop) multiply
+ * it through TipModifiers.chanceMultiplier in systems/tips.ts.
+ */
+export const TIP_CHANCE_MULTIPLIER = 1;

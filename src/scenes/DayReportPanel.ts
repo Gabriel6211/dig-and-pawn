@@ -14,7 +14,7 @@ import { itemDefOf } from '../ui/itemCard';
 import { Panel } from '../ui/Panel';
 import { PIXEL_FONT, PIXEL_FONT_SIZE, TEXT_HEIGHT } from '../ui/pixelFont';
 import { fontSize, MIN_HEIGHT, MIN_WIDTH, px } from './layout';
-import { CUSTOMER_COLORS, REACTION_COLORS } from './ShopCustomers';
+import { CUSTOMER_COLORS, REACTION_COLORS, TIP_COLOR } from './ShopCustomers';
 
 // Sizes in design pixels of the 960x540 safe area; scaled by the UI scale k
 // with px() (see layout.ts).
@@ -202,6 +202,9 @@ function reportLines(day: number, report: DayReport): Line[] {
             text: `Sold ${sales.length} for $${report.earned}`,
             tint: COLORS.barFull,
           },
+      ...(report.tips > 0
+        ? [{ text: `Tips +$${report.tips}`, tint: TIP_COLOR }]
+        : []),
     ],
   });
   for (const sale of sales.slice(0, MAX_SALES)) {

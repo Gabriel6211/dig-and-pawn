@@ -22,7 +22,12 @@ const item = (uid: string): ItemInstance => ({
 const watch = item('watch');
 const chain = item('chain');
 
-function visit(target: ItemInstance, reaction: Reaction, buys = false): Visit {
+function visit(
+  target: ItemInstance,
+  reaction: Reaction,
+  buys = false,
+  tip = 0,
+): Visit {
   return {
     item: target,
     price: 100,
@@ -30,6 +35,7 @@ function visit(target: ItemInstance, reaction: Reaction, buys = false): Visit {
     reaction,
     reason: buys ? 'wantsIt' : 'tooMuch',
     buys,
+    tip,
   };
 }
 
@@ -53,6 +59,15 @@ describe('day report', () => {
     recordLook(report, visit(watch, 'pricey'));
     expect(report.sales).toEqual([{ item: chain, price: 100 }]);
     expect(report.earned).toBe(100);
+    expect(report.tips).toBe(0);
+  });
+
+  it('adds up tips apart from earnings (E7)', () => {
+    const report = createDayReport();
+    recordLook(report, visit(chain, 'fair', true, 12));
+    recordLook(report, visit(watch, 'steal', true, 7));
+    expect(report.earned).toBe(200);
+    expect(report.tips).toBe(19);
   });
 
   it('lists items with many looks and no sale, most looked at first', () => {

@@ -527,8 +527,28 @@ on a red or gold tag: lower the price. Quick sales on a green tag: you could ask
   ("Fair price." / "Pricey, but I'll take it."), too pricey ("Way too pricey!"), not my thing
   (a type passing on a rarity it isn't into: "Fair. Not my thing." / "Pricey. Not for me."), or
   too much ("Fair. Not today." / "Hmm, pricey..."). The bubble's colour is still the reaction.
-- Later: shop upgrades set the arrival rate and attract types (P3); haggling clients (E4) and
-  tips (E7) build on these types.
+- Later: shop upgrades set the arrival rate and attract types (P3); haggling clients (E4)
+  build on these types, and tips (E7, below) already do.
+
+#### Tips
+
+**Decided (E7).** A happy customer sometimes adds a tip when they buy: a second reason not to max
+every price. Rules in `src/systems/tips.ts` (`rollTip`, `tipChance`, tested), numbers in
+`balance.ts` (`TIP_*`).
+
+- **Only fair or cheap sales tip:** price ÷ value at most `TIP_MAX_RATIO` (110%, the top of
+  "Fair price."). A pricey sale never tips. The cutoff is the top of Fair, not 100%, so the Fair
+  button (105%) can still earn tips.
+- **Chance:** a straight line from 5% at 110% up to 35% at a steal (80%) or cheaper, times the
+  customer type: tourists ×1.5, collectors ×1, bargain hunters ×0.3. Capped at 100%.
+- **Amount:** a random 5–20% of the price (`TIP_PERCENT`), rounded, at least $1.
+- The tip goes into money and `stats.totalEarned`, and is also counted in `stats.totalTips`
+  (save v6).
+- **Feedback:** a moment after the gold "+$X", a light-teal "+$Y tip" rises from the shelf with
+  a coin "ding-ding" (`tipCoin`).
+- **Later:** shop upgrades (friendly clerk, nicer shop) raise the chance through
+  `TipModifiers.chanceMultiplier`; a haggle that ends close to the client's first offer can tip
+  too (E4).
 
 #### End-of-day report
 
@@ -537,7 +557,8 @@ on a red or gold tag: lower the price. Quick sales on a green tag: you could ask
 for $X" with up to 5 sales, and **"Looked at, not sold"**: up to 3 items looked at at least
 `REPORT_MIN_LOOKS` (2) times that didn't sell, with the look count and the reaction they got
 most. OK, Enter, Space or Esc closes it; the status line keeps "Closed. Sold N for $X." The
-report isn't saved.
+report isn't saved. **(E7)** Tips show next to the earnings ("Sold N for $X Tips +$Y"; status
+line "Closed. Sold N for $X +$Y tips."); with no tips the line is unchanged.
 
 - **Proposed (P7, optional):** offline earnings: the shop sells a little while the game is closed,
   capped (e.g. 8 hours, a fraction of a real shop day) so active play always wins.
@@ -809,6 +830,7 @@ first.
   | Item found                             | A jingle with one more note per rarity; legendary: fanfare  |
   | Item breaks (3rd miss)                 | Crunch and a falling groan                                  |
   | Sale (customer, dealer, sell all junk) | Cash register                                               |
+  | Tip (E7)                               | A two-note coin "ding-ding", after the register             |
   | "Way too pricey!"                      | An annoyed grumble (E4's angry haggler will reuse it)       |
   | Upgrade bought                         | Rising power-up sweep                                       |
   | Any button (mouse or keyboard)         | Click                                                       |
@@ -1057,3 +1079,5 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-12-01 | **E3:** shelf items count looks and passes at their current price, shown on hover; a new price resets both                                                                                                                                                                                   | Owner's choice: counting since the item went on the shelf mixes old prices in, so "5 passes" would still show after a price cut. Bubbles already covered the reactions, so the counters were the only new part.                                                                                                                                   |
 | 2026-12-01 | **E6:** balance is checked by a simulation (`npm run sim`, `src/systems/simulation.ts`) that plays the real pure modules with a modelled average player; a test fails CI when a pacing target is missed                                                                                      | Balance set with numbers, not guesses. The player model is a short list of stated assumptions, so it can be argued with and tuned.                                                                                                                                                                                                                |
 | 2026-12-01 | **E6:** level 2/3 upgrade costs, detector costs ($185 / $550 / $5000) and the tier 2 location ($220) tuned to the pacing targets; starting money, bag size and shelves moved to `balance.ts`                                                                                                 | First purchase after 1 run, tier 2 at about 18 min, and each tier 1.5–2x longer than the last. The tier 2 location is cheap because the average player buys the cheapest thing first; a costly one would come after the whole tree.                                                                                                               |
+| 2026-12-01 | **E7:** tips only at or under 110% of value (the top of "Fair"), chance 5% → 35% from 110% down to a steal, × customer type (tourist 1.5, collector 1, bargain hunter 0.3), amount 5–20% of the price                                                                                        | The roadmap suggested "below 100%", but the Fair button prices at 105%, so players using it would never see a tip. Rewarding fair as well as cheap prices still gives a reason not to max every price. The game has no dealer customer; bargain hunters take the "almost never tips" role.                                                        |
+| 2026-12-01 | Tips count in `stats.totalEarned` and separately in `stats.totalTips` (save v6); the day report keeps `earned` (sales) and `tips` apart                                                                                                                                                      | Money is money for the totals, but the report shows tips on their own so the player sees what fair pricing earned them.                                                                                                                                                                                                                           |
