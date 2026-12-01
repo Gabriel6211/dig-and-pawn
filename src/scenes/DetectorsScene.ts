@@ -61,7 +61,7 @@ export class DetectorsScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(BACKGROUND);
     const content = this.add.container();
 
-    const title = this.text(0, 12, 'DETECTORS', COLORS.gold, 16);
+    const title = this.text(0, 12, 'DETECTORS', COLORS.gold);
     title.x = Math.floor((p(MIN_WIDTH) - title.width) / 2);
     const legend = this.text(
       0,
