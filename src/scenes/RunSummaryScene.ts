@@ -6,17 +6,20 @@ import { COLORS, RARITY_COLORS } from '../ui/colors';
 import { itemDefOf } from '../ui/itemCard';
 import { Menu } from '../ui/Menu';
 import { PIXEL_FONT } from '../ui/pixelFont';
-import { MIN_WIDTH, safeArea } from './layout';
+import { fontSize, MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
 import { SceneKey, type RunSummaryData } from './sceneKeys';
 import { fadeIn, fadeTo } from './transition';
 
-/** The item list: left edge, right edge and row height, in safe-area pixels. */
-const LIST_LEFT = 110;
-const LIST_RIGHT = MIN_WIDTH - 110;
-const CONDITION_X = 270;
-const ROW_HEIGHT = 12;
-const LIST_TOP = 64;
+/**
+ * The item list: left edge, right edge and row height, in pixels of the
+ * 960x540 design (scaled by the UI scale k, see layout.ts).
+ */
+const LIST_LEFT = 220;
+const LIST_RIGHT = MIN_WIDTH - 220;
+const CONDITION_X = 540;
+const ROW_HEIGHT = 24;
+const LIST_TOP = 128;
 /** More rows than this and the rest become "+N more", so the button never moves off-screen. */
 const MAX_ROWS = 8;
 
@@ -32,6 +35,8 @@ export class RunSummaryScene extends Phaser.Scene {
     items: [],
     stats: { targetsDug: 0, itemsBroken: 0 },
   };
+  /** UI scale (see uiScale in layout.ts); the layout is rebuilt when it changes. */
+  private k = 1;
 
   constructor() {
     super(SceneKey.RunSummary);
@@ -48,19 +53,25 @@ export class RunSummaryScene extends Phaser.Scene {
 
   create(): void {
     this.cameras.main.setBackgroundColor(0x2e2433);
-    // Everything sits in a container on the safe area, so children use
-    // simple 0..480 x 0..270 coordinates.
+    const k = uiScale(this.scale.width, this.scale.height);
+    this.k = k;
+    /** A design length (960x540 pixels) at this UI scale. */
+    const s = (n: number) => px(n, k);
+    // Everything sits in a container on the (scaled) safe area, so children
+    // use design coordinates passed through s().
     const content = this.add.container();
     const text = (x: number, y: number, value: string, tint: number) => {
-      const t = this.add.bitmapText(x, y, PIXEL_FONT, value).setTint(tint);
+      const t = this.add
+        .bitmapText(s(x), s(y), PIXEL_FONT, value, fontSize(8, k))
+        .setTint(tint);
       content.add(t);
       return t;
     };
     const centred = (y: number, value: string, tint: number, size = 8) => {
       const t = this.add
-        .bitmapText(0, y, PIXEL_FONT, value, size)
+        .bitmapText(0, s(y), PIXEL_FONT, value, fontSize(size, k))
         .setTint(tint);
-      t.x = Math.floor((MIN_WIDTH - t.width) / 2);
+      t.x = Math.floor((s(MIN_WIDTH) - t.width) / 2);
       content.add(t);
     };
     /** Text whose right edge is at `right`, on a whole pixel. */
@@ -71,13 +82,13 @@ export class RunSummaryScene extends Phaser.Scene {
       tint: number,
     ) => {
       const t = text(0, y, value, tint);
-      t.x = Math.floor(right - t.width);
+      t.x = Math.floor(s(right) - t.width);
     };
 
     const { items, stats } = this.summary;
-    centred(20, 'RUN SUMMARY', COLORS.gold, 16);
+    centred(40, 'RUN SUMMARY', COLORS.gold, 16);
     centred(
-      42,
+      84,
       `Day ${this.summary.day} - ${this.summary.locationName}`,
       COLORS.textDim,
     );
@@ -112,29 +123,43 @@ export class RunSummaryScene extends Phaser.Scene {
     }
 
     // A 1 px line under the list, then the count.
-    const lineY = LIST_TOP + rows * ROW_HEIGHT + 2;
+    const lineY = LIST_TOP + rows * ROW_HEIGHT + 4;
     content.add(
       this.add
-        .rectangle(LIST_LEFT, lineY, LIST_RIGHT - LIST_LEFT, 1, COLORS.textDim)
+        .rectangle(
+          s(LIST_LEFT),
+          s(lineY),
+          s(LIST_RIGHT) - s(LIST_LEFT),
+          1,
+          COLORS.textDim,
+        )
         .setOrigin(0, 0),
     );
-    text(LIST_LEFT, lineY + 5, `${items.length} to storage`, COLORS.text);
+    text(LIST_LEFT, lineY + 10, `${items.length} to storage`, COLORS.text);
 
     centred(
-      200,
+      400,
       `Targets dug: ${stats.targetsDug}   Broken: ${stats.itemsBroken}`,
       COLORS.textDim,
     );
 
-    const back = new Button(this, MIN_WIDTH / 2, 234, {
+    const back = new Button(this, s(MIN_WIDTH / 2), s(468), {
       label: 'Back to shop',
+      width: s(256), // Button's default size, scaled
+      height: s(40),
+      fontSize: fontSize(8, k),
       onClick: () => fadeTo(this, SceneKey.Shop),
     });
     content.add(back);
     new Menu(this, [back]);
 
     onLayout(this, (width, height) => {
-      const safe = safeArea(width, height);
+      // A different UI scale needs every size redone: rebuild the screen.
+      if (Math.abs(uiScale(width, height) - this.k) > 0.001) {
+        this.scene.restart(this.summary);
+        return;
+      }
+      const safe = safeArea(width, height, this.k);
       content.setPosition(safe.x, safe.y);
     });
     fadeIn(this);

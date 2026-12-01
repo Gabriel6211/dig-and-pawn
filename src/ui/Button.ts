@@ -1,8 +1,7 @@
 import Phaser from 'phaser';
 import { playSfx } from '../audio/audio';
 import { COLORS } from './colors';
-import { PIXEL_FONT } from './pixelFont';
-import { GLYPH_HEIGHT } from './pixelFontGlyphs';
+import { PIXEL_FONT, PIXEL_FONT_SIZE, TEXT_HEIGHT } from './pixelFont';
 
 export interface ButtonOptions {
   label: string;
@@ -10,6 +9,8 @@ export interface ButtonOptions {
   /** Use even numbers so the button's centre is a whole pixel. */
   width?: number;
   height?: number;
+  /** Text size: 8 (default) or a whole-step size from fontSize() in layout.ts. */
+  fontSize?: number;
 }
 
 /**
@@ -45,20 +46,22 @@ export class Button extends Phaser.GameObjects.Container {
     options: ButtonOptions,
   ) {
     super(scene, x, y);
-    this.boxWidth = options.width ?? 128;
-    this.boxHeight = options.height ?? 20;
+    this.boxWidth = options.width ?? 256;
+    this.boxHeight = options.height ?? 40;
     this.onClick = options.onClick;
 
     this.box = new Phaser.GameObjects.Graphics(scene);
+    const size = options.fontSize ?? PIXEL_FONT_SIZE;
     this.label = new Phaser.GameObjects.BitmapText(
       scene,
       0,
       0,
       PIXEL_FONT,
       options.label,
+      size,
     ).setTint(COLORS.text);
     // Centre the label on whole pixels (origin 0.5 could land on half pixels).
-    this.labelY = -Math.floor(GLYPH_HEIGHT / 2);
+    this.labelY = -Math.floor((TEXT_HEIGHT * size) / PIXEL_FONT_SIZE / 2);
     this.label.setPosition(-Math.floor(this.label.width / 2), this.labelY);
     this.add([this.box, this.label]);
 

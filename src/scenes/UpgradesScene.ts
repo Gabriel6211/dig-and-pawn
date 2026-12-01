@@ -27,36 +27,51 @@ import type { ModifierStat, UpgradeDef } from '../types/upgrades';
 import { Button } from '../ui/Button';
 import { COLORS } from '../ui/colors';
 import { claimKey, Menu } from '../ui/Menu';
-import { PIXEL_FONT } from '../ui/pixelFont';
-import { GLYPH_HEIGHT } from '../ui/pixelFontGlyphs';
-import { MIN_WIDTH, safeArea, type Rect } from './layout';
+import { PIXEL_FONT, TEXT_HEIGHT } from '../ui/pixelFont';
+import {
+  fontSize,
+  MIN_WIDTH,
+  px,
+  safeArea,
+  uiScale,
+  type Rect,
+} from './layout';
 import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
 import { fadeIn, fadeTo } from './transition';
 
-// Safe-area pixels (0..480 x 0..270).
-const TREE_TOP = 18; // the tree's window starts below the title...
-const TREE_BOTTOM = 248; // ...and ends above the bottom bar
-const BUTTON_Y = 258;
+// Pixels of the 960x540 design. The scene multiplies them by the UI scale k
+// (see uiScale in layout.ts) with s(), so the screen fills big windows.
+const TREE_TOP = 40; // the tree's window starts below the title and the HUD's pause button...
+const TREE_BOTTOM = 496; // ...and ends above the bottom bar
+const BUTTON_Y = 516;
+const BACK_W = 224;
+const BACK_H = 32;
+const MARGIN = 16; // the bottom bar's left margin and the gap after Back
 
-// Tree pixels, measured from the tree's top-left corner (before panning).
-const PAD = 8; // room for slots that stick out past their cell
-const CELL_W = 16; // one grid cell, a tile (UpgradeDef.x/y count these)
-const CELL_H = 16;
-const ICON = 24; // icon size, as in docs/ART.md
-const BORDER = 2; // the state colour around the icon
-const SLOT = ICON + 2 * BORDER;
-const HUB_W = 40; // the START hub is wider so its word fits
+// Tree pixels (design), measured from the tree's top-left corner (before panning).
+const PAD = 16; // room for slots that stick out past their cell
+const CELL = 32; // one square grid cell (UpgradeDef.x/y count these)
+/**
+ * Upgrade icon art is 48x48 (docs/ART.md). Art can't be stretched by a
+ * fraction, so it's drawn at 1x (2x once k >= 2), centred in the slot.
+ */
+const ICON = 48;
+const BORDER = 2; // the state colour around the icon (a line, never scaled)
+const SLOT = ICON + 2 * BORDER; // scaled by k like every other size
+const HUB_W = 80; // the START hub is wider than a slot
 
 // The hover popup.
-const POPUP_W = 160;
-const POPUP_PAD = 6;
-const POPUP_GAP = 4; // between the node and the popup
-const LINE_GAP = 3;
+const POPUP_W = 320;
+const POPUP_PAD = 12;
+const POPUP_GAP = 8; // between the node and the popup
+const LINE_GAP = 6;
+const POPUP_BUTTON_W = 128;
+const POPUP_BUTTON_H = 32;
 
 /** Moving the pointer further than this while held down pans instead of clicking. */
-const DRAG_THRESHOLD = 4;
-const WHEEL_STEP = 16;
+const DRAG_THRESHOLD = 8;
+const WHEEL_STEP = 32;
 
 const BACKGROUND = 0x23262f;
 const POPUP_BACKGROUND = 0x1d2027;
@@ -172,6 +187,8 @@ export class UpgradesScene extends Phaser.Scene {
   /** A one-off line, e.g. "Bought!". Cleared on a new selection. */
   private message = '';
   private handledKeys = new WeakSet<KeyboardEvent>();
+  /** UI scale (see uiScale in layout.ts); the screen is rebuilt when it changes. */
+  private k = 1;
 
   constructor() {
     super(SceneKey.Upgrades);
@@ -191,6 +208,7 @@ export class UpgradesScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.k = uiScale(this.scale.width, this.scale.height);
     this.cameras.main.setBackgroundColor(BACKGROUND);
     this.buildTree();
 
@@ -203,11 +221,11 @@ export class UpgradesScene extends Phaser.Scene {
     this.footerBg.setInteractive();
 
     this.content = this.add.container();
-    const title = this.text(0, 6, 'UPGRADES', COLORS.gold);
-    title.x = Math.floor((MIN_WIDTH - title.width) / 2);
+    const title = this.text(0, this.s(12), 'UPGRADES', COLORS.gold);
+    title.x = Math.floor((this.s(MIN_WIDTH) - title.width) / 2);
     this.text(
-      136,
-      BUTTON_Y - 4,
+      this.s(MARGIN + BACK_W + 2 * MARGIN),
+      this.s(BUTTON_Y) - Math.floor(this.textHeight / 2),
       'Hover an upgrade to see it. Click to buy.',
       COLORS.textDim,
     );
@@ -226,12 +244,18 @@ export class UpgradesScene extends Phaser.Scene {
       ]);
     }
 
-    const back = new Button(this, 64, BUTTON_Y, {
-      label: 'Back to shop',
-      width: 112,
-      height: 16,
-      onClick: () => fadeTo(this, SceneKey.Shop),
-    });
+    const back = new Button(
+      this,
+      this.s(MARGIN + BACK_W / 2),
+      this.s(BUTTON_Y),
+      {
+        label: 'Back to shop',
+        width: this.s(BACK_W),
+        height: this.s(BACK_H),
+        fontSize: fontSize(8, this.k),
+        onClick: () => fadeTo(this, SceneKey.Shop),
+      },
+    );
     this.content.add(back);
     this.buildPopup();
 
@@ -258,30 +282,32 @@ export class UpgradesScene extends Phaser.Scene {
     this.slots = this.add.graphics();
     this.tree.add([this.lines, this.slots]);
 
-    this.hub = cellBox(TREE_ROOT, HUB_W, SLOT);
+    const cell = this.s(CELL);
+    const slot = this.slot;
+    this.hub = cellBox(TREE_ROOT, cell, this.s(HUB_W), slot);
     this.centredText(this.hub, 'START').setTint(COLORS.buttonBorder);
 
     for (const label of TREE_LABELS) {
-      const box = cellBox(label, CELL_W, CELL_H);
+      const box = cellBox(label, cell, cell, cell);
       const tint = label.soon ? COLORS.textDim : COLORS.gold;
       const name = this.centredText(box, BRANCH_NAMES[label.branch]);
       name.setTint(tint);
       if (label.soon) {
-        name.y -= Math.floor(GLYPH_HEIGHT / 2) + 1;
+        name.y -= Math.floor(this.textHeight / 2) + this.s(2);
         const soon = this.centredText(box, 'coming soon');
-        soon.setTint(COLORS.textDim).y = name.y + GLYPH_HEIGHT + 2;
+        soon.setTint(COLORS.textDim).y = name.y + this.textHeight + this.s(4);
       }
     }
 
     this.nodes = UPGRADES.map((def) => {
-      const box = cellBox(def, SLOT, SLOT);
+      const box = cellBox(def, cell, slot, slot);
       return { def, ...box, icon: this.makeIcon(def, box) };
     });
 
     // One invisible hit box per slot, so the mouse can hover and click it.
     this.nodes.forEach((node, i) => {
       const zone = this.add
-        .zone(node.left, node.top, SLOT, SLOT)
+        .zone(node.left, node.top, slot, slot)
         .setOrigin(0)
         .setInteractive({ useHandCursor: true });
       zone.on('pointerover', () => this.select(i, false));
@@ -297,13 +323,14 @@ export class UpgradesScene extends Phaser.Scene {
     const columns = Math.max(...cells.map((c) => c.x)) + 1;
     const rows = Math.max(...cells.map((c) => c.y)) + 1;
     this.treeSize = {
-      width: columns * CELL_W + 2 * PAD,
-      height: rows * CELL_H + 2 * PAD,
+      width: columns * cell + 2 * this.s(PAD),
+      height: rows * cell + 2 * this.s(PAD),
     };
   }
 
   /**
-   * The node's 24x24 icon if its texture is loaded, otherwise the initials of
+   * The node's 48x48 icon (centred, never scaled by a fraction) if its
+   * texture is loaded, otherwise the initials of
    * its name ("Bigger Bag 2" → "BB") as a placeholder until A7 draws the art.
    */
   private makeIcon(
@@ -311,9 +338,12 @@ export class UpgradesScene extends Phaser.Scene {
     box: Box,
   ): Phaser.GameObjects.Image | Phaser.GameObjects.BitmapText {
     if (this.textures.exists(def.icon)) {
+      const scale = this.k >= 2 ? 2 : 1;
+      const inset = Math.floor((box.width - ICON * scale) / 2);
       const image = this.add
-        .image(box.left + BORDER, box.top + BORDER, def.icon)
-        .setOrigin(0);
+        .image(box.left + inset, box.top + inset, def.icon)
+        .setOrigin(0)
+        .setScale(scale);
       this.tree.add(image);
       return image;
     }
@@ -331,21 +361,23 @@ export class UpgradesScene extends Phaser.Scene {
     this.popup.add([this.popupBg, this.popupBlocker]);
     for (let i = 0; i < 5; i++) {
       const line = this.add
-        .bitmapText(POPUP_PAD, 0, PIXEL_FONT, '')
-        .setMaxWidth(POPUP_W - 2 * POPUP_PAD);
+        .bitmapText(this.s(POPUP_PAD), 0, PIXEL_FONT, '', fontSize(8, this.k))
+        .setMaxWidth(this.s(POPUP_W) - 2 * this.s(POPUP_PAD));
       this.popupLines.push(line);
       this.popup.add(line);
     }
     this.buyButton = new Button(this, 0, 0, {
       label: 'Buy',
-      width: 64,
-      height: 16,
+      width: this.s(POPUP_BUTTON_W),
+      height: this.s(POPUP_BUTTON_H),
+      fontSize: fontSize(8, this.k),
       onClick: () => this.confirmBuy(),
     });
     this.cancelButton = new Button(this, 0, 0, {
       label: 'Cancel',
-      width: 64,
-      height: 16,
+      width: this.s(POPUP_BUTTON_W),
+      height: this.s(POPUP_BUTTON_H),
+      fontSize: fontSize(8, this.k),
       onClick: () => this.cancel(),
     });
     this.popup.add([this.buyButton, this.cancelButton]);
@@ -388,6 +420,7 @@ export class UpgradesScene extends Phaser.Scene {
     g.fillStyle(COLORS.gold);
     g.fillRect(this.hub.left, this.hub.top, this.hub.width, this.hub.height);
 
+    const slot = this.slot;
     this.nodes.forEach((node, i) => {
       const nodeLook = nodeState(state, node.def.id);
       const look = SLOT_LOOK[nodeLook];
@@ -395,10 +428,11 @@ export class UpgradesScene extends Phaser.Scene {
       if (i === this.selected) {
         // Selection outline: 1 px outside the slot.
         g.fillStyle(SELECTED_OUTLINE);
-        g.fillRect(x - 1, y - 1, SLOT + 2, SLOT + 2);
+        g.fillRect(x - 1, y - 1, slot + 2, slot + 2);
       }
-      g.fillStyle(look.border).fillRect(x, y, SLOT, SLOT);
-      g.fillStyle(look.fill).fillRect(x + BORDER, y + BORDER, ICON, ICON);
+      g.fillStyle(look.border).fillRect(x, y, slot, slot);
+      const inner = slot - 2 * BORDER;
+      g.fillStyle(look.fill).fillRect(x + BORDER, y + BORDER, inner, inner);
 
       node.icon.setAlpha(nodeLook === 'locked' ? LOCKED_ALPHA : 1);
       if (node.icon instanceof Phaser.GameObjects.BitmapText) {
@@ -438,30 +472,34 @@ export class UpgradesScene extends Phaser.Scene {
       lines.push(...costLines(state, def, nodeLook));
     }
 
-    let y = POPUP_PAD;
+    const popupW = this.s(POPUP_W);
+    const pad = this.s(POPUP_PAD);
+    const lineGap = this.s(LINE_GAP);
+    let y = pad;
     this.popupLines.forEach((text, i) => {
       const line = lines[i];
       text.setVisible(line !== undefined);
       if (!line) return;
       text.setText(line[0]).setTint(line[1]).setY(y);
-      y += text.height + LINE_GAP;
+      y += text.height + lineGap;
     });
     if (this.confirming) {
-      const buttonY = y + 8;
-      this.buyButton.setPosition(POPUP_W / 2 - 36, buttonY);
-      this.cancelButton.setPosition(POPUP_W / 2 + 36, buttonY);
-      y += 20;
+      const buttonY = y + this.s(16); // buttons are positioned by their centre
+      const offset = this.s(72);
+      this.buyButton.setPosition(Math.floor(popupW / 2) - offset, buttonY);
+      this.cancelButton.setPosition(Math.floor(popupW / 2) + offset, buttonY);
+      y += this.s(40);
     }
-    const height = y - LINE_GAP + POPUP_PAD;
+    const height = y - lineGap + pad;
 
     // Background with a 1 px border, drawn with rectangles only.
     this.popupBg.clear();
-    this.popupBg.fillStyle(COLORS.buttonHover).fillRect(0, 0, POPUP_W, height);
+    this.popupBg.fillStyle(COLORS.buttonHover).fillRect(0, 0, popupW, height);
     this.popupBg
       .fillStyle(POPUP_BACKGROUND)
-      .fillRect(1, 1, POPUP_W - 2, height - 2);
-    this.popupBlocker.setSize(POPUP_W, height);
-    this.popupBlocker.input?.hitArea.setSize(POPUP_W, height);
+      .fillRect(1, 1, popupW - 2, height - 2);
+    this.popupBlocker.setSize(popupW, height);
+    this.popupBlocker.input?.hitArea.setSize(popupW, height);
 
     this.placePopup(node, height);
   }
@@ -473,14 +511,17 @@ export class UpgradesScene extends Phaser.Scene {
   private placePopup(node: TreeNode, height: number): void {
     const nodeX = this.tree.x + node.left;
     const nodeY = this.tree.y + node.top;
-    let x = nodeX + SLOT + POPUP_GAP;
-    if (x + POPUP_W > this.safe.x + this.safe.width) {
-      x = nodeX - POPUP_GAP - POPUP_W;
+    const slot = this.slot;
+    const popupW = this.s(POPUP_W);
+    const gap = this.s(POPUP_GAP);
+    let x = nodeX + slot + gap;
+    if (x + popupW > this.safe.x + this.safe.width) {
+      x = nodeX - gap - popupW;
     }
-    const top = this.safe.y + 2;
-    const bottom = this.safe.y + this.safe.height - height - 2;
+    const top = this.safe.y + this.s(4);
+    const bottom = this.safe.y + this.safe.height - height - this.s(4);
     const y = Phaser.Math.Clamp(
-      nodeY + Math.floor((SLOT - height) / 2),
+      nodeY + Math.floor((slot - height) / 2),
       top,
       bottom,
     );
@@ -613,7 +654,9 @@ export class UpgradesScene extends Phaser.Scene {
       if (!this.drag || !p.isDown) return;
       const dx = p.x - this.drag.startX;
       const dy = p.y - this.drag.startY;
-      if (Math.abs(dx) + Math.abs(dy) > DRAG_THRESHOLD) this.drag.moved = true;
+      if (Math.abs(dx) + Math.abs(dy) > this.s(DRAG_THRESHOLD)) {
+        this.drag.moved = true;
+      }
       if (this.drag.moved) {
         this.setPan(this.drag.pan.x - dx, this.drag.pan.y - dy);
       }
@@ -632,8 +675,8 @@ export class UpgradesScene extends Phaser.Scene {
       'wheel',
       (_p: unknown, _o: unknown, dx: number, dy: number) => {
         this.setPan(
-          this.pan.x + Math.sign(dx) * WHEEL_STEP,
-          this.pan.y + Math.sign(dy) * WHEEL_STEP,
+          this.pan.x + Math.sign(dx) * this.s(WHEEL_STEP),
+          this.pan.y + Math.sign(dy) * this.s(WHEEL_STEP),
         );
       },
     );
@@ -654,8 +697,8 @@ export class UpgradesScene extends Phaser.Scene {
     const centreX = Math.max(0, Math.floor((this.view.width - width) / 2));
     const centreY = Math.max(0, Math.floor((this.view.height - height) / 2));
     this.tree.setPosition(
-      this.view.x + centreX + PAD - this.pan.x,
-      this.view.y + centreY + PAD - this.pan.y,
+      this.view.x + centreX + this.s(PAD) - this.pan.x,
+      this.view.y + centreY + this.s(PAD) - this.pan.y,
     );
     this.redraw();
   }
@@ -666,8 +709,8 @@ export class UpgradesScene extends Phaser.Scene {
     const { width, height } = this.view;
     let { x, y } = this.pan;
     // The node's slot in tree pixels including PAD on every side.
-    const right = node.left + SLOT + 2 * PAD;
-    const bottom = node.top + SLOT + 2 * PAD;
+    const right = node.left + this.slot + 2 * this.s(PAD);
+    const bottom = node.top + this.slot + 2 * this.s(PAD);
     if (node.left < x) x = node.left;
     if (right > x + width) x = right - width;
     if (node.top < y) y = node.top;
@@ -676,19 +719,25 @@ export class UpgradesScene extends Phaser.Scene {
   }
 
   private layout(width: number, height: number): void {
-    this.safe = safeArea(width, height);
+    // A different UI scale needs every size redone: rebuild the screen.
+    if (Math.abs(uiScale(width, height) - this.k) > 0.001) {
+      this.scene.restart();
+      return;
+    }
+    this.safe = safeArea(width, height, this.k);
     const safe = this.safe;
     this.content.setPosition(safe.x, safe.y);
+    const treeTop = this.s(TREE_TOP);
     this.view = {
       x: safe.x,
-      y: safe.y + TREE_TOP,
-      width: MIN_WIDTH,
-      height: TREE_BOTTOM - TREE_TOP,
+      y: safe.y + treeTop,
+      width: safe.width,
+      height: this.s(TREE_BOTTOM) - treeTop,
     };
     // Backgrounds fill the full width: header from the top edge, footer down
     // to the bottom edge. A rectangle's hit area doesn't follow setSize, so
     // it's resized too.
-    const footerTop = safe.y + TREE_BOTTOM;
+    const footerTop = safe.y + this.s(TREE_BOTTOM);
     const footerHeight = height - footerTop;
     this.headerBg.setSize(width, this.view.y);
     this.headerBg.input?.hitArea.setSize(width, this.view.y);
@@ -699,35 +748,60 @@ export class UpgradesScene extends Phaser.Scene {
 
   // ----------------------------------------------------------------- helpers
 
-  /** Text that stays put (title, hint), in safe-area pixels. */
+  /** A design length (960x540 pixels) at this UI scale. */
+  private s(length: number): number {
+    return px(length, this.k);
+  }
+
+  /** A node's slot, icon plus border, at this UI scale. */
+  private get slot(): number {
+    return this.s(SLOT);
+  }
+
+  /** Height of a line of text at this UI scale's font size. */
+  private get textHeight(): number {
+    return (TEXT_HEIGHT * fontSize(8, this.k)) / 8;
+  }
+
+  /** Text that stays put (title, hint), in scaled safe-area pixels. */
   private text(
     x: number,
     y: number,
     value: string,
     tint: number = COLORS.text,
   ): Phaser.GameObjects.BitmapText {
-    const t = this.add.bitmapText(x, y, PIXEL_FONT, value).setTint(tint);
+    const t = this.add
+      .bitmapText(x, y, PIXEL_FONT, value, fontSize(8, this.k))
+      .setTint(tint);
     this.content.add(t);
     return t;
   }
 
   /** Text centred on a box, panning with the tree. */
   private centredText(box: Box, value: string): Phaser.GameObjects.BitmapText {
-    const t = this.add.bitmapText(0, 0, PIXEL_FONT, value);
+    const t = this.add.bitmapText(0, 0, PIXEL_FONT, value, fontSize(8, this.k));
     t.setPosition(
       box.left + Math.floor((box.width - t.width) / 2),
-      box.top + Math.floor((box.height - GLYPH_HEIGHT) / 2),
+      box.top + Math.floor((box.height - this.textHeight) / 2),
     );
     this.tree.add(t);
     return t;
   }
 }
 
-/** A width x height box centred in a grid cell, in tree pixels. */
-function cellBox(cell: TreeCell, width: number, height: number): Box {
+/**
+ * A width x height box centred in a grid cell, in tree pixels. `size` is a
+ * cell's side at the current UI scale.
+ */
+function cellBox(
+  cell: TreeCell,
+  size: number,
+  width: number,
+  height: number,
+): Box {
   return {
-    left: cell.x * CELL_W + Math.floor((CELL_W - width) / 2),
-    top: cell.y * CELL_H + Math.floor((CELL_H - height) / 2),
+    left: cell.x * size + Math.floor((size - width) / 2),
+    top: cell.y * size + Math.floor((size - height) / 2),
     width,
     height,
   };

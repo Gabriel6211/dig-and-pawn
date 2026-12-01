@@ -34,7 +34,7 @@ export interface UpgradeTrack {
 
 // Starting values for the C9 playtest; tune freely. On the tree, Detector
 // fans out from the hub: Batteries up-left, Coil up-right, Digging right,
-// Shop left and Gear down-left. Cells are 16 px (one tile), so arms can
+// Shop left and Gear down-left. Cells are 32 px on screen, so arms can
 // run at any angle; nodes need about 3 cells between them.
 export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
   {

@@ -4,34 +4,55 @@ import { formatTime } from '../systems/run';
 import { estimatedValue } from '../systems/value';
 import { Button } from '../ui/Button';
 import { COLORS } from '../ui/colors';
-import { ITEM_SLOT_SIZE, ItemSlot } from '../ui/itemArt';
-import {
-  CARD_HEIGHT,
-  CARD_WIDTH,
-  createItemCard,
-  itemDefOf,
-} from '../ui/itemCard';
+import { ITEM_SLOT_SIZE, ItemSlot, itemSlotScale } from '../ui/itemArt';
+import { cardSize, createItemCard, itemDefOf } from '../ui/itemCard';
 import { PIXEL_FONT } from '../ui/pixelFont';
-import { safeArea } from './layout';
+import { fontSize, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
 import { SceneKey, type BagData } from './sceneKeys';
 
-const PAD = 12;
+/**
+ * Layout in 960x540 design pixels. The overlay multiplies them by its UI
+ * scale (see uiScale in layout.ts) when it opens, to fill bigger windows.
+ */
+const PAD = 24;
 const COLUMNS = 4;
-const SLOT = ITEM_SLOT_SIZE;
-const SLOT_GAP = 4;
-const GRID_WIDTH = COLUMNS * (SLOT + SLOT_GAP) - SLOT_GAP;
-const PANEL_WIDTH = PAD + GRID_WIDTH + PAD + CARD_WIDTH + PAD;
-const PANEL_HEIGHT = 200;
+// Slots are the item frame art at a whole-number scale (itemSlotScale):
+// 2x = 56 px in the design.
+const SLOT_GAP = 8;
+const PANEL_HEIGHT = 400;
 /** Top of the grid and the cards, below the title. */
-const CONTENT_TOP = 30;
-const BUTTON_HEIGHT = 16;
+const CONTENT_TOP = 60;
+const BUTTON_HEIGHT = 32;
+/** One line of text plus spacing, for a label above a card. */
+const TEXT_ROW = 20;
 /**
  * In the full-bag choice, presses this soon after it opens are ignored, so
  * mashing Space at the end of a dig can't drop an item by accident.
  */
 const CHOICE_GRACE_MS = 300;
 const WARNING_MS = 10_000;
+
+/** The design sizes above, scaled by UI scale `k` to whole pixels. */
+function scaledSizes(k: number) {
+  const pad = px(PAD, k);
+  const slot = ITEM_SLOT_SIZE * itemSlotScale(k);
+  const slotGap = px(SLOT_GAP, k);
+  const gridWidth = COLUMNS * (slot + slotGap) - slotGap;
+  const card = cardSize(k);
+  return {
+    pad,
+    slot,
+    slotGap,
+    gridWidth,
+    panelWidth: pad + gridWidth + pad + card.width + pad,
+    panelHeight: px(PANEL_HEIGHT, k),
+    contentTop: px(CONTENT_TOP, k),
+    buttonHeight: px(BUTTON_HEIGHT, k),
+    textRow: px(TEXT_ROW, k),
+    cardHeight: card.height,
+  };
+}
 
 /** Key events already acted on (see handleKey). */
 const handledEvents = new WeakSet<KeyboardEvent>();
@@ -70,6 +91,13 @@ export class BagScene extends Phaser.Scene {
   private emptyText!: Phaser.GameObjects.BitmapText;
   private timeText!: Phaser.GameObjects.BitmapText;
   private discard: Button | null = null;
+  /**
+   * UI scale the bag opened with, and its sizes. A resize only re-centres
+   * the panel; the next opening picks up the new scale (restarting would
+   * lose the full-bag choice).
+   */
+  private k = 1;
+  private size = scaledSizes(1);
 
   constructor() {
     super(SceneKey.Bag);
@@ -94,13 +122,20 @@ export class BagScene extends Phaser.Scene {
   }
 
   create(): void {
+    const k = uiScale(this.scale.width, this.scale.height);
+    this.k = k;
+    const size = scaledSizes(k);
+    this.size = size;
+    const { pad, slot, slotGap, gridWidth, panelHeight } = size;
     const dim = this.add.rectangle(0, 0, 1, 1, 0x000000, 0.55).setOrigin(0);
     const panel = this.add
-      .rectangle(0, 0, PANEL_WIDTH, PANEL_HEIGHT, PANEL)
+      .rectangle(0, 0, size.panelWidth, panelHeight, PANEL)
       .setOrigin(0)
       .setStrokeStyle(1, PANEL_BORDER);
     const text = (value = '', tint: number = COLORS.text) =>
-      this.add.bitmapText(0, 0, PIXEL_FONT, value).setTint(tint);
+      this.add
+        .bitmapText(0, 0, PIXEL_FONT, value, fontSize(8, k))
+        .setTint(tint);
 
     const title = this.choosing
       ? text('BAG FULL! Drop one item or the new one', COLORS.gold)
@@ -108,9 +143,8 @@ export class BagScene extends Phaser.Scene {
     this.timeText = text().setOrigin(1, 0);
     if (this.choosing) this.timeText.setVisible(false);
     this.slots = this.add.graphics();
-    this.itemSlots = Array.from(
-      { length: this.bag.size },
-      () => new ItemSlot(this, 0, 0),
+    this.itemSlots = Array.from({ length: this.bag.size }, () =>
+      new ItemSlot(this, 0, 0).setScale(itemSlotScale(k)),
     );
     this.emptyText = text('Empty slot', COLORS.textDim);
     const tooltipLabel = text(
@@ -123,17 +157,25 @@ export class BagScene extends Phaser.Scene {
         : 'Arrows/mouse: look   Tab/I/Esc: close',
       COLORS.textDim,
     ).setOrigin(0.5, 1);
+    // Text grows in whole steps (fontSize), not by exactly k, so at some
+    // scales the help line is wider than the design panel: widen to fit.
+    const panelWidth = Math.max(
+      size.panelWidth,
+      Math.ceil(help.width) + 2 * pad,
+    );
+    panel.setSize(panelWidth, panelHeight);
 
     // The new item, shown above the tooltip during the full-bag choice.
     let newLabel: Phaser.GameObjects.BitmapText | null = null;
     let newCard: Phaser.GameObjects.Container | null = null;
     if (this.bagData.newItem) {
       newLabel = text('NEW FIND', COLORS.gold);
-      newCard = createItemCard(this, this.bagData.newItem);
+      newCard = createItemCard(this, this.bagData.newItem, k);
       this.discard = new Button(this, 0, 0, {
         label: 'Discard new',
-        width: GRID_WIDTH,
-        height: BUTTON_HEIGHT,
+        width: gridWidth,
+        height: size.buttonHeight,
+        fontSize: fontSize(8, k),
         onClick: () => this.choose(this.bag.size),
       });
       this.discard.on('hover', () => this.select(this.bag.size));
@@ -143,7 +185,7 @@ export class BagScene extends Phaser.Scene {
     // the tooltip), click picks it in the full-bag choice.
     const zones = Array.from({ length: this.bag.size }, (_, i) => {
       const zone = this.add
-        .zone(0, 0, SLOT, SLOT)
+        .zone(0, 0, slot, slot)
         .setOrigin(0)
         .setInteractive({ useHandCursor: this.choosing });
       zone.on('pointerover', () => this.select(i));
@@ -155,37 +197,44 @@ export class BagScene extends Phaser.Scene {
 
     onLayout(this, (width, height) => {
       dim.setSize(width, height);
-      const safe = safeArea(width, height);
-      const x = safe.x + Math.floor((safe.width - PANEL_WIDTH) / 2);
-      const y = safe.y + Math.floor((safe.height - PANEL_HEIGHT) / 2);
+      const safe = safeArea(width, height, k);
+      const x = safe.x + Math.floor((safe.width - panelWidth) / 2);
+      const y = safe.y + Math.floor((safe.height - panelHeight) / 2);
       panel.setPosition(x, y);
-      title.setPosition(x + PAD, y + PAD);
-      this.timeText.setPosition(x + PANEL_WIDTH - PAD, y + PAD);
+      title.setPosition(x + pad, y + pad);
+      this.timeText.setPosition(x + panelWidth - pad, y + pad);
 
-      this.gridX = x + PAD;
-      this.gridY = y + CONTENT_TOP;
+      this.gridX = x + pad;
+      this.gridY = y + size.contentTop;
       zones.forEach((zone, i) => {
         const slot = this.slotPosition(i);
         zone.setPosition(slot.x, slot.y);
       });
       const rows = Math.ceil(this.bag.size / COLUMNS);
       this.discard?.setPosition(
-        this.gridX + GRID_WIDTH / 2,
-        this.gridY + rows * (SLOT + SLOT_GAP) + 4 + BUTTON_HEIGHT / 2,
+        this.gridX + Math.floor(gridWidth / 2),
+        this.gridY +
+          rows * (slot + slotGap) +
+          px(8, k) +
+          Math.floor(size.buttonHeight / 2),
       );
 
-      const right = this.gridX + GRID_WIDTH + PAD;
+      const right = this.gridX + gridWidth + pad;
+      const { textRow } = size;
       let top = this.gridY;
       if (newLabel && newCard) {
         newLabel.setPosition(right, top);
-        newCard.setPosition(right, top + 10);
-        top += 10 + CARD_HEIGHT + 8;
+        newCard.setPosition(right, top + textRow);
+        top += textRow + size.cardHeight + px(16, k);
       }
       tooltipLabel.setPosition(right, top);
       this.tooltipX = right;
-      this.tooltipY = this.choosing ? top + 10 : top;
-      this.emptyText.setPosition(right + 6, this.tooltipY + 6);
-      help.setPosition(x + PANEL_WIDTH / 2, y + PANEL_HEIGHT - 6);
+      this.tooltipY = this.choosing ? top + textRow : top;
+      this.emptyText.setPosition(right + px(12, k), this.tooltipY + px(12, k));
+      help.setPosition(
+        x + Math.floor(panelWidth / 2),
+        y + panelHeight - px(12, k),
+      );
       this.redraw();
     });
 
@@ -303,26 +352,28 @@ export class BagScene extends Phaser.Scene {
   }
 
   private slotPosition(index: number): { x: number; y: number } {
+    const step = this.size.slot + this.size.slotGap;
     return {
-      x: this.gridX + (index % COLUMNS) * (SLOT + SLOT_GAP),
-      y: this.gridY + Math.floor(index / COLUMNS) * (SLOT + SLOT_GAP),
+      x: this.gridX + (index % COLUMNS) * step,
+      y: this.gridY + Math.floor(index / COLUMNS) * step,
     };
   }
 
   /** Draws every slot, the selection outline and the tooltip card. */
   private redraw(): void {
     const g = this.slots.clear();
+    const { slot } = this.size;
     for (let i = 0; i < this.bag.size; i++) {
       const { x, y } = this.slotPosition(i);
       const item = this.bag.items[i];
       if (i === this.selected) {
-        g.fillStyle(COLORS.focus).fillRect(x - 2, y - 2, SLOT + 4, SLOT + 4);
-        g.fillStyle(PANEL).fillRect(x - 1, y - 1, SLOT + 2, SLOT + 2);
+        g.fillStyle(COLORS.focus).fillRect(x - 2, y - 2, slot + 4, slot + 4);
+        g.fillStyle(PANEL).fillRect(x - 1, y - 1, slot + 2, slot + 2);
       }
       // Empty slots get a dim border; a filled one gets its rarity frame
       // and icon from the ItemSlot on top.
-      if (!item) g.fillStyle(PANEL_BORDER).fillRect(x, y, SLOT, SLOT);
-      g.fillStyle(SLOT_BACK).fillRect(x + 2, y + 2, SLOT - 4, SLOT - 4);
+      if (!item) g.fillStyle(PANEL_BORDER).fillRect(x, y, slot, slot);
+      g.fillStyle(SLOT_BACK).fillRect(x + 2, y + 2, slot - 4, slot - 4);
       this.itemSlots[i]
         .setPosition(x, y)
         .setItem(item ? itemDefOf(item) : null);
@@ -333,7 +384,7 @@ export class BagScene extends Phaser.Scene {
     this.tooltip = null;
     const item = this.bag.items[this.selected];
     if (item) {
-      this.tooltip = createItemCard(this, item).setPosition(
+      this.tooltip = createItemCard(this, item, this.k).setPosition(
         this.tooltipX,
         this.tooltipY,
       );

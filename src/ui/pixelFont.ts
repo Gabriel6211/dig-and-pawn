@@ -5,6 +5,14 @@ import { buildFontLayout, GLYPH_HEIGHT, GLYPHS } from './pixelFontGlyphs';
 export const PIXEL_FONT = 'pixel';
 /** Native size: use 8 for normal text, 16 or 24 for exact 2x / 3x headings. */
 export const PIXEL_FONT_SIZE = 8;
+/**
+ * Every font pixel is drawn as a 2x2 block of game pixels (F8). The game is
+ * 960x540 so art can be finer, but text this size stays readable; it looks
+ * the same on screen as it did at 480x270.
+ */
+export const FONT_SCALE = 2;
+/** Height of a line of normal-size text, in game pixels. */
+export const TEXT_HEIGHT = GLYPH_HEIGHT * FONT_SCALE;
 
 /**
  * Draws the glyphs into a texture and registers it as a Phaser bitmap font.
@@ -16,34 +24,40 @@ export function registerPixelFont(scene: Phaser.Scene): void {
   if (scene.cache.bitmapFont.exists(PIXEL_FONT)) return;
 
   const layout = buildFontLayout(GLYPHS);
+  const s = FONT_SCALE;
+  const width = layout.textureWidth * s;
+  const height = layout.textureHeight * s;
 
   const g = scene.make.graphics({}, false);
   g.fillStyle(0xffffff); // white, so setTint() can colour the text
   for (const glyph of layout.glyphs) {
-    for (const [x, y] of glyph.pixels) g.fillRect(x, y, 1, 1);
+    for (const [x, y] of glyph.pixels) g.fillRect(x * s, y * s, s, s);
   }
-  g.generateTexture(PIXEL_FONT, layout.textureWidth, layout.textureHeight);
+  g.generateTexture(PIXEL_FONT, width, height);
   g.destroy();
 
-  // Same data shape Phaser's own font loaders produce.
+  // Same data shape Phaser's own font loaders produce, in texture pixels.
   const chars: Record<number, object> = {};
   for (const glyph of layout.glyphs) {
+    const x = glyph.x * s;
+    const y = glyph.y * s;
+    const w = glyph.width * s;
     chars[glyph.char.charCodeAt(0)] = {
-      x: glyph.x,
-      y: glyph.y,
-      width: glyph.width,
-      height: GLYPH_HEIGHT,
-      centerX: Math.floor(glyph.width / 2),
-      centerY: Math.floor(GLYPH_HEIGHT / 2),
+      x,
+      y,
+      width: w,
+      height: TEXT_HEIGHT,
+      centerX: Math.floor(w / 2),
+      centerY: Math.floor(TEXT_HEIGHT / 2),
       xOffset: 0,
       yOffset: 0,
-      xAdvance: glyph.xAdvance,
+      xAdvance: glyph.xAdvance * s,
       data: {},
       kerning: {},
-      u0: glyph.x / layout.textureWidth,
-      v0: glyph.y / layout.textureHeight,
-      u1: (glyph.x + glyph.width) / layout.textureWidth,
-      v1: (glyph.y + GLYPH_HEIGHT) / layout.textureHeight,
+      u0: x / width,
+      v0: y / height,
+      u1: (x + w) / width,
+      v1: (y + TEXT_HEIGHT) / height,
     };
   }
 
@@ -51,7 +65,7 @@ export function registerPixelFont(scene: Phaser.Scene): void {
     data: {
       font: PIXEL_FONT,
       size: PIXEL_FONT_SIZE,
-      lineHeight: GLYPH_HEIGHT + 2,
+      lineHeight: (GLYPH_HEIGHT + 2) * s,
       chars,
     },
     texture: PIXEL_FONT,
