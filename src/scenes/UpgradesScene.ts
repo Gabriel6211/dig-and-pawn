@@ -8,7 +8,7 @@ import {
   upgradeLevel,
   type TreeCell,
 } from '../data/upgrades';
-import { NODE_FRAME_WIDTH } from '../art/treeArt';
+import { HUB_SIZE, NODE_FRAME_WIDTH } from '../art/treeArt';
 import { bagSize } from '../systems/bag';
 import { detectorStats } from '../systems/detector';
 import { digTools } from '../systems/dig';
@@ -63,9 +63,7 @@ const CELL = 32; // one square grid cell (UpgradeDef.x/y count these)
  */
 const ICON = 48;
 /** The node frame (A11, src/art/treeArt.ts) around the icon. */
-const SLOT = ICON + 2 * NODE_FRAME_WIDTH; // scaled by k like every other size
-/** The START medallion: 40x40 art at 2x, like the icons. */
-const HUB = 80;
+const SLOT = ICON + 4 * NODE_FRAME_WIDTH; // frame art is 2x; scaled by k like every other size
 /** Rings around the hub on the map, in cells: a detector's sweep. */
 const SWEEP_RINGS = [4, 8, 12];
 
@@ -169,8 +167,10 @@ export class UpgradesScene extends Phaser.Scene {
   private hub!: Box;
   private nodes: TreeNode[] = [];
   private paths: TreePath[] = [];
-  /** The owned ids the lines were last drawn for, so they're only redrawn on a change. */
-  private linesDrawnFor = '';
+  /** The owned ids the lines were last drawn for (null = never drawn yet). */
+  private linesDrawnFor: string | null = null;
+  /** The first layout centres the view on START. */
+  private centred = false;
   /** The survey map behind the tree; it pans with it. */
   private map!: Phaser.GameObjects.TileSprite;
   private treeSize = { width: 0, height: 0 };
@@ -225,7 +225,8 @@ export class UpgradesScene extends Phaser.Scene {
   init(): void {
     this.nodes = [];
     this.paths = [];
-    this.linesDrawnFor = '';
+    this.linesDrawnFor = null;
+    this.centred = false;
     this.popupLines = [];
     this.pan = { x: 0, y: 0 };
     this.drag = null;
@@ -312,14 +313,14 @@ export class UpgradesScene extends Phaser.Scene {
 
     const cell = this.s(CELL);
     const slot = this.slot;
-    const hubSize = HUB * this.iconScale;
+    const hubSize = HUB_SIZE * this.chunky;
     this.hub = cellBox(TREE_ROOT, cell, hubSize, hubSize);
     this.drawSweep(sweep);
 
     for (const label of TREE_LABELS) {
       const box = cellBox(label, cell, cell, cell);
-      const tint = label.soon ? COLORS.textDim : COLORS.gold;
-      this.plaque(box, BRANCH_NAMES[label.branch], tint);
+      const tint = label.soon ? COLORS.textDim : COLORS.text;
+      this.sign(box, BRANCH_NAMES[label.branch], tint);
     }
 
     this.nodes = UPGRADES.map((def) => {
@@ -333,32 +334,27 @@ export class UpgradesScene extends Phaser.Scene {
         slot,
         slot,
         'node-locked',
-        this.k,
+        this.chunky, // Panel's k: whole art pixels this big
       );
       const icon = this.makeIcon(def, slot, half);
       // The padlock hangs off the bottom-right corner.
       const lock = this.add
-        .image(slot - half + this.art, slot - half + this.art, TREE_LOCK)
+        .image(slot - half + this.chunky, slot - half + this.chunky, TREE_LOCK)
         .setOrigin(1)
-        .setScale(this.iconScale / 2);
+        .setScale(this.chunky);
       root.add([frame, icon, lock]);
       this.tree.add(root);
       return { def, ...box, root, frame, icon, lock };
     });
 
-    // The hub on top of its lines: a brass medallion with a START plaque.
+    // The hub on top of its lines: a brass medallion with START on its face.
     this.tree.add(
       this.add
         .image(this.hub.left, this.hub.top, TREE_HUB)
         .setOrigin(0)
-        .setScale(this.iconScale / 2),
+        .setScale(this.chunky),
     );
-    const plaqueBox = {
-      ...this.hub,
-      top: this.hub.top + this.hub.height - this.s(12),
-      height: 0,
-    };
-    this.plaque(plaqueBox, 'START', COLORS.gold);
+    this.centredText(this.hub, 'START').setTint(COLORS.gold);
 
     this.paths = this.nodes.flatMap((to): TreePath[] => {
       if (to.def.prerequisites.length === 0) {
@@ -451,20 +447,20 @@ export class UpgradesScene extends Phaser.Scene {
   }
 
   /**
-   * A small plaque (the UI kit's tooltip frame) with text, centred on a box:
-   * branch names and the hub's START.
+   * A branch's name on a wooden sign with a brass rim (the UI kit's button
+   * plaque), centred on a box.
    */
-  private plaque(box: Box, value: string, tint: number): void {
+  private sign(box: Box, value: string, tint: number): void {
     const text = this.centredText(box, value).setTint(tint);
-    const padX = this.s(8);
-    const padY = this.s(4);
+    const padX = this.s(12);
+    const padY = this.s(8);
     const panel = new Panel(
       this,
       text.x - padX,
       text.y - padY,
       Math.ceil(text.width) + 2 * padX,
       this.textHeight + 2 * padY,
-      'tooltip',
+      'button-normal',
       this.k,
     );
     this.tree.add(panel);
@@ -1010,10 +1006,11 @@ export class UpgradesScene extends Phaser.Scene {
     const safe = this.safe;
     this.content.setPosition(safe.x, safe.y);
     const treeTop = this.s(TREE_TOP);
+    // The tree's window spans the whole width, so big windows show more of it.
     this.view = {
-      x: safe.x,
+      x: 0,
       y: safe.y + treeTop,
-      width: safe.width,
+      width,
       height: this.s(TREE_BOTTOM) - treeTop,
     };
     // Backgrounds fill the full width: header from the top edge, footer down
@@ -1026,6 +1023,15 @@ export class UpgradesScene extends Phaser.Scene {
     this.headerBg.input?.hitArea.setSize(width, this.view.y);
     this.footerBg.setPosition(0, footerTop).setSize(width, footerHeight);
     this.footerBg.input?.hitArea.setSize(width, footerHeight);
+    if (!this.centred) {
+      // Start with START in the middle of the window.
+      this.centred = true;
+      const pad = this.s(PAD);
+      this.pan = {
+        x: this.hub.left + pad + this.hub.width / 2 - width / 2,
+        y: this.hub.top + pad + this.hub.height / 2 - this.view.height / 2,
+      };
+    }
     this.setPan(this.pan.x, this.pan.y);
   }
 
@@ -1039,6 +1045,14 @@ export class UpgradesScene extends Phaser.Scene {
   /** Game pixels per art pixel for frames and lines (see uiArtScale). */
   private get art(): number {
     return uiArtScale(this.k);
+  }
+
+  /**
+   * Game pixels per art pixel for the tree's own art (node frames, padlock,
+   * START): 2x, like the upgrade icons, so the metal reads as chunky as they do.
+   */
+  private get chunky(): number {
+    return 2 * this.art;
   }
 
   /**
@@ -1147,9 +1161,9 @@ function pathLook(state: Readonly<GameState>, path: TreePath): PathLook {
 /**
  * Draws a path with square brushes (so it stays on whole pixels), `a` game
  * pixels per art pixel:
- * - owned: a 2 px gold core inside a 4 px dark edge
- * - open: a 1 px steel core inside a 3 px dark edge
- * - locked: a dim 1 px dotted line
+ * - owned: a 4 px gold line with a bright centre, inside a dark edge
+ * - open: a 2 px steel core inside a 4 px dark edge
+ * - locked: a dim 2 px dashed line
  */
 function drawPath(
   g: Phaser.GameObjects.Graphics,
@@ -1166,15 +1180,16 @@ function drawPath(
   };
   switch (look) {
     case 'owned':
-      brush(4 * a, COLORS.ink);
-      brush(2 * a, COLORS.gold);
+      brush(6 * a, COLORS.ink);
+      brush(4 * a, COLORS.gold);
+      brush(2 * a, paletteColor('y'));
       break;
     case 'open':
-      brush(3 * a, COLORS.ink);
-      brush(a, paletteColor('4'));
+      brush(4 * a, COLORS.ink);
+      brush(2 * a, paletteColor('4'));
       break;
     case 'locked':
-      brush(a, paletteColor('2'), 6 * a, 3 * a);
+      brush(2 * a, paletteColor('3'), 8 * a, 4 * a);
       break;
   }
 }

@@ -111,7 +111,7 @@ export function registerUiKit(scene: Phaser.Scene): void {
   for (const [key, map] of Object.entries(UPGRADE_ICONS)) {
     generate(scene, key, map, 2);
   }
-  generate(scene, TREE_HUB, hubMedallion(), 2);
-  generate(scene, TREE_LOCK, LOCK_BADGE, 2);
+  generate(scene, TREE_HUB, hubMedallion());
+  generate(scene, TREE_LOCK, LOCK_BADGE);
   generate(scene, TREE_MAP, mapTile());
 }

@@ -11,7 +11,7 @@ export interface TreeCell {
  * upgrade (nothing to buy or save); every node with no prerequisites hangs
  * off it, and the branches grow outwards from it.
  */
-export const TREE_ROOT: TreeCell = { x: 15, y: 6 };
+export const TREE_ROOT: TreeCell = { x: 20, y: 10 };
 
 /**
  * A line of upgrades bought one level at a time (C9). Each level is its own
@@ -34,19 +34,20 @@ export interface UpgradeTrack {
   costs: readonly number[];
 }
 
-// Starting values for the C9 playtest; tune freely. On the tree, Detector
-// fans out from the hub: Batteries up-left, Coil up-right, Digging right,
-// Shop left and Gear down-left. Cells are 32 px on screen, so arms can
-// run at any angle; nodes need about 3 cells between them.
+// Starting values for the C9 playtest; tune freely. On the tree (A11) six
+// arms fan out from the hub at even angles, like a star: Batteries up-left,
+// Coil up-right, Digging right, Appraisal down-right, Gear down-left and
+// Shop left. Cells are 32 px on screen; nodes are about 4 cells apart, so
+// the tree is bigger than the screen and you drag to see the ends.
 export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
   {
     id: 'bag',
     name: 'Bigger Bag',
     branch: 'gear',
     cells: [
-      { x: 14, y: 9 },
-      { x: 11, y: 11 },
-      { x: 8, y: 12 },
+      { x: 17, y: 13 },
+      { x: 14, y: 15 },
+      { x: 11, y: 17 },
     ],
     perLevel: '+2 bag slots',
     effects: [{ stat: 'bagSlots', add: 2 }],
@@ -57,9 +58,9 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     name: 'Fresh Batteries',
     branch: 'detector',
     cells: [
-      { x: 12, y: 4 },
-      { x: 9, y: 2 },
-      { x: 6, y: 0 },
+      { x: 17, y: 7 },
+      { x: 14, y: 5 },
+      { x: 11, y: 3 },
     ],
     perLevel: '+15 s per run',
     effects: [{ stat: 'runSeconds', add: 15 }],
@@ -70,9 +71,9 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     name: 'Deeper Coil',
     branch: 'detector',
     cells: [
-      { x: 18, y: 4 },
-      { x: 21, y: 2 },
-      { x: 24, y: 0 },
+      { x: 23, y: 7 },
+      { x: 26, y: 5 },
+      { x: 29, y: 3 },
     ],
     perLevel: '+10 cm detector depth',
     effects: [{ stat: 'detectorDepthCm', add: 10 }],
@@ -83,9 +84,9 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     name: 'Better Shovel',
     branch: 'digging',
     cells: [
-      { x: 19, y: 7 },
-      { x: 23, y: 8 },
-      { x: 27, y: 9 },
+      { x: 24, y: 10 },
+      { x: 28, y: 10 },
+      { x: 32, y: 10 },
     ],
     perLevel: 'Dig zones 15% wider',
     effects: [{ stat: 'shovelAccuracy', add: 0.15 }],
@@ -96,9 +97,9 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     name: 'Extra Shelf',
     branch: 'shop',
     cells: [
-      { x: 11, y: 7 },
-      { x: 7, y: 8 },
-      { x: 3, y: 9 },
+      { x: 16, y: 10 },
+      { x: 12, y: 10 },
+      { x: 8, y: 10 },
     ],
     perLevel: '+1 shelf in the shop',
     effects: [{ stat: 'displaySlots', add: 1 }],
@@ -109,9 +110,9 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     name: 'Appraisal',
     branch: 'knowledge',
     cells: [
-      { x: 18, y: 10 },
-      { x: 21, y: 11 },
-      { x: 24, y: 12 },
+      { x: 23, y: 13 },
+      { x: 26, y: 15 },
+      { x: 29, y: 17 },
     ],
     firstLevel: 'See value ranges for rare and better items',
     perLevel: 'Value ranges 30% narrower',
@@ -169,15 +170,18 @@ export const BRANCH_NAMES: Record<UpgradeBranch, string> = {
   knowledge: 'KNOWLEDGE',
 };
 
-/** A branch's name, placed on the tree at the end of its arm. */
+/**
+ * A branch's name on a wooden sign, just past the end of its arm (Detector's
+ * two arms share one, between them above the hub).
+ */
 export const TREE_LABELS: readonly (TreeCell & {
   branch: UpgradeBranch;
   /** Shown dimmed, e.g. a branch with no upgrades yet. */
   soon?: boolean;
 })[] = [
-  { branch: 'detector', x: 15, y: 1 },
-  { branch: 'digging', x: 25, y: 6 },
-  { branch: 'gear', x: 5, y: 12 },
-  { branch: 'shop', x: 3, y: 7 },
-  { branch: 'knowledge', x: 27, y: 12 },
+  { branch: 'detector', x: 20, y: 4 },
+  { branch: 'digging', x: 36, y: 10 },
+  { branch: 'gear', x: 8, y: 19 },
+  { branch: 'shop', x: 4, y: 10 },
+  { branch: 'knowledge', x: 32, y: 19 },
 ];

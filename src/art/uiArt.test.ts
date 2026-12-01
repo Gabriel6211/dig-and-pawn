@@ -10,6 +10,7 @@ import {
   tooltipFrame,
 } from './uiFrames';
 import {
+  HUB_SIZE,
   hubMedallion,
   LOCK_BADGE,
   mapTile,
@@ -141,15 +142,15 @@ describe('upgrade tree art', () => {
     expect(new Set(looks).size).toBe(TREE_NODE_STATES.length);
   });
 
-  it('the START medallion is 40x40, palette-only and outlined', () => {
+  it('the START medallion is round, palette-only and outlined', () => {
     const map = hubMedallion();
-    expectSize(map, 40);
+    expectSize(map, HUB_SIZE);
     expectPaletteOnly(map);
     expectClosedOutline(map);
   });
 
   it('the padlock is palette-only and outlined', () => {
-    expectSize(LOCK_BADGE, 8, 10);
+    expectSize(LOCK_BADGE, 12);
     expectPaletteOnly(LOCK_BADGE);
     expectClosedOutline(LOCK_BADGE);
   });
