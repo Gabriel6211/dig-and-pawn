@@ -11,9 +11,10 @@
  */
 
 import type { ItemInstance } from '../types/items';
+import { DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME } from './audioSettings';
 
 /** The save format version. Bump it whenever GameState's shape changes. */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 /** An item on a shop shelf, with the price the player chose. */
 export interface DisplayedItem {
@@ -48,7 +49,12 @@ export interface GameStats {
 }
 
 export interface Settings {
+  /** Silences music and effects together (the M key). */
   muted: boolean;
+  /** 0–1, in steps of 0.1 (see systems/audioSettings.ts). */
+  musicVolume: number;
+  /** 0–1, in steps of 0.1. Every sound effect, the detector beep included. */
+  sfxVolume: number;
   /** Turns off screen shake and flashes (see DESIGN.md, A10). */
   reduceMotion: boolean;
 }
@@ -90,6 +96,11 @@ export function createNewGame(): GameState {
     purchasedUpgradeIds: [],
     unlockedLocationIds: [STARTING_LOCATION_ID],
     stats: { runs: 0, itemsFound: 0, totalEarned: 0 },
-    settings: { muted: false, reduceMotion: false },
+    settings: {
+      muted: false,
+      musicVolume: DEFAULT_MUSIC_VOLUME,
+      sfxVolume: DEFAULT_SFX_VOLUME,
+      reduceMotion: false,
+    },
   };
 }

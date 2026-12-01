@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
-import { Beeper } from '../audio/beeper';
+import { playSfx } from '../audio/audio';
 import { DIG_CONDITION_AFTER_MISSES } from '../data/balance';
+import { REVEAL_SOUNDS } from '../data/sounds';
 import {
   abandon,
   advance,
@@ -41,8 +42,6 @@ const PANEL_BORDER = 0x3a4a52;
 const BAR_BACK = 0x111518;
 const CURSOR = 0xffffff;
 const HIT = 0x6fae7c;
-const HIT_HZ = 880;
-const MISS_HZ = 140;
 
 /** Each step's outcome, for the row of dots: null = not played yet. */
 type Outcome = StepOutcome | null;
@@ -65,7 +64,6 @@ export class DigScene extends Phaser.Scene {
    * like the Space that opened the dig, are ignored.
    */
   private openedAt = 0;
-  private beeper: Beeper | null = null;
   private barX = 0;
   private barY = 0;
 
@@ -95,12 +93,6 @@ export class DigScene extends Phaser.Scene {
   }
 
   create(): void {
-    const sound = this.sound;
-    this.beeper =
-      sound instanceof Phaser.Sound.WebAudioSoundManager
-        ? new Beeper(sound.context, gameStore.get().settings.muted)
-        : null;
-
     // Dim the beach behind the panel; the run's HUD still shows through.
     const dim = this.add.rectangle(0, 0, 1, 1, 0x000000, 0.55).setOrigin(0);
     const panel = this.add
@@ -173,8 +165,6 @@ export class DigScene extends Phaser.Scene {
     this.timeText
       .setText(`Time ${formatTime(remaining)}`)
       .setTint(remaining <= WARNING_MS ? COLORS.danger : COLORS.text);
-    // The run's M key flips the saved mute setting; follow it.
-    this.beeper?.setMuted(gameStore.get().settings.muted);
 
     if (this.done) return;
     // The cursor never stops; only a press ends a step.
@@ -218,11 +208,13 @@ export class DigScene extends Phaser.Scene {
     this.showStep();
     this.showCondition();
 
+    // The last step's sound is the result (reveal or break), not hit/miss.
+    const last = this.dig.status !== 'digging';
     if (outcome === 'hit') {
-      this.beeper?.tone(HIT_HZ);
+      if (!last) playSfx('digHit');
       this.message.setText('Hit!').setTint(HIT);
     } else {
-      this.beeper?.tone(MISS_HZ);
+      if (!last) playSfx('digMiss');
       // Condition before this miss, minus condition now.
       const before = DIG_CONDITION_AFTER_MISSES[this.dig.misses - 1];
       this.message
@@ -297,6 +289,7 @@ export class DigScene extends Phaser.Scene {
     this.done = true;
     this.target.setVisible(false);
     const broken = this.dig.status === 'broken';
+    playSfx(broken ? 'itemBreak' : REVEAL_SOUNDS[this.digData.item.rarity]);
     this.message
       .setText(
         broken ? 'Broken! The item is lost' : `Found! ${this.dig.condition}%`,

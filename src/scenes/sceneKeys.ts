@@ -7,6 +7,7 @@
  * UI is an overlay (the HUD) that runs on top of the others from Shop onward.
  * Dig is an overlay Run launches on top of itself for one dig; Bag is one for
  * looking in the bag or choosing what to drop when it's full.
+ * Pause (A8) is an overlay on top of everything, opened with P from Shop on.
  */
 import type { Bag } from '../systems/bag';
 import type { DigResult } from '../systems/dig';
@@ -24,6 +25,7 @@ export const SceneKey = {
   Dig: 'Dig',
   Bag: 'Bag',
   UI: 'UI',
+  Pause: 'Pause',
 } as const;
 
 export type SceneKey = (typeof SceneKey)[keyof typeof SceneKey];

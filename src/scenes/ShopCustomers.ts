@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { playSfx } from '../audio/audio';
 import { SHOP_DAY_MS } from '../data/balance';
 import { gameStore } from '../systems/gameStore';
 import { REACTION_TEXT, type Reaction } from '../systems/pricing';
@@ -173,7 +174,12 @@ export class ShopCustomers {
           ? 'Fair. Not today.'
           : REACTION_TEXT[result.reaction];
       this.bubble(x, text, REACTION_COLORS[result.reaction]);
-      if (result.buys) this.moneyPop(x, result.price);
+      if (result.buys) {
+        this.moneyPop(x, result.price);
+        playSfx('cashRegister');
+      } else if (result.reaction === 'tooPricey') {
+        playSfx('customerAngry');
+      }
     }
     this.onVisit(result);
   }

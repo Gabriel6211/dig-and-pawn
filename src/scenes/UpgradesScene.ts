@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { playSfx } from '../audio/audio';
 import { UPGRADE_TRACKS, levelId, type UpgradeTrack } from '../data/upgrades';
 import { bagSize } from '../systems/bag';
 import { detectorStats } from '../systems/detector';
@@ -130,6 +131,7 @@ export class UpgradesScene extends Phaser.Scene {
         ? PROBLEM_TEXT[problem]
         : `Bought ${track.name} level ${level + 1}!`,
     );
+    if (!problem) playSfx('upgradeBought');
     this.redraw();
   }
 

@@ -13,6 +13,7 @@ import {
   beepIntervalMs,
   beepPitchHz,
   detectorStats,
+  detectorTier,
   readDetector,
   rollDepth,
   signalStrength,
@@ -47,6 +48,21 @@ describe('detectorStats', () => {
       radiusPx: DETECTOR_BASE_RADIUS_PX,
       maxDepthCm: DETECTOR_BASE_DEPTH_CM,
     });
+  });
+});
+
+describe('detectorTier', () => {
+  it('is 1 at the start and goes up one per Deeper Coil level', () => {
+    const state = createNewGame();
+    expect(detectorTier(state)).toBe(1);
+    state.purchasedUpgradeIds = ['coil-1', 'coil-2'];
+    expect(detectorTier(state)).toBe(3);
+  });
+
+  it('ignores other upgrades', () => {
+    const state = createNewGame();
+    state.purchasedUpgradeIds = ['bag-1', 'battery-1'];
+    expect(detectorTier(state)).toBe(1);
   });
 });
 

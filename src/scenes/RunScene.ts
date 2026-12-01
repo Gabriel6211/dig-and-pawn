@@ -1,6 +1,9 @@
 import Phaser from 'phaser';
+import { beepOutput, playMusic } from '../audio/audio';
 import { Beeper } from '../audio/beeper';
 import { LOCATIONS } from '../data/locations';
+import { detectorVoice, LOCATION_MUSIC } from '../data/sounds';
+import { channelVolume } from '../systems/audioSettings';
 import { debugFlags } from '../debug/debugFlags';
 import {
   addItem,
@@ -12,6 +15,7 @@ import {
 } from '../systems/bag';
 import {
   detectorStats,
+  detectorTier,
   readDetector,
   spawnTargets,
   type DetectorStats,
@@ -186,6 +190,8 @@ export class RunScene extends Phaser.Scene {
     const player = this.createPlayer(solids);
     this.buryTargets();
     this.createBeeper();
+    const theme = LOCATION_MUSIC[this.location.id];
+    if (theme) playMusic(theme);
     this.createControls();
 
     // The camera is locked to the player (no lag) and stops at the world
@@ -207,6 +213,13 @@ export class RunScene extends Phaser.Scene {
     camera.startFollow(target, true);
 
     this.createHud();
+    // Mute may have been switched in the Pause panel. Phaser reuses this
+    // scene object every run, so stop listening when the run ends.
+    const onResume = () => this.showHint();
+    this.events.on(Phaser.Scenes.Events.RESUME, onResume);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () =>
+      this.events.off(Phaser.Scenes.Events.RESUME, onResume),
+    );
     fadeIn(this);
   }
 
@@ -402,11 +415,13 @@ export class RunScene extends Phaser.Scene {
    * interacts with the page). No Web Audio (very old browser): no beep.
    */
   private createBeeper(): void {
-    const sound = this.sound;
-    this.beeper =
-      sound instanceof Phaser.Sound.WebAudioSoundManager
-        ? new Beeper(sound.context, gameStore.get().settings.muted)
-        : null;
+    const output = beepOutput();
+    const voice = detectorVoice(detectorTier(gameStore.get()));
+    this.beeper = output
+      ? new Beeper(output, voice, () =>
+          channelVolume(gameStore.get().settings, 'sfx'),
+        )
+      : null;
   }
 
   /** Reads the detector at the player's spot and updates beep, meter and prompt. */
@@ -597,19 +612,18 @@ export class RunScene extends Phaser.Scene {
     });
   }
 
+  /** M mutes everything (music, effects, beep); the volumes are kept. */
   private toggleMute(): void {
     gameStore.update((state) => {
       state.settings.muted = !state.settings.muted;
     });
-    const { muted } = gameStore.get().settings;
-    this.beeper?.setMuted(muted);
     this.showHint();
   }
 
   private showHint(): void {
     const sound = gameStore.get().settings.muted ? 'unmute' : 'mute';
     this.hint.setText(
-      `WASD: walk  Space: dig  Tab/I: bag  M: ${sound}  Esc: leave`,
+      `WASD walk  Space dig  Tab bag  M ${sound}  P pause  Esc leave`,
     );
   }
 
