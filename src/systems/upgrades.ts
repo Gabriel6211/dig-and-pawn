@@ -23,6 +23,9 @@ export const NO_MODIFIERS: Readonly<Modifiers> = {
   shovelAccuracy: 0,
   displaySlots: 0,
   customersPerDay: 0,
+  collectorWeight: 1,
+  priceTolerance: 0,
+  cleaning: 0,
   sellPriceMultiplier: 1,
   appraisal: 0,
 };

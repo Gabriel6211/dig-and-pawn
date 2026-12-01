@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemInstance } from '../types/items';
 import {
+  cleanFind,
   endedEarlyText,
   finishRun,
   sortByRarity,
@@ -105,5 +106,25 @@ describe('endedEarlyText', () => {
   it('is null when the time ran out', () => {
     expect(endedEarlyText(0)).toBeNull();
     expect(endedEarlyText(-16)).toBeNull();
+  });
+});
+
+describe('Cleaning Station (P3)', () => {
+  it('cleans a find up to mint, never a broken one', () => {
+    expect(cleanFind(item('a', 'gold-chain', 65), 15).condition).toBe(80);
+    expect(cleanFind(item('a', 'gold-chain', 95), 15).condition).toBe(100);
+    expect(cleanFind(item('a', 'gold-chain', 0), 15).condition).toBe(0);
+    expect(cleanFind(item('a', 'gold-chain', 30), 0).condition).toBe(30);
+  });
+
+  it('cleans the finds as they go to storage, once bought', () => {
+    const finds = [item('a', 'gold-chain', 65)];
+    const plain = createNewGame();
+    expect(finishRun(plain, finds)[0].condition).toBe(65);
+    const cleaned = createNewGame();
+    cleaned.purchasedUpgradeIds.push('shelf-1', 'cleaning-1');
+    expect(finishRun(cleaned, finds)[0].condition).toBe(80);
+    expect(cleaned.backroom[0].condition).toBe(80);
+    expect(finds[0].condition).toBe(65); // the bag's copy isn't changed
   });
 });

@@ -11,11 +11,14 @@ import { bagSize } from '../systems/bag';
 import { detectorStats } from '../systems/detector';
 import { digTools } from '../systems/dig';
 import { gameStore } from '../systems/gameStore';
+import { customerShare } from '../systems/customers';
 import { runDurationMs } from '../systems/run';
+import { USUAL_CUSTOMERS_PER_DAY } from '../systems/shop';
 import type { GameState } from '../systems/state';
 import {
   buyUpgrade,
   displaySlotCount,
+  getModifiers,
   missingPrerequisites,
   nextNode,
   nodeState,
@@ -101,6 +104,19 @@ const NOW: Partial<Record<ModifierStat, (s: Readonly<GameState>) => string>> = {
     return percent > 0 ? `dig zones ${percent}% wider` : 'normal dig zones';
   },
   displaySlots: (s) => `${displaySlotCount(s)} shelves`,
+  // P3 shop upgrades
+  customersPerDay: (s) =>
+    `about ${Math.round(USUAL_CUSTOMERS_PER_DAY + getModifiers(s).customersPerDay)} customers a day`,
+  collectorWeight: (s) =>
+    `${Math.round(customerShare('collector', getModifiers(s)) * 100)}% of customers are collectors`,
+  priceTolerance: (s) => {
+    const percent = Math.round(getModifiers(s).priceTolerance * 100);
+    return percent > 0 ? `customers pay ${percent}% more` : 'normal prices';
+  },
+  cleaning: (s) => {
+    const points = getModifiers(s).cleaning;
+    return points > 0 ? `new finds +${points} condition` : 'finds as dug';
+  },
 };
 
 /** Arrow keys (and WASD) to tree directions. */

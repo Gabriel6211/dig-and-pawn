@@ -59,8 +59,8 @@ import {
   setShelfPrice,
 } from './shop';
 import { createNewGame, type GameState } from './state';
-import { buyProblem, buyUpgrade } from './upgrades';
-import { estimatedValue } from './value';
+import { buyProblem, buyUpgrade, getModifiers } from './upgrades';
+import { customerValue, estimatedValue } from './value';
 
 /** How the simulated player plays: assumptions about people, not game rules. */
 export interface PlayerModel {
@@ -308,12 +308,18 @@ export function shopDay(
   sellAllJunk(state);
   restock(state, player);
   if (pricedSlots(state).length > 0 && openShop(state)) {
-    const customers = customerArrivals(rng, SHOP_DAY_MS).length;
+    const modifiers = getModifiers(state);
+    const customers = customerArrivals(
+      rng,
+      SHOP_DAY_MS,
+      modifiers.customersPerDay,
+    ).length;
     for (let i = 0; i < customers; i++) {
       const priced = pricedSlots(state);
       if (priced.length === 0) break;
       const slot = rng.pick(priced);
-      const visit = customerVisit(state, slot, pickCustomerType(rng), rng);
+      const type = pickCustomerType(rng, modifiers);
+      const visit = customerVisit(state, slot, type, rng);
       if (visit?.buys) restock(state, player);
     }
   }
@@ -330,7 +336,9 @@ function restock(state: GameState, player: PlayerModel): void {
     if (isJunk(item)) continue;
     const slot = placeOnShelf(state, item.uid);
     if (slot !== null) {
-      setShelfPrice(state, slot, estimatedValue(item) * player.priceRatio);
+      // The Fair price, as the notebook shows it (with Velvet Displays, P3).
+      const value = customerValue(item, getModifiers(state).priceTolerance);
+      setShelfPrice(state, slot, value * player.priceRatio);
     }
   }
 }
@@ -449,16 +457,19 @@ export interface Tier {
 }
 
 /**
- * The tiers whose spacing is checked: upgrade tier N is every track's level N
- * (a ring of the tree); detector tiers are the paid models, cheapest first.
+ * The tiers whose spacing is checked: upgrade tier N is level N of every
+ * track that starts at the hub (a ring of the tree); side tracks that branch
+ * off another upgrade (P3's shop upgrades, `after`) aren't in a ring.
+ * Detector tiers are the paid models, cheapest first.
  */
 export function progressionTiers(): { upgrades: Tier[]; detectors: Tier[] } {
-  const levels = Math.max(...UPGRADE_TRACKS.map((t) => t.costs.length));
+  const rings = UPGRADE_TRACKS.filter((t) => !t.after);
+  const levels = Math.max(...rings.map((t) => t.costs.length));
   const upgrades = Array.from({ length: levels }, (_, i) => ({
     name: `Upgrade level ${i + 1}`,
-    goalIds: UPGRADE_TRACKS.filter((t) => t.costs.length > i).map((t) =>
-      levelId(t.id, i + 1),
-    ),
+    goalIds: rings
+      .filter((t) => t.costs.length > i)
+      .map((t) => levelId(t.id, i + 1)),
   }));
   const detectors = DETECTORS.filter((d) => d.cost > 0).map((d) => ({
     name: d.name,

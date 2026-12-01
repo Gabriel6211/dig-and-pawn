@@ -35,20 +35,37 @@ const chain = {
 };
 
 describe('the C9 upgrade data', () => {
-  it('has six tracks of 3 levels with rising costs', () => {
+  it('has the C9 tracks and the P3 shop tracks, with rising costs', () => {
     expect(UPGRADE_TRACKS.map((t) => t.id)).toEqual([
       'bag',
       'battery',
       'coil',
       'shovel',
       'shelf',
+      'lights',
+      'velvet',
+      'cabinet',
+      'cleaning',
       'appraisal',
     ]);
     for (const track of UPGRADE_TRACKS) {
-      expect(track.costs).toHaveLength(3);
-      expect(track.costs[1]).toBeGreaterThan(track.costs[0]);
-      expect(track.costs[2]).toBeGreaterThan(track.costs[1]);
+      for (let i = 1; i < track.costs.length; i++) {
+        expect(track.costs[i]).toBeGreaterThan(track.costs[i - 1]);
+      }
     }
+  });
+
+  it('hangs the P3 shop upgrades off Extra Shelf, costing more than it', () => {
+    const byId = (id: string) => UPGRADES.find((u) => u.id === id)!;
+    for (const track of UPGRADE_TRACKS.filter((t) => t.after)) {
+      const first = byId(`${track.id}-1`);
+      expect(first.branch).toBe('shop');
+      expect(first.prerequisites).toEqual([track.after]);
+      // The simulation buys the cheapest thing it can: a cheaper upgrade
+      // behind a dearer one would be bought out of order.
+      expect(first.cost).toBeGreaterThan(byId(track.after!).cost);
+    }
+    expect(byId('lights-2').prerequisites).toEqual(['lights-1']);
   });
 
   it('makes each level need the one before it', () => {
@@ -63,7 +80,7 @@ describe('the C9 upgrade data', () => {
     expect(byId('battery-1')).toMatchObject({ x: 12, y: 4 }); // up-left
     expect(byId('battery-3')).toMatchObject({ x: 6, y: 0 });
     expect(byId('shovel-3')).toMatchObject({ x: 27, y: 9 }); // right
-    expect(byId('bag-3')).toMatchObject({ x: 8, y: 12 }); // down-left
+    expect(byId('bag-3')).toMatchObject({ x: 10, y: 15 }); // down-left
     expect(byId('shelf-3')).toMatchObject({ x: 3, y: 9 }); // left
     for (const track of UPGRADE_TRACKS) {
       expect(track.cells).toHaveLength(track.costs.length);

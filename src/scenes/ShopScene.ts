@@ -36,6 +36,7 @@ import {
   swapOntoShelf,
   type Visit,
 } from '../systems/shop';
+import { getModifiers } from '../systems/upgrades';
 import { conditionLabel } from '../systems/value';
 import type { ItemInstance } from '../types/items';
 import { Button } from '../ui/Button';
@@ -50,8 +51,17 @@ import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
 import { DayReportPanel } from './DayReportPanel';
 import { REACTION_COLORS, ShopCustomers } from './ShopCustomers';
+import { drawShopUpgrades } from './shopUpgradeDecor';
 import { addAsepriteSprite } from './sprites';
 import { fadeIn, fadeTo } from './transition';
+
+/**
+ * The Velvet Displays bonus (P3): the price notebook's dollars, its verdicts
+ * and the quick prices all follow what customers feel an item is worth.
+ */
+function priceTolerance(): number {
+  return getModifiers(gameStore.get()).priceTolerance;
+}
 
 // Everything is in design pixels of the 960x540 safe area. The scene scales
 // them by its UI scale k with this.p() (see uiScale in layout.ts), so the shop
@@ -539,6 +549,16 @@ export class ShopScene extends Phaser.Scene {
     );
     this.shelves = this.add.graphics();
     this.content.add(this.shelves);
+    // Shop upgrades (P3) over the tables and under the items and customers.
+    // Drawn once: upgrades are bought on another screen, which rebuilds this one.
+    const decor = this.add.graphics();
+    this.content.add(decor);
+    drawShopUpgrades(decor, gameStore.get(), {
+      p: (length) => this.p(length),
+      shelfXs: gameStore.get().displaySlots.map((_, slot) => this.shelfX(slot)),
+      tableY: TABLE_Y,
+      tableWidth: TABLE_WIDTH,
+    });
     this.title = this.text(0, this.p(16), '', COLORS.gold);
     // Between the tables and the customers' heads.
     this.floorSign = this.text(0, this.p(TABLE_Y + TABLE_HEIGHT + 8));
@@ -1075,6 +1095,7 @@ export class ShopScene extends Phaser.Scene {
     const price = quickPrices(
       shelf.item,
       gameStore.get().priceBook[shelf.item.defId],
+      priceTolerance(),
     )[kind];
     this.draft = null;
     if (price === null) {
@@ -1286,6 +1307,7 @@ export class ShopScene extends Phaser.Scene {
       shelf.item,
       shelf.price,
       gameStore.get().priceBook[shelf.item.defId],
+      priceTolerance(),
     );
     return verdict ? REACTION_COLORS[verdict] : COLORS.textDim;
   }
@@ -1340,7 +1362,12 @@ export class ShopScene extends Phaser.Scene {
       // On a shelf: what the notebook says about the price asked right now.
       // Common and uncommon also show it as a share of their value.
       if (shelf && shelf.price > 0) {
-        const verdict = notebookVerdict(item, shelf.price, notes);
+        const verdict = notebookVerdict(
+          item,
+          shelf.price,
+          notes,
+          priceTolerance(),
+        );
         const percent = valuePercent(item, shelf.price);
         const at =
           percent === null
@@ -1358,7 +1385,7 @@ export class ShopScene extends Phaser.Scene {
           lines.push([counters, this.priceTint(shelf)]);
         }
       }
-      notebookLines(item, notes).forEach((line) =>
+      notebookLines(item, notes, priceTolerance()).forEach((line) =>
         lines.push([line, COLORS.gold]),
       );
     } else if (this.selection.kind === 'shelf') {
@@ -1425,7 +1452,11 @@ export class ShopScene extends Phaser.Scene {
   ): void {
     if (!this.quickButtons) return;
     const prices = shelf
-      ? quickPrices(shelf.item, gameStore.get().priceBook[shelf.item.defId])
+      ? quickPrices(
+          shelf.item,
+          gameStore.get().priceBook[shelf.item.defId],
+          priceTolerance(),
+        )
       : null;
     for (const [kind, button] of Object.entries(this.quickButtons) as [
       QuickPrice,

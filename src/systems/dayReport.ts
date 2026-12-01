@@ -8,6 +8,7 @@ import type { ItemInstance } from '../types/items';
 import { CUSTOMER_TYPE_IDS, type CustomerType } from './customers';
 import type { Reaction } from './pricing';
 import type { Visit } from './shop';
+import { NO_MODIFIERS, type Modifiers } from './upgrades';
 
 export interface ItemLooks {
   item: ItemInstance;
@@ -26,13 +27,48 @@ export interface DayReport {
   tips: number;
   /** Looks per item, by uid. */
   looks: Record<string, ItemLooks>;
+  /** What the shop upgrades did today (P3), e.g. "Lights +4 customers". */
+  upgrades: string[];
 }
 
-export function createDayReport(): DayReport {
+/** A new, empty report. `modifiers`: the upgrades owned when the shop opened. */
+export function createDayReport(
+  modifiers: Readonly<Modifiers> = NO_MODIFIERS,
+): DayReport {
   const visitors = Object.fromEntries(
     CUSTOMER_TYPE_IDS.map((type) => [type, 0]),
   ) as Record<CustomerType, number>;
-  return { visitors, sales: [], earned: 0, tips: 0, looks: {} };
+  return {
+    visitors,
+    sales: [],
+    earned: 0,
+    tips: 0,
+    looks: {},
+    upgrades: shopUpgradeEffects(modifiers),
+  };
+}
+
+/**
+ * What the shop upgrades (P3) do, one short phrase each, for the end-of-day
+ * report. Empty without any. Extra shelves show on the shop floor instead.
+ */
+export function shopUpgradeEffects(modifiers: Readonly<Modifiers>): string[] {
+  const effects: string[] = [];
+  if (modifiers.customersPerDay > 0) {
+    effects.push(`Lights +${modifiers.customersPerDay} customers`);
+  }
+  if (modifiers.collectorWeight !== 1) {
+    effects.push(`Cabinet x${modifiers.collectorWeight} collectors`);
+  }
+  if (modifiers.priceTolerance > 0) {
+    effects.push(
+      `Velvet +${Math.round(modifiers.priceTolerance * 100)}% prices`,
+    );
+  }
+  if (modifiers.cleaning > 0) {
+    effects.push(`Cleaning +${modifiers.cleaning} condition`);
+  }
+  return effects;
 }
 
 /** Counts a customer walking in. */

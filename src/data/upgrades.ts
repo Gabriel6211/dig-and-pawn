@@ -28,6 +28,11 @@ export interface UpgradeTrack {
   perLevel: string;
   /** What level 1 does, when it differs from the others (e.g. unlocks something). */
   firstLevel?: string;
+  /**
+   * The upgrade level 1 needs (P3), e.g. 'shelf-1'. Without it, level 1
+   * hangs off the tree's hub.
+   */
+  after?: string;
   /** Each level's effects. */
   effects: readonly Modifier[];
   /** One cost per level, rising. */
@@ -36,7 +41,7 @@ export interface UpgradeTrack {
 
 // Starting values for the C9 playtest; tune freely. On the tree, Detector
 // fans out from the hub: Batteries up-left, Coil up-right, Digging right,
-// Shop left and Gear down-left. Cells are 32 px on screen, so arms can
+// Shop left (with its P3 side arms) and Gear down-left. Cells are 32 px on screen, so arms can
 // run at any angle; nodes need about 3 cells between them.
 export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
   {
@@ -45,8 +50,8 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     branch: 'gear',
     cells: [
       { x: 14, y: 9 },
-      { x: 11, y: 11 },
-      { x: 8, y: 12 },
+      { x: 13, y: 12 },
+      { x: 10, y: 15 },
     ],
     perLevel: '+2 bag slots',
     effects: [{ stat: 'bagSlots', add: 2 }],
@@ -104,6 +109,55 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     effects: [{ stat: 'displaySlots', add: 1 }],
     costs: [80, 260, 660],
   },
+  // Shop upgrades (P3) branch off Extra Shelf, filling the left of the tree.
+  {
+    id: 'lights',
+    name: 'Bright Lights',
+    branch: 'shop',
+    after: 'shelf-1',
+    cells: [
+      { x: 8, y: 5 },
+      { x: 5, y: 4 },
+      { x: 2, y: 3 },
+    ],
+    perLevel: '+2 customers a day',
+    effects: [{ stat: 'customersPerDay', add: 2 }],
+    costs: [240, 560, 950],
+  },
+  {
+    id: 'velvet',
+    name: 'Velvet Displays',
+    branch: 'shop',
+    after: 'shelf-1',
+    cells: [
+      { x: 7, y: 11 },
+      { x: 4, y: 12 },
+      { x: 1, y: 13 },
+    ],
+    perLevel: 'Customers happy to pay 5% more',
+    effects: [{ stat: 'priceTolerance', add: 0.05 }],
+    costs: [280, 620, 1150],
+  },
+  {
+    id: 'cabinet',
+    name: 'Glass Cabinet',
+    branch: 'shop',
+    after: 'shelf-2',
+    cells: [{ x: 0, y: 6 }],
+    perLevel: 'Twice as many collectors',
+    effects: [{ stat: 'collectorWeight', multiply: 2 }],
+    costs: [760],
+  },
+  {
+    id: 'cleaning',
+    name: 'Cleaning Station',
+    branch: 'shop',
+    after: 'shelf-1',
+    cells: [{ x: 10, y: 11 }],
+    perLevel: 'New finds +15 condition (not broken ones)',
+    effects: [{ stat: 'cleaning', add: 15 }],
+    costs: [300],
+  },
   {
     id: 'appraisal',
     name: 'Appraisal',
@@ -133,7 +187,8 @@ function trackLevels(track: UpgradeTrack): UpgradeDef[] {
     name: `${track.name} ${i + 1}`,
     description: `${(i === 0 && track.firstLevel) || track.perLevel}.`,
     cost,
-    prerequisites: i === 0 ? [] : [levelId(track.id, i)],
+    prerequisites:
+      i > 0 ? [levelId(track.id, i)] : track.after ? [track.after] : [],
     effects: track.effects,
     icon: `upgrade-${track.id}`, // every level of a track shares its icon
     x: track.cells[i].x,
@@ -162,7 +217,7 @@ export const TREE_LABELS: readonly (TreeCell & {
 })[] = [
   { branch: 'detector', x: 15, y: 1 },
   { branch: 'digging', x: 25, y: 6 },
-  { branch: 'gear', x: 5, y: 12 },
-  { branch: 'shop', x: 3, y: 7 },
+  { branch: 'gear', x: 7, y: 15 },
+  { branch: 'shop', x: 0, y: 9 },
   { branch: 'knowledge', x: 27, y: 12 },
 ];

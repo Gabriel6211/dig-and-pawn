@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ItemInstance } from '../types/items';
 import {
   buyChance,
+  customerShare,
   CUSTOMER_TYPE_IDS,
   decisionLine,
   pickCustomerType,
@@ -181,5 +182,49 @@ describe('decisionLine', () => {
     expect(decisionLine('pricey', 'tooMuch')).toBe('Hmm, pricey...');
     expect(decisionLine('fair', 'notMyThing')).toBe('Fair. Not my thing.');
     expect(decisionLine('tooPricey', 'tooPricey')).toBe('Way too pricey!');
+  });
+});
+
+describe('shop upgrades (P3)', () => {
+  it('Glass Cabinet: twice the collector weight', () => {
+    expect(customerShare('collector')).toBeCloseTo(0.2);
+    expect(customerShare('collector', { collectorWeight: 2 })).toBeCloseTo(
+      1 / 3,
+    );
+    const shares = CUSTOMER_TYPE_IDS.map((t) =>
+      customerShare(t, { collectorWeight: 2 }),
+    );
+    expect(shares.reduce((a, b) => a + b)).toBeCloseTo(1);
+  });
+
+  it('Glass Cabinet: more collectors walk in', () => {
+    const count = (collectorWeight: number) => {
+      const rng = createRng(3);
+      let collectors = 0;
+      for (let i = 0; i < 3_000; i++) {
+        if (pickCustomerType(rng, { collectorWeight }) === 'collector') {
+          collectors++;
+        }
+      }
+      return collectors / 3_000;
+    };
+    expect(count(1)).toBeCloseTo(0.2, 1);
+    expect(count(2)).toBeCloseTo(1 / 3, 1);
+  });
+
+  it('Velvet Displays: a pricey price becomes fair', () => {
+    // $115 for the $100 chain: 115% is pricey, but 115/110 = 105% is fair.
+    expect(simulateCustomer(chain, 115, 'tourist', rngOf(0.99)).reaction).toBe(
+      'pricey',
+    );
+    const velvet = simulateCustomer(chain, 115, 'tourist', rngOf(0.99), 0.1);
+    expect(velvet.reaction).toBe('fair');
+    expect(velvet.ratio).toBeCloseTo(115 / 110);
+  });
+
+  it('Velvet Displays: customers buy more often at the same price', () => {
+    const plain = simulateCustomer(chain, 120, 'tourist', rngOf(0.5));
+    const velvet = simulateCustomer(chain, 120, 'tourist', rngOf(0.5), 0.1);
+    expect(velvet.chance).toBeGreaterThan(plain.chance);
   });
 });

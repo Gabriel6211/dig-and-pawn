@@ -450,7 +450,8 @@ bottom. Money is the HUD's (top left).
   on the shelf already priced at it. **Rare and better** hide their value: a kind you've never
   priced goes on the shelf with **no price** ("$?" in red) and customers skip it. Either way,
   once you set a price for a kind of item, the next one starts at that price.
-- Each customer compares your price with the item's real value. The same price always gets the
+- Each customer compares your price with the item's real value (raised by
+  [Velvet Displays](#shop-upgrades), P3). The same price always gets the
   same reaction (owner playtest: a ±10% per-customer blur made the notebook say "Fair at $109"
   and "Pricey at $109" at once); only buying is a chance, and it depends on the
   [customer type](#customer-types) (E2):
@@ -527,8 +528,9 @@ on a red or gold tag: lower the price. Quick sales on a green tag: you could ask
   ("Fair price." / "Pricey, but I'll take it."), too pricey ("Way too pricey!"), not my thing
   (a type passing on a rarity it isn't into: "Fair. Not my thing." / "Pricey. Not for me."), or
   too much ("Fair. Not today." / "Hmm, pricey..."). The bubble's colour is still the reaction.
-- Later: shop upgrades set the arrival rate and attract types (P3); haggling clients (E4)
-  build on these types, and tips (E7, below) already do.
+- **(P3)** [Shop upgrades](#shop-upgrades) change who comes: Bright Lights brings more
+  customers a day, the Glass Cabinet more collectors, and Velvet Displays moves every
+  reaction up. Haggling clients (E4) build on these types, and tips (E7, below) already do.
 
 #### Tips
 
@@ -595,12 +597,14 @@ shop expansions and new locations.
   `prerequisites` (upgrade ids) and `effects`, a list of typed modifiers: `{ stat, add }` or
   `{ stat, multiply }`, e.g. `{ stat: 'bagSlots', add: 2 }`. `stat` is one of a fixed list
   (`ModifierStat`: `bagSlots`, `runSeconds`, `detectorDepthCm`, `detectorRadius`,
-  `shovelAccuracy`, `displaySlots`, `customersPerDay`, `sellPriceMultiplier`, `appraisal`), so a typo is a
+  `shovelAccuracy`, `displaySlots`, `customersPerDay`, `collectorWeight`, `priceTolerance`,
+  `cleaning`, `sellPriceMultiplier`, `appraisal`), so a typo is a
   type error. Add a stat to the list when a system needs one.
 - **Decided (C9):** every system reads upgrades through one `getModifiers(state)` function
   (`src/systems/upgrades.ts`, tested), so no scene adds up bonuses on its own. It sums every owned
   upgrade's `{ add }` effects and multiplies its `{ multiply }` effects. Run (`runDurationMs`,
-  `detectorStats`), Dig (`digTools`), Bag (`bagSize`) and the shop (`displaySlotCount`) call it.
+  `detectorStats`), Dig (`digTools`), Bag (`bagSize`) and the shop (`displaySlotCount`, and since
+  P3 `customerVisit`, the shop day and `finishRun`) call it.
 - **Decided (C9):** each level is its own `UpgradeDef` (`bag-1`, `bag-2`, `bag-3`) that needs the
   level before it, generated from a short **track** in `src/data/upgrades.ts`. The save keeps only
   `purchasedUpgradeIds`, so no save change. `buyUpgrade(state, id)` takes the money or says why
@@ -652,9 +656,46 @@ shop expansions and new locations.
   again goes back to the shop. Drag or the mouse wheel pans the tree when it is bigger than its
   window.
 
-- **Proposed (P3) shop upgrades:** more display slots, lighting and signage (more customers),
-  glass cabinet (attracts collectors), advertising, haggling patience, cleaning station (raises
-  condition). The shop visibly grows as you buy them.
+- **Decided (P3):** a track can start after another upgrade instead of at the hub (`after`,
+  e.g. `'shelf-1'`): its level 1 needs that upgrade. The shop upgrades use it, see below.
+
+### Shop upgrades
+
+**Decided (P3).** Five upgrades on the Shop branch make the shop earn more. Extra Shelf (C9)
+grows from the hub; the other four branch off it (`after`), filling the left of the tree. Data
+in `src/data/upgrades.ts`, effects through `getModifiers()` like every upgrade (tested).
+
+| Upgrade          | Needs         | Each level                                | Costs               | Stat              |
+| ---------------- | ------------- | ----------------------------------------- | ------------------- | ----------------- |
+| Extra Shelf      | (hub)         | +1 shelf                                  | $80 / $260 / $660   | `displaySlots`    |
+| Bright Lights    | Extra Shelf 1 | +2 customers a day                        | $240 / $560 / $950  | `customersPerDay` |
+| Velvet Displays  | Extra Shelf 1 | customers happy to pay 5% more            | $280 / $620 / $1150 | `priceTolerance`  |
+| Cleaning Station | Extra Shelf 1 | new finds +15 condition (not broken ones) | $300 (one level)    | `cleaning`        |
+| Glass Cabinet    | Extra Shelf 2 | collectors twice as likely (20% → 33%)    | $760 (one level)    | `collectorWeight` |
+
+- **Bright Lights:** `customerArrivals()` shrinks every gap between customers so about N more
+  come in a full day (`USUAL_CUSTOMERS_PER_DAY`, about 13, + N). The tree says "about 15
+  customers a day".
+- **Velvet Displays** (owner's idea: "widen what makes the client angry"). Customers judge a
+  price against what they **feel** the item is worth, `customerValue()` = value × (1 + bonus),
+  not the value itself. So every reaction moves up together: on a $50 item "Fair" ends at $55
+  without it and at $60.50 with two levels, so $58 is "Fair price." instead of "Hmm, pricey...",
+  and customers buy (and tip) more often at the same price. Rejected: widening only the
+  "pricey" band. The notebook stores fractions of what customers feel the item is worth, so
+  pages learned before the upgrade simply move up in dollars and never contradict new
+  reactions; the price tag colours, the notebook lines and the Bargain / Fair / High buttons
+  all follow. The shown value and the % of value don't change ("At $58 (116%): Fair").
+- **Cleaning Station:** when a run ends, `finishRun()` adds 15 condition to each find (at most 100) before it goes to storage, so a 65 (Worn) dig comes back 80 (Good). A broken find (0)
+  stays broken. The run summary shows the cleaned items.
+- **Glass Cabinet:** multiplies the collectors' weight (2 of 10) by 2, so a third of customers
+  are collectors.
+- **Shown in the shop:** each one appears on the shop floor (`src/scenes/shopUpgradeDecor.ts`,
+  placeholder rectangles until A6's art): a hanging lamp per Bright Lights level, red velvet
+  on the tables, a glass case by the door, a bucket in the corner. Extra Shelf adds a table.
+- **Shown in the day report:** a "Shop upgrades:" line lists what they did, e.g. "Lights +4
+  customers", "Velvet +10% prices" (`shopUpgradeEffects()`).
+- **Not built:** advertising (more customers, a second source) and a haggling patience bonus
+  (needs E4). A tip upgrade can use `TipModifiers.chanceMultiplier`.
 
 ### Detectors
 
@@ -673,10 +714,11 @@ rules in `src/systems/detectors.ts` (tested), screen in `src/scenes/DetectorsSce
   | Rusty 100      | free  | 192 px (6 m)   | 30 cm | 60 s    | none                      | square               |
   | Wide Sweep     | $185  | 240 px (7.5 m) | 30 cm | 60 s    | discrimination            | sawtooth, a bit high |
   | Deep Probe     | $550  | 144 px (4.5 m) | 50 cm | 90 s    | target ID                 | triangle, low        |
-  | Prospector Pro | $5000 | 224 px (7 m)   | 55 cm | 90 s    | discrimination, target ID | sine                 |
+  | Prospector Pro | $4500 | 224 px (7 m)   | 55 cm | 90 s    | discrimination, target ID | sine                 |
 
   **(E6)** Costs set by the [pacing simulation](#pacing-targets) (they were $150 / $400 /
-  $1200). Prospector Pro is the Beach's end goal, bought after every upgrade.
+  $1200). Prospector Pro is the Beach's end goal, bought after every upgrade. **(P3)** It came
+  down from $5000 to $4500, because the shop upgrades add $3,600 of things to buy before it.
 
   Every tier must be worth buying: Wide Sweep is the starter with more range and no junk beeps,
   nothing worse, but no deeper; Deep Probe reaches the deeper, rarer finds and has a long battery for its slow, careful
@@ -703,13 +745,16 @@ not instant. The targets, measured on the median simulated game:
 | Target                                               | Simulation (200 games)  |
 | ---------------------------------------------------- | ----------------------- |
 | First purchase after 1–2 runs                        | run 1 (Bigger Bag 1)    |
-| Tier 2 location after 15–20 minutes of play          | 18.3 min (run 8)        |
-| Upgrade level 2 ring takes 1.5–2x as long as level 1 | 13.8 vs 7.7 min: 1.79x  |
-| Upgrade level 3 ring takes 1.5–2x as long as level 2 | 22.1 vs 13.8 min: 1.61x |
-| Deep Probe takes 1.5–2x as long as Wide Sweep        | 22.5 vs 12.5 min: 1.80x |
-| Prospector Pro takes 1.5–2x as long as Deep Probe    | 42.2 vs 22.5 min: 1.87x |
+| Tier 2 location after 15–20 minutes of play          | 17.2 min (run 8)        |
+| Upgrade level 2 ring takes 1.5–2x as long as level 1 | 14.5 vs 7.9 min: 1.83x  |
+| Upgrade level 3 ring takes 1.5–2x as long as level 2 | 27.6 vs 14.5 min: 1.91x |
+| Deep Probe takes 1.5–2x as long as Wide Sweep        | 24.9 vs 12.5 min: 1.99x |
+| Prospector Pro takes 1.5–2x as long as Deep Probe    | 48.8 vs 24.9 min: 1.96x |
 
-- A **tier** of upgrades is a ring of the tree: level N of every track. It's reached when the
+**(P3)** Numbers after the shop upgrades (they were 18.3 min, 1.79x, 1.61x, 1.80x and 1.87x).
+
+- A **tier** of upgrades is a ring of the tree: level N of every track that starts at the hub
+  (since P3, tracks that branch off another upgrade aren't in a ring). It's reached when the
   last of them is bought. "Time to reach" counts from the tier before. Only one location exists,
   so location tiers past 2 are checked in P4.
 - **How it's checked:** `npm run sim` plays 200 fresh saves (`--games N` for more) through the
@@ -730,6 +775,11 @@ not instant. The targets, measured on the median simulated game:
   $250–300 from run 10: by then the shop (about 13 customers a day, up to 6 shelves) sells
   less than a run finds. The late game stretches out because costs rise, not because income
   does. Shop upgrades (P3: more customers) are what lifts that ceiling; re-run the sim then.
+  **(P3)** With them a day earns about $385 by run 20 and $490 by run 30. The sim prices at
+  Fair against what customers feel an item is worth (Velvet Displays included). Shop upgrade
+  costs sit above the $220 tier 2 location, and the dearest ones after Deep Probe, so the early
+  targets hold. Two targets are now close to their 2x limit (Deep Probe 1.99x, Prospector Pro
+  1.96x): any more spending between detectors will push them over.
 
 ## Locations
 
@@ -1081,3 +1131,6 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-12-01 | **E6:** level 2/3 upgrade costs, detector costs ($185 / $550 / $5000) and the tier 2 location ($220) tuned to the pacing targets; starting money, bag size and shelves moved to `balance.ts`                                                                                                 | First purchase after 1 run, tier 2 at about 18 min, and each tier 1.5–2x longer than the last. The tier 2 location is cheap because the average player buys the cheapest thing first; a costly one would come after the whole tree.                                                                                                               |
 | 2026-12-01 | **E7:** tips only at or under 110% of value (the top of "Fair"), chance 5% → 35% from 110% down to a steal, × customer type (tourist 1.5, collector 1, bargain hunter 0.3), amount 5–20% of the price                                                                                        | The roadmap suggested "below 100%", but the Fair button prices at 105%, so players using it would never see a tip. Rewarding fair as well as cheap prices still gives a reason not to max every price. The game has no dealer customer; bargain hunters take the "almost never tips" role.                                                        |
 | 2026-12-01 | Tips count in `stats.totalEarned` and separately in `stats.totalTips` (save v6); the day report keeps `earned` (sales) and `tips` apart                                                                                                                                                      | Money is money for the totals, but the report shows tips on their own so the player sees what fair pricing earned them.                                                                                                                                                                                                                           |
+| 2026-12-01 | **P3:** shop upgrades: Bright Lights (+2 customers a day), Velvet Displays (+5% to what customers feel an item is worth), Cleaning Station (+15 condition on new finds), Glass Cabinet (collectors ×2), on side arms after Extra Shelf; tracks can start `after` another upgrade             | Each pulls a different lever of the shop day (how many come, who comes, what they pay, what you sell), so they're choices, not one stat bought four times. Haggling patience waits for E4.                                                                                                                                                        |
+| 2026-12-01 | **P3:** Velvet Displays scales the value customers compare a price with, instead of widening only the "pricey" band; the notebook stores fractions of that value                                                                                                                             | Owner asked for a wider range of prices that don't anger the client. Moving every reaction together keeps the notebook exact: old pages move up in dollars and can't contradict new reactions.                                                                                                                                                    |
+| 2026-12-01 | **P3:** pacing rings count only tracks that start at the hub; shop costs set above the tier 2 location; Prospector Pro $5000 → $4500                                                                                                                                                         | One-level side tracks made ring 1 wait for a $760 cabinet. Costs re-tuned with `npm run sim` until every target is met again.                                                                                                                                                                                                                     |
