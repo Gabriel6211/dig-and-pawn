@@ -8,7 +8,6 @@ import {
   reactionFor,
   recordReaction,
   startingPrice,
-  valueHint,
   valuePercent,
 } from './pricing';
 
@@ -74,34 +73,6 @@ describe('recordReaction', () => {
     const page = { lastPrice: 10 };
     recordReaction(page, 'pricey', 1.2);
     expect(page).toEqual({ lastPrice: 10 });
-  });
-});
-
-describe('valueHint', () => {
-  it('shows the value of common and uncommon items', () => {
-    // quarter: common, base 3 → $3. silver-ring: uncommon, base 12 → $24.
-    expect(valueHint(item('q', 'quarter'), undefined)).toBe('Value ~$3');
-    expect(valueHint(item('s', 'silver-ring'), undefined)).toBe('Value ~$24');
-  });
-
-  it('shows ??? when nothing is known', () => {
-    expect(valueHint(chain, undefined)).toBe('Value ???');
-    expect(valueHint(chain, { lastPrice: 80 })).toBe('Value ???');
-  });
-
-  it('shows the fair range in dollars for this item', () => {
-    const notes = { fairMin: 0.9, fairMax: 1.05 };
-    expect(valueHint(chain, notes)).toBe('Fair ~$90-$105');
-    // The same notes on a worn chain ($52) give lower prices.
-    expect(valueHint(item('w', 'gold-chain', 65), notes)).toBe('Fair ~$47-$55');
-  });
-
-  it('narrows from steal and pricey reactions before any fair one', () => {
-    expect(valueHint(chain, { stealMax: 0.7, priceyMin: 1.2 })).toBe(
-      'Fair: $70-$120',
-    );
-    expect(valueHint(chain, { stealMax: 0.7 })).toBe('Worth over $70');
-    expect(valueHint(chain, { tooPriceyMin: 1.5 })).toBe('Worth under $150');
   });
 });
 

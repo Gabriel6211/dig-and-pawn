@@ -39,8 +39,20 @@ export function isAutoPriced(
 }
 
 /**
+ * True when the player can see the item's exact value (E5): common and
+ * uncommon always, rarer items once an expert has appraised them. These items
+ * show their value, go on the shelf priced at it, and show prices as a % of it.
+ */
+export function isValueKnown(
+  item: ItemInstance,
+  defs: readonly ItemDef[] = ITEMS,
+): boolean {
+  return item.appraised === true || isAutoPriced(item, defs);
+}
+
+/**
  * The price an item gets when it goes on a shelf: the last price you set for
- * that kind of item; else its value if it's auto-priced; else 0 (no price).
+ * that kind of item; else its value if you can see it; else 0 (no price).
  */
 export function startingPrice(
   item: ItemInstance,
@@ -48,7 +60,7 @@ export function startingPrice(
   defs: readonly ItemDef[] = ITEMS,
 ): number {
   if (notes?.lastPrice !== undefined) return notes.lastPrice;
-  return isAutoPriced(item, defs) ? estimatedValue(item, {}, defs) : 0;
+  return isValueKnown(item, defs) ? estimatedValue(item, {}, defs) : 0;
 }
 
 /** The reaction to a price, from price ÷ the item's value. */
@@ -100,35 +112,6 @@ function dollars(
   return Math.max(1, Math.round(ratio * estimatedValue(item, {}, defs)));
 }
 
-/**
- * The one-line hint on an item card: what the notebook knows, in dollars for
- * this item (its condition included), or "Value ???" when nothing is known.
- */
-export function valueHint(
-  item: ItemInstance,
-  notes: PriceNotes | undefined,
-  defs: readonly ItemDef[] = ITEMS,
-): string {
-  if (isAutoPriced(item, defs)) {
-    return `Value ~$${estimatedValue(item, {}, defs)}`;
-  }
-  if (!notes) return 'Value ???';
-  const $ = (ratio: number) => dollars(item, ratio, defs);
-  if (notes.fairMin !== undefined && notes.fairMax !== undefined) {
-    const low = $(notes.fairMin);
-    const high = $(notes.fairMax);
-    return low === high ? `Fair ~$${low}` : `Fair ~$${low}-$${high}`;
-  }
-  const below = notes.stealMax;
-  const above = notes.priceyMin ?? notes.tooPriceyMin;
-  if (below !== undefined && above !== undefined) {
-    return `Fair: $${$(below)}-$${$(above)}`;
-  }
-  if (below !== undefined) return `Worth over $${$(below)}`;
-  if (above !== undefined) return `Worth under $${$(above)}`;
-  return 'Value ???';
-}
-
 /** The full notebook page for an item, one line per thing learned, in dollars. */
 export function notebookLines(
   item: ItemInstance,
@@ -161,7 +144,7 @@ export type QuickPrice = keyof typeof QUICK_PRICE_RATIO;
  * The prices behind the Bargain / Fair / High buttons (E1), in dollars for
  * this item, or null for a button that can't be used yet.
  *
- * - Common and uncommon (value shown): QUICK_PRICE_RATIO of the value.
+ * - Common, uncommon and appraised (value shown): QUICK_PRICE_RATIO of the value.
  * - Rare and better (value hidden): what the price notebook knows, so the
  *   buttons never give the value away. Bargain is the highest price called a
  *   steal, Fair the highest called fair, High the lowest called pricey. Each
@@ -174,7 +157,7 @@ export function quickPrices(
 ): Record<QuickPrice, number | null> {
   const $ = (ratio: number | undefined) =>
     ratio === undefined ? null : dollars(item, ratio, defs);
-  if (isAutoPriced(item, defs)) {
+  if (isValueKnown(item, defs)) {
     return {
       bargain: $(QUICK_PRICE_RATIO.bargain),
       fair: $(QUICK_PRICE_RATIO.fair),
@@ -190,14 +173,14 @@ export function quickPrices(
 
 /**
  * The price as a whole percentage of the item's value (105 for $105 on a
- * $100 item), or null for rare-or-better items, whose value stays hidden.
+ * $100 item), or null when the value is hidden (rare or better, not appraised).
  */
 export function valuePercent(
   item: ItemInstance,
   price: number,
   defs: readonly ItemDef[] = ITEMS,
 ): number | null {
-  if (!isAutoPriced(item, defs)) return null;
+  if (!isValueKnown(item, defs)) return null;
   return Math.round((price / estimatedValue(item, {}, defs)) * 100);
 }
 

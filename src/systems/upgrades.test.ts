@@ -35,13 +35,14 @@ const chain = {
 };
 
 describe('the C9 upgrade data', () => {
-  it('has five tracks of 3 levels with rising costs', () => {
+  it('has six tracks of 3 levels with rising costs', () => {
     expect(UPGRADE_TRACKS.map((t) => t.id)).toEqual([
       'bag',
       'battery',
       'coil',
       'shovel',
       'shelf',
+      'appraisal',
     ]);
     for (const track of UPGRADE_TRACKS) {
       expect(track.costs).toHaveLength(3);

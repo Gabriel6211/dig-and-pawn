@@ -46,4 +46,6 @@ export interface ItemInstance {
   foundAt: string;
   /** In-game day it was found on. */
   foundDay: number;
+  /** True once an expert has appraised it (E5): its exact value is shown. */
+  appraised?: boolean;
 }

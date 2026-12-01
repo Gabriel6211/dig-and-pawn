@@ -199,7 +199,8 @@ function isItemInstance(value: unknown): value is ItemInstance {
     isString(value.defId) &&
     isNumber(value.condition) &&
     isString(value.foundAt) &&
-    isNumber(value.foundDay)
+    isNumber(value.foundDay) &&
+    (value.appraised === undefined || isBoolean(value.appraised))
   );
 }
 
@@ -217,6 +218,7 @@ const NOTE_FIELDS = [
   'priceyMin',
   'tooPriceyMin',
   'lastPrice',
+  'sold',
 ] as const;
 
 /** One notebook page: only known fields, each a number if present. */

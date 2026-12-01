@@ -23,6 +23,7 @@ export const NO_MODIFIERS: Readonly<Modifiers> = {
   displaySlots: 0,
   customersPerDay: 0,
   sellPriceMultiplier: 1,
+  appraisal: 0,
 };
 
 /**

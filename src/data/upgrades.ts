@@ -26,6 +26,8 @@ export interface UpgradeTrack {
   cells: readonly TreeCell[];
   /** What ONE level does, shown on the tree. */
   perLevel: string;
+  /** What level 1 does, when it differs from the others (e.g. unlocks something). */
+  firstLevel?: string;
   /** Each level's effects. */
   effects: readonly Modifier[];
   /** One cost per level, rising. */
@@ -102,6 +104,20 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     effects: [{ stat: 'displaySlots', add: 1 }],
     costs: [80, 200, 450],
   },
+  {
+    id: 'appraisal',
+    name: 'Appraisal',
+    branch: 'knowledge',
+    cells: [
+      { x: 18, y: 10 },
+      { x: 21, y: 11 },
+      { x: 24, y: 12 },
+    ],
+    firstLevel: 'See value ranges for rare and better items',
+    perLevel: 'Value ranges 30% narrower',
+    effects: [{ stat: 'appraisal', add: 1 }],
+    costs: [60, 160, 380],
+  },
 ];
 
 /** The id of a track's level (1-based), e.g. levelId('bag', 2) = 'bag-2'. */
@@ -115,7 +131,7 @@ function trackLevels(track: UpgradeTrack): UpgradeDef[] {
     id: levelId(track.id, i + 1),
     branch: track.branch,
     name: `${track.name} ${i + 1}`,
-    description: `${track.perLevel}.`,
+    description: `${(i === 0 && track.firstLevel) || track.perLevel}.`,
     cost,
     prerequisites: i === 0 ? [] : [levelId(track.id, i)],
     effects: track.effects,
@@ -148,5 +164,5 @@ export const TREE_LABELS: readonly (TreeCell & {
   { branch: 'digging', x: 25, y: 6 },
   { branch: 'gear', x: 5, y: 12 },
   { branch: 'shop', x: 3, y: 7 },
-  { branch: 'knowledge', x: 24, y: 12, soon: true },
+  { branch: 'knowledge', x: 27, y: 12 },
 ];

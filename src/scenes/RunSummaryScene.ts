@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { estimateFor, estimateText } from '../systems/appraisal';
+import { gameStore } from '../systems/gameStore';
 import { sortByRarity } from '../systems/runSummary';
 import { conditionLabel } from '../systems/value';
 import { Button } from '../ui/Button';
@@ -13,11 +15,12 @@ import { fadeIn, fadeTo } from './transition';
 
 /**
  * The item list: left edge, right edge and row height, in pixels of the
- * 960x540 design (scaled by the UI scale k, see layout.ts).
+ * 960x540 design (scaled by the UI scale k, see layout.ts). Wide enough for a
+ * range like "Est. $1200-$3400" on the right (E5).
  */
-const LIST_LEFT = 220;
-const LIST_RIGHT = MIN_WIDTH - 220;
-const CONDITION_X = 540;
+const LIST_LEFT = 160;
+const LIST_RIGHT = MIN_WIDTH - 160;
+const CONDITION_X = 420;
 const ROW_HEIGHT = 24;
 const LIST_TOP = 128;
 /** More rows than this and the rest become "+N more", so the button never moves off-screen. */
@@ -108,8 +111,14 @@ export class RunSummaryScene extends Phaser.Scene {
         `${conditionLabel(item.condition)} ${item.condition}%`,
         COLORS.textDim,
       );
-      // Values are hidden until customers teach them (C8): show the rarity.
-      rightAligned(LIST_RIGHT, y, def.rarity.toUpperCase(), COLORS.textDim);
+      // Rare-or-better values are hidden (C8): show the appraisal range (E5).
+      const estimate = estimateFor(gameStore.get(), item);
+      rightAligned(
+        LIST_RIGHT,
+        y,
+        estimateText(estimate, item),
+        estimate.kind === 'exact' ? COLORS.text : COLORS.textDim,
+      );
     });
     let rows = Math.max(1, shown);
     if (sorted.length > shown) {
