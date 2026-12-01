@@ -196,3 +196,15 @@ export const BUY_CHANCE = {
 
 /** The highest asking price the price box accepts, in dollars. */
 export const MAX_PRICE = 99_999;
+
+/**
+ * The Bargain / Fair / High price buttons (E1) for items whose value you can see (common,
+ * uncommon), as a fraction of that value. Bargain is the top of "a steal" (always sells), Fair
+ * sits safely inside "fair" (85%), High is "pricey" (sells 30% of the time). Rarer items use
+ * the price notebook instead (see quickPrices() in systems/pricing.ts).
+ */
+export const QUICK_PRICE_RATIO = {
+  bargain: 0.8,
+  fair: 1.05,
+  high: 1.3,
+} as const;

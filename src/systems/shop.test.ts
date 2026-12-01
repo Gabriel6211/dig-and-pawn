@@ -12,6 +12,7 @@ import {
   pricedSlots,
   removeFromShelf,
   setShelfPrice,
+  swapOntoShelf,
 } from './shop';
 import { createNewGame, type GameState } from './state';
 
@@ -71,6 +72,47 @@ describe('shelves', () => {
     expect(placeOnShelf(state, 'chain')).toBe(0);
     expect(placeOnShelf(state, 'q')).toBeNull();
     expect(state.backroom).toHaveLength(1);
+  });
+
+  it('places on a chosen shelf, but never over another item', () => {
+    const state = game();
+    expect(placeOnShelf(state, 'chain', 2)).toBe(2);
+    expect(state.displaySlots[0]).toBeNull();
+    expect(state.displaySlots[2]?.item.uid).toBe('chain');
+    expect(placeOnShelf(state, 'q', 2)).toBeNull();
+    expect(placeOnShelf(state, 'q', 9)).toBeNull();
+    expect(state.backroom.map((it) => it.uid)).toEqual(['q']);
+    // Without a shelf it still takes the first empty one.
+    expect(placeOnShelf(state, 'q')).toBe(0);
+  });
+
+  it('swaps a backroom item onto a full shelf', () => {
+    const state = game();
+    placeOnShelf(state, 'chain', 1);
+    setShelfPrice(state, 1, 120);
+    const out = swapOntoShelf(state, 'q', 1);
+    expect(out?.uid).toBe('chain');
+    expect(state.displaySlots[1]?.item.uid).toBe('q');
+    // The quarter is common: priced at its value ($3).
+    expect(state.displaySlots[1]?.price).toBe(3);
+    expect(state.backroom.map((it) => it.uid)).toEqual(['chain']);
+    // The chain remembers its price for next time.
+    expect(state.priceBook['gold-chain']?.lastPrice).toBe(120);
+  });
+
+  it('swaps onto an empty shelf like a normal placement', () => {
+    const state = game();
+    expect(swapOntoShelf(state, 'q', 2)).toBeNull();
+    expect(state.displaySlots[2]?.item.uid).toBe('q');
+  });
+
+  it('refuses a missing item or shelf without changing anything', () => {
+    const state = game();
+    placeOnShelf(state, 'chain', 0);
+    expect(swapOntoShelf(state, 'missing', 0)).toBeUndefined();
+    expect(swapOntoShelf(state, 'q', 9)).toBeUndefined();
+    expect(state.displaySlots[0]?.item.uid).toBe('chain');
+    expect(state.backroom.map((it) => it.uid)).toEqual(['q']);
   });
 
   it('puts a shelf item back in the backroom', () => {

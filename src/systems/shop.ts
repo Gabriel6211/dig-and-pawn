@@ -22,23 +22,46 @@ export function clampPrice(price: number): number {
 }
 
 /**
- * Moves a backroom item to the first empty shelf, priced by startingPrice():
- * your last price for that kind of item, its value if it's common/uncommon,
- * or 0 (no price) for a rarer item you've never priced. Returns the shelf
- * index, or null if the item isn't in the backroom or every shelf is taken.
+ * Moves a backroom item to a shelf, priced by startingPrice(): your last price
+ * for that kind of item, its value if it's common/uncommon, or 0 (no price)
+ * for a rarer item you've never priced. Goes on shelf `slot` if given (E1:
+ * click or drag onto a shelf), else on the first empty one. Returns the shelf
+ * index, or null if the item isn't in the backroom or the shelf is taken
+ * (every shelf, when no slot is given).
  */
 export function placeOnShelf(
   state: GameState,
   uid: string,
+  slot: number = state.displaySlots.indexOf(null),
   defs: readonly ItemDef[] = ITEMS,
 ): number | null {
-  const slot = state.displaySlots.indexOf(null);
   const index = state.backroom.findIndex((item) => item.uid === uid);
-  if (slot < 0 || index < 0) return null;
+  if (index < 0 || state.displaySlots[slot] !== null) return null;
   const [item] = state.backroom.splice(index, 1);
   const price = startingPrice(item, state.priceBook[item.defId], defs);
   state.displaySlots[slot] = { item, price };
   return slot;
+}
+
+/**
+ * Puts a backroom item on shelf `slot`, swapping out whatever was there: the
+ * old item goes back to the backroom (E1, owner's request: drag onto a full
+ * shelf to change what it shows). The new item is priced like placeOnShelf().
+ * Returns the item swapped out (null if the shelf was empty), or undefined if
+ * the item isn't in the backroom or there's no such shelf.
+ */
+export function swapOntoShelf(
+  state: GameState,
+  uid: string,
+  slot: number,
+  defs: readonly ItemDef[] = ITEMS,
+): ItemInstance | null | undefined {
+  const shelf = state.displaySlots[slot];
+  const inBackroom = state.backroom.some((item) => item.uid === uid);
+  if (shelf === undefined || !inBackroom) return undefined;
+  if (shelf) removeFromShelf(state, slot);
+  placeOnShelf(state, uid, slot, defs);
+  return shelf?.item ?? null;
 }
 
 /** Puts a shelf's item back in the backroom. Returns false if the shelf was empty. */
