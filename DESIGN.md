@@ -508,19 +508,51 @@ report isn't saved.
 
 ### Haggling
 
-**Proposed (E4).**
+**Decided (E4).** Rules in `src/systems/haggle.ts` (a small state machine, tested in
+`haggle.test.ts`), panel in `src/scenes/HagglePanel.ts`, numbers in `balance.ts` (`HAGGLE_TYPES`,
+`ANGRY_*`, `HAGGLE_SLIDER_TOP`).
 
-- During a shop day, some customers interested in rare-or-better items start a **haggle** instead
-  of a normal purchase.
-- The client has a hidden **max price** and a **patience** meter. You counter-offer; each counter
-  above their max costs patience, and greedy counters cost more. They raise their offer when you
-  come down.
-- Three possible endings: a sale above asking, a sale below, or the client leaves angry at 0
-  patience (and that client type visits less for a few days).
-- **Client archetypes:** collector (high max, little patience for lowballing), tourist
-  (impulsive), dealer (low max, very patient), scammer (lies about value; later).
-- UI: client portrait, current offer, your counter (a slider), patience bar, short mood lines.
-- Stats track your best deal.
+- **When:** a customer looking at a priced **rare-or-better** item that isn't a steal may haggle
+  instead of the normal buy roll: collectors 60% of the time, bargain hunters 40%, tourists 25%.
+  Their reaction still goes in the price notebook first. If their opening offer already reaches
+  the asking price there's nothing to haggle and they decide as usual.
+- **The client** has a hidden **max price** (a random share of the real value, by type) and opens
+  with an **offer** below it. **Patience** starts full.
+- **Your moves:**
+  - **Ask $X** (the slider; ←/→, Shift for $10 steps, Enter). At or under their max they buy at
+    your price. Above it they lose patience: a base amount plus more the further over you are
+    (greedy counters cost more). If your price is **lower than your last one** (you came down),
+    they raise their offer part of the way to their max; if not, they hold.
+  - **Take $Y** (A): sell at their current offer.
+  - **No deal** (Esc): they leave calmly; the item stays on the shelf.
+- **Endings:** a sale **above asking** (their max can be over your shelf price, especially a
+  collector's), a sale **below** asking (taking their offer), or an **angry exit** when patience
+  hits 0: the item stays, the grumble plays, and that type comes **half as often for the next 3
+  days** (`GameState.angryUntil`).
+- **Types** (the roadmap's archetypes mapped onto E2's customers; the bargain hunter is the
+  "dealer"; the scammer is later):
+
+  | Type           | Max (× value) | Opening (× max) | Patience cost (base + greed × over) | Raise when you come down |
+  | -------------- | ------------- | --------------- | ----------------------------------- | ------------------------ |
+  | Tourist        | 0.95–1.25     | 70–90%          | 0.2 + 1.5 × over                    | 70% of the gap           |
+  | Collector      | 1.15–1.45     | 75–85%          | 0.25 + 2.5 × over                   | 50% of the gap           |
+  | Bargain hunter | 0.8–1.0       | 60–75%          | 0.1 + 1 × over                      | 30% of the gap           |
+
+  E.g. a collector asked 25% over their max loses 0.875 patience: one more greedy ask and they're
+  gone.
+
+- **While haggling the shop day pauses:** the clock, the walking customers and their bubbles wait
+  until the panel closes, so you never miss sales by thinking.
+- **UI:** a portrait placeholder in the type's colour, the item, the asking price, your value
+  line (E5: "Value ???", "Est. $40-$95" or "Value $X"), the client's mood line (its colour sours
+  as patience drops), their offer, the patience bar (green, gold, red), the price slider and the
+  three buttons. When it ends the result shows with an OK button; the client then says their last
+  line in a bubble and leaves (with "+$X" and the till sound on a sale).
+- **Rewards:** a haggle sale pays like a shelf sale (money, total earned, a customer sale for the
+  appraisal range) and is listed in the day report, which also says "Haggles: N deals, M stormed
+  out". `stats` counts `hagglesWon` and `hagglesLost` and keeps the **best deal**: the haggle that
+  beat its asking price by the most dollars (`{ defId, price, asking }`); the status line says
+  "New best deal: +$X!". Save version 5.
 
 ## Upgrades
 
@@ -957,3 +989,8 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-12-01 | Targets spawn only inside the map's spawn rectangles, each picked in proportion to its area; the old "64 px from the edges" rule became a rule for drawing spawn areas, checked by a test                                         | Map makers decide where digging makes sense (not under the pier, not in the sea). Weighting by area keeps every patch of sand equally likely.                                                                                                                                                                                                     |
 | 2026-12-01 | Beach tileset drawn by a script (`scripts/build-beach-tileset.mjs`, 32x32, Endesga only) and the first map laid out by a one-off script; both are normal Tiled files now                                                          | Neither Tiled nor Aseprite was installed. A script keeps every tile reproducible and inside the palette; the map is a plain `.tmj` that opens and saves in Tiled.                                                                                                                                                                                 |
 | 2026-12-01 | Tile animations (the waves) are defined in Tiled and played by `RunScene` swapping tile indexes; timing from `animationFrame()`                                                                                                   | Phaser 3 draws Tiled maps but ignores their tile animations. Swapping indexes on the scene clock is a few lines and freezes with the pause menu.                                                                                                                                                                                                  |
+| 2026-12-01 | E4: haggling reuses the E2 customer types (bargain hunter = the "dealer"); no new type, no scammer yet                                                                                                                            | One set of types keeps the day report, colours and weights as they are. The scammer needs lying about value, which the task leaves for later.                                                                                                                                                                                                     |
+| 2026-12-01 | A haggle pauses the shop day (clock, walks, bubbles) until the panel closes                                                                                                                                                       | Owner approved. Negotiating while sales tick by would punish thinking; pausing keeps it one decision at a time.                                                                                                                                                                                                                                   |
+| 2026-12-01 | Clients raise their offer only when you come down; asking more or the same makes them hold                                                                                                                                        | The task says "they raise their offer when you come down". It also stops spamming the same high price to drag their offer up.                                                                                                                                                                                                                     |
+| 2026-12-01 | Best deal = the haggle that beat its asking price by the most dollars; sales at or below asking don't count                                                                                                                       | Owner approved. It rewards the risky part of haggling (pushing past your own shelf price).                                                                                                                                                                                                                                                        |
+| 2026-12-01 | An angry client makes their type come half as often for 3 days (`angryUntil`, save v5)                                                                                                                                            | Owner approved. A day-based grudge is easy to see in the next shop days without hiding the type completely.                                                                                                                                                                                                                                       |

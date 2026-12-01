@@ -9,10 +9,17 @@ import {
 } from '../systems/customers';
 import {
   createDayReport,
+  recordHaggle,
   recordLook,
   recordVisitor,
   type DayReport,
 } from '../systems/dayReport';
+import {
+  haggleLine,
+  settleHaggle,
+  visitFactors,
+  type Haggle,
+} from '../systems/haggle';
 import type { Reaction } from '../systems/pricing';
 import { createRng, type Rng } from '../systems/rng';
 import {
@@ -44,6 +51,15 @@ export interface ShopFloor {
   /** The y of speech bubbles. */
   bubbleY: number;
 }
+
+/**
+ * Opens the haggle UI for `haggle`; call `done` with the finished haggle
+ * (sold, declined or angry) when the player closes it.
+ */
+export type HaggleHandler = (
+  haggle: Haggle,
+  done: (final: Haggle) => void,
+) => void;
 
 /** Design pixels (960x540) per second; scaled by k like every length. */
 const WALK_SPEED = 140;
@@ -82,11 +98,14 @@ export class ShopCustomers {
   private readonly scene: Phaser.Scene;
   private readonly floor: ShopFloor;
   private readonly onVisit: (visit: Visit | null) => void;
+  private readonly onHaggle: HaggleHandler;
   private rng: Rng = createRng(1);
   private arrivals: number[] = [];
   private elapsed = 0;
   private speed = 1;
   private state: 'before' | 'open' | 'closing' | 'closed' = 'before';
+  /** True while a haggle is open: the day's clock and everyone else wait. */
+  private haggling = false;
   /** Customers in the shop right now. */
   private inside = 0;
   /** Today's report, filled as customers come and go. */
@@ -98,10 +117,12 @@ export class ShopCustomers {
     scene: Phaser.Scene,
     floor: ShopFloor,
     onVisit: (visit: Visit | null) => void,
+    onHaggle: HaggleHandler,
   ) {
     this.scene = scene;
     this.floor = floor;
     this.onVisit = onVisit;
+    this.onHaggle = onHaggle;
     const p = (length: number) => px(length, floor.k);
     const width = p(CUSTOMER.width);
     const height = p(CUSTOMER.height);
@@ -166,6 +187,7 @@ export class ShopCustomers {
    * ended: the clock ran out and the last customer has left.
    */
   update(delta: number): boolean {
+    if (this.haggling) return false;
     if (this.state === 'open') {
       this.elapsed += delta * this.speed;
       while (this.arrivals.length > 0 && this.arrivals[0] <= this.elapsed) {
@@ -188,7 +210,7 @@ export class ShopCustomers {
     const slot = priced.length > 0 ? this.rng.pick(priced) : null;
     const targetX =
       this.floor.shelfX(slot ?? 0) + this.rng.int(-this.p(12), this.p(12));
-    const type = pickCustomerType(this.rng);
+    const type = pickCustomerType(this.rng, visitFactors(gameStore.get()));
     recordVisitor(this.report, type);
     this.inside++;
 
@@ -198,33 +220,44 @@ export class ShopCustomers {
       .setTint(CUSTOMER_COLORS[type]);
     content.add(customer);
 
+    // After their bubble, they walk back out.
+    const leave = () =>
+      this.scene.time.delayedCall(BUBBLE_MS, () =>
+        this.walk(customer, doorX, () => {
+          customer.destroy();
+          this.inside--;
+        }),
+      );
     this.walk(customer, targetX, () => {
       this.scene.time.delayedCall(LOOK_MS, () => {
         if (slot === null) {
           this.bubble(targetX, 'Nothing for sale?', COLORS.textDim);
+          leave();
         } else {
-          this.look(slot, type);
+          this.look(slot, type, leave);
         }
-        this.scene.time.delayedCall(BUBBLE_MS, () =>
-          this.walk(customer, doorX, () => {
-            customer.destroy();
-            this.inside--;
-          }),
-        );
       });
     });
   }
 
-  /** The customer judges the shelf's price now (it may have changed on the way). */
-  private look(slot: number, type: CustomerType): void {
+  /**
+   * The customer judges the shelf's price now (it may have changed on the
+   * way), then `leave` sends them out: at once, or after a haggle.
+   */
+  private look(slot: number, type: CustomerType, leave: () => void): void {
     let visit: Visit | null = null;
     gameStore.update((state) => {
-      visit = customerVisit(state, slot, type, this.rng);
+      visit = customerVisit(state, slot, type, this.rng, { canHaggle: true });
     });
     const result = visit as Visit | null;
     const x = this.floor.shelfX(slot);
     if (!result) {
       this.bubble(x, "Oh, it's gone.", COLORS.textDim);
+    } else if (result.haggle) {
+      recordLook(this.report, result);
+      this.haggle(slot, result.haggle, leave);
+      this.onVisit(result);
+      return;
     } else {
       recordLook(this.report, result);
       this.bubble(
@@ -240,6 +273,51 @@ export class ShopCustomers {
       }
     }
     this.onVisit(result);
+    leave();
+  }
+
+  /**
+   * E4: the day pauses while the shop haggles over shelf `slot`. When the
+   * haggle ends, it's written into the save, the customer says their last
+   * line (and pays, or grumbles) and leaves.
+   */
+  private haggle(slot: number, haggle: Haggle, leave: () => void): void {
+    this.setPaused(true);
+    this.onHaggle(haggle, (final) => {
+      this.setPaused(false);
+      let settled = false;
+      gameStore.update((state) => {
+        settled = settleHaggle(state, slot, final);
+      });
+      const x = this.floor.shelfX(slot);
+      if (!settled) {
+        this.bubble(x, "Oh, it's gone.", COLORS.textDim);
+      } else {
+        recordHaggle(this.report, final);
+        const tint =
+          final.status === 'sold'
+            ? COLORS.barFull
+            : final.status === 'angry'
+              ? COLORS.danger
+              : COLORS.textDim;
+        this.bubble(x, haggleLine(final), tint);
+        if (final.status === 'sold' && final.price !== null) {
+          this.moneyPop(x, final.price);
+          playSfx('cashRegister');
+        } else if (final.status === 'angry') {
+          playSfx('customerAngry');
+        }
+      }
+      leave();
+    });
+  }
+
+  /** Freezes (or unfreezes) every walk, look and bubble, and the day clock. */
+  private setPaused(paused: boolean): void {
+    this.haggling = paused;
+    this.scene.time.paused = paused;
+    if (paused) this.scene.tweens.pauseAll();
+    else this.scene.tweens.resumeAll();
   }
 
   private walk(

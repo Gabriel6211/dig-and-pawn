@@ -6,6 +6,7 @@
 import { REPORT_MIN_LOOKS } from '../data/balance';
 import type { ItemInstance } from '../types/items';
 import { CUSTOMER_TYPE_IDS, type CustomerType } from './customers';
+import type { Haggle } from './haggle';
 import type { Reaction } from './pricing';
 import type { Visit } from './shop';
 
@@ -23,13 +24,21 @@ export interface DayReport {
   earned: number;
   /** Looks per item, by uid. */
   looks: Record<string, ItemLooks>;
+  /** E4: haggles that sold, and clients who stormed out. */
+  haggles: { won: number; lost: number };
 }
 
 export function createDayReport(): DayReport {
   const visitors = Object.fromEntries(
     CUSTOMER_TYPE_IDS.map((type) => [type, 0]),
   ) as Record<CustomerType, number>;
-  return { visitors, sales: [], earned: 0, looks: {} };
+  return {
+    visitors,
+    sales: [],
+    earned: 0,
+    looks: {},
+    haggles: { won: 0, lost: 0 },
+  };
 }
 
 /** Counts a customer walking in. */
@@ -52,6 +61,20 @@ export function recordLook(report: DayReport, visit: Visit): void {
     report.sales.push({ item: visit.item, price: visit.price });
     report.earned += visit.price;
   }
+}
+
+/**
+ * Counts how a haggle ended (E4). A sale also goes in the sales list and
+ * marks the item as sold. Call it after recordLook for the same visit.
+ */
+export function recordHaggle(report: DayReport, haggle: Haggle): void {
+  if (haggle.status === 'angry') report.haggles.lost++;
+  if (haggle.status !== 'sold' || haggle.price === null) return;
+  report.haggles.won++;
+  report.sales.push({ item: haggle.item, price: haggle.price });
+  report.earned += haggle.price;
+  const entry = report.looks[haggle.item.uid];
+  if (entry) entry.sold = true;
 }
 
 export function totalVisitors(report: DayReport): number {

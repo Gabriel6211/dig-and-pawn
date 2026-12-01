@@ -55,12 +55,19 @@ export interface Decision {
   chance: number;
 }
 
-/** Picks who walks in next, by CUSTOMER_TYPES weights. */
-export function pickCustomerType(rng: Rng): CustomerType {
+/**
+ * Picks who walks in next, by CUSTOMER_TYPES weights, each multiplied by
+ * `factors` (E4: a type that stormed out of a haggle comes less often; see
+ * visitFactors in haggle.ts).
+ */
+export function pickCustomerType(
+  rng: Rng,
+  factors: Partial<Record<CustomerType, number>> = {},
+): CustomerType {
   return rng.weighted(
     CUSTOMER_TYPE_IDS.map((value) => ({
       value,
-      weight: CUSTOMER_TYPES[value].weight,
+      weight: CUSTOMER_TYPES[value].weight * (factors[value] ?? 1),
     })),
   );
 }

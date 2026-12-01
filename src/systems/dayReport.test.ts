@@ -30,6 +30,7 @@ function visit(target: ItemInstance, reaction: Reaction, buys = false): Visit {
     reaction,
     reason: buys ? 'wantsIt' : 'tooMuch',
     buys,
+    haggle: null,
   };
 }
 

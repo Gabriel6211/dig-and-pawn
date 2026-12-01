@@ -23,6 +23,8 @@ import {
   VERDICT_TEXT,
   type QuickPrice,
 } from '../systems/pricing';
+import { CUSTOMER_TYPE_NAMES } from '../systems/customers';
+import type { Haggle } from '../systems/haggle';
 import { formatTime } from '../systems/run';
 import { backroomOrder, type StorageSort } from '../systems/shop';
 import {
@@ -46,6 +48,7 @@ import { fontSize, MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
 import { DayReportPanel } from './DayReportPanel';
+import { HagglePanel } from './HagglePanel';
 import { REACTION_COLORS, ShopCustomers } from './ShopCustomers';
 import { addAsepriteSprite } from './sprites';
 import { fadeIn, fadeTo } from './transition';
@@ -161,6 +164,8 @@ export class ShopScene extends Phaser.Scene {
   private status = '';
   /** The end-of-day report, while it's on screen. */
   private reportPanel: DayReportPanel | null = null;
+  /** The haggle (E4), while one is on screen. */
+  private hagglePanel: HagglePanel | null = null;
   /** The backroom, newest finds first: what the grid shows. */
   private items: ItemInstance[] = [];
 
@@ -213,6 +218,7 @@ export class ShopScene extends Phaser.Scene {
     this.status = kept?.status ?? '';
     this.relayoutPending = false;
     this.reportPanel = null;
+    this.hagglePanel = null;
     this.shelfPrices = [];
     this.shelfIcons = [];
     this.backroomIcons = [];
@@ -292,6 +298,7 @@ export class ShopScene extends Phaser.Scene {
         bubbleY: this.p(BUBBLE_Y),
       },
       (visit) => this.onVisit(visit),
+      (haggle, done) => this.openHaggle(haggle, done),
     );
 
     // Redraw on every change: sales, customers, and the F9 debug panel.
@@ -742,6 +749,12 @@ export class ShopScene extends Phaser.Scene {
   private handleKey(event: KeyboardEvent): void {
     if (handledEvents.has(event)) return;
     handledEvents.add(event);
+    // The haggle takes every key while it's open.
+    if (this.hagglePanel) {
+      claimKey(event);
+      this.hagglePanel.handleKey(event);
+      return;
+    }
     // The day report takes every key while it's open; these close it.
     if (this.reportPanel) {
       claimKey(event);
@@ -1053,6 +1066,43 @@ export class ShopScene extends Phaser.Scene {
       return;
     }
     fadeTo(this, scene);
+  }
+
+  /** E4: a customer wants to haggle. The day waits until the panel closes. */
+  private openHaggle(haggle: Haggle, done: (final: Haggle) => void): void {
+    this.draft = null;
+    const name = CUSTOMER_TYPE_NAMES[haggle.customer].one;
+    const item = itemDefOf(haggle.item).name;
+    this.status = `A ${name} wants to haggle over the ${item}.`;
+    this.redraw();
+    const estimate = estimateText(
+      estimateFor(gameStore.get(), haggle.item),
+      haggle.item,
+    );
+    this.hagglePanel = new HagglePanel(
+      this,
+      this.content,
+      haggle,
+      estimate,
+      (final) => {
+        this.hagglePanel = null;
+        if (final.status === 'sold') {
+          this.status = `Haggled: sold the ${item} for $${final.price}!`;
+        } else if (final.status === 'angry') {
+          this.status = `The ${name} stormed out!`;
+        } else {
+          this.status = 'No deal.';
+        }
+        const bestBefore = gameStore.get().stats.bestDeal;
+        done(final); // settles the haggle in the save
+        const best = gameStore.get().stats.bestDeal;
+        if (best && best !== bestBefore) {
+          this.status += ` New best deal: +$${best.price - best.asking}!`;
+        }
+        this.redraw();
+      },
+      this.k,
+    );
   }
 
   private onVisit(visit: Visit | null): void {

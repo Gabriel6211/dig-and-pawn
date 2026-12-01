@@ -15,7 +15,7 @@ import { STARTING_DETECTOR_ID } from '../data/detectors';
 import { DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME } from './audioSettings';
 
 /** The save format version. Bump it whenever GameState's shape changes. */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 /** An item on a shop shelf, with the price the player chose. */
 export interface DisplayedItem {
@@ -45,10 +45,26 @@ export interface PriceNotes {
   sold?: number;
 }
 
+/** The haggle that beat its asking price by the most dollars (E4). */
+export interface BestDeal {
+  /** Which kind of item (ItemDef.id). */
+  defId: string;
+  /** What the client paid. */
+  price: number;
+  /** The shelf price when the haggle started. */
+  asking: number;
+}
+
 export interface GameStats {
   runs: number;
   itemsFound: number;
   totalEarned: number;
+  /** Haggles that ended in a sale (E4). */
+  hagglesWon: number;
+  /** Haggling clients who stormed out (E4). */
+  hagglesLost: number;
+  /** null until a haggle sells above its asking price. */
+  bestDeal: BestDeal | null;
 }
 
 export interface Settings {
@@ -81,6 +97,11 @@ export interface GameState {
   /** The detector used on runs. Always one of ownedDetectorIds. */
   equippedDetectorId: string;
   unlockedLocationIds: string[];
+  /**
+   * Customer types that are cross with the shop (E4): type → the last day they still visit
+   * less, after one of them stormed out of a haggle. Past days are harmless.
+   */
+  angryUntil: Record<string, number>;
   stats: GameStats;
   settings: Settings;
 }
@@ -104,7 +125,15 @@ export function createNewGame(): GameState {
     ownedDetectorIds: [STARTING_DETECTOR_ID],
     equippedDetectorId: STARTING_DETECTOR_ID,
     unlockedLocationIds: [STARTING_LOCATION_ID],
-    stats: { runs: 0, itemsFound: 0, totalEarned: 0 },
+    angryUntil: {},
+    stats: {
+      runs: 0,
+      itemsFound: 0,
+      totalEarned: 0,
+      hagglesWon: 0,
+      hagglesLost: 0,
+      bestDeal: null,
+    },
     settings: {
       muted: false,
       musicVolume: DEFAULT_MUSIC_VOLUME,

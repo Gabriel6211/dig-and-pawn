@@ -223,6 +223,22 @@ function reportLines(day: number, report: DayReport): Line[] {
     });
   }
 
+  // E4: how today's haggles went (haggle sales are already in the list above).
+  const { won, lost } = report.haggles;
+  if (won + lost > 0) {
+    const parts: Part[] = [{ text: 'Haggles:', tint: COLORS.text }];
+    if (won > 0) {
+      parts.push({
+        text: `${won} deal${won === 1 ? '' : 's'}`,
+        tint: COLORS.barFull,
+      });
+    }
+    if (lost > 0) {
+      parts.push({ text: `${lost} stormed out`, tint: COLORS.danger });
+    }
+    lines.push({ kind: 'flow', parts });
+  }
+
   const unsold = lookedButUnsold(report);
   if (unsold.length > 0) {
     lines.push({

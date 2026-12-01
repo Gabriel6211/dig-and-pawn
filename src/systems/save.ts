@@ -10,9 +10,11 @@
  * If a save can't be used, the game starts fresh, but the broken text is first
  * copied to BACKUP_KEY so it isn't lost for good.
  */
+import { CUSTOMER_TYPES } from '../data/balance';
 import {
   createNewGame,
   SAVE_VERSION,
+  type BestDeal,
   type DisplayedItem,
   type GameState,
   type PriceNotes,
@@ -59,6 +61,9 @@ export const MIGRATIONS: Record<number, Migration> = {
   // v4 (P2): owned and equipped detectors. Nothing to change: readState()
   // gives a save without them the starting detector.
   3: (save) => save,
+  // v5 (E4): haggle stats and angry customer types. Nothing to change:
+  // readState() gives a save without them the new-game values.
+  4: (save) => save,
 };
 
 /** The text we store: plain JSON. */
@@ -240,6 +245,20 @@ function isPriceBook(value: unknown): value is Record<string, PriceNotes> {
   return isRecord(value) && Object.values(value).every(isPriceNotes);
 }
 
+function isNumberRecord(value: unknown): value is Record<string, number> {
+  return isRecord(value) && Object.values(value).every(isNumber);
+}
+
+function isBestDeal(value: unknown): value is BestDeal | null {
+  return (
+    value === null ||
+    (isRecord(value) &&
+      isString(value.defId) &&
+      isNumber(value.price) &&
+      isNumber(value.asking))
+  );
+}
+
 function read<T>(
   source: Record<string, unknown>,
   key: string,
@@ -291,6 +310,12 @@ function readState(raw: Record<string, unknown>): GameState {
       isStringArray,
       fresh.unlockedLocationIds,
     ),
+    // Only customer types that still exist.
+    angryUntil: Object.fromEntries(
+      Object.entries(
+        read(raw, 'angryUntil', isNumberRecord, fresh.angryUntil),
+      ).filter(([type]) => type in CUSTOMER_TYPES),
+    ),
     stats: {
       runs: read(stats, 'runs', isNumber, fresh.stats.runs),
       itemsFound: read(stats, 'itemsFound', isNumber, fresh.stats.itemsFound),
@@ -300,6 +325,14 @@ function readState(raw: Record<string, unknown>): GameState {
         isNumber,
         fresh.stats.totalEarned,
       ),
+      hagglesWon: read(stats, 'hagglesWon', isNumber, fresh.stats.hagglesWon),
+      hagglesLost: read(
+        stats,
+        'hagglesLost',
+        isNumber,
+        fresh.stats.hagglesLost,
+      ),
+      bestDeal: read(stats, 'bestDeal', isBestDeal, fresh.stats.bestDeal),
     },
     settings: {
       muted: read(settings, 'muted', isBoolean, fresh.settings.muted),
