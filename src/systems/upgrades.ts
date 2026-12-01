@@ -6,7 +6,7 @@
  * looking at purchasedUpgradeIds itself, so there is one place that knows
  * how upgrades combine.
  */
-import { UPGRADES } from '../data/upgrades';
+import { UPGRADE_TRACKS, UPGRADES, levelId } from '../data/upgrades';
 import type { ModifierStat, UpgradeDef } from '../types/upgrades';
 import { STARTING_DISPLAY_SLOTS, type GameState } from './state';
 
@@ -44,6 +44,23 @@ export function getModifiers(
     }
   }
   return total;
+}
+
+/** How many levels of a track the player owns (0 = none). */
+export function trackLevel(
+  state: Readonly<GameState>,
+  trackId: string,
+): number {
+  const track = UPGRADE_TRACKS.find((t) => t.id === trackId);
+  if (!track) return 0;
+  let level = 0;
+  while (
+    level < track.costs.length &&
+    state.purchasedUpgradeIds.includes(levelId(trackId, level + 1))
+  ) {
+    level++;
+  }
+  return level;
 }
 
 /** Why an upgrade can't be bought, or null when it can. */

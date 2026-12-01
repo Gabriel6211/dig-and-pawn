@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { playSfx } from '../audio/audio';
 import {
   BRANCH_NAMES,
   TREE_LABELS,
@@ -539,6 +540,7 @@ export class UpgradesScene extends Phaser.Scene {
     });
     this.confirming = false;
     this.message = problem ? 'Could not buy it.' : 'Bought!';
+    if (!problem) playSfx('upgradeBought'); // A8's purchase sound
     this.redraw();
   }
 

@@ -12,6 +12,7 @@ import {
   buyUpgrade,
   displaySlotCount,
   getModifiers,
+  trackLevel,
   missingPrerequisites,
   nextNode,
   nodeState,
@@ -147,6 +148,14 @@ describe('every system reads its bonus from getModifiers', () => {
   it('Value: the modifiers can be passed straight to estimatedValue', () => {
     const modifiers = getModifiers(createNewGame());
     expect(estimatedValue(chain, modifiers)).toBe(estimatedValue(chain));
+  });
+});
+
+describe('trackLevel', () => {
+  it('counts the levels owned in a row', () => {
+    expect(trackLevel(createNewGame(), 'bag')).toBe(0);
+    expect(trackLevel(owning('bag-1', 'bag-2'), 'bag')).toBe(2);
+    expect(trackLevel(owning('bag-1', 'bag-2', 'bag-3'), 'bag')).toBe(3);
   });
 });
 
