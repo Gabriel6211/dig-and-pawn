@@ -565,7 +565,7 @@ shop expansions and new locations.
 
 - **Decided (P1) branches:** Detector, Digging, Gear (bag), Shop, Knowledge (appraisal,
   haggling), in that order (`UPGRADE_BRANCHES`). Nodes have prerequisites, so players choose a
-  build. **(E5)** Knowledge has the **Appraisal** track (3 levels, $60 / $160 / $380, each
+  build. **(E5)** Knowledge has the **Appraisal** track (3 levels, $60 / $210 / $540 since E6, each
   `{ stat: 'appraisal', add: 1 }`): level 1 unlocks value ranges for rare and better items,
   levels 2 and 3 make them 30% narrower each. A track's `firstLevel` text describes a level 1
   that differs from the rest. E4 adds haggling upgrades.
@@ -588,13 +588,15 @@ shop expansions and new locations.
 
   | Upgrade         | Each level            | Costs (levels 1/2/3) | Max      |
   | --------------- | --------------------- | -------------------- | -------- |
-  | Bigger Bag      | +2 bag slots          | $40 / $120 / $300    | 12 slots |
-  | Fresh Batteries | +15 s per run         | $50 / $150 / $350    | 105 s    |
-  | Deeper Coil     | +10 cm detector depth | $60 / $180 / $400    | 60 cm    |
-  | Better Shovel   | dig zones 15% wider   | $40 / $120 / $300    | ×1.45    |
-  | Extra Shelf     | +1 shop shelf         | $80 / $200 / $450    | 6        |
+  | Bigger Bag      | +2 bag slots          | $40 / $160 / $460    | 12 slots |
+  | Fresh Batteries | +15 s per run         | $50 / $200 / $520    | 105 s    |
+  | Deeper Coil     | +10 cm detector depth | $60 / $230 / $560    | 60 cm    |
+  | Better Shovel   | dig zones 15% wider   | $40 / $160 / $460    | ×1.45    |
+  | Extra Shelf     | +1 shop shelf         | $80 / $260 / $660    | 6        |
 
-  Extra Shelf was added at the owner's request (not in the original C9 list).
+  Extra Shelf was added at the owner's request (not in the original C9 list). **(E6)** Level 2
+  and 3 costs were raised to hit the [pacing targets](#pacing-targets) (they were $120–$200 and
+  $300–$450); Appraisal is now $60 / $210 / $540.
 
 - **Decided (P1):** every `UpgradeDef` has a tree position `x`, `y` in **cells**, not pixels
   (the scene turns cells into pixels). The tree has a **START hub** in the middle
@@ -648,9 +650,12 @@ rules in `src/systems/detectors.ts` (tested), screen in `src/scenes/DetectorsSce
   | Model          | Cost  | Radius         | Depth | Battery | Features                  | Beep                 |
   | -------------- | ----- | -------------- | ----- | ------- | ------------------------- | -------------------- |
   | Rusty 100      | free  | 192 px (6 m)   | 30 cm | 60 s    | none                      | square               |
-  | Wide Sweep     | $150  | 240 px (7.5 m) | 30 cm | 60 s    | discrimination            | sawtooth, a bit high |
-  | Deep Probe     | $400  | 144 px (4.5 m) | 50 cm | 90 s    | target ID                 | triangle, low        |
-  | Prospector Pro | $1200 | 224 px (7 m)   | 55 cm | 90 s    | discrimination, target ID | sine                 |
+  | Wide Sweep     | $185  | 240 px (7.5 m) | 30 cm | 60 s    | discrimination            | sawtooth, a bit high |
+  | Deep Probe     | $550  | 144 px (4.5 m) | 50 cm | 90 s    | target ID                 | triangle, low        |
+  | Prospector Pro | $5000 | 224 px (7 m)   | 55 cm | 90 s    | discrimination, target ID | sine                 |
+
+  **(E6)** Costs set by the [pacing simulation](#pacing-targets) (they were $150 / $400 /
+  $1200). Prospector Pro is the Beach's end goal, bought after every upgrade.
 
   Every tier must be worth buying: Wide Sweep is the starter with more range and no junk beeps,
   nothing worse, but no deeper; Deep Probe reaches the deeper, rarer finds and has a long battery for its slow, careful
@@ -671,11 +676,39 @@ rules in `src/systems/detectors.ts` (tested), screen in `src/scenes/DetectorsSce
 
 ### Pacing targets
 
-**Proposed (E6)**, checked with a simulation script (`npm run sim`):
+**Decided (E6).** Incremental games need a smooth curve: each upgrade should feel reachable but
+not instant. The targets, measured on the median simulated game:
 
-- First upgrade affordable after 1–2 runs.
-- Second location after about 15–20 minutes of play.
-- Each tier takes roughly 1.5–2x longer to reach than the last.
+| Target                                               | Simulation (200 games)  |
+| ---------------------------------------------------- | ----------------------- |
+| First purchase after 1–2 runs                        | run 1 (Bigger Bag 1)    |
+| Tier 2 location after 15–20 minutes of play          | 18.3 min (run 8)        |
+| Upgrade level 2 ring takes 1.5–2x as long as level 1 | 13.8 vs 7.7 min: 1.79x  |
+| Upgrade level 3 ring takes 1.5–2x as long as level 2 | 22.1 vs 13.8 min: 1.61x |
+| Deep Probe takes 1.5–2x as long as Wide Sweep        | 22.5 vs 12.5 min: 1.80x |
+| Prospector Pro takes 1.5–2x as long as Deep Probe    | 42.2 vs 22.5 min: 1.87x |
+
+- A **tier** of upgrades is a ring of the tree: level N of every track. It's reached when the
+  last of them is bought. "Time to reach" counts from the tier before. Only one location exists,
+  so location tiers past 2 are checked in P4.
+- **How it's checked:** `npm run sim` plays 200 fresh saves (`--games N` for more) through the
+  real rules in `src/systems/simulation.ts` and prints money per run, when each upgrade,
+  detector and location is bought, the tiers and the targets (OK / MISS; exit code 1 on a miss).
+  A test (`simulation.test.ts`) runs the same check, so a balance change that breaks pacing
+  fails CI. **After changing a cost or a `balance.ts` number, run `npm run sim`.**
+- **What's real:** target depths and loot, the detector's depth, radius and discrimination, the
+  dig's zones and speeds and how misses become condition, the bag, item values, customers and
+  the shop day, the dealer, and buying. **What's modelled** (`AVERAGE_PLAYER`, assumptions about
+  people): 8 s to find each target with the starter's radius (less with a wider coil), dig
+  hits with chance 1 − e^(−time in zone ÷ 0.095 s) (95% on the first zone, about 40% on a
+  legendary's last), every item priced at Fair (105% of value, as if the notebook were already
+  learned), the shop day at x3, 30 s of menus per day, storage kept to 2 items per shelf (the
+  rest to the dealer), and **always buying the cheapest thing affordable**. Positions on the
+  map aren't simulated.
+- **What it showed:** a day earns about $60 at first, $140 by run 5 and levels off around
+  $250–300 from run 10: by then the shop (about 13 customers a day, up to 6 shelves) sells
+  less than a run finds. The late game stretches out because costs rise, not because income
+  does. Shop upgrades (P3: more customers) are what lifts that ceiling; re-run the sim then.
 
 ## Locations
 
@@ -703,6 +736,10 @@ first.
   0.5, rarity weights common 60 / uncommon 25 / rare 10 / epic 4 / legendary 1.
 - **Proposed (P4):** 15–25 items per location. Unlocking costs money, plus an optional requirement
   (e.g. own a tier 2 detector).
+- **Decided (E6):** unlock costs per tier are in `TIER_UNLOCK_COSTS` (`balance.ts`): tier 2 costs
+  **$220**, so the average player buys it after about 18 minutes, between the level 2 upgrades
+  (see [Pacing targets](#pacing-targets)). P4 uses this table for each new location's
+  `unlockCost` and adds the higher tiers, checked with `npm run sim` once their loot exists.
 - **Proposed (P5):** a map screen with pins; locked places are dimmed and show cost and
   requirement, so the map doubles as a view of what's coming.
 
@@ -1018,3 +1055,5 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-12-01 | **A3:** standing still over a signal plays the detector sweep; the collision box is the feet only                                                                                                                                                                                            | The sweep then shows you're pinpointing something. Feet-only collision is standard top-down: your head can overlap a rock you stand below.                                                                                                                                                                                                        |
 | 2026-12-01 | **C10:** a run can be ended early with an "End run" button or Esc, after a yes/no confirm; a full bag offers to head back once; both are disabled during a dig                                                                                                                               | The task asks for one confirm so a misclick can't end a run. Disabling it during a dig (instead of ending the run as a failed dig) keeps Esc's meaning in the dig (give up) and never makes one key press do two things. No bonus or penalty for time left in v1.                                                                                 |
 | 2026-12-01 | **E3:** shelf items count looks and passes at their current price, shown on hover; a new price resets both                                                                                                                                                                                   | Owner's choice: counting since the item went on the shelf mixes old prices in, so "5 passes" would still show after a price cut. Bubbles already covered the reactions, so the counters were the only new part.                                                                                                                                   |
+| 2026-12-01 | **E6:** balance is checked by a simulation (`npm run sim`, `src/systems/simulation.ts`) that plays the real pure modules with a modelled average player; a test fails CI when a pacing target is missed                                                                                      | Balance set with numbers, not guesses. The player model is a short list of stated assumptions, so it can be argued with and tuned.                                                                                                                                                                                                                |
+| 2026-12-01 | **E6:** level 2/3 upgrade costs, detector costs ($185 / $550 / $5000) and the tier 2 location ($220) tuned to the pacing targets; starting money, bag size and shelves moved to `balance.ts`                                                                                                 | First purchase after 1 run, tier 2 at about 18 min, and each tier 1.5–2x longer than the last. The tier 2 location is cheap because the average player buys the cheapest thing first; a costly one would come after the whole tree.                                                                                                               |

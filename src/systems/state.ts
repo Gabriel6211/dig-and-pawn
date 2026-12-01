@@ -11,6 +11,11 @@
  */
 
 import type { ItemInstance } from '../types/items';
+import {
+  STARTING_BAG_SIZE,
+  STARTING_DISPLAY_SLOTS,
+  STARTING_MONEY,
+} from '../data/balance';
 import { STARTING_DETECTOR_ID } from '../data/detectors';
 import { DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME } from './audioSettings';
 
@@ -92,15 +97,13 @@ export interface GameState {
   settings: Settings;
 }
 
-export const STARTING_BAG_SIZE = 6;
-export const STARTING_DISPLAY_SLOTS = 3;
 export const STARTING_LOCATION_ID = 'beach';
 
-/** A fresh game: no money, day 1, only the beach unlocked. */
+/** A fresh game: starting money (balance.ts), day 1, only the beach unlocked. */
 export function createNewGame(): GameState {
   return {
     version: SAVE_VERSION,
-    money: 0,
+    money: STARTING_MONEY,
     day: 1,
     backroom: [],
     displaySlots: Array.from({ length: STARTING_DISPLAY_SLOTS }, () => null),

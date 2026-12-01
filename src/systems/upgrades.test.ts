@@ -223,9 +223,10 @@ describe('nodeState', () => {
 
   it('is affordable, then available, then owned', () => {
     const state = owning('bag-1');
-    state.money = 120;
+    const cost = UPGRADES.find((u) => u.id === 'bag-2')!.cost;
+    state.money = cost;
     expect(nodeState(state, 'bag-2')).toBe('affordable');
-    state.money = 119;
+    state.money = cost - 1;
     expect(nodeState(state, 'bag-2')).toBe('available');
     expect(nodeState(state, 'bag-1')).toBe('owned');
     expect(missingPrerequisites(state, 'bag-2')).toEqual([]);

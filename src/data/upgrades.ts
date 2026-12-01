@@ -50,7 +50,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     ],
     perLevel: '+2 bag slots',
     effects: [{ stat: 'bagSlots', add: 2 }],
-    costs: [40, 120, 300],
+    costs: [40, 160, 460],
   },
   {
     id: 'battery',
@@ -63,7 +63,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     ],
     perLevel: '+15 s per run',
     effects: [{ stat: 'runSeconds', add: 15 }],
-    costs: [50, 150, 350],
+    costs: [50, 200, 520],
   },
   {
     id: 'coil',
@@ -76,7 +76,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     ],
     perLevel: '+10 cm detector depth',
     effects: [{ stat: 'detectorDepthCm', add: 10 }],
-    costs: [60, 180, 400],
+    costs: [60, 230, 560],
   },
   {
     id: 'shovel',
@@ -89,7 +89,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     ],
     perLevel: 'Dig zones 15% wider',
     effects: [{ stat: 'shovelAccuracy', add: 0.15 }],
-    costs: [40, 120, 300],
+    costs: [40, 160, 460],
   },
   {
     id: 'shelf',
@@ -102,7 +102,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     ],
     perLevel: '+1 shelf in the shop',
     effects: [{ stat: 'displaySlots', add: 1 }],
-    costs: [80, 200, 450],
+    costs: [80, 260, 660],
   },
   {
     id: 'appraisal',
@@ -116,7 +116,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     firstLevel: 'See value ranges for rare and better items',
     perLevel: 'Value ranges 30% narrower',
     effects: [{ stat: 'appraisal', add: 1 }],
-    costs: [60, 160, 380],
+    costs: [60, 210, 540],
   },
 ];
 

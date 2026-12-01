@@ -38,7 +38,8 @@ describe('a new game', () => {
 
 describe('buyDetector', () => {
   it('takes the money, adds it and equips it', () => {
-    const state = { ...createNewGame(), money: 500 };
+    const cost = DETECTORS.find((d) => d.id === 'deep')!.cost;
+    const state = { ...createNewGame(), money: cost + 100 };
     expect(buyDetector(state, 'deep')).toBeNull();
     expect(state.money).toBe(100);
     expect(state.ownedDetectorIds).toContain('deep');
