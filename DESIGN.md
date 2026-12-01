@@ -442,11 +442,14 @@ and the customers' reactions say the rest. Price tags stay, on the cases' plates
 counter** (the player's idle frame, at the art's scale). **Customers come in through the
 door**: they step out of the doorway onto the floor, walk to a shelf, and go back out.
 
-**Customers:** hand-placed pixel maps (`src/art/customers.ts`, 40x65, no dark outline, one
-standing pose each): the sunburnt tourist (style approved by the owner), the tweed collector with
-a loupe, and the bargain hunter with a tote bag and a coupon. Each comes in **3 colour variants**
-(palette swaps) picked at random as they walk in, so the shop doesn't look like one person on
-repeat. Walk, look, happy and angry frames are still to come. Haggling portraits wait for E4.
+**Customers:** one standing pose each, 40x65, built by `scripts/build-customers.py` into
+`src/art/customerMaps.ts`: body parts in materials, shaded like the player sprite (light from the
+top-left, edges in a darker shade of each part's own colour, no near-black outline, speckled
+fabric), faces placed pixel by pixel. Proportions follow the player: big head, wide shoulders,
+short legs. The sunburnt tourist, the tweed collector with a loupe, and the bargain hunter with a
+tote bag and a coupon each come in **3 colours** (a material swapped, e.g. the shirt), picked at
+random as they walk in. Walk, look, happy and angry frames are still to come. Haggling portraits
+wait for E4.
 
 ### Backroom and the dealer
 
@@ -1117,3 +1120,4 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-12-01 | **A6:** shop interior drawn in code (`PixelCanvas` in `src/art/canvas.ts`), one glass case per shelf, extras by shelf count (`shopDecor`); shelves 128 px apart centred at 496                                                                                                               | Furniture is straight edges and panels, so code draws it cleanly and every piece stays in the palette. The old 144 px spacing left no room for the counter once 6 shelves exist. Extra Shelf is the only shop upgrade so far, so the shop's look follows it.                                                                                      |
 | 2026-12-01 | **A6:** customers drawn as hand-placed pixel maps, no dark outline; one pose (the tourist) first for the owner's OK before the full set; portraits moved to E4                                                                                                                               | Code-drawn shapes were rejected three times for the A3 player. Placing every pixel by hand is the different approach, checked early so a style miss costs one pose, not twelve. E4 hasn't built the haggle screen, so portraits would show nowhere.                                                                                               |
 | 2026-12-01 | **A6 (owner's preview notes):** no status text on the shop floor, an OPEN / CLOSED door sign instead; the selected case lights up instead of a focus outline; rug replaced by a treasure map; the player stands behind the counter; customers enter and leave through the door               | The owner wants the shop to tell its state through the scene itself and the customers' reactions. The thin outline and the rug looked out of place.                                                                                                                                                                                               |
+| 2026-12-01 | **A6:** customers built by a script (`scripts/build-customers.py`): hand-shaped body parts in materials, an automatic shading pass with fabric texture, faces by hand                                                                                                                        | The owner asked for the player's texture and less odd body shapes. Shading every pixel by hand for 9 variants is slow and inconsistent; a script shades them all the same way and swaps colours per material.                                                                                                                                     |
