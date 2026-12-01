@@ -442,14 +442,11 @@ and the customers' reactions say the rest. Price tags stay, on the cases' plates
 counter** (the player's idle frame, at the art's scale). **Customers come in through the
 door**: they step out of the doorway onto the floor, walk to a shelf, and go back out.
 
-**Customers:** one standing pose each, 40x65, built by `scripts/build-customers.py` into
-`src/art/customerMaps.ts`: body parts in materials, shaded like the player sprite (light from the
-top-left, edges in a darker shade of each part's own colour, no near-black outline, speckled
-fabric), faces placed pixel by pixel. Proportions follow the player: big head, wide shoulders,
-short legs. The sunburnt tourist, the tweed collector with a loupe, and the bargain hunter with a
-tote bag and a coupon each come in **3 colours** (a material swapped, e.g. the shirt), picked at
-random as they walk in. Walk, look, happy and angry frames are still to come. Haggling portraits
-wait for E4.
+**Customers:** the tourist, the collector and the bargain hunter come from an AI-made sheet in
+the player's style, converted by `scripts/convert-customers.mjs` (docs/ART.md › Shop customers).
+They come out of the door facing you, walk (mirrored to go left), turn their back to look into a
+case, and go back out the door. One look per type for now (no colour variants). Haggling
+portraits wait for E4.
 
 ### Backroom and the dealer
 
@@ -1121,3 +1118,4 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-12-01 | **A6:** customers drawn as hand-placed pixel maps, no dark outline; one pose (the tourist) first for the owner's OK before the full set; portraits moved to E4                                                                                                                               | Code-drawn shapes were rejected three times for the A3 player. Placing every pixel by hand is the different approach, checked early so a style miss costs one pose, not twelve. E4 hasn't built the haggle screen, so portraits would show nowhere.                                                                                               |
 | 2026-12-01 | **A6 (owner's preview notes):** no status text on the shop floor, an OPEN / CLOSED door sign instead; the selected case lights up instead of a focus outline; rug replaced by a treasure map; the player stands behind the counter; customers enter and leave through the door               | The owner wants the shop to tell its state through the scene itself and the customers' reactions. The thin outline and the rug looked out of place.                                                                                                                                                                                               |
 | 2026-12-01 | **A6:** customers built by a script (`scripts/build-customers.py`): hand-shaped body parts in materials, an automatic shading pass with fabric texture, faces by hand                                                                                                                        | The owner asked for the player's texture and less odd body shapes. Shading every pixel by hand for 9 variants is slow and inconsistent; a script shades them all the same way and swaps colours per material.                                                                                                                                     |
+| 2026-12-01 | **A6:** customers come from the owner's AI-made sheet, converted like the player; the script-drawn customers (`build-customers.py`) are gone                                                                                                                                                 | Next to the Meshy player, anything drawn in code looked like a different game. An image AI in the same style, converted the same way, matches him.                                                                                                                                                                                                |

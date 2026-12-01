@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
-import { CUSTOMER_VARIANTS } from '../art/customers';
 import { playSfx } from '../audio/audio';
 import { SHOP_DAY_MS } from '../data/balance';
+import type { SpriteSheetKey } from '../data/spriteSheets';
 import { gameStore } from '../systems/gameStore';
 import {
   decisionLine,
@@ -27,6 +27,7 @@ import { COLORS } from '../ui/colors';
 import { Panel } from '../ui/Panel';
 import { PIXEL_FONT, PIXEL_FONT_SIZE, TEXT_HEIGHT } from '../ui/pixelFont';
 import { artScale, fontSize, MIN_WIDTH, px } from './layout';
+import { addAsepriteSprite } from './sprites';
 
 /**
  * Where customers walk, in game pixels inside the content container (set by
@@ -55,6 +56,17 @@ const LOOK_MS = 900;
 const BUBBLE_MS = 1_600;
 /** Bubbles stay at least this far from the safe area's edges (design px). */
 const BUBBLE_MARGIN = 24;
+/**
+ * Each customer type's sprite sheet (A6): made by the owner with an image AI
+ * and converted by scripts/convert-customers.mjs, like the player. Tags:
+ * idle-right, walk-right (mirrored to walk left), idle-up (from behind, e.g.
+ * looking into a case) and idle-down (facing you).
+ */
+const CUSTOMER_SHEETS: Record<CustomerType, SpriteSheetKey> = {
+  tourist: 'char-tourist',
+  collector: 'char-collector',
+  bargainHunter: 'char-bargain-hunter',
+};
 /** Each customer type's colour, in the day report's counts. */
 export const CUSTOMER_COLORS: Record<CustomerType, number> = {
   tourist: 0xd08c5a,
@@ -184,20 +196,24 @@ export class ShopCustomers {
     recordVisitor(this.report, type);
     this.inside++;
 
-    // One of the type's colour variants (art/customers.ts), at the art's scale.
-    const art = this.rng.pick(CUSTOMER_VARIANTS[type]);
-    const customer = this.scene.add
-      .image(doorX, doorY, art)
-      .setOrigin(0.5, 1)
-      .setScale(artScale(this.floor.k));
+    // At the art's whole-number scale, like the shop's furniture.
+    const customer = addAsepriteSprite(
+      this.scene,
+      doorX,
+      doorY,
+      CUSTOMER_SHEETS[type],
+      'idle-down',
+    ).setScale(artScale(this.floor.k));
     content.add(customer);
 
     // In through the door: step out of the doorway onto the floor, then
     // over to the shelf. Leaving is the same the other way round.
     customer.setAlpha(0);
     this.scene.tweens.add({ targets: customer, alpha: 1, duration: 200 });
-    this.step(customer, feetY, () =>
+    this.step(customer, feetY, 'idle-down', () =>
       this.walk(customer, targetX, () => {
+        // Turned to the case, looking at the item.
+        customer.setFlipX(false).play('idle-up');
         this.scene.time.delayedCall(LOOK_MS, () => {
           if (slot === null) {
             this.bubble(targetX, 'Nothing for sale?', COLORS.textDim);
@@ -206,7 +222,7 @@ export class ShopCustomers {
           }
           this.scene.time.delayedCall(BUBBLE_MS, () =>
             this.walk(customer, doorX, () =>
-              this.step(customer, doorY, () => {
+              this.step(customer, doorY, 'idle-up', () => {
                 this.scene.tweens.add({
                   targets: customer,
                   alpha: 0,
@@ -260,12 +276,13 @@ export class ShopCustomers {
   }
 
   private walk(
-    customer: Phaser.GameObjects.Image,
+    customer: Phaser.GameObjects.Sprite,
     x: number,
     onDone: () => void,
   ): void {
     // The art faces right; mirror it to walk left.
     customer.setFlipX(x < customer.x);
+    customer.play({ key: 'walk-right', repeat: -1 });
     this.scene.tweens.add({
       targets: customer,
       x,
@@ -274,12 +291,14 @@ export class ShopCustomers {
     });
   }
 
-  /** Walks the customer straight up or down the floor to `y`. */
+  /** Walks the customer straight up or down the floor to `y`, facing that way. */
   private step(
-    customer: Phaser.GameObjects.Image,
+    customer: Phaser.GameObjects.Sprite,
     y: number,
+    facing: 'idle-up' | 'idle-down',
     onDone: () => void,
   ): void {
+    customer.setFlipX(false).play(facing);
     this.scene.tweens.add({
       targets: customer,
       y,

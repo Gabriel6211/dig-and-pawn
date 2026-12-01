@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import { CUSTOMER_ART } from '../art/customers';
 import {
   CASE_PLATE,
   CASE_TOP_ROW,
@@ -37,12 +36,11 @@ const PLANT = { x: 870, height: 36 };
 const CASE_WIDTH = 96;
 
 /**
- * Registers the interior (`shop-*`) and customer (`char-*`) textures.
+ * Registers the interior (`shop-*`) textures.
  * BootScene calls it once.
  */
 export function registerShopArt(scene: Phaser.Scene): void {
-  const art = { ...SHOP_INTERIOR, ...CUSTOMER_ART };
-  for (const [key, map] of Object.entries(art)) {
+  for (const [key, map] of Object.entries(SHOP_INTERIOR)) {
     generatePixelTexture(scene, key, map);
   }
 }
