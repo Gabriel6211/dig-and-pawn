@@ -1,8 +1,8 @@
 # Dig & Pawn: Art guide
 
 The rules every piece of art follows, so sprites drawn months apart still look like one game.
-Decided in A1. How the art gets into the game (Aseprite export, loading in Phaser) is A2's job
-and will be added here.
+Decided in A1. How the art gets into the game (Aseprite export, loading in Phaser) was added
+in A2: see [Getting art into the game](#getting-art-into-the-game).
 
 If a rule here gets in the way, change the rule here first (and log it in
 [DESIGN.md](../DESIGN.md#decisions-log)), then draw. Don't quietly break it in one sprite.
@@ -16,7 +16,8 @@ If a rule here gets in the way, change the rule here first (and log it in
 5. [Pixel rules](#pixel-rules)
 6. [Rarity colours](#rarity-colours)
 7. [Naming](#naming)
-8. [Reference board](#reference-board)
+8. [Getting art into the game](#getting-art-into-the-game)
+9. [Reference board](#reference-board)
 
 ## Palette
 
@@ -90,7 +91,9 @@ means one icon works on every screen and nothing ever gets scaled.
 
 **Anchor points (origin):** characters stand on their feet: origin at the bottom-centre of the
 body, so y-sorting (who's drawn in front) works by comparing feet. Tiles and icons use the
-top-left. A2 sets this up in code.
+top-left; effects (`fx-`) use the centre, since they appear around a point. The code picks the
+origin from the name's prefix (`spriteOrigin` in `src/systems/spriteSheets.ts`), so draw a
+character's feet on the frame's **bottom row** (no empty rows below them).
 
 ## Light and shading
 
@@ -183,8 +186,101 @@ is the file name without the extension.
 - **Animation tags** (named frame ranges inside an Aseprite file): `<action>-<direction>` in
   lowercase, directions `down`, `up`, `left`, `right`. Examples: `idle-down`, `walk-left`,
   `sweep-right`, `dig`. Actions without a direction have no suffix.
-- **Folders:** source files (`.aseprite`, the palette) live in `art/`; exported PNG + JSON
-  go in `public/assets/sprites/`. A2 fills in the exact export steps.
+- **Folders:** source files live in `art/` (`.aseprite` files in `art/sprites/`, the palette
+  in `art/palette/`); exported PNG + JSON go in `public/assets/sprites/`. See below.
+
+## Getting art into the game
+
+The pipeline in one line: draw in Aseprite → export a **sprite sheet** (one PNG with every
+frame side by side) plus a **JSON file** (where each frame is, how long it shows, and the
+animation tags) → list the name in code → Phaser loads both and turns each tag into an
+animation.
+
+| Where                              | What                                                               |
+| ---------------------------------- | ------------------------------------------------------------------ |
+| `art/sprites/<key>.aseprite`       | The source file you edit. Commit it.                               |
+| `public/assets/sprites/<key>.png`  | Exported sheet. Never edit by hand; re-export instead.             |
+| `public/assets/sprites/<key>.json` | Exported data, as Aseprite writes it (Prettier skips this folder). |
+| `src/data/spriteSheets.ts`         | The list of keys the game loads.                                   |
+
+### 1. Draw
+
+Make the file at the size from [Sizes](#sizes), with the Endesga palette loaded. For an
+animation, add frames and select a range of them, then _Frame › Tags › New Tag_ and name it
+per [Naming](#naming) (`spin`, `walk-left`…). Set each frame's duration (double-click the
+frame number); 100–125 ms is 8–10 frames a second. Save as `art/sprites/<key>.aseprite`.
+
+### 2. Export
+
+_File › Export Sprite Sheet_, then set:
+
+| Tab     | Setting                                                                                             |
+| ------- | --------------------------------------------------------------------------------------------------- |
+| Layout  | Sheet Type: **Horizontal Strip** (any type works; this is easiest to look at)                       |
+| Sprite  | Layers: Visible layers · Frames: All frames                                                         |
+| Borders | All padding **0**, Trim **off**                                                                     |
+| Output  | Output File ✓ `public/assets/sprites/<key>.png`                                                     |
+|         | JSON Data ✓ `public/assets/sprites/<key>.json`, format **Hash**                                     |
+|         | Meta: **Tags ✓** · Item Filename: **`{frame}`** (replace the default `{title} {frame}.{extension}`) |
+
+**`{frame}` matters:** Phaser finds an animation's frames by their number (`"0"`, `"1"`…).
+With Aseprite's default names (`coin 0.aseprite`) the sprite loads but every animation is
+empty. The test below catches it.
+
+Aseprite remembers these settings per file, so the next export is just _Export_. From a
+terminal (macOS and Windows; on Windows the program is `Aseprite.exe`) the same export is:
+
+```bash
+aseprite -b art/sprites/<key>.aseprite \
+  --sheet public/assets/sprites/<key>.png --sheet-type horizontal \
+  --data public/assets/sprites/<key>.json --format json-hash \
+  --filename-format '{frame}' --list-tags
+```
+
+**LibreSprite** (the free fork of an older Aseprite) has the same _Export Sprite Sheet_
+dialog with fewer options. It hasn't been tried with this pipeline yet; if its JSON lacks
+`frameTags` or the frame names are wrong, `npm test` says so.
+
+### 3. Add it to the game
+
+1. Add the key to `SPRITE_SHEETS` in `src/data/spriteSheets.ts`. `PreloadScene` loads every
+   listed sheet with `this.load.aseprite(key, png, json)`.
+2. Show it in a scene:
+
+   ```ts
+   import { addAsepriteSprite } from './sprites';
+
+   // Origin from the name's prefix; plays the "spin" tag on a loop.
+   addAsepriteSprite(this, x, y, 'fx-coin-spin', 'spin');
+   ```
+
+   Under the hood that calls Phaser's `sprite.anims.createFromAseprite(key)`, which makes one
+   animation per tag on that sprite only, so two characters can both have `walk-left`. Play
+   another tag later with `sprite.play('walk-left')`.
+
+3. Run `npm test`. `src/systems/spriteSheets.test.ts` checks every exported JSON: the name
+   follows [Naming](#naming), `meta.image` matches, frames are named `0, 1, 2…`, frame sizes
+   match their kind (items 24, characters 32, small icons 8, portraits 48), every frame has a
+   duration, and tags are lowercase with dashes and point at real frames. It also fails when a
+   JSON in the folder isn't listed in `SPRITE_SHEETS`, or the other way round.
+
+### Later: a texture atlas
+
+Each sheet is one download, which is fine for a few dozen files. When there are many small
+static images (one icon per item, so 100+), pack them into one **texture atlas** (a single big
+PNG plus a JSON map of where each image is) with
+[free-tex-packer](https://free-tex-packer.com/), output format _Phaser 3_, and load it with
+`this.load.atlas`. Pack static icons only; animated sheets stay as Aseprite exports so their
+tags keep working. Not set up yet: do it when item icons arrive (A5) or the loading bar gets
+noticeably slow.
+
+### The test sprite
+
+`fx-coin-spin` (a 4-frame spinning coin on the shop wall, above the door) was made in A2 to
+prove the pipeline. Aseprite wasn't installed then, so it was **generated by a script in
+Aseprite's export format**, not exported from Aseprite, and has no `.aseprite` source. Redraw
+it in Aseprite (16x16, one `spin` tag), save it as `art/sprites/fx-coin-spin.aseprite`, export
+over the two files, and the game picks it up. Remove it when real art replaces it.
 
 ## Reference board
 

@@ -40,6 +40,7 @@ import { MIN_WIDTH, safeArea } from './layout';
 import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
 import { REACTION_COLORS, ShopCustomers } from './ShopCustomers';
+import { addAsepriteSprite } from './sprites';
 import { fadeIn, fadeTo } from './transition';
 
 // Everything is in safe-area pixels (0..480 x 0..270).
@@ -47,6 +48,8 @@ import { fadeIn, fadeTo } from './transition';
 // The shop floor: shelves along the back wall, customers walk in from the door.
 const FLOOR = { x: 8, y: 20, width: 464, height: 96 };
 const DOOR = { x: 452, y: 80, width: 20, height: 36 };
+/** The spinning test coin (A2), on the wall above the door. */
+const COIN = { x: 462, y: 30 };
 const SHELF_SPACING = 72;
 const SHELF_CENTRE_X = 220;
 const SHELF_SLOT = 24;
@@ -304,6 +307,10 @@ export class ShopScene extends Phaser.Scene {
     );
     g.fillStyle(0x1a1412).fillRect(DOOR.x, DOOR.y, DOOR.width, DOOR.height);
     this.content.add(g);
+    // A2's pipeline test: a sheet exported from Aseprite, animated by its tag.
+    this.content.add(
+      addAsepriteSprite(this, COIN.x, COIN.y, 'fx-coin-spin', 'spin'),
+    );
     this.shelves = this.add.graphics();
     this.content.add(this.shelves);
     this.title = this.text(0, 8, '', COLORS.gold);
