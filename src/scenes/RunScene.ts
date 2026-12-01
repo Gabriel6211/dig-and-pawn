@@ -276,8 +276,12 @@ export class RunScene extends Phaser.Scene {
     // diagonal both axes count up from the same point and round to the next
     // pixel on the same frame. Otherwise x and y step on different frames
     // and the square zig-zags (right, down, right...) and looks tilted.
+    // Move the sprite, not body.reset(): reset() places the body at the
+    // sprite's top-left, ignoring that the body sits around the feet, so near
+    // the map's edge it counted as outside and jumped the player ~130 px.
+    // The physics step reads the body's position from the sprite.
     if (dir.x !== this.lastDir.x || dir.y !== this.lastDir.y) {
-      this.playerBody.reset(
+      this.player.setPosition(
         Math.round(this.player.x),
         Math.round(this.player.y),
       );
