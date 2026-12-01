@@ -1350,9 +1350,12 @@ export class ShopScene extends Phaser.Scene {
             ? [`${at}: ${VERDICT_TEXT[verdict]}`, REACTION_COLORS[verdict]]
             : [`${at}: no reactions yet`, COLORS.textDim],
         );
-        // E3: the same counters the hover tooltip shows.
+        // E3: the same counters the hover tooltip shows, once someone has
+        // looked ("no reactions yet" above already says nobody has).
         const counters = shelfCountersLine(shelf);
-        if (counters) lines.push([counters, this.priceTint(shelf)]);
+        if (counters && (shelf.looks ?? 0) > 0) {
+          lines.push([counters, this.priceTint(shelf)]);
+        }
       }
       notebookLines(item, notes).forEach((line) =>
         lines.push([line, COLORS.gold]),
