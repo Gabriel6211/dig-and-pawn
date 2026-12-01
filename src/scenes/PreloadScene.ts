@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { initAudio } from '../audio/audio';
+import { MAPS } from '../data/maps';
 import { MUSIC } from '../data/sounds';
 import { SPRITE_PATH, SPRITE_SHEETS } from '../data/spriteSheets';
 import { COLORS } from '../ui/colors';
@@ -19,7 +20,8 @@ const BAR_HEIGHT = 12;
  * Queued so far: the music (A8). Phaser picks the first file in each list the
  * browser can play (.ogg, else .mp3). Sound effects aren't files: create()
  * renders them (see src/audio/audio.ts). Also every sprite sheet listed in
- * data/spriteSheets.ts (A2); adding one there is enough.
+ * data/spriteSheets.ts (A2), and every tile map in data/maps.ts (A4); adding
+ * one there is enough.
  */
 export class PreloadScene extends Phaser.Scene {
   constructor() {
@@ -59,6 +61,12 @@ export class PreloadScene extends Phaser.Scene {
       draw();
     });
     onLayout(this, draw);
+
+    // Tile maps (A4): Tiled's JSON plus the tileset's PNG.
+    for (const map of Object.values(MAPS)) {
+      this.load.tilemapTiledJSON(map.key, map.file);
+      this.load.image(map.tilesetKey, map.image);
+    }
 
     // Each sheet is a PNG plus Aseprite's JSON (frames and animation tags).
     for (const key of SPRITE_SHEETS) {

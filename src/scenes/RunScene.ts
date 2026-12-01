@@ -1,7 +1,12 @@
 import Phaser from 'phaser';
 import { beepOutput, playMusic } from '../audio/audio';
 import { Beeper } from '../audio/beeper';
+import {
+  TARGET_SOLID_PADDING_PX,
+  TARGET_START_CLEAR_PX,
+} from '../data/balance';
 import { LOCATIONS } from '../data/locations';
+import { mapFor } from '../data/maps';
 import { detectorVoice, LOCATION_MUSIC } from '../data/sounds';
 import { channelVolume } from '../systems/audioSettings';
 import { debugFlags } from '../debug/debugFlags';
@@ -20,7 +25,6 @@ import {
   targetIdGuess,
   type DetectorStats,
   type Reading,
-  type Rect,
   type Target,
 } from '../systems/detector';
 import type { DigResult } from '../systems/dig';
@@ -33,6 +37,17 @@ import {
   type Direction,
 } from '../systems/run';
 import { finishRun, type RunStats } from '../systems/runSummary';
+import {
+  animationFrame,
+  DECORATION_LAYER,
+  GROUND_LAYER,
+  readRunMap,
+  spawnAreaFor,
+  tileAnimations,
+  type RunMap,
+  type TileAnimation,
+  type TiledMap,
+} from '../systems/tiledMap';
 import { COLORS, RARITY_COLORS } from '../ui/colors';
 import { CARD_HEIGHT, CARD_WIDTH, createItemCard } from '../ui/itemCard';
 import type { ItemInstance } from '../types/items';
@@ -47,12 +62,6 @@ import {
 } from './sceneKeys';
 import { fadeIn, fadeTo } from './transition';
 
-/** The beach is 4x the 960x540 screen: 3840x2160 game pixels. */
-const WORLD_WIDTH = 3840;
-const WORLD_HEIGHT = 2160;
-/** The sea fills the bottom of the map; the player can't walk into it. */
-const WATER_HEIGHT = 320;
-const WET_SAND_HEIGHT = 48;
 /**
  * Walking speed in game pixels per second. 240 = exactly 4 px per frame at
  * 60 Hz (2 px at 120 Hz). Speeds that aren't a whole number of pixels per
@@ -75,29 +84,10 @@ const METER_WIDTH = 128;
 const METER_HEIGHT = 12;
 /** How long the item card stays up after a find, before it fades. */
 const FOUND_CARD_MS = 2000;
-/** No target is buried this close to where the player starts. */
-const START_CLEAR_RADIUS = 240;
-/** Targets stay this far from rocks and the sea, so you can stand on them. */
-const BLOCKED_PADDING = 20;
-
-const SAND = 0xd9c48c;
-const WET_SAND = 0xb8a26e;
-const WATER = 0x3f7fa6;
-const FOAM = 0xe8eef0;
-const ROCK = 0x7d7a74;
-const DRIFTWOOD = 0x8a6240;
 const PLAYER = 0xd8574a;
-
-/** Rocks and driftwood: x, y (top-left corner), width, height, colour. */
-const OBSTACLES: [number, number, number, number, number][] = [
-  [600, 440, 80, 64, ROCK],
-  [1520, 280, 48, 48, ROCK],
-  [2360, 760, 112, 80, ROCK],
-  [3240, 520, 64, 96, ROCK],
-  [1040, 1240, 144, 24, DRIFTWOOD],
-  [2760, 1520, 192, 28, DRIFTWOOD],
-  [360, 1640, 72, 56, ROCK],
-];
+/** F9 → Show targets also outlines solid areas (red) and spawn areas (green). */
+const DEBUG_SOLID = 0xff0044;
+const DEBUG_SPAWN = 0x63c74d;
 
 interface DirectionKeys {
   up: Phaser.Input.Keyboard.Key[];
@@ -110,12 +100,16 @@ interface DirectionKeys {
  * The timed detecting run: walk around the beach until the clock runs out
  * (or press Esc to leave early), then go to the run summary.
  *
+ * The ground comes from the location's Tiled map (A4, src/data/maps.ts).
  * Collisions use Phaser's Arcade Physics: simple axis-aligned boxes. The
- * player is a moving body; the sea and the obstacles are static bodies
- * (solid, never move), and the edge of the world is a wall too.
+ * player is a moving body; the map's collision rectangles (sea, rocks,
+ * driftwood) are static bodies (solid, never move), and the edge of the world
+ * is a wall too.
  */
 export class RunScene extends Phaser.Scene {
   private location = LOCATIONS[0];
+  /** The map's walls, spawn areas and start, read in create(). */
+  private map!: RunMap;
   private player!: Phaser.Physics.Arcade.Image;
   private playerBody!: Phaser.Physics.Arcade.Body;
   private keys!: DirectionKeys;
@@ -150,6 +144,8 @@ export class RunScene extends Phaser.Scene {
   private bagText!: Phaser.GameObjects.BitmapText;
   private foundCard: Phaser.GameObjects.Container | null = null;
   /** Debug drawing of each target (F9 → Show targets), by target id. */
+  /** Debug outlines of the map's solid and spawn areas (F9 → Show targets). */
+  private debugAreas: Phaser.GameObjects.Graphics | null = null;
   private targetMarkers = new Map<
     number,
     (Phaser.GameObjects.Rectangle | Phaser.GameObjects.BitmapText)[]
@@ -183,12 +179,13 @@ export class RunScene extends Phaser.Scene {
     this.bagOpen = false;
     this.overlayClosedAt = 0;
     this.foundCard = null;
+    this.debugAreas = null;
     this.detector = detectorStats(gameStore.get());
   }
 
   create(): void {
-    this.physics.world.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-    const solids = this.buildBeach();
+    const solids = this.buildMap();
+    this.physics.world.setBounds(0, 0, this.map.width, this.map.height);
     const player = this.createPlayer(solids);
     this.buryTargets();
     this.createBeeper();
@@ -211,7 +208,7 @@ export class RunScene extends Phaser.Scene {
       this.events.off(Phaser.Scenes.Events.POST_UPDATE, snapTarget),
     );
     const camera = this.cameras.main;
-    camera.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    camera.setBounds(0, 0, this.map.width, this.map.height);
     camera.startFollow(target, true);
 
     this.createHud();
@@ -262,35 +259,67 @@ export class RunScene extends Phaser.Scene {
     this.updateDetector();
   }
 
-  /** Draws sand and sea, and returns the things you can't walk through. */
-  private buildBeach(): Phaser.Physics.Arcade.StaticGroup {
-    // Flat colours for now; a Tiled map replaces this in the art phase.
-    this.cameras.main.setBackgroundColor(SAND);
-    const waterTop = WORLD_HEIGHT - WATER_HEIGHT;
-    const ground = this.add.graphics();
-    ground.fillStyle(WET_SAND);
-    ground.fillRect(
-      0,
-      waterTop - WET_SAND_HEIGHT,
-      WORLD_WIDTH,
-      WET_SAND_HEIGHT,
-    );
-    ground.fillStyle(WATER);
-    ground.fillRect(0, waterTop, WORLD_WIDTH, WATER_HEIGHT);
-    ground.fillStyle(FOAM);
-    ground.fillRect(0, waterTop, WORLD_WIDTH, 2);
+  /**
+   * Draws the location's Tiled map and returns its walls. The ground and
+   * decoration layers are drawn as tiles; each rectangle on the collision
+   * layer becomes an invisible static body (the tiles are only paint).
+   */
+  private buildMap(): Phaser.Physics.Arcade.StaticGroup {
+    const def = mapFor(this.location.id);
+    const tilemap = this.make.tilemap({ key: def.key });
+    const tileset = tilemap.addTilesetImage(def.tileset, def.tilesetKey);
+    if (!tileset) throw new Error(`${def.file} has no tileset ${def.tileset}`);
+    const layers = [GROUND_LAYER, DECORATION_LAYER].map((name) => {
+      const layer = tilemap.createLayer(name, tileset);
+      if (!layer) throw new Error(`${def.file} has no tile layer ${name}`);
+      return layer;
+    });
+
+    // The map's JSON as Tiled saved it, for the pure helpers in tiledMap.ts.
+    const json = this.cache.tilemap.get(def.key).data as TiledMap;
+    this.map = readRunMap(json);
+    this.animateTiles(layers, tileAnimations(json));
 
     const solids = this.physics.add.staticGroup();
-    // An invisible wall over the sea (the drawing above is just paint).
-    solids.add(
-      this.add.zone(0, waterTop, WORLD_WIDTH, WATER_HEIGHT).setOrigin(0, 0),
-    );
-    for (const [x, y, width, height, colour] of OBSTACLES) {
-      solids.add(
-        this.add.rectangle(x, y, width, height, colour).setOrigin(0, 0),
-      );
+    for (const r of this.map.collision) {
+      solids.add(this.add.zone(r.x, r.y, r.width, r.height).setOrigin(0, 0));
     }
     return solids;
+  }
+
+  /**
+   * Plays the map's tile animations (the waves). Phaser 3 draws Tiled maps
+   * but ignores their animations, so each frame this switches every animated
+   * cell to the frame for the time since the run began. The scene's clock
+   * stops while the game is paused, so the waves freeze too.
+   */
+  private animateTiles(
+    layers: Phaser.Tilemaps.TilemapLayer[],
+    animations: TileAnimation[],
+  ): void {
+    const cells = animations.map((animation) => ({
+      animation,
+      shown: animation.tile,
+      tiles: layers.flatMap((layer) =>
+        layer.filterTiles(
+          (tile: Phaser.Tilemaps.Tile) => tile.index === animation.tile,
+        ),
+      ),
+    }));
+    let elapsed = 0;
+    const step = (_time: number, delta: number) => {
+      elapsed += delta;
+      for (const cell of cells) {
+        const frame = animationFrame(cell.animation, elapsed);
+        if (frame === cell.shown) continue;
+        cell.shown = frame;
+        for (const tile of cell.tiles) tile.index = frame;
+      }
+    };
+    this.events.on(Phaser.Scenes.Events.UPDATE, step);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () =>
+      this.events.off(Phaser.Scenes.Events.UPDATE, step),
+    );
   }
 
   private createPlayer(
@@ -305,11 +334,8 @@ export class RunScene extends Phaser.Scene {
       g.generateTexture(PLAYER_TEXTURE, PLAYER_WIDTH, PLAYER_HEIGHT);
       g.destroy();
     }
-    const player = this.physics.add.image(
-      WORLD_WIDTH / 2,
-      WORLD_HEIGHT / 2,
-      PLAYER_TEXTURE,
-    );
+    const { x, y } = this.map.playerStart;
+    const player = this.physics.add.image(x, y, PLAYER_TEXTURE);
     this.player = player;
     this.playerBody = player.body as Phaser.Physics.Arcade.Body;
     this.playerBody.setCollideWorldBounds(true);
@@ -365,33 +391,24 @@ export class RunScene extends Phaser.Scene {
     const seed = Date.now() >>> 0;
     this.runSeed = seed;
     console.info(`[run] targets seed ${seed}`);
-    const pad = (
-      x: number,
-      y: number,
-      width: number,
-      height: number,
-    ): Rect => ({
-      x: x - BLOCKED_PADDING,
-      y: y - BLOCKED_PADDING,
-      width: width + 2 * BLOCKED_PADDING,
-      height: height + 2 * BLOCKED_PADDING,
-    });
-    const waterTop = WORLD_HEIGHT - WATER_HEIGHT;
     this.targets = spawnTargets(
       this.location,
-      {
-        width: WORLD_WIDTH,
-        height: WORLD_HEIGHT,
-        blocked: [
-          pad(0, waterTop, WORLD_WIDTH, WATER_HEIGHT),
-          ...OBSTACLES.map(([x, y, w, h]) => pad(x, y, w, h)),
-        ],
-        keepClear: { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2 },
-        keepClearRadius: START_CLEAR_RADIUS,
-      },
+      spawnAreaFor(this.map, TARGET_SOLID_PADDING_PX, TARGET_START_CLEAR_PX),
       {},
       createRng(seed),
     );
+
+    // Debug outlines: where targets may go (green) and what's solid (red).
+    const areas = this.add.graphics().setVisible(false);
+    areas.lineStyle(2, DEBUG_SPAWN);
+    for (const r of this.map.spawnAreas) {
+      areas.strokeRect(r.x, r.y, r.width, r.height);
+    }
+    areas.lineStyle(2, DEBUG_SOLID);
+    for (const r of this.map.collision) {
+      areas.strokeRect(r.x, r.y, r.width, r.height);
+    }
+    this.debugAreas = areas;
 
     // Debug markers: a dot per target and its depth. Dim when the detector
     // can't hear it: deeper than it reaches, or junk with discrimination.
@@ -449,6 +466,7 @@ export class RunScene extends Phaser.Scene {
       .setVisible(canDig)
       .setPosition(position.x, position.y - PLAYER_HEIGHT / 2 - 8);
 
+    this.debugAreas?.setVisible(debugFlags.showTargets);
     for (const markers of this.targetMarkers.values()) {
       for (const marker of markers) {
         marker.setVisible(debugFlags.showTargets);

@@ -62,8 +62,17 @@ export const TARGET_DEPTH_CM: readonly [min: number, max: number] = [2, 60];
  */
 export const TARGET_MIN_SPACING_PX = 256;
 
-/** Targets stay this far from the map's edges (2 tiles), so none hug the border. */
+/**
+ * Spawn areas keep this far from the map's edges (2 tiles), so no target hugs
+ * the border. A rule for map makers: tiledMap.test.ts checks every map.
+ */
 export const TARGET_EDGE_MARGIN_PX = 64;
+
+/** No target is buried this close to where the player starts, so the first beep isn't free. */
+export const TARGET_START_CLEAR_PX = 240;
+
+/** Targets stay this far from anything solid (rocks, the sea), so you can stand on them. */
+export const TARGET_SOLID_PADDING_PX = 20;
 
 // --- Dig minigame (C4) -----------------------------------------------------
 // A timing bar: a cursor bounces back and forth along the bar without stopping. Press Space
