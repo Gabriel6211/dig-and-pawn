@@ -9,6 +9,9 @@
 export const SPRITE_SHEETS = [
   // Placeholder for A2's pipeline test; not exported from Aseprite. Redraw it.
   'fx-coin-spin',
+  // The player, made with Meshy AI and converted to clean pixel art (see
+  // CREDITS.md and docs/ART.md).
+  'char-player',
 ] as const;
 
 export type SpriteSheetKey = (typeof SPRITE_SHEETS)[number];
