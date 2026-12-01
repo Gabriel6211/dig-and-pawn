@@ -25,7 +25,7 @@ import {
 import { COLORS } from '../ui/colors';
 import { Panel } from '../ui/Panel';
 import { PIXEL_FONT, PIXEL_FONT_SIZE, TEXT_HEIGHT } from '../ui/pixelFont';
-import { fontSize, MIN_WIDTH, px } from './layout';
+import { artScale, fontSize, MIN_WIDTH, px } from './layout';
 
 /**
  * Where customers walk, in game pixels inside the content container (set by
@@ -38,8 +38,10 @@ export interface ShopFloor {
   k: number;
   /** The x of shelf `slot`'s centre. */
   shelfX: (slot: number) => number;
-  /** Where customers come in and leave. */
+  /** Where customers come in and leave: the door's middle... */
   doorX: number;
+  /** ...and its threshold, where the back wall meets the floor. */
+  doorY: number;
   /** The y of customers' feet. */
   feetY: number;
   /** The y of speech bubbles. */
@@ -54,7 +56,14 @@ const BUBBLE_MS = 1_600;
 const BUBBLE_MARGIN = 24;
 /** The customer's size in design pixels. */
 const CUSTOMER = { width: 20, height: 32 };
-/** Placeholder colour per customer type (A6 brings real sprites). */
+/**
+ * Customer art by type (A6). The tourist is the first drawn pose, waiting for
+ * the owner's OK on the style; the others are still tinted blocks.
+ */
+const CUSTOMER_ART: Partial<Record<CustomerType, string>> = {
+  tourist: 'char-tourist',
+};
+/** Placeholder colour per customer type, for types without art yet. */
 export const CUSTOMER_COLORS: Record<CustomerType, number> = {
   tourist: 0xd08c5a,
   collector: 0xc77dba,
@@ -188,7 +197,7 @@ export class ShopCustomers {
   }
 
   private spawn(): void {
-    const { content, doorX, feetY } = this.floor;
+    const { content, doorX, doorY, feetY } = this.floor;
     // Each customer picks a priced shelf as they walk in.
     const priced = pricedSlots(gameStore.get());
     const slot = priced.length > 0 ? this.rng.pick(priced) : null;
@@ -198,27 +207,48 @@ export class ShopCustomers {
     recordVisitor(this.report, type);
     this.inside++;
 
-    const customer = this.scene.add
-      .image(doorX, feetY, this.texture)
-      .setOrigin(0.5, 1)
-      .setTint(CUSTOMER_COLORS[type]);
+    const art = CUSTOMER_ART[type];
+    const customer = art
+      ? this.scene.add
+          .image(doorX, doorY, art)
+          .setOrigin(0.5, 1)
+          .setScale(artScale(this.floor.k))
+      : this.scene.add
+          .image(doorX, doorY, this.texture)
+          .setOrigin(0.5, 1)
+          .setTint(CUSTOMER_COLORS[type]);
     content.add(customer);
 
-    this.walk(customer, targetX, () => {
-      this.scene.time.delayedCall(LOOK_MS, () => {
-        if (slot === null) {
-          this.bubble(targetX, 'Nothing for sale?', COLORS.textDim);
-        } else {
-          this.look(slot, type);
-        }
-        this.scene.time.delayedCall(BUBBLE_MS, () =>
-          this.walk(customer, doorX, () => {
-            customer.destroy();
-            this.inside--;
-          }),
-        );
-      });
-    });
+    // In through the door: step out of the doorway onto the floor, then
+    // over to the shelf. Leaving is the same the other way round.
+    customer.setAlpha(0);
+    this.scene.tweens.add({ targets: customer, alpha: 1, duration: 200 });
+    this.step(customer, feetY, () =>
+      this.walk(customer, targetX, () => {
+        this.scene.time.delayedCall(LOOK_MS, () => {
+          if (slot === null) {
+            this.bubble(targetX, 'Nothing for sale?', COLORS.textDim);
+          } else {
+            this.look(slot, type);
+          }
+          this.scene.time.delayedCall(BUBBLE_MS, () =>
+            this.walk(customer, doorX, () =>
+              this.step(customer, doorY, () => {
+                this.scene.tweens.add({
+                  targets: customer,
+                  alpha: 0,
+                  duration: 200,
+                  onComplete: () => {
+                    customer.destroy();
+                    this.inside--;
+                  },
+                });
+              }),
+            ),
+          );
+        });
+      }),
+    );
   }
 
   /** The customer judges the shelf's price now (it may have changed on the way). */
@@ -261,10 +291,26 @@ export class ShopCustomers {
     x: number,
     onDone: () => void,
   ): void {
+    // The art faces right; mirror it to walk left.
+    customer.setFlipX(x < customer.x);
     this.scene.tweens.add({
       targets: customer,
       x,
       duration: (Math.abs(customer.x - x) / this.p(WALK_SPEED)) * 1000,
+      onComplete: onDone,
+    });
+  }
+
+  /** Walks the customer straight up or down the floor to `y`. */
+  private step(
+    customer: Phaser.GameObjects.Image,
+    y: number,
+    onDone: () => void,
+  ): void {
+    this.scene.tweens.add({
+      targets: customer,
+      y,
+      duration: (Math.abs(customer.y - y) / this.p(WALK_SPEED)) * 1000,
       onComplete: onDone,
     });
   }

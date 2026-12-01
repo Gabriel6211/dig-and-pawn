@@ -88,7 +88,7 @@ mismatched pixel sizes next to the rest.
 | Font                 | **m5x7**, drawn at **2x**         | Capitals 7 px, 2 px descenders; each font pixel a 2x2 block so text stays readable (F8). See [UI kit](#ui-kit).            |
 | UI frames, cursor    | **1x**                            | Windows, wells, buttons and the pointer use the finest pixels, like Graveyard Keeper's menus. See [UI kit](#ui-kit).       |
 | UI layout grid       | **multiples of 4 px**             | Padding, gaps and button heights snap to 4 (current UI: 32 px buttons, 56 px bag slots, 8 px gaps).                        |
-| Portraits (haggling) | **96x96**                         | Proposed for A6; confirm there.                                                                                            |
+| Portraits (haggling) | **96x96**                         | Proposed; moved from A6 to E4, which builds the haggle screen.                                                             |
 
 **Item icons are 48x48 on screen** (F8): A5's 24x24 art drawn at a whole 2x, which fits the
 56 px bag slot inside its 2 px rarity border. Small items (a ring, a coin) sit in the middle of
@@ -276,6 +276,14 @@ white background). They were converted into `public/assets/sprites/char-player.p
 **To add frames** (for example a walk up/down, which doesn't exist yet), ask the AI with the same reference image
 and wording, for 4 frames in one row, then convert them the same way and add a tag. `npm test`
 checks the sheet's export rules.
+
+### Shop interior (A6)
+
+The shop's furniture is drawn with **`PixelCanvas`** (`src/art/canvas.ts`) instead of typed rows:
+`rect`, `bevel` (a box lit from the top-left) and `disc`, then `toMap()` gives the same pixel map.
+Furniture is mostly straight edges, so a few lines per piece are easier to change than a 96x104
+block of letters. Each piece is a function in `src/art/shopInterior.ts`; Boot makes the
+`shop-<name>` textures. Characters (`src/art/customers.ts`) are typed rows, pixel by pixel.
 
 ## Naming
 
