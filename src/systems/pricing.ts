@@ -10,13 +10,11 @@
  */
 import {
   AUTO_PRICED_RARITIES,
-  BUY_CHANCE,
   PRICE_REACTION_MAX,
   QUICK_PRICE_RATIO,
 } from '../data/balance';
 import { ITEMS } from '../data/items';
 import type { ItemDef, ItemInstance } from '../types/items';
-import type { Rng } from './rng';
 import type { PriceNotes } from './state';
 import { estimatedValue } from './value';
 
@@ -59,28 +57,6 @@ export function reactionFor(ratio: number): Reaction {
   if (ratio <= PRICE_REACTION_MAX.fair) return 'fair';
   if (ratio <= PRICE_REACTION_MAX.pricey) return 'pricey';
   return 'tooPricey';
-}
-
-export interface Verdict {
-  reaction: Reaction;
-  buys: boolean;
-  /** The price ÷ the value: what gets written in the notebook. */
-  ratio: number;
-}
-
-/**
- * One customer looks at an item priced at `price` dollars. The reaction is
- * always the same for the same price; one roll decides whether they buy.
- */
-export function judgePrice(
-  item: ItemInstance,
-  price: number,
-  rng: Rng,
-  defs: readonly ItemDef[] = ITEMS,
-): Verdict {
-  const ratio = price / estimatedValue(item, {}, defs);
-  const reaction = reactionFor(ratio);
-  return { reaction, buys: rng.float() < BUY_CHANCE[reaction], ratio };
 }
 
 /**
