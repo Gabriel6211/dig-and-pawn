@@ -52,6 +52,8 @@ export interface DetectorVoice {
   volume: number;
   /** How long one beep lasts, in seconds. */
   seconds: number;
+  /** Multiplies the signal's pitch (1 = 300–1200 Hz), so models sound different. */
+  pitch: number;
 }
 
 /** A looping music track: an .ogg (loops cleanly) plus an .mp3 fallback. */

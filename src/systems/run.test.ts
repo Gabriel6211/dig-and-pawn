@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import {
-  BASE_RUN_SECONDS,
-  formatTime,
-  moveDirection,
-  runDurationMs,
-} from './run';
+import { formatTime, moveDirection, runDurationMs } from './run';
 import { createNewGame } from './state';
 
 describe('runDurationMs', () => {
   it('is 60 s for a new game', () => {
-    expect(BASE_RUN_SECONDS).toBe(60);
     expect(runDurationMs(createNewGame())).toBe(60_000);
+  });
+
+  it("uses the equipped detector's battery plus Fresh Batteries", () => {
+    const state = createNewGame();
+    state.ownedDetectorIds.push('pro');
+    state.equippedDetectorId = 'pro';
+    expect(runDurationMs(state)).toBe(90_000);
+    state.purchasedUpgradeIds = ['battery-1'];
+    expect(runDurationMs(state)).toBe(105_000);
   });
 });
 

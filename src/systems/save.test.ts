@@ -32,6 +32,8 @@ function playedGame(): GameState {
     displaySlots: [{ item: { ...item, uid: 'i2' }, price: 40 }, null, null],
     bagSize: 8,
     purchasedUpgradeIds: ['bag-1'],
+    ownedDetectorIds: ['rusty', 'deep'],
+    equippedDetectorId: 'deep',
     unlockedLocationIds: ['beach', 'park'],
     stats: { runs: 4, itemsFound: 9, totalEarned: 2000 },
     settings: {
@@ -131,6 +133,26 @@ describe('migration', () => {
       sfxVolume: DEFAULT_SFX_VOLUME,
       reduceMotion: true,
     });
+  });
+
+  it('v3 -> v4 (P2) gives an old save the starting detector', () => {
+    const v3 = { ...playedGame(), version: 3 } as Record<string, unknown>;
+    delete v3.ownedDetectorIds;
+    delete v3.equippedDetectorId;
+    const state = migrate(v3);
+    expect(state?.ownedDetectorIds).toEqual(['rusty']);
+    expect(state?.equippedDetectorId).toBe('rusty');
+  });
+
+  it('drops unknown detectors and never equips one that is not owned', () => {
+    const save = {
+      ...playedGame(),
+      ownedDetectorIds: ['deep', 'gone', 'deep'],
+      equippedDetectorId: 'pro',
+    };
+    const state = migrate(save);
+    expect(state?.ownedDetectorIds).toEqual(['rusty', 'deep']);
+    expect(state?.equippedDetectorId).toBe('rusty');
   });
 
   it('keeps the chosen volumes through a save and load', () => {

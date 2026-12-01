@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LOCATIONS } from '../data/locations';
-import { UPGRADE_TRACKS } from '../data/upgrades';
+import { DETECTORS, STARTING_DETECTOR_ID } from '../data/detectors';
 import {
   DETECTOR_VOICES,
   detectorVoice,
@@ -57,19 +57,20 @@ describe('sound effects', () => {
 });
 
 describe('detector voices', () => {
-  it('every tier the Deeper Coil can reach has its own voice', () => {
-    const coil = UPGRADE_TRACKS.find((track) => track.id === 'coil');
-    const maxTier = 1 + (coil?.costs.length ?? 0);
-    expect(DETECTOR_VOICES.length).toBeGreaterThanOrEqual(maxTier);
-    const waves = new Set(
-      Array.from({ length: maxTier }, (_, i) => detectorVoice(i + 1).wave),
+  it('every detector model has its own voice', () => {
+    for (const model of DETECTORS) {
+      expect(DETECTOR_VOICES[model.id]).toBeDefined();
+    }
+    const sounds = new Set(
+      DETECTORS.map(
+        (m) => `${detectorVoice(m.id).wave}@${detectorVoice(m.id).pitch}`,
+      ),
     );
-    expect(waves.size).toBe(maxTier);
+    expect(sounds.size).toBe(DETECTORS.length);
   });
 
-  it('tiers past the list use the best voice', () => {
-    expect(detectorVoice(99)).toBe(DETECTOR_VOICES.at(-1));
-    expect(detectorVoice(0)).toBe(DETECTOR_VOICES[0]);
+  it('an unknown detector uses the starter voice', () => {
+    expect(detectorVoice('nope')).toBe(DETECTOR_VOICES[STARTING_DETECTOR_ID]);
   });
 });
 

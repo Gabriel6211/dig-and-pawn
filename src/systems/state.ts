@@ -11,10 +11,11 @@
  */
 
 import type { ItemInstance } from '../types/items';
+import { STARTING_DETECTOR_ID } from '../data/detectors';
 import { DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME } from './audioSettings';
 
 /** The save format version. Bump it whenever GameState's shape changes. */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 /** An item on a shop shelf, with the price the player chose. */
 export interface DisplayedItem {
@@ -75,6 +76,10 @@ export interface GameState {
   lastShopDay: number;
   bagSize: number;
   purchasedUpgradeIds: string[];
+  /** Detector models the player owns (DetectorDef ids, P2). Always has the starter. */
+  ownedDetectorIds: string[];
+  /** The detector used on runs. Always one of ownedDetectorIds. */
+  equippedDetectorId: string;
   unlockedLocationIds: string[];
   stats: GameStats;
   settings: Settings;
@@ -96,6 +101,8 @@ export function createNewGame(): GameState {
     lastShopDay: 0,
     bagSize: STARTING_BAG_SIZE,
     purchasedUpgradeIds: [],
+    ownedDetectorIds: [STARTING_DETECTOR_ID],
+    equippedDetectorId: STARTING_DETECTOR_ID,
     unlockedLocationIds: [STARTING_LOCATION_ID],
     stats: { runs: 0, itemsFound: 0, totalEarned: 0 },
     settings: {

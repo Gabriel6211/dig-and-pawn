@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { DETECTORS } from '../data/detectors';
 import {
-  DETECTOR_BASE_DEPTH_CM,
-  DETECTOR_BASE_RADIUS_PX,
   DIG_RANGE_PX,
+  TARGET_ID_MIN_SIGNAL,
   TARGET_DEPTH_CM,
   TARGET_EDGE_MARGIN_PX,
   TARGET_MIN_SPACING_PX,
@@ -13,11 +13,11 @@ import {
   beepIntervalMs,
   beepPitchHz,
   detectorStats,
-  detectorTier,
   readDetector,
   rollDepth,
   signalStrength,
   spawnTargets,
+  targetIdGuess,
   type SpawnArea,
   type Target,
 } from './detector';
@@ -25,7 +25,13 @@ import { createRng } from './rng';
 import { createNewGame } from './state';
 
 const beach = LOCATIONS[0];
-const detector = { radiusPx: 100, maxDepthCm: 30 };
+const detector = {
+  radiusPx: 100,
+  maxDepthCm: 30,
+  discrimination: false,
+  targetId: false,
+};
+const starter = DETECTORS[0];
 const area: SpawnArea = {
   width: 1920,
   height: 1080,
@@ -43,26 +49,26 @@ const target = (x: number, y: number, depthCm: number, id = 0): Target => ({
 });
 
 describe('detectorStats', () => {
-  it('starts with the base radius and depth', () => {
+  it("starts with the starter detector's radius and depth, no features", () => {
     expect(detectorStats(createNewGame())).toEqual({
-      radiusPx: DETECTOR_BASE_RADIUS_PX,
-      maxDepthCm: DETECTOR_BASE_DEPTH_CM,
+      radiusPx: starter.radiusPx,
+      maxDepthCm: starter.maxDepthCm,
+      discrimination: false,
+      targetId: false,
     });
   });
-});
 
-describe('detectorTier', () => {
-  it('is 1 at the start and goes up one per Deeper Coil level', () => {
+  it('uses the equipped model, with Deeper Coil on top', () => {
     const state = createNewGame();
-    expect(detectorTier(state)).toBe(1);
-    state.purchasedUpgradeIds = ['coil-1', 'coil-2'];
-    expect(detectorTier(state)).toBe(3);
-  });
-
-  it('ignores other upgrades', () => {
-    const state = createNewGame();
-    state.purchasedUpgradeIds = ['bag-1', 'battery-1'];
-    expect(detectorTier(state)).toBe(1);
+    state.ownedDetectorIds.push('deep');
+    state.equippedDetectorId = 'deep';
+    state.purchasedUpgradeIds = ['coil-1'];
+    expect(detectorStats(state)).toEqual({
+      radiusPx: 144,
+      maxDepthCm: 60,
+      discrimination: false,
+      targetId: true,
+    });
   });
 });
 
@@ -105,7 +111,9 @@ describe('spawnTargets', () => {
   });
 
   it('keeps targets further apart than the detector radius', () => {
-    expect(TARGET_MIN_SPACING_PX).toBeGreaterThan(DETECTOR_BASE_RADIUS_PX);
+    for (const model of DETECTORS) {
+      expect(TARGET_MIN_SPACING_PX).toBeGreaterThan(model.radiusPx);
+    }
     for (const a of targets) {
       for (const b of targets) {
         if (a === b) continue;
@@ -140,7 +148,7 @@ describe('rollDepth', () => {
     const depths = Array.from({ length: 10_000 }, () => rollDepth(rng));
     expect(Math.min(...depths)).toBeGreaterThanOrEqual(TARGET_DEPTH_CM[0]);
     expect(Math.max(...depths)).toBeLessThanOrEqual(TARGET_DEPTH_CM[1]);
-    const reachable = depths.filter((d) => d <= DETECTOR_BASE_DEPTH_CM);
+    const reachable = depths.filter((d) => d <= starter.maxDepthCm);
     // About 70% within the starting detector's reach, so upgrades matter.
     expect(reachable.length / depths.length).toBeGreaterThan(0.6);
     expect(reachable.length / depths.length).toBeLessThan(0.8);
@@ -220,5 +228,58 @@ describe('beeps', () => {
     expect(beepPitchHz(0)).toBe(300);
     expect(beepPitchHz(1)).toBe(1200);
     expect(beepPitchHz(0.8)).toBeGreaterThan(beepPitchHz(0.3));
+  });
+});
+
+describe('discrimination', () => {
+  const junk = ITEMS.find((item) => item.junk)!;
+  const ring = ITEMS.find((item) => !item.junk)!;
+  const junkTarget: Target = { id: 1, x: 0, y: 0, depthCm: 5, item: junk };
+  const ringTarget: Target = { id: 2, x: 60, y: 0, depthCm: 5, item: ring };
+
+  it('hears junk without it', () => {
+    const reading = readDetector({ x: 0, y: 0 }, [junkTarget], detector);
+    expect(reading.target).toBe(junkTarget);
+    expect(reading.canDig).toBe(true);
+  });
+
+  it('gives junk no signal with it, but still hears good targets', () => {
+    const disc = { ...detector, discrimination: true };
+    expect(readDetector({ x: 0, y: 0 }, [junkTarget], disc)).toEqual({
+      strength: 0,
+      target: null,
+      canDig: false,
+    });
+    // Standing on the junk, the ring 60 px away is what beeps.
+    const reading = readDetector(
+      { x: 0, y: 0 },
+      [junkTarget, ringTarget],
+      disc,
+    );
+    expect(reading.target).toBe(ringTarget);
+  });
+});
+
+describe('targetIdGuess', () => {
+  const gold = ITEMS.find((item) => item.material === 'gold')!;
+  const reading = (strength: number) => ({
+    strength,
+    target: { id: 0, x: 0, y: 0, depthCm: 5, item: gold },
+    canDig: false,
+  });
+  const withId = { targetId: true };
+
+  it('says nothing without target ID or without a target', () => {
+    expect(targetIdGuess(reading(1), { targetId: false })).toBeNull();
+    expect(
+      targetIdGuess({ strength: 0, target: null, canDig: false }, withId),
+    ).toBeNull();
+  });
+
+  it('is unsure while the signal is weak, then names the metal', () => {
+    expect(targetIdGuess(reading(TARGET_ID_MIN_SIGNAL - 0.01), withId)).toBe(
+      '?',
+    );
+    expect(targetIdGuess(reading(TARGET_ID_MIN_SIGNAL), withId)).toBe('gold');
   });
 });
