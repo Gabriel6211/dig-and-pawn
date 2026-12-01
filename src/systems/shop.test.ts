@@ -177,4 +177,28 @@ describe('backroomOrder', () => {
     ]).map((it) => it.uid);
     expect(order).toEqual(['new-epic', 'new-common', 'old-rare', 'old-common']);
   });
+
+  it('can sort rarest first instead, newest first within a rarity', () => {
+    const found = (uid: string, defId: string, day: number) => ({
+      ...item(uid, defId),
+      foundDay: day,
+    });
+    const order = backroomOrder(
+      [
+        found('old-rare', 'gold-chain', 1),
+        found('new-common', 'quarter', 7),
+        found('old-common', 'penny', 1),
+        found('new-epic', 'class-ring', 7),
+        found('new-rare', 'silver-dollar', 7),
+      ],
+      'rarity',
+    ).map((it) => it.uid);
+    expect(order).toEqual([
+      'new-epic',
+      'new-rare',
+      'old-rare',
+      'new-common',
+      'old-common',
+    ]);
+  });
 });

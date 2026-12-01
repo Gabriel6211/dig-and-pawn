@@ -14,7 +14,7 @@ import {
   VERDICT_TEXT,
 } from '../systems/pricing';
 import { formatTime } from '../systems/run';
-import { backroomOrder } from '../systems/shop';
+import { backroomOrder, type StorageSort } from '../systems/shop';
 import {
   canOpenShop,
   placeOnShelf,
@@ -84,6 +84,12 @@ const TABLE_COLOR = 0x6b4f3a;
  */
 const handledEvents = new WeakSet<KeyboardEvent>();
 
+/**
+ * How storage is sorted. Kept outside the scene so the choice is remembered
+ * every time you come back to the shop (until the page is reloaded).
+ */
+let storageSort: StorageSort = 'newest';
+
 type Selection =
   { kind: 'backroom'; index: number } | { kind: 'shelf'; slot: number };
 
@@ -131,6 +137,7 @@ export class ShopScene extends Phaser.Scene {
   private dealerButton!: Button;
   private junkButton!: Button;
   private openButton!: Button;
+  private sortButton!: Button;
   private toShelfButton!: Button;
   private priceZone!: Phaser.GameObjects.Zone;
   /** One line on the shop floor saying what's going on (open, closed, what to do). */
@@ -188,6 +195,7 @@ export class ShopScene extends Phaser.Scene {
     new Menu(
       this,
       [
+        this.sortButton,
         ...this.backroomButtons,
         ...this.shelfButtons,
         this.junkButton,
@@ -282,6 +290,13 @@ export class ShopScene extends Phaser.Scene {
 
   private createBackroom(): void {
     this.text(GRID_X, GRID_Y - 12, 'STORAGE', COLORS.textDim);
+    this.sortButton = new Button(this, GRID_X + 104, GRID_Y - 9, {
+      label: '',
+      width: 92,
+      height: 12,
+      onClick: () => this.toggleSort(),
+    });
+    this.content.add(this.sortButton);
     this.range = this.text(0, GRID_Y - 12, '', COLORS.textDim);
     this.slots = this.add.graphics();
     this.content.add(this.slots);
@@ -443,6 +458,9 @@ export class ShopScene extends Phaser.Scene {
           this.redraw();
         }
         return;
+      case 's':
+      case 'S':
+        return this.toggleSort();
       case 'ArrowLeft':
         return this.moveSelection(-1, 0);
       case 'ArrowRight':
@@ -490,6 +508,18 @@ export class ShopScene extends Phaser.Scene {
         index: Math.min(last, sel.index + COLUMNS),
       });
     }
+  }
+
+  /** Switches storage between newest-first and rarest-first, keeping the selected item selected. */
+  private toggleSort(): void {
+    const selected =
+      this.selection.kind === 'backroom'
+        ? this.items[this.selection.index]?.uid
+        : undefined;
+    storageSort = storageSort === 'newest' ? 'rarity' : 'newest';
+    this.redraw();
+    const index = this.items.findIndex((item) => item.uid === selected);
+    if (index >= 0) this.select({ kind: 'backroom', index });
   }
 
   private select(selection: Selection): void {
@@ -670,7 +700,10 @@ export class ShopScene extends Phaser.Scene {
   /** Redraws everything that depends on the state and the selection. */
   private redraw(): void {
     const state = gameStore.get();
-    this.items = backroomOrder(state.backroom);
+    this.items = backroomOrder(state.backroom, storageSort);
+    this.sortButton.setLabel(
+      storageSort === 'newest' ? 'Sort: Newest' : 'Sort: Rarity',
+    );
     const count = this.items.length;
     // Keep the selection valid after sales and moves.
     if (this.selection.kind === 'backroom') {

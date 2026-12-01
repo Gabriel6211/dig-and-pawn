@@ -327,7 +327,8 @@ forward). Rules in `src/systems/shop.ts`, `pricing.ts` and `dealer.ts` (all test
 
 The screen: the **shop floor** on top (shelves on the back wall, a door on the right, customers),
 the **backroom** grid bottom left (run finds, **newest first** so the last run's items are
-top-left, rarest first within a day; 8x3, scrolls with the wheel or arrows), the selected item's **panel** bottom right, and "Open shop" / "Go detecting" at the
+top-left, rarest first within a day; a **Sort: Newest / Rarity** button, or the S key, switches to
+rarest first; the choice lasts until the page reloads; 8x3, scrolls with the wheel or arrows), the selected item's **panel** bottom right, and "Open shop" / "Go detecting" at the
 bottom. Money is the HUD's (top left).
 
 ### Backroom and the dealer
@@ -652,3 +653,4 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-11-30 | Backroom and shelves are selected by click or arrow keys, not hover; Tab/Enter press buttons; a scene can claim a key from the Menu   | Hover-select would change the selection while the mouse crosses to a button. `claimKey()` lets Enter confirm a typed price without also pressing the focused button.                                                                                                                 |
 | 2026-11-30 | Backroom shows newest finds first; shelf price tags are coloured by the notebook's verdict on that price                              | Owner playtest: a run's commons sorted below 24 older items and looked lost, and the notebook's lesson wasn't visible where the price is set.                                                                                                                                        |
 | 2026-11-30 | The backroom is called **Storage** on screen; code and save keep `backroom`                                                           | Owner playtest: "backroom" wasn't clear. "Inventory" could be confused with the run's bag. Keeping the code name avoids a save change.                                                                                                                                               |
+| 2026-11-30 | Storage sorts newest first by default, with a Sort: Newest / Rarity toggle (S key)                                                    | Owner's request: newest first finds the last run's items; rarity first is for picking what to shelve. The choice isn't saved, to keep the save format unchanged.                                                                                                                     |

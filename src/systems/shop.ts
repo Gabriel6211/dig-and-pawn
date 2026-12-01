@@ -5,7 +5,7 @@
  */
 import { CUSTOMER_GAP_MS, MAX_PRICE } from '../data/balance';
 import { ITEMS } from '../data/items';
-import type { ItemDef, ItemInstance } from '../types/items';
+import { RARITIES, type ItemDef, type ItemInstance } from '../types/items';
 import {
   judgePrice,
   recordReaction,
@@ -141,14 +141,31 @@ export function customerArrivals(rng: Rng, durationMs: number): number[] {
   return times;
 }
 
+/** How the player sorts storage (the backroom) on screen. */
+export type StorageSort = 'newest' | 'rarity';
+
 /**
- * The backroom's order on screen: newest finds first (the last run's items are
- * always top-left), then rarest first within the same day. Returns a new array.
+ * Storage's order on screen. 'newest' (the default): newest finds first, so
+ * the last run's items are top-left, rarest first within the same day.
+ * 'rarity': rarest first, newest first within the same rarity. Returns a new
+ * array.
  */
 export function backroomOrder(
   items: readonly ItemInstance[],
+  sort: StorageSort = 'newest',
   defs: readonly ItemDef[] = ITEMS,
 ): ItemInstance[] {
+  if (sort === 'rarity') {
+    const rank = (item: ItemInstance) => {
+      const def = defs.find((d) => d.id === item.defId);
+      if (!def)
+        throw new Error(`backroomOrder: unknown item id "${item.defId}"`);
+      return RARITIES.indexOf(def.rarity);
+    };
+    return [...items].sort(
+      (a, b) => rank(b) - rank(a) || b.foundDay - a.foundDay,
+    );
+  }
   const byRarity = sortByRarity(items, {}, defs);
   return byRarity.sort((a, b) => b.foundDay - a.foundDay);
 }
