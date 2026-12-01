@@ -39,6 +39,7 @@ export const frameKey = (style: PanelStyle): string => `ui-${style}`;
 
 export const ICON_MONEY = 'icon-money';
 export const ICON_TIME = 'icon-time';
+export const ICON_BAG = 'icon-bag';
 export const ICON_PAUSE = 'icon-pause';
 /** The mouse pointer (see cursor.ts). */
 export const CURSOR = 'ui-cursor';

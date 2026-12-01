@@ -84,7 +84,7 @@ mismatched pixel sizes next to the rest.
 | Characters           | **frame 72x72, about 65 px tall** | The player (made with Meshy AI, converted; see [The player sprite](#the-player-sprite)). Customers: TBD.                   |
 | Item icons           | **24x24 art, drawn at 2x**        | A5's icons, drawn at a whole 2x since F8 (48x48 on screen). New or redrawn icons may use 48x48 art at 1x for finer detail. |
 | Upgrade icons        | **24x24 art, drawn at 2x**        | One per upgrade track (all levels share it), 48x48 in the upgrade tree's slots. Same rules as item icons (A7).             |
-| Small UI icons       | **8x8 art, drawn at 2x**          | Money, time. 16x16 on screen, about a capital letter's height: their pixels match the font's (A7).                         |
+| Small UI icons       | **8x8 art, drawn at 4x**          | Money, time, bag, pause in the top band: 32x32, next to 2x text (A7). See [UI kit](#ui-kit).                               |
 | Font                 | **m5x7**, drawn at **2x**         | Capitals 7 px, 2 px descenders; each font pixel a 2x2 block so text stays readable (F8). See [UI kit](#ui-kit).            |
 | UI frames, cursor    | **1x**                            | Windows, wells, buttons and the pointer use the finest pixels, like Graveyard Keeper's menus. See [UI kit](#ui-kit).       |
 | UI layout grid       | **multiples of 4 px**             | Padding, gaps and button heights snap to 4 (current UI: 32 px buttons, 56 px bag slots, 8 px gaps).                        |
@@ -193,9 +193,10 @@ Art: `src/art/uiFrames.ts`, `uiIcons.ts`, `upgradeIcons.ts` (pixel maps, see
 | `ui-tooltip`        | 10x10, 9-slice                | A small raised box for speech bubbles: too small for brackets.                                                                                                            |
 | `ui-button-<state>` | 16x16, 9-slice, 4 looks       | A wooden plaque with a brass rim. `normal`, `hover` (warmer wood, brighter rim), `pressed` (bevel flipped, label drops one pixel), `disabled` (flat grey).                |
 | `ui-cursor`         | 11x17                         | The mouse pointer, a cream arrow; the tip is the top-left pixel. Shown at the game's pixel size, crisp on Retina (`src/ui/cursor.ts`).                                    |
-| `icon-money`        | 8x8, drawn at 2x              | Gold coin, next to the money in the HUD.                                                                                                                                  |
-| `icon-time`         | 8x8, drawn at 4x              | Hourglass, next to the run timer (the timer is 2x text).                                                                                                                  |
-| `icon-pause`        | 8x8, drawn at 2x              | Two bars on the HUD's pause button (top right).                                                                                                                           |
+| `icon-money`        | 8x8, drawn at 4x              | Gold coin, next to the money in the HUD.                                                                                                                                  |
+| `icon-time`         | 8x8, drawn at 4x              | Hourglass, next to the run timer.                                                                                                                                         |
+| `icon-bag`          | 8x8, drawn at 4x              | Satchel, next to the run's bag count.                                                                                                                                     |
+| `icon-pause`        | 8x8, drawn at 4x              | Two bars on the HUD's pause button (top right).                                                                                                                           |
 | `upgrade-<track>`   | 24x24, drawn at 2x            | Upgrade tree icons: bag, battery, coil, shovel, shelf, appraisal.                                                                                                         |
 
 **9-slice** means the image is cut into a 3x3 grid: corners stay as drawn, edges and the middle
@@ -205,6 +206,8 @@ column of an edge is one colour along its stretched part; a test checks this.
 **Bigger windows:** menus grow with the UI scale k (`uiScale` in `src/scenes/layout.ts`). Frame
 pixels are drawn `uiArtScale(k)` game pixels big (1 at 960x540, 2 from k = 1.5), and small icons
 match the font's pixel size (`iconScale(k)`). Never a fraction, so everything stays crisp.
+
+**Top band:** money, the run timer, the bag count and the pause button are one row: 2x text and 4x icons, all centred on the middle of the run's 64 px dark band, 16 px from the screen edges (`src/ui/hud.ts`).
 
 **Text colours:** cream `ead4aa` for normal text, `8b9bb4` for hints and disabled labels, gold
 `feae34` for money and titles, `e43b44` for warnings. No thin outlines for selection: a

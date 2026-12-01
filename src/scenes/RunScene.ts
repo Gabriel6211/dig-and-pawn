@@ -54,7 +54,17 @@ import type { ItemInstance } from '../types/items';
 import { Panel } from '../ui/Panel';
 import { PIXEL_FONT, TEXT_HEIGHT } from '../ui/pixelFont';
 import { type Facing, facingFor, playerAnim } from '../systems/playerAnim';
-import { ICON_TIME } from '../ui/uiKit';
+import {
+  HUD_BAND_HEIGHT,
+  HUD_BUTTON_SIZE,
+  HUD_ICON_GAP,
+  HUD_ICON_SCALE,
+  HUD_ICON_Y,
+  HUD_MARGIN,
+  HUD_TEXT_SIZE,
+  HUD_TEXT_Y,
+} from '../ui/hud';
+import { ICON_BAG, ICON_TIME } from '../ui/uiKit';
 import { onLayout } from './resize';
 import {
   SceneKey,
@@ -90,16 +100,10 @@ const PLAYER_SCALE = 2;
 const PLAYER_HEIGHT = 132;
 /** The clock turns red in the last few seconds. */
 const WARNING_MS = 10_000;
-const HUD_MARGIN = 16;
-/** Height of the dark strip behind the top HUD: fits money + bag. */
-const HUD_TOP_HEIGHT = 64;
 /** Room the signal meter takes at the bottom (no strip behind it). */
 const HUD_BOTTOM_HEIGHT = 40;
 const HUD_STRIP = COLORS.shade;
 const HUD_STRIP_ALPHA = 0.6;
-/** The timer is 2x text (size 16), so its hourglass is drawn 4x too. */
-const TIMER_ICON_SCALE = 4;
-const TIMER_ICON_GAP = 8;
 /** The signal bar's sunken well reaches this far around it. */
 const METER_RIM = 2;
 /** The signal meter in the bottom-right corner. */
@@ -169,6 +173,7 @@ export class RunScene extends Phaser.Scene {
    */
   private overlayClosedAt = 0;
   private bagText!: Phaser.GameObjects.BitmapText;
+  private bagIcon!: Phaser.GameObjects.Image;
   private foundCard: Phaser.GameObjects.Container | null = null;
   /** Debug drawing of each target (F9 → Show targets), by target id. */
   /** Debug outlines of the map's solid and spawn areas (F9 → Show targets). */
@@ -638,8 +643,23 @@ export class RunScene extends Phaser.Scene {
 
   private showBagCount(): void {
     this.bagText
-      .setText(`Bag ${this.bag.items.length}/${this.bag.size}`)
+      .setText(`${this.bag.items.length}/${this.bag.size}`)
       .setTint(isFull(this.bag) ? COLORS.gold : COLORS.text);
+    this.placeBag();
+  }
+
+  /**
+   * The bag sits in the top band's right side, just left of the HUD overlay's
+   * pause button: icon, then the count, right-aligned.
+   */
+  private placeBag(): void {
+    const right =
+      this.scale.width - HUD_MARGIN - HUD_BUTTON_SIZE - 2 * HUD_ICON_GAP;
+    this.bagText.setPosition(right - this.bagText.width, HUD_TEXT_Y);
+    this.bagIcon.setPosition(
+      this.bagText.x - HUD_ICON_GAP - 8 * HUD_ICON_SCALE,
+      HUD_ICON_Y,
+    );
   }
 
   /**
@@ -702,21 +722,28 @@ export class RunScene extends Phaser.Scene {
     // A dark see-through strip behind the top HUD keeps it readable on bright
     // sand. The bottom has only the signal meter, which sits in its own well.
     const topStrip = this.add
-      .rectangle(0, 0, 1, HUD_TOP_HEIGHT, HUD_STRIP, HUD_STRIP_ALPHA)
+      .rectangle(0, 0, 1, HUD_BAND_HEIGHT, HUD_STRIP, HUD_STRIP_ALPHA)
       .setOrigin(0, 0)
       .setScrollFactor(0);
     this.timerText = this.add
-      .bitmapText(0, 0, PIXEL_FONT, '', 16)
+      .bitmapText(0, 0, PIXEL_FONT, '', HUD_TEXT_SIZE)
       .setOrigin(0.5, 0)
       .setScrollFactor(0);
     this.timerIcon = this.add
       .image(0, 0, ICON_TIME)
       .setOrigin(0)
-      .setScale(TIMER_ICON_SCALE)
+      .setScale(HUD_ICON_SCALE)
       .setScrollFactor(0);
     this.showTime();
 
-    this.bagText = this.add.bitmapText(0, 0, PIXEL_FONT, '').setScrollFactor(0);
+    this.bagIcon = this.add
+      .image(0, 0, ICON_BAG)
+      .setOrigin(0)
+      .setScale(HUD_ICON_SCALE)
+      .setScrollFactor(0);
+    this.bagText = this.add
+      .bitmapText(0, 0, PIXEL_FONT, '', HUD_TEXT_SIZE)
+      .setScrollFactor(0);
     this.showBagCount();
 
     // Signal meter: a bar that fills with the strongest signal and turns
@@ -755,13 +782,14 @@ export class RunScene extends Phaser.Scene {
       .setTint(COLORS.gold)
       .setVisible(false);
 
-    // Anchored to screen edges (see layout.ts). The HUD overlay's money sits
-    // top-left, so the bag goes just under it.
+    // Anchored to screen edges (see layout.ts). The top band is one row on
+    // one centre line (ui/hud.ts): money left (HUD overlay), timer centred,
+    // bag and pause right.
     onLayout(this, (width, height) => {
-      topStrip.setSize(width, HUD_TOP_HEIGHT);
-      this.timerText.setPosition(Math.floor(width / 2), HUD_MARGIN);
+      topStrip.setSize(width, HUD_BAND_HEIGHT);
+      this.timerText.setPosition(Math.floor(width / 2), HUD_TEXT_Y);
       this.placeTimerIcon();
-      this.bagText.setPosition(HUD_MARGIN, HUD_MARGIN + 24);
+      this.placeBag();
       // The meter sits bottom-right: the top-right corner belongs to the
       // HUD overlay's pause button. The bar lines up with the label's capitals.
       const meterRight = width - HUD_MARGIN;
@@ -787,13 +815,11 @@ export class RunScene extends Phaser.Scene {
 
   /** The hourglass sits just left of the (centred) timer, level with it. */
   private placeTimerIcon(): void {
-    const iconSize = 8 * TIMER_ICON_SCALE;
     this.timerIcon.setPosition(
       Math.floor(this.timerText.x - this.timerText.width / 2) -
-        TIMER_ICON_GAP -
-        iconSize,
-      // 8 px icon, 7 px capitals: half an icon pixel higher.
-      this.timerText.y - TIMER_ICON_SCALE / 2,
+        HUD_ICON_GAP -
+        8 * HUD_ICON_SCALE,
+      HUD_ICON_Y,
     );
   }
 

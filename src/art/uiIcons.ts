@@ -28,6 +28,17 @@ export const UI_ICONS: Readonly<Record<string, PixelMap>> = {
     'oto..oto',
     'ooo..ooo',
   ],
+  // A leather satchel: handle, flap and a brass buckle.
+  'icon-bag': [
+    '..oooo..',
+    '.o....o.',
+    'oooooooo',
+    'otttttdo',
+    'obbyYbdo',
+    'obbbbbdo',
+    'oddddddo',
+    'oooooooo',
+  ],
   // An hourglass with sand running into the bottom half.
   'icon-time': [
     'oooooooo',
