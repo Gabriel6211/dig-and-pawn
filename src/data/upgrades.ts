@@ -125,6 +125,21 @@ export function levelId(trackId: string, level: number): string {
   return `${trackId}-${level}`;
 }
 
+/**
+ * Which track an upgrade belongs to and which level of it it is, e.g.
+ * 'bag-2' is level 2 of Bigger Bag. Undefined for an unknown id.
+ */
+export function upgradeLevel(
+  id: string,
+): { track: UpgradeTrack; level: number } | undefined {
+  for (const track of UPGRADE_TRACKS) {
+    for (let level = 1; level <= track.costs.length; level++) {
+      if (levelId(track.id, level) === id) return { track, level };
+    }
+  }
+  return undefined;
+}
+
 /** Turns each track into one UpgradeDef per level. */
 function trackLevels(track: UpgradeTrack): UpgradeDef[] {
   return track.costs.map((cost, i) => ({

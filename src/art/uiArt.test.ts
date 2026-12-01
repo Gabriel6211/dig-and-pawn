@@ -9,6 +9,13 @@ import {
   panelFrame,
   tooltipFrame,
 } from './uiFrames';
+import {
+  hubMedallion,
+  LOCK_BADGE,
+  mapTile,
+  nodeFrame,
+  TREE_NODE_STATES,
+} from './treeArt';
 import { CURSOR_MAP, UI_ICONS } from './uiIcons';
 import { UPGRADE_ICONS } from './upgradeIcons';
 
@@ -55,6 +62,10 @@ const FRAMES: [string, FrameArt][] = [
   ...BUTTON_STATES.map((s): [string, FrameArt] => [
     `button-${s}`,
     buttonFrame(s),
+  ]),
+  ...TREE_NODE_STATES.map((s): [string, FrameArt] => [
+    `node-${s}`,
+    nodeFrame(s),
   ]),
 ];
 
@@ -122,4 +133,31 @@ describe('upgrade icons', () => {
       expectClosedOutline(map);
     },
   );
+});
+
+describe('upgrade tree art', () => {
+  it('gives every node state its own frame', () => {
+    const looks = TREE_NODE_STATES.map((s) => nodeFrame(s).map.join('|'));
+    expect(new Set(looks).size).toBe(TREE_NODE_STATES.length);
+  });
+
+  it('the START medallion is 40x40, palette-only and outlined', () => {
+    const map = hubMedallion();
+    expectSize(map, 40);
+    expectPaletteOnly(map);
+    expectClosedOutline(map);
+  });
+
+  it('the padlock is palette-only and outlined', () => {
+    expectSize(LOCK_BADGE, 8, 10);
+    expectPaletteOnly(LOCK_BADGE);
+    expectClosedOutline(LOCK_BADGE);
+  });
+
+  it('the map tile is a 32x32 opaque tile', () => {
+    const map = mapTile();
+    expectSize(map, 32);
+    expectPaletteOnly(map);
+    expect(map.join('')).not.toContain(CLEAR);
+  });
 });

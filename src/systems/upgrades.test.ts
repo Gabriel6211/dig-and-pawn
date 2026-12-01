@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { TREE_ROOT, UPGRADE_TRACKS, UPGRADES } from '../data/upgrades';
+import {
+  TREE_ROOT,
+  UPGRADE_TRACKS,
+  UPGRADES,
+  upgradeLevel,
+} from '../data/upgrades';
 import type { UpgradeDef } from '../types/upgrades';
 import { bagSize } from './bag';
 import { detectorStats } from './detector';
@@ -285,5 +290,22 @@ describe('nextNode', () => {
   it('stays put at the edge', () => {
     expect(nextNode(nodes, 0, 'left')).toBe(0);
     expect(nextNode(nodes, 4, 'down')).toBe(4);
+  });
+});
+
+describe('upgradeLevel', () => {
+  it('finds the track and level of every upgrade', () => {
+    for (const track of UPGRADE_TRACKS) {
+      track.costs.forEach((_, i) => {
+        const found = upgradeLevel(`${track.id}-${i + 1}`);
+        expect(found?.track.id).toBe(track.id);
+        expect(found?.level).toBe(i + 1);
+      });
+    }
+  });
+
+  it('is undefined for an unknown id', () => {
+    expect(upgradeLevel('nope-1')).toBeUndefined();
+    expect(upgradeLevel('bag-9')).toBeUndefined();
   });
 });

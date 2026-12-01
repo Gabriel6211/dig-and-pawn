@@ -5,8 +5,10 @@ import {
   TREE_LABELS,
   TREE_ROOT,
   UPGRADES,
+  upgradeLevel,
   type TreeCell,
 } from '../data/upgrades';
+import { NODE_FRAME_WIDTH } from '../art/treeArt';
 import { bagSize } from '../systems/bag';
 import { detectorStats } from '../systems/detector';
 import { digTools } from '../systems/dig';
@@ -21,14 +23,16 @@ import {
   nodeState,
   type BuyProblem,
   type Direction,
+  trackLevel,
   type NodeState,
 } from '../systems/upgrades';
 import type { ModifierStat, UpgradeDef } from '../types/upgrades';
 import { Button } from '../ui/Button';
 import { COLORS, paletteColor } from '../ui/colors';
 import { claimKey, Menu } from '../ui/Menu';
-import { fillRing, Panel } from '../ui/Panel';
+import { Panel } from '../ui/Panel';
 import { PIXEL_FONT, TEXT_HEIGHT } from '../ui/pixelFont';
+import { TREE_HUB, TREE_LOCK, TREE_MAP, uiArtScale } from '../ui/uiKit';
 import {
   fontSize,
   MIN_WIDTH,
@@ -58,9 +62,12 @@ const CELL = 32; // one square grid cell (UpgradeDef.x/y count these)
  * fraction, so it's drawn at 1x (2x once k >= 2), centred in the slot.
  */
 const ICON = 48;
-const BORDER = 2; // the state colour around the icon (a line, never scaled)
-const SLOT = ICON + 2 * BORDER; // scaled by k like every other size
-const HUB_W = 80; // the START hub is wider than a slot
+/** The node frame (A11, src/art/treeArt.ts) around the icon. */
+const SLOT = ICON + 2 * NODE_FRAME_WIDTH; // scaled by k like every other size
+/** The START medallion: 40x40 art at 2x, like the icons. */
+const HUB = 80;
+/** Rings around the hub on the map, in cells: a detector's sweep. */
+const SWEEP_RINGS = [4, 8, 12];
 
 // The hover popup.
 const POPUP_W = 320;
@@ -69,27 +76,21 @@ const POPUP_GAP = 8; // between the node and the popup
 const LINE_GAP = 6;
 const POPUP_BUTTON_W = 128;
 const POPUP_BUTTON_H = 32;
+const PIP = 8; // a level pip in the popup
 
 /** Moving the pointer further than this while held down pans instead of clicking. */
 const DRAG_THRESHOLD = 8;
 const WHEEL_STEP = 32;
 
 const BACKGROUND = paletteColor('1');
-const LINE_OWNED = COLORS.gold;
-const LINE_UNOWNED = COLORS.line;
 /** Locked icons are faded so the paths you can take stand out. */
 const LOCKED_ALPHA = 0.4;
 
 /**
- * The ring around each slot's sunken well, by node state: gold owned, green
- * affordable, a dark line otherwise (locked icons are faded too).
+ * How a path between two nodes is drawn: gold with a dark edge once its end
+ * is owned, a thin steel line where you can buy next, dotted where locked.
  */
-const SLOT_RING: Record<NodeState, number> = {
-  owned: COLORS.gold,
-  affordable: COLORS.barFull,
-  available: COLORS.line,
-  locked: COLORS.ink,
-};
+type PathLook = 'owned' | 'open' | 'locked';
 
 /** What a stat is right now, in words, e.g. "8 bag slots". */
 const NOW: Partial<Record<ModifierStat, (s: Readonly<GameState>) => string>> = {
@@ -126,16 +127,30 @@ interface Box {
 /** A node on screen: its upgrade, its slot and what's drawn in it. */
 interface TreeNode extends Box {
   def: UpgradeDef;
-  /** The sunken well behind the icon; lit up when selected. */
-  well: Panel;
+  /** Holds the frame, icon and padlock, at the slot's centre, so it can pop. */
+  root: Phaser.GameObjects.Container;
+  /** The state frame (one of the node-* UI kit styles). */
+  frame: Panel;
   icon: Phaser.GameObjects.Image;
+  /** Shown on locked nodes. */
+  lock: Phaser.GameObjects.Image;
+}
+
+/** A line on the tree, from a prerequisite (or the hub) to a node. */
+interface TreePath {
+  /** The prerequisite's id; undefined for the hub, which is always owned. */
+  fromId?: string;
+  to: TreeNode;
+  /** The line's pixels, worked out once (see linePixels). */
+  pixels: readonly { x: number; y: number }[];
 }
 
 /**
  * The upgrade tree (P1). A START hub sits in the middle and each branch grows
  * outwards from it (Detector up, Digging right, Gear down, Shop left). Every
- * upgrade is an icon slot whose border shows its state, with lines to its
- * prerequisites. Hovering a slot (or moving to it with the arrow keys) opens a
+ * upgrade is an icon in a metal frame that shows its state (A11: gold owned,
+ * green affordable, steel too expensive, dark iron with a padlock locked),
+ * with lines to its prerequisites, over a faint survey map. Hovering a slot (or moving to it with the arrow keys) opens a
  * popup beside it: what it does, what you have now and what it costs.
  * Clicking it (or Enter) turns the popup into "Buy for $Y?" with Buy and
  * Cancel. Drag or scroll the wheel to pan when the tree is bigger than its
@@ -149,9 +164,15 @@ export class UpgradesScene extends Phaser.Scene {
   /** Everything that pans: labels, lines, the hub and nodes. */
   private tree!: Phaser.GameObjects.Container;
   private lines!: Phaser.GameObjects.Graphics;
-  private slots!: Phaser.GameObjects.Graphics;
+  /** The corner brackets around the selected node. */
+  private reticle!: Phaser.GameObjects.Graphics;
   private hub!: Box;
   private nodes: TreeNode[] = [];
+  private paths: TreePath[] = [];
+  /** The owned ids the lines were last drawn for, so they're only redrawn on a change. */
+  private linesDrawnFor = '';
+  /** The survey map behind the tree; it pans with it. */
+  private map!: Phaser.GameObjects.TileSprite;
   private treeSize = { width: 0, height: 0 };
 
   /** The safe-area parts that don't pan: title, hint, Back button. */
@@ -165,6 +186,10 @@ export class UpgradesScene extends Phaser.Scene {
   private popupBg!: Panel;
   private popupBlocker!: Phaser.GameObjects.Zone;
   private popupLines: Phaser.GameObjects.BitmapText[] = [];
+  private popupIcon!: Phaser.GameObjects.Image;
+  private popupName!: Phaser.GameObjects.BitmapText;
+  private popupLevel!: Phaser.GameObjects.BitmapText;
+  private popupPips!: Phaser.GameObjects.Graphics;
   private buyButton!: Button;
   private cancelButton!: Button;
 
@@ -199,6 +224,8 @@ export class UpgradesScene extends Phaser.Scene {
   /** Phaser reuses this object every time the screen opens, so reset here. */
   init(): void {
     this.nodes = [];
+    this.paths = [];
+    this.linesDrawnFor = '';
     this.popupLines = [];
     this.pan = { x: 0, y: 0 };
     this.drag = null;
@@ -212,6 +239,10 @@ export class UpgradesScene extends Phaser.Scene {
   create(): void {
     this.k = uiScale(this.scale.width, this.scale.height);
     this.cameras.main.setBackgroundColor(BACKGROUND);
+    this.map = this.add
+      .tileSprite(0, 0, 1, 1, TREE_MAP)
+      .setOrigin(0)
+      .setTileScale(this.art);
     this.buildTree();
 
     // Opaque strips above and below the tree's window hide any part of the
@@ -275,43 +306,83 @@ export class UpgradesScene extends Phaser.Scene {
   /** Creates the hub, labels and nodes once; redraw() colours them. */
   private buildTree(): void {
     this.tree = this.add.container();
+    const sweep = this.add.graphics();
     this.lines = this.add.graphics();
-    this.slots = this.add.graphics();
-    this.tree.add([this.lines, this.slots]);
+    this.tree.add([sweep, this.lines]);
 
     const cell = this.s(CELL);
     const slot = this.slot;
-    this.hub = cellBox(TREE_ROOT, cell, this.s(HUB_W), slot);
-    this.centredText(this.hub, 'START').setTint(COLORS.ink);
+    const hubSize = HUB * this.iconScale;
+    this.hub = cellBox(TREE_ROOT, cell, hubSize, hubSize);
+    this.drawSweep(sweep);
 
     for (const label of TREE_LABELS) {
       const box = cellBox(label, cell, cell, cell);
       const tint = label.soon ? COLORS.textDim : COLORS.gold;
-      const name = this.centredText(box, BRANCH_NAMES[label.branch]);
-      name.setTint(tint);
-      if (label.soon) {
-        name.y -= Math.floor(this.textHeight / 2) + this.s(2);
-        const soon = this.centredText(box, 'coming soon');
-        soon.setTint(COLORS.textDim).y = name.y + this.textHeight + this.s(4);
-      }
+      this.plaque(box, BRANCH_NAMES[label.branch], tint);
     }
 
     this.nodes = UPGRADES.map((def) => {
       const box = cellBox(def, cell, slot, slot);
-      // The sunken well inside the state ring, under the icon.
-      const inner = box.width - 2 * BORDER;
-      const well = new Panel(
+      const half = Math.floor(slot / 2);
+      const root = this.add.container(box.left + half, box.top + half);
+      const frame = new Panel(
         this,
-        box.left + BORDER,
-        box.top + BORDER,
-        inner,
-        inner,
-        'inset',
+        -half,
+        -half,
+        slot,
+        slot,
+        'node-locked',
         this.k,
       );
-      this.tree.add(well);
-      return { def, ...box, well, icon: this.makeIcon(def, box) };
+      const icon = this.makeIcon(def, slot, half);
+      // The padlock hangs off the bottom-right corner.
+      const lock = this.add
+        .image(slot - half + this.art, slot - half + this.art, TREE_LOCK)
+        .setOrigin(1)
+        .setScale(this.iconScale / 2);
+      root.add([frame, icon, lock]);
+      this.tree.add(root);
+      return { def, ...box, root, frame, icon, lock };
     });
+
+    // The hub on top of its lines: a brass medallion with a START plaque.
+    this.tree.add(
+      this.add
+        .image(this.hub.left, this.hub.top, TREE_HUB)
+        .setOrigin(0)
+        .setScale(this.iconScale / 2),
+    );
+    const plaqueBox = {
+      ...this.hub,
+      top: this.hub.top + this.hub.height - this.s(12),
+      height: 0,
+    };
+    this.plaque(plaqueBox, 'START', COLORS.gold);
+
+    this.paths = this.nodes.flatMap((to): TreePath[] => {
+      if (to.def.prerequisites.length === 0) {
+        return [{ to, pixels: linePixels(this.hub, to) }];
+      }
+      return to.def.prerequisites.flatMap((fromId) => {
+        const from = this.nodes.find((n) => n.def.id === fromId);
+        return from ? [{ fromId, to, pixels: linePixels(from, to) }] : [];
+      });
+    });
+
+    this.reticle = this.add.graphics();
+    this.tree.add(this.reticle);
+    if (!gameStore.get().settings.reduceMotion) {
+      // The selection brackets breathe gently.
+      this.tweens.add({
+        targets: this.reticle,
+        alpha: 0.5,
+        duration: 450,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    }
 
     // One invisible hit box per slot, so the mouse can hover and click it.
     this.nodes.forEach((node, i) => {
@@ -338,18 +409,82 @@ export class UpgradesScene extends Phaser.Scene {
   }
 
   /**
+   * Faint dotted rings around the hub, like a detector's sweep on the map.
+   * Drawn once; low contrast so they stay in the background.
+   */
+  private drawSweep(g: Phaser.GameObjects.Graphics): void {
+    const a = this.art;
+    const cx = this.hub.left + Math.floor(this.hub.width / 2);
+    const cy = this.hub.top + Math.floor(this.hub.height / 2);
+    g.fillStyle(paletteColor('2'), 0.6);
+    for (const cells of SWEEP_RINGS) {
+      const r = cells * this.s(CELL);
+      // Midpoint circle: one octant worked out, mirrored eight ways. Every
+      // third step is skipped for a dotted look.
+      let x = r;
+      let y = 0;
+      let error = 1 - r;
+      let step = 0;
+      while (x >= y) {
+        if (step++ % 3 !== 0) {
+          for (const [px, py] of [
+            [x, y],
+            [y, x],
+            [-y, x],
+            [-x, y],
+            [-x, -y],
+            [-y, -x],
+            [y, -x],
+            [x, -y],
+          ]) {
+            g.fillRect(cx + px, cy + py, a, a);
+          }
+        }
+        y++;
+        if (error < 0) error += 2 * y + 1;
+        else {
+          x--;
+          error += 2 * (y - x) + 1;
+        }
+      }
+    }
+  }
+
+  /**
+   * A small plaque (the UI kit's tooltip frame) with text, centred on a box:
+   * branch names and the hub's START.
+   */
+  private plaque(box: Box, value: string, tint: number): void {
+    const text = this.centredText(box, value).setTint(tint);
+    const padX = this.s(8);
+    const padY = this.s(4);
+    const panel = new Panel(
+      this,
+      text.x - padX,
+      text.y - padY,
+      Math.ceil(text.width) + 2 * padX,
+      this.textHeight + 2 * padY,
+      'tooltip',
+      this.k,
+    );
+    this.tree.add(panel);
+    this.tree.bringToTop(text);
+  }
+
+  /**
    * The node's 48x48 icon (A7, src/art/upgradeIcons.ts), centred and never
    * scaled by a fraction. A test checks every upgrade has one.
    */
-  private makeIcon(def: UpgradeDef, box: Box): Phaser.GameObjects.Image {
-    const scale = this.k >= 2 ? 2 : 1;
-    const inset = Math.floor((box.width - ICON * scale) / 2);
-    const image = this.add
-      .image(box.left + inset, box.top + inset, def.icon)
+  private makeIcon(
+    def: UpgradeDef,
+    slot: number,
+    half: number,
+  ): Phaser.GameObjects.Image {
+    const inset = Math.floor((slot - ICON * this.iconScale) / 2);
+    return this.add
+      .image(inset - half, inset - half, def.icon)
       .setOrigin(0)
-      .setScale(scale);
-    this.tree.add(image);
-    return image;
+      .setScale(this.iconScale);
   }
 
   /** The popup's text lines and its Buy/Cancel buttons, hidden at first. */
@@ -361,6 +496,22 @@ export class UpgradesScene extends Phaser.Scene {
     this.popupBlocker = this.add.zone(0, 0, 1, 1).setOrigin(0);
     this.popupBlocker.setInteractive();
     this.popup.add([this.popupBg, this.popupBlocker]);
+    // The header: the upgrade's icon, its name, its level and level pips.
+    this.popupIcon = this.add.image(0, 0, UPGRADES[0].icon).setOrigin(0);
+    this.popupIcon.setScale(this.iconScale);
+    this.popupName = this.add
+      .bitmapText(0, 0, PIXEL_FONT, '', fontSize(8, this.k))
+      .setTint(COLORS.gold);
+    this.popupLevel = this.add
+      .bitmapText(0, 0, PIXEL_FONT, '', fontSize(8, this.k))
+      .setTint(COLORS.textDim);
+    this.popupPips = this.add.graphics();
+    this.popup.add([
+      this.popupIcon,
+      this.popupName,
+      this.popupLevel,
+      this.popupPips,
+    ]);
     for (let i = 0; i < 5; i++) {
       const line = this.add
         .bitmapText(this.s(POPUP_PAD), 0, PIXEL_FONT, '', fontSize(8, this.k))
@@ -398,44 +549,70 @@ export class UpgradesScene extends Phaser.Scene {
   }
 
   /**
-   * Lines from each prerequisite to the node that needs it, gold once owned.
-   * Nodes with no prerequisites hang off the hub, which is always owned.
+   * Lines from each prerequisite to the node that needs it. Only redrawn when
+   * what's owned changes, since panning and hovering don't move them.
    */
   private drawLines(state: Readonly<GameState>): void {
+    const owned = state.purchasedUpgradeIds.join(',');
+    if (owned === this.linesDrawnFor) return;
+    this.linesDrawnFor = owned;
     const g = this.lines.clear();
-    for (const node of this.nodes) {
-      if (node.def.prerequisites.length === 0) {
-        g.fillStyle(LINE_OWNED);
-        connect(g, this.hub, node);
-      }
-      for (const id of node.def.prerequisites) {
-        const from = this.nodes.find((n) => n.def.id === id);
-        if (!from) continue;
-        const owned = state.purchasedUpgradeIds.includes(id);
-        g.fillStyle(owned ? LINE_OWNED : LINE_UNOWNED);
-        connect(g, from, node);
+    // Locked first, so the brighter paths are drawn over them where they meet.
+    const looks = this.paths.map((path) => ({
+      path,
+      look: pathLook(state, path),
+    }));
+    for (const look of ['locked', 'open', 'owned'] as const) {
+      for (const p of looks) {
+        if (p.look === look) drawPath(g, p.path.pixels, look, this.art);
       }
     }
   }
 
   private drawSlots(state: Readonly<GameState>): void {
-    const g = this.slots.clear();
-    // The hub: always owned, a solid gold box.
-    g.fillStyle(COLORS.gold);
-    g.fillRect(this.hub.left, this.hub.top, this.hub.width, this.hub.height);
-
-    const slot = this.slot;
-    this.nodes.forEach((node, i) => {
-      const nodeLook = nodeState(state, node.def.id);
-      const { left: x, top: y } = node;
-      // The selected node's well lights up.
-      node.well.setStyle(i === this.selected ? 'inset-selected' : 'inset');
-      // The state ring; the well (a Panel) covers the inside.
-      g.fillStyle(SLOT_RING[nodeLook]);
-      fillRing(g, x, y, slot, slot, BORDER);
-
-      node.icon.setAlpha(nodeLook === 'locked' ? LOCKED_ALPHA : 1);
+    this.nodes.forEach((node) => {
+      const look = nodeState(state, node.def.id);
+      node.frame.setStyle(`node-${look}`);
+      node.icon.setAlpha(look === 'locked' ? LOCKED_ALPHA : 1);
+      node.lock.setVisible(look === 'locked');
     });
+    this.drawReticle();
+  }
+
+  /**
+   * Corner brackets around the selected node, gold with a dark shadow, like
+   * a target lock: the hover highlight.
+   */
+  private drawReticle(): void {
+    const g = this.reticle.clear();
+    const node = this.nodes[this.selected];
+    if (!node) return;
+    const a = this.art;
+    const gap = 3 * a;
+    const arm = 10 * a;
+    const t = 2 * a;
+    const left = node.left - gap - t;
+    const top = node.top - gap - t;
+    const right = node.left + node.width + gap;
+    const bottom = node.top + node.height + gap;
+    const brackets = (shift: number, color: number) => {
+      g.fillStyle(color);
+      for (const [x, y, sx, sy] of [
+        [left, top, 1, 1],
+        [right, top, -1, 1],
+        [left, bottom, 1, -1],
+        [right, bottom, -1, -1],
+      ]) {
+        // An L in each corner: one arm along x, one along y, pointing
+        // along the node's edges.
+        const armX = sx > 0 ? x : x + t - arm;
+        const armY = sy > 0 ? y : y + t - arm;
+        g.fillRect(armX + shift, y + shift, arm, t);
+        g.fillRect(x + shift, armY + shift, t, arm);
+      }
+    };
+    brackets(a, COLORS.ink); // shadow, one pixel down-right
+    brackets(0, paletteColor('y'));
   }
 
   /**
@@ -456,10 +633,7 @@ export class UpgradesScene extends Phaser.Scene {
       .map((e) => NOW[e.stat]?.(state))
       .filter(Boolean)
       .join(', ');
-    const lines: [string, number][] = [
-      [def.name, COLORS.gold],
-      [def.description, COLORS.text],
-    ];
+    const lines: [string, number][] = [[def.description, COLORS.text]];
     if (nowText) lines.push([`Now: ${nowText}`, COLORS.textDim]);
     if (this.confirming) {
       lines.push([`Buy for $${def.cost}?`, COLORS.gold]);
@@ -472,7 +646,7 @@ export class UpgradesScene extends Phaser.Scene {
     const popupW = this.s(POPUP_W);
     const pad = this.s(POPUP_PAD);
     const lineGap = this.s(LINE_GAP);
-    let y = pad;
+    let y = pad + this.drawPopupHeader(state, def) + this.s(10);
     this.popupLines.forEach((text, i) => {
       const line = lines[i];
       text.setVisible(line !== undefined);
@@ -495,6 +669,47 @@ export class UpgradesScene extends Phaser.Scene {
     this.popupBlocker.input?.hitArea.setSize(popupW, height);
 
     this.placePopup(node, height);
+  }
+
+  /**
+   * The popup's header: the upgrade's icon, then its track name, "Level 2 of
+   * 3" and one pip per level (gold = owned, the one this node buys ringed).
+   * Returns its height.
+   */
+  private drawPopupHeader(state: Readonly<GameState>, def: UpgradeDef): number {
+    const pad = this.s(POPUP_PAD);
+    const iconSize = ICON * this.iconScale;
+    this.popupIcon.setTexture(def.icon).setPosition(pad, pad);
+    this.popupIcon.setAlpha(nodeState(state, def.id) === 'locked' ? 0.6 : 1);
+
+    const textX = pad + iconSize + this.s(10);
+    const found = upgradeLevel(def.id);
+    this.popupName.setText(found?.track.name ?? def.name);
+    this.popupName.setPosition(textX, pad + this.s(2));
+    const levelY = this.popupName.y + this.textHeight + this.s(6);
+    const g = this.popupPips.clear();
+    if (!found) {
+      this.popupLevel.setText('');
+      return iconSize;
+    }
+    const levels = found.track.costs.length;
+    this.popupLevel
+      .setText(`Level ${found.level} of ${levels}`)
+      .setPosition(textX, levelY);
+
+    const owned = trackLevel(state, found.track.id);
+    const pip = this.s(PIP);
+    const a = this.art;
+    const pipY = levelY + this.textHeight + this.s(6);
+    for (let i = 0; i < levels; i++) {
+      const x = textX + i * (pip + this.s(4));
+      const isThis = i + 1 === found.level;
+      g.fillStyle(isThis ? paletteColor('W') : COLORS.ink);
+      g.fillRect(x, pipY, pip, pip);
+      g.fillStyle(i < owned ? COLORS.gold : COLORS.line);
+      g.fillRect(x + a, pipY + a, pip - 2 * a, pip - 2 * a);
+    }
+    return Math.max(iconSize, pipY + pip - pad);
   }
 
   /**
@@ -574,8 +789,80 @@ export class UpgradesScene extends Phaser.Scene {
     });
     this.confirming = false;
     this.message = problem ? 'Could not buy it.' : 'Bought!';
-    if (!problem) playSfx('upgradeBought'); // A8's purchase sound
     this.redraw();
+    if (!problem) {
+      playSfx('upgradeBought'); // A8's purchase sound
+      this.celebrate(node);
+    }
+  }
+
+  /**
+   * Buying feedback (A11): the node pops and flashes white, gold sparks fly
+   * out, and a spark runs along the path to the next level, which pops when
+   * it arrives. With "reduce motion" on, the node just turns gold.
+   */
+  private celebrate(node: TreeNode): void {
+    if (gameStore.get().settings.reduceMotion) return;
+    this.pop(node, 1.25);
+    node.icon.setTintFill(paletteColor('W'));
+    this.time.delayedCall(90, () => node.icon.clearTint());
+
+    const a = this.art;
+    const { x: cx, y: cy } = node.root;
+    for (let i = 0; i < 12; i++) {
+      const angle = (i / 12) * Math.PI * 2;
+      const distance = this.s(34 + (i % 3) * 8);
+      const spark = this.add.rectangle(
+        cx,
+        cy,
+        2 * a,
+        2 * a,
+        paletteColor(i % 2 ? 'y' : 'W'),
+      );
+      this.tree.add(spark);
+      this.tweens.add({
+        targets: spark,
+        x: cx + Math.cos(angle) * distance,
+        y: cy + Math.sin(angle) * distance,
+        alpha: 0,
+        duration: 420,
+        ease: 'Quad.easeOut',
+        onComplete: () => spark.destroy(),
+      });
+    }
+
+    for (const next of this.nodes) {
+      if (!next.def.prerequisites.includes(node.def.id)) continue;
+      const comet = this.add.rectangle(cx, cy, 4 * a, 4 * a, paletteColor('y'));
+      this.tree.add(comet);
+      this.tree.bringToTop(comet);
+      const distance = Math.hypot(next.root.x - cx, next.root.y - cy);
+      this.tweens.add({
+        targets: comet,
+        x: next.root.x,
+        y: next.root.y,
+        delay: 120,
+        duration: Math.round(distance * 2.5),
+        ease: 'Sine.easeInOut',
+        onComplete: () => {
+          comet.destroy();
+          this.pop(next, 1.12);
+        },
+      });
+    }
+  }
+
+  /** A quick scale bump on a node. */
+  private pop(node: TreeNode, scale: number): void {
+    this.tweens.killTweensOf(node.root);
+    node.root.setScale(1);
+    this.tweens.add({
+      targets: node.root,
+      scale,
+      duration: 90,
+      yoyo: true,
+      ease: 'Quad.easeOut',
+    });
   }
 
   private cancel(): void {
@@ -693,6 +980,8 @@ export class UpgradesScene extends Phaser.Scene {
       this.view.x + centreX + this.s(PAD) - this.pan.x,
       this.view.y + centreY + this.s(PAD) - this.pan.y,
     );
+    // The map moves with the tree, one art pixel per tile pixel.
+    this.map.setTilePosition(-this.tree.x / this.art, -this.tree.y / this.art);
     this.redraw();
   }
 
@@ -732,6 +1021,7 @@ export class UpgradesScene extends Phaser.Scene {
     // it's resized too.
     const footerTop = safe.y + this.s(TREE_BOTTOM);
     const footerHeight = height - footerTop;
+    this.map.setSize(width, height);
     this.headerBg.setSize(width, this.view.y);
     this.headerBg.input?.hitArea.setSize(width, this.view.y);
     this.footerBg.setPosition(0, footerTop).setSize(width, footerHeight);
@@ -746,7 +1036,20 @@ export class UpgradesScene extends Phaser.Scene {
     return px(length, this.k);
   }
 
-  /** A node's slot, icon plus border, at this UI scale. */
+  /** Game pixels per art pixel for frames and lines (see uiArtScale). */
+  private get art(): number {
+    return uiArtScale(this.k);
+  }
+
+  /**
+   * Upgrade icons are 48x48 art and can't be stretched by a fraction, so
+   * they're drawn at 1x (2x once k >= 2).
+   */
+  private get iconScale(): number {
+    return this.k >= 2 ? 2 : 1;
+  }
+
+  /** A node's slot, icon plus frame, at this UI scale. */
   private get slot(): number {
     return this.s(SLOT);
   }
@@ -801,13 +1104,13 @@ function cellBox(
 }
 
 /**
- * A straight line from one box's centre to the other's, at any angle. It's
- * drawn one game pixel at a time with Bresenham's line algorithm (it picks
- * the pixel nearest the true line at each step), because Phaser's own sloped
- * lines are smoothed and would blur across pixels. The slots are drawn on
- * top, so only the part between them shows.
+ * The pixels of a straight line from one box's centre to the other's, at any
+ * angle, with Bresenham's line algorithm (it picks the pixel nearest the true
+ * line at each step). Phaser's own sloped lines are smoothed and would blur
+ * across pixels. The nodes are drawn on top, so only the part between them
+ * shows.
  */
-function connect(g: Phaser.GameObjects.Graphics, from: Box, to: Box): void {
+function linePixels(from: Box, to: Box): { x: number; y: number }[] {
   let x = from.left + Math.floor(from.width / 2);
   let y = from.top + Math.floor(from.height / 2);
   const endX = to.left + Math.floor(to.width / 2);
@@ -817,9 +1120,10 @@ function connect(g: Phaser.GameObjects.Graphics, from: Box, to: Box): void {
   const stepX = x < endX ? 1 : -1;
   const stepY = y < endY ? 1 : -1;
   let error = dx + dy; // how far the drawn pixels are from the true line
+  const pixels: { x: number; y: number }[] = [];
   for (;;) {
-    g.fillRect(x, y, 1, 1);
-    if (x === endX && y === endY) return;
+    pixels.push({ x, y });
+    if (x === endX && y === endY) return pixels;
     const twice = 2 * error;
     if (twice >= dy) {
       error += dy;
@@ -829,6 +1133,49 @@ function connect(g: Phaser.GameObjects.Graphics, from: Box, to: Box): void {
       error += dx;
       y += stepY;
     }
+  }
+}
+
+/** A path is owned once its end is, open when its start is, else locked. */
+function pathLook(state: Readonly<GameState>, path: TreePath): PathLook {
+  const owned = state.purchasedUpgradeIds;
+  if (owned.includes(path.to.def.id)) return 'owned';
+  if (!path.fromId || owned.includes(path.fromId)) return 'open';
+  return 'locked';
+}
+
+/**
+ * Draws a path with square brushes (so it stays on whole pixels), `a` game
+ * pixels per art pixel:
+ * - owned: a 2 px gold core inside a 4 px dark edge
+ * - open: a 1 px steel core inside a 3 px dark edge
+ * - locked: a dim 1 px dotted line
+ */
+function drawPath(
+  g: Phaser.GameObjects.Graphics,
+  pixels: readonly { x: number; y: number }[],
+  look: PathLook,
+  a: number,
+): void {
+  const brush = (size: number, color: number, every = 1, on = 1) => {
+    g.fillStyle(color);
+    const offset = Math.floor(size / 2);
+    pixels.forEach((p, i) => {
+      if (i % every < on) g.fillRect(p.x - offset, p.y - offset, size, size);
+    });
+  };
+  switch (look) {
+    case 'owned':
+      brush(4 * a, COLORS.ink);
+      brush(2 * a, COLORS.gold);
+      break;
+    case 'open':
+      brush(3 * a, COLORS.ink);
+      brush(a, paletteColor('4'));
+      break;
+    case 'locked':
+      brush(a, paletteColor('2'), 6 * a, 3 * a);
+      break;
   }
 }
 
