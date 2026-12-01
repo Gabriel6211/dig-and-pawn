@@ -2,7 +2,7 @@
 name: pr-merged
 description: Post-merge chores for a Dig & Pawn task after the owner merged its pull request. Checks the PR is really merged, saves its follow-ups to the roadmap, marks the task Done, removes the worktree and branches, updates main, checks production and the other open PRs, then says plainly whether anything is left or the session can be closed. Run with /pr-merged, optionally followed by a PR number or task id (e.g. /pr-merged 33 or /pr-merged E5).
 disable-model-invocation: true
-argument-hint: "[PR number | task id]"
+argument-hint: '[PR number | task id]'
 ---
 
 # /pr-merged: chores after the owner merges a PR
@@ -81,7 +81,7 @@ Write the new ones in one `batch` of `set` ops, matching the existing rows exact
 - `doc_id`: `<task-lowercase>-<short-kebab-slug>`, e.g. `e5-sort-by-visible-estimate`, unique.
 - `data`:
   - `text`: `From <TASK>: <the follow-up, self-contained: name files, functions, numbers, so a
-    session with no memory can act on it>. From <TASK> (PR #<n>).`
+session with no memory can act on it>. From <TASK> (PR #<n>).`
   - `task`: the roadmap task it belongs to (`E6`, `A3`…) if clear, else `""`.
   - `done`: `false`
   - `created`: now, ISO 8601 UTC (`date -u +%Y-%m-%dT%H:%M:%S.000Z`).
