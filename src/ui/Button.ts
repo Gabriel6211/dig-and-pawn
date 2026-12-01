@@ -18,6 +18,8 @@ export interface ButtonOptions {
   k?: number;
   /** A UI kit icon (uiKit.ts) shown instead of the label, at the font's pixel size. */
   icon?: string;
+  /** How big the icon's pixels are drawn: iconScale(k) by default. */
+  iconScale?: number;
 }
 
 /**
@@ -92,7 +94,7 @@ export class Button extends Phaser.GameObjects.Container {
     this.label.setPosition(-Math.floor(this.label.width / 2), this.labelY);
     this.add([this.box, this.label]);
     if (options.icon) {
-      const scale = iconScale(k);
+      const scale = options.iconScale ?? iconScale(k);
       const half = (8 * scale) / 2; // small icons are 8x8 (uiIcons.ts)
       this.icon = new Phaser.GameObjects.Image(
         scene,
