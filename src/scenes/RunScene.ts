@@ -26,10 +26,15 @@ import {
   type DetectorStats,
   type Reading,
   type Rect,
-  type SpawnArea,
   type Target,
 } from '../systems/detector';
 import type { DigResult } from '../systems/dig';
+import {
+  clipSpawnArea,
+  feetRange,
+  PLAYER_SHAPE,
+  walkBounds,
+} from '../systems/walkArea';
 import { gameStore } from '../systems/gameStore';
 import { createRng } from '../systems/rng';
 import {
@@ -84,24 +89,23 @@ import { fadeIn, fadeTo } from './transition';
  */
 const PLAYER_SPEED = 240;
 /**
- * The player's collision box: just the feet, in the sprite's own pixels
- * (a 72x72 frame, docs/ART.md; at PLAYER_SCALE it's 36x12 on screen), so
- * the head can overlap a rock you're standing below, like in most top-down
- * games. The sprite's origin is its feet, so player.x/y is where you stand.
- */
-const FEET_WIDTH = 18;
-const FEET_HEIGHT = 6;
-/** The player sheet's texture key (src/data/spriteSheets.ts). */
-const PLAYER_KEY = 'char-player';
-/**
  * The player sprite is shown at 2x (about 130 px tall): each of its pixels
  * is a 2x2 block of game pixels (owner's call, A3).
  */
 const PLAYER_SCALE = 2;
+/**
+ * The player's collision box: just the feet, in the sprite's own pixels
+ * (a 72x72 frame, docs/ART.md). PLAYER_SHAPE (systems/walkArea.ts) holds
+ * its on-screen size, 36x12, so the head can overlap a rock you're standing
+ * below, like in most top-down games. The sprite's origin is its feet, so
+ * player.x/y is where you stand.
+ */
+const FEET_WIDTH = PLAYER_SHAPE.feetWidth / PLAYER_SCALE;
+const FEET_HEIGHT = PLAYER_SHAPE.feetHeight / PLAYER_SCALE;
+/** The player sheet's texture key (src/data/spriteSheets.ts). */
+const PLAYER_KEY = 'char-player';
 /** How tall the drawn character is, for things shown above its head. */
-const PLAYER_HEIGHT = 132;
-/** Half the drawn character's width on screen (body and detector). */
-const PLAYER_HALF_WIDTH = 32;
+const PLAYER_HEIGHT = PLAYER_SHAPE.height;
 /** Room kept between the character and the top band or the screen edges. */
 const EDGE_GAP = 8;
 /** The clock turns red in the last few seconds. */
@@ -453,21 +457,14 @@ export class RunScene extends Phaser.Scene {
    * Buries this run's targets. Each run gets a new seed, so targets move
    * between runs; the seed is logged so a strange run can be replayed.
    */
-  /**
-   * Where the player's feet may go: the map, minus a strip at the top (so
-   * the whole character stays below the HUD's dark band) and at the sides
-   * and bottom (so it never walks half off the screen). The camera stops at
-   * the map's edges, so the map's edge is the screen's edge there.
-   */
+  /** Where the feet body may go: the whole character stays in view. */
   private walkBounds(): Rect {
-    const top = HUD_BAND_HEIGHT + EDGE_GAP + PLAYER_HEIGHT - FEET_HEIGHT;
-    const side = PLAYER_HALF_WIDTH + EDGE_GAP - FEET_WIDTH;
-    return {
-      x: side,
-      y: top,
-      width: this.map.width - 2 * side,
-      height: this.map.height - top - EDGE_GAP,
-    };
+    return walkBounds(
+      this.map.width,
+      this.map.height,
+      HUD_BAND_HEIGHT,
+      EDGE_GAP,
+    );
   }
 
   private buryTargets(): void {
@@ -476,9 +473,10 @@ export class RunScene extends Phaser.Scene {
     console.info(`[run] targets seed ${seed}`);
     this.targets = spawnTargets(
       this.location,
-      withinWalk(
+      // Only where the player can stand, so every target can be dug.
+      clipSpawnArea(
         spawnAreaFor(this.map, TARGET_SOLID_PADDING_PX, TARGET_START_CLEAR_PX),
-        this.walkBounds(),
+        feetRange(this.walkBounds()),
       ),
       {},
       createRng(seed),
@@ -892,18 +890,4 @@ export class RunScene extends Phaser.Scene {
     };
     fadeTo(this, SceneKey.RunSummary, result);
   }
-}
-
-/** Spawn areas cut to where the player can walk, so every target is reachable. */
-function withinWalk(spawn: SpawnArea, walk: Rect): SpawnArea {
-  const areas = spawn.areas
-    .map((a) => {
-      const x = Math.max(a.x, walk.x);
-      const y = Math.max(a.y, walk.y);
-      const right = Math.min(a.x + a.width, walk.x + walk.width);
-      const bottom = Math.min(a.y + a.height, walk.y + walk.height);
-      return { x, y, width: right - x, height: bottom - y };
-    })
-    .filter((a) => a.width > 0 && a.height > 0);
-  return { ...spawn, areas };
 }
