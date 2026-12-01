@@ -3,6 +3,33 @@ import { CLEAR, type PixelMap } from './palette';
 /** A colour ramp for one material, palette letters from dark to light. */
 export interface Material {
   ramp: string;
+  /**
+   * Surface texture on top of the shading: `weave` (linen: scattered dark
+   * threads and catches of light), `twill` (denim: diagonal lines), `scuff`
+   * (worn leather: light scuffs).
+   */
+  texture?: 'weave' | 'twill' | 'scuff';
+}
+
+/** A repeatable pseudo-random number in [0, 1) for a pixel. */
+function hash(x: number, y: number): number {
+  const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+  return n - Math.floor(n);
+}
+
+/** How a texture nudges a pixel's shade, at part-local (x, y). */
+function textureShift(texture: Material['texture'], x: number, y: number) {
+  const n = hash(x, y);
+  switch (texture) {
+    case 'weave':
+      return n < 0.12 ? -1 : n > 0.94 ? 1 : 0;
+    case 'twill':
+      return (((x + y) % 3) + 3) % 3 === 0 ? -1 : 0;
+    case 'scuff':
+      return n < 0.1 ? 1 : n > 0.93 ? -1 : 0;
+    default:
+      return 0;
+  }
 }
 
 /** Filled spans of a shape: [row, first column, last column], inclusive. */
@@ -43,6 +70,8 @@ export class PartCanvas {
   /** Which part each pixel belongs to; 0 is empty. */
   private readonly part: number[][];
   private readonly materials: Material[] = [];
+  /** Each part's offset in frame pixels, so textures move with the part. */
+  private readonly offsets: [number, number][] = [];
   private readonly details: (string | null)[][];
 
   constructor(width: number, height: number, scale = { x: 1, y: 1 }) {
@@ -61,6 +90,7 @@ export class PartCanvas {
   /** Draws one part, in front of everything drawn so far. */
   fill(material: Material, rows: Rows, dx = 0, dy = 0): this {
     const id = this.materials.push(material);
+    this.offsets.push([Math.round(dx * this.sx), Math.round(dy * this.sy)]);
     for (const [y, a, b] of rows) {
       for (let x = a; x <= b; x++) this.setPart(x + dx, y + dy, id);
     }
@@ -90,6 +120,7 @@ export class PartCanvas {
     thickness: number,
   ): this {
     const id = this.materials.push(material);
+    this.offsets.push([Math.round(x0 * this.sx), Math.round(y0 * this.sy)]);
     const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
     const from = -Math.floor((thickness - 1) / 2);
     for (let i = 0; i <= steps; i++) {
@@ -147,7 +178,7 @@ export class PartCanvas {
           if (id === 0) return CLEAR;
           const detail = this.details[y][x];
           if (detail) return detail;
-          const { ramp } = this.materials[id - 1];
+          const { ramp, texture } = this.materials[id - 1];
           const edge =
             at(x - 1, y) !== id ||
             at(x + 1, y) !== id ||
@@ -162,7 +193,10 @@ export class PartCanvas {
           const lit =
             (nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]) /
             Math.hypot(nx, ny, nz);
-          const level = Math.floor((lit + 0.05) * ramp.length);
+          const [ox, oy] = this.offsets[id - 1];
+          const level =
+            Math.floor((lit + 0.05) * ramp.length) +
+            textureShift(texture, x - ox, y - oy);
           return ramp[Math.max(0, Math.min(ramp.length - 1, level))];
         })
         .join(''),

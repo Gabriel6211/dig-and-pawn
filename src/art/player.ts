@@ -1,4 +1,5 @@
 import type { PixelMap } from './palette';
+import { HEAD_BACK, HEAD_FRONT, HEAD_SIDE } from './playerHeads';
 import {
   type Material,
   mirror,
@@ -34,25 +35,22 @@ export interface PlayerAnim {
 
 // Muted Endesga ramps, dark → light. A part's edge uses its darkest colour.
 // The far arm and leg use a darker ramp, since they're turned away.
-const SHIRT: Material = { ramp: '3455' };
-const SHIRT_FAR: Material = { ramp: '3445' };
+const SHIRT: Material = { ramp: '3455', texture: 'weave' };
+const SHIRT_FAR: Material = { ramp: '3445', texture: 'weave' };
 const SKIN: Material = { ramp: 'dwuu' };
 const SKIN_FAR: Material = { ramp: 'dwwu' };
-const TROUSERS: Material = { ramp: '1122' };
-const TROUSERS_FAR: Material = { ramp: '1112' };
-const BOOTS: Material = { ramp: 'eedd' };
-const BOOTS_FAR: Material = { ramp: 'eeed' };
+const TROUSERS: Material = { ramp: '1122', texture: 'twill' };
+const TROUSERS_FAR: Material = { ramp: '1112', texture: 'twill' };
+const BOOTS: Material = { ramp: 'eedb', texture: 'scuff' };
+const BOOTS_FAR: Material = { ramp: 'eedd', texture: 'scuff' };
 const SCARF: Material = { ramp: 'RRrc' };
-const HAIR: Material = { ramp: 'eddb' };
 const COIL: Material = { ramp: '2334' };
 const STEEL: Material = { ramp: '2345' };
 const WOOD: Material = { ramp: 'eddb' };
-const DIRT: Material = { ramp: 'edbb' };
+const DIRT: Material = { ramp: 'edbb', texture: 'scuff' };
 
-/** Detail colours: brows and eyes, mouth, stubble. */
-const BROW = 'e';
-const MOUTH = 'd';
-const STUBBLE = 'w';
+/** Shirt creases, drawn as details in the shirt's shadow tone. */
+const CREASE = '3';
 
 /** Every colour that can sit on the edge of the sprite (for the tests). */
 export const EDGE_COLOURS = new Set(
@@ -66,7 +64,6 @@ export const EDGE_COLOURS = new Set(
     BOOTS,
     BOOTS_FAR,
     SCARF,
-    HAIR,
     COIL,
     STEEL,
     WOOD,
@@ -74,7 +71,8 @@ export const EDGE_COLOURS = new Set(
   ]
     .map((m) => m.ramp[0])
     // Face details can sit on the jaw's edge.
-    .concat([BROW, MOUTH, STUBBLE]),
+    // The heads' own edges and details (src/art/playerHeads.ts).
+    .concat([...'edbwushfF']),
 );
 
 /**
@@ -104,6 +102,38 @@ function bar(
   thickness: number,
 ): void {
   c.bar(m, OX + x0, OY + y0, OX + x1, OY + y1, thickness);
+}
+
+/** Frame column of a drawing column (character coordinates). */
+function headX(x: number): number {
+  return Math.round((OX + x) * SCALE.x) - 2;
+}
+
+/** Frame row of a drawing row (character coordinates). */
+function headY(y: number): number {
+  return Math.floor((OY + y) * SCALE.y);
+}
+
+/**
+ * Puts a hand-drawn head (src/art/playerHeads.ts) on a finished frame, at
+ * full size: it isn't scaled or reshaded like the body parts.
+ */
+function withHead(
+  map: PixelMap,
+  head: PixelMap,
+  x: number,
+  y: number,
+): PixelMap {
+  return map.map((row, fy) => {
+    const line = head[fy - y];
+    if (!line) return row;
+    return [...row]
+      .map((c, fx) => {
+        const h = line[fx - x];
+        return h && h !== '.' ? h : c;
+      })
+      .join('');
+  });
 }
 
 /** The detector's coil lying on the ground, centred on (cx, cy). */
@@ -171,36 +201,7 @@ const FRONT = {
     ...run(32, 33, 2, 7),
   ],
   nearHand: [...run(34, 42, 2, 6), ...run(43, 46, 1, 6), [47, 2, 5]],
-  head: [
-    [4, 13, 19],
-    [5, 11, 21],
-    ...run(6, 11, 10, 22),
-    [10, 23, 23],
-    [12, 11, 21],
-    [13, 12, 20],
-    [14, 13, 19],
-    [15, 13, 18],
-  ],
-  hair: [
-    [-1, 14, 16],
-    [0, 12, 18],
-    [1, 10, 20],
-    [2, 9, 21],
-    [3, 8, 22],
-    [4, 8, 22],
-    [5, 8, 19],
-    [6, 8, 12],
-    [6, 16, 18],
-    [7, 8, 11],
-    [7, 17, 17],
-    ...run(8, 10, 8, 11),
-    ...run(11, 12, 9, 11),
-    [13, 10, 11],
-  ],
-  ear: [
-    [8, 11, 11],
-    [9, 11, 11],
-  ],
+  neck: run(13, 16, 13, 18),
 } satisfies Record<string, Rows>;
 
 interface FrontPose {
@@ -239,49 +240,31 @@ function frontFrame(p: FrontPose): PixelMap {
   part(c, SCARF, FRONT.scarf, 0, b);
   part(c, SHIRT, FRONT.nearArm, 0, b);
   part(c, SKIN, FRONT.nearHand, 0, b);
-  part(c, SKIN, FRONT.head, 0, b);
-  part(c, HAIR, FRONT.hair, 0, b);
-  part(c, SKIN, FRONT.ear, 0, b);
-  // Face: a heavy frowning brow, eyes, a tight mouth, stubble.
-  const face = (colour: string, rows: Rows) =>
-    c.detail(colour, rows, OX, OY + b);
-  face(BROW, [
-    [7, 13, 15],
-    [8, 15, 16],
-    [7, 19, 21],
-    [8, 18, 19],
-    [9, 15, 15],
-    [9, 20, 20],
-  ]);
-  face(MOUTH, [[12, 17, 19]]);
-  face(STUBBLE, [
-    [11, 14, 14],
-    [12, 13, 13],
-    [13, 15, 15],
-    [13, 20, 20],
-    [11, 21, 21],
-    [12, 21, 21],
-  ]);
-  return c.finish();
+  part(c, SKIN, FRONT.neck, 0, b);
+  // Creases: under the near arm, across the belly, at the hem.
+  c.detail(
+    CREASE,
+    [
+      [21, 8, 9],
+      [22, 10, 10],
+      [27, 9, 11],
+      [28, 12, 12],
+      [31, 18, 20],
+      [32, 21, 21],
+      [35, 10, 12],
+      [24, 22, 22],
+      [25, 21, 21],
+    ],
+    OX,
+    OY + b,
+  );
+  return withHead(c.finish(), HEAD_FRONT, headX(8), headY(13 + b) - 21);
 }
 
 // --- Back (facing up) -------------------------------------------------------
 
 const BACK = {
-  neck: run(13, 16, 13, 18),
-  hair: [
-    [-1, 14, 16],
-    [0, 12, 18],
-    [1, 10, 20],
-    [2, 9, 21],
-    ...run(3, 11, 8, 22),
-    [12, 9, 21],
-    [13, 10, 20],
-  ],
-  ear: [
-    [8, 22, 23],
-    [9, 22, 23],
-  ],
+  neck: run(11, 16, 13, 18),
   scarf: [
     [15, 11, 19],
     [16, 9, 21],
@@ -305,10 +288,8 @@ function backFrame(p: FrontPose): PixelMap {
   part(c, SHIRT, FRONT.nearArm, 0, b);
   part(c, SKIN, FRONT.nearHand, 0, b);
   part(c, SKIN, BACK.neck, 0, b);
-  part(c, HAIR, BACK.hair, 0, b);
-  part(c, SKIN, BACK.ear, 0, b);
   part(c, SCARF, BACK.scarf, 0, b);
-  return c.finish();
+  return withHead(c.finish(), HEAD_BACK, headX(8), headY(13 + b) - 21);
 }
 
 // --- Profile (facing right) -------------------------------------------------
@@ -357,35 +338,7 @@ const SIDE = {
     ...run(39, 40, 21, 25),
     [41, 22, 25],
   ],
-  head: [
-    [4, 14, 20],
-    [5, 13, 21],
-    ...run(6, 8, 13, 22),
-    [9, 13, 23],
-    ...run(10, 11, 13, 22),
-    [12, 13, 21],
-    [13, 14, 20],
-    [14, 15, 19],
-    ...run(15, 16, 15, 19),
-  ],
-  hair: [
-    [-1, 13, 17],
-    [0, 11, 19],
-    [1, 10, 20],
-    [2, 9, 21],
-    [3, 9, 22],
-    [4, 9, 21],
-    [5, 9, 16],
-    [5, 19, 22],
-    [6, 9, 15],
-    ...run(7, 9, 9, 14),
-    ...run(10, 11, 10, 13),
-    [12, 11, 12],
-  ],
-  ear: [
-    [8, 13, 14],
-    [9, 13, 14],
-  ],
+  neck: [[14, 15, 19], ...run(15, 16, 15, 19)],
 } satisfies Record<string, Rows>;
 
 /** A side leg leaning so its foot is `dx` from under the hip. */
@@ -403,24 +356,14 @@ function sideLegs(c: PartCanvas, near: Leg, far: Leg, bob: number): void {
   part(c, BOOTS, SIDE.boot, near.dx, -near.lift);
 }
 
-function sideHead(c: PartCanvas, dx: number, b: number): void {
-  part(c, SKIN, SIDE.head, dx, b);
-  part(c, HAIR, SIDE.hair, dx, b);
-  part(c, SKIN, SIDE.ear, dx, b);
-  const face = (colour: string, rows: Rows) =>
-    c.detail(colour, rows, OX + dx, OY + b);
-  face(BROW, [
-    [7, 18, 21],
-    [8, 20, 20],
-    [9, 20, 20],
-  ]);
-  face(MOUTH, [[12, 20, 21]]);
-  face(STUBBLE, [
-    [11, 17, 17],
-    [12, 18, 18],
-    [13, 16, 16],
-    [11, 21, 21],
-  ]);
+/** Draws the profile neck now; the head goes on after shading. */
+function sideNeck(c: PartCanvas, dx: number, b: number): void {
+  part(c, SKIN, SIDE.neck, dx, b);
+}
+
+/** The profile head on a finished frame. */
+function sideHead(map: PixelMap, dx: number, b: number): PixelMap {
+  return withHead(map, HEAD_SIDE, headX(9 + dx), headY(14 + b) - 20);
 }
 
 interface SidePose {
@@ -446,8 +389,8 @@ function sideFrame(p: SidePose): PixelMap {
   part(c, SCARF, SIDE.scarfTail, -b, b);
   part(c, SHIRT, SIDE.nearArm, 0, b);
   part(c, SKIN, SIDE.forearm, 0, b);
-  sideHead(c, 0, b);
-  return c.finish();
+  sideNeck(c, 0, b);
+  return sideHead(c.finish(), 0, b);
 }
 
 // --- Digging (profile, facing right) ----------------------------------------
@@ -537,8 +480,8 @@ function digFrame(i: number): PixelMap {
   const ey = Math.round((21 + b + ny) / 2);
   bar(c, SHIRT, 17 + lean, 21 + b, ex, ey, 5);
   bar(c, SKIN, ex, ey, nx, ny, 4);
-  sideHead(c, lean, b);
-  return c.finish();
+  sideNeck(c, lean, b);
+  return sideHead(c.finish(), lean, b);
 }
 
 // --- Animations -------------------------------------------------------------

@@ -214,7 +214,13 @@ are designed, not generated from circles or boxes. Parts are drawn back to front
   colours. The far arm and far leg use a darker ramp, since they're turned away.
 - **No outlines:** a part's edge pixels take its darkest ramp colour, so two touching parts are
   split by their own darker tones (a sleeve against the shirt, a boot against the trousers).
-- **Details** (brows, eyes, mouth, stubble) are single colours on top, unshaded.
+- **Heads are hand-drawn** pixel by pixel at full size in `src/art/playerHeads.ts` (front,
+  side, back: curly hair, a green forehead bandana with its knot at the back, the face) and put
+  on after the body is shaded, never scaled, so faces stay crisp.
+- **Textures:** a material can carry a surface texture applied on top of the shading: `weave`
+  (linen: scattered darker threads and catches of light), `twill` (denim: diagonal lines),
+  `scuff` (worn leather). It's tied to each part, so it moves with the leg or arm. Shirt creases
+  are hand-placed details in the shirt's shadow tone.
 - **Style rules from the owner's reviews:** realistic proportions (about 5–6 heads tall, legs
   under the hips, inside the waist's width); a lively three-quarter pose with weight on one leg,
   never stiff and mirror-symmetric; bold blocks of light over dark; no skirt-like coats.
