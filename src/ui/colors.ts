@@ -1,30 +1,39 @@
 import type { Rarity } from '../types/items';
 
-/** Placeholder UI colours. A7 (art direction) will replace these. */
+/**
+ * UI colours (A7), all from the Endesga 32 palette (docs/ART.md). The number
+ * in each comment is the swatch in art/palette/endesga-32.gpl. Boxes and
+ * buttons are images (uiKit.ts); these are for text, bars and highlights.
+ */
 export const COLORS = {
-  text: 0xe8e4d8,
-  textDim: 0x9aa59c,
-  gold: 0xe8b23a,
-  button: 0x3a4a52,
-  buttonHover: 0x4f6570,
-  buttonPressed: 0x27323a,
-  buttonBorder: 0x1a2126,
-  focus: 0xe8b23a,
-  barEmpty: 0x27323a,
-  barFull: 0x6fae7c,
-  danger: 0xd8574a,
+  text: 0xead4aa, // 03 cream
+  textDim: 0x8b9bb4, // 22 grey-blue
+  gold: 0xfeae34, // 11
+  focus: 0xfeae34, // 11, the keyboard-focus outline
+  /** Darkest colour: outlines, the inside of slots. Never pure black. */
+  ink: 0x181425, // 26
+  /** The panel's fill colour, for anything drawn flat on a panel. */
+  panel: 0x262b44, // 25
+  barEmpty: 0x262b44, // 25
+  barFull: 0x63c74d, // 13
+  danger: 0xe43b44, // 09
+  /** Dims the screen behind a pop-up (Bag, Dig). */
+  shade: 0x181425, // 26
 } as const;
 
 /**
  * Rarity colours (C3). Use these everywhere an item's rarity is shown: text, slot borders,
  * item cards. Phaser takes the number; HTML/CSS takes rarityCss().
+ *
+ * Palette colours (A7), except epic: Endesga 32 has no bright violet, and A5
+ * decides between the palette's pink-purple and keeping this one.
  */
 export const RARITY_COLORS: Record<Rarity, number> = {
-  common: 0x9d9d9d, // grey
-  uncommon: 0x4fbf4f, // green
-  rare: 0x4a8fe7, // blue
-  epic: 0xa45ee5, // purple
-  legendary: 0xe8b23a, // gold
+  common: 0x8b9bb4, // 22 grey
+  uncommon: 0x63c74d, // 13 green
+  rare: 0x0099db, // 18 blue
+  epic: 0xa45ee5, // purple, not in the palette (see above)
+  legendary: 0xfeae34, // 11 gold
 };
 
 /** A rarity colour as a CSS string, e.g. '#4a8fe7', for the HTML debug panel. */

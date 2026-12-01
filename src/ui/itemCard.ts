@@ -5,13 +5,13 @@ import { valueHint } from '../systems/pricing';
 import { conditionLabel } from '../systems/value';
 import type { ItemDef, ItemInstance } from '../types/items';
 import { COLORS, RARITY_COLORS } from './colors';
+import { fillRing, Panel } from './Panel';
 import { PIXEL_FONT } from './pixelFont';
 
 export const CARD_WIDTH = 132;
 export const CARD_HEIGHT = 50;
 const PAD = 6;
 const LINE = 10;
-const CARD = 0x1d2328;
 
 /** The ItemDef an ItemInstance points to. */
 export function itemDefOf(item: ItemInstance): ItemDef {
@@ -22,8 +22,8 @@ export function itemDefOf(item: ItemInstance): ItemDef {
 
 /**
  * An item card (C6): name in its rarity colour, rarity, condition label and
- * what the price notebook knows about its value (C8), in a box with a
- * rarity-coloured border. It's a Container,
+ * what the price notebook knows about its value (C8), on a UI kit panel with
+ * a rarity-coloured ring just inside its outline. It's a Container,
  * so move it with setPosition (top-left corner) and remove it with destroy().
  */
 export function createItemCard(
@@ -32,10 +32,14 @@ export function createItemCard(
 ): Phaser.GameObjects.Container {
   const def = itemDefOf(item);
   const colour = RARITY_COLORS[def.rarity];
-  const box = scene.add.graphics();
-  // fillRect only, so the 1 px border stays exactly one game pixel.
-  box.fillStyle(colour).fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
-  box.fillStyle(CARD).fillRect(1, 1, CARD_WIDTH - 2, CARD_HEIGHT - 2);
+  const box = new Panel(scene, 0, 0, CARD_WIDTH, CARD_HEIGHT);
+  const ring = fillRing(
+    scene.add.graphics().fillStyle(colour),
+    1,
+    1,
+    CARD_WIDTH - 2,
+    CARD_HEIGHT - 2,
+  );
 
   const line = (row: number, text: string, tint: number) =>
     scene.add.bitmapText(PAD, PAD + row * LINE, PIXEL_FONT, text).setTint(tint);
@@ -45,6 +49,7 @@ export function createItemCard(
   const known = hint !== 'Value ???';
   return scene.add.container(0, 0, [
     box,
+    ring,
     line(0, def.name, colour),
     line(1, def.rarity.toUpperCase(), COLORS.textDim),
     line(

@@ -2,10 +2,13 @@ import Phaser from 'phaser';
 import { Button } from '../ui/Button';
 import { COLORS } from '../ui/colors';
 import { Menu } from '../ui/Menu';
+import { Panel } from '../ui/Panel';
 import { PIXEL_FONT } from '../ui/pixelFont';
 import { MIN_WIDTH, safeArea } from './layout';
 import { onLayout } from './resize';
 import { fadeIn } from './transition';
+
+const PANEL_WIDTH = 240;
 
 export interface PlaceholderScreenOptions {
   title: string;
@@ -31,6 +34,18 @@ export function buildPlaceholderScreen(
   // Everything sits in a container placed on the safe area, so children use
   // simple 0..480 x 0..270 coordinates.
   const content = scene.add.container();
+
+  // A window from above the title to just under the last button.
+  const lastButtonBottom = 160 + (options.buttons.length - 1) * 28;
+  content.add(
+    new Panel(
+      scene,
+      (MIN_WIDTH - PANEL_WIDTH) / 2,
+      40,
+      PANEL_WIDTH,
+      lastButtonBottom + 14 - 40,
+    ),
+  );
 
   const title = scene.add
     .bitmapText(0, 56, PIXEL_FONT, options.title, 16)

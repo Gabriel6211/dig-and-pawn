@@ -1,2 +1,4 @@
 dist
 package-lock.json
+# Third-party licence texts stay exactly as published.
+art/**/*-LICENSE.md

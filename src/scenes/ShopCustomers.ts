@@ -11,6 +11,7 @@ import {
   type Visit,
 } from '../systems/shop';
 import { COLORS } from '../ui/colors';
+import { Panel } from '../ui/Panel';
 import { PIXEL_FONT } from '../ui/pixelFont';
 
 /** Where customers walk, in safe-area pixels (set by ShopScene). */
@@ -191,16 +192,19 @@ export class ShopCustomers {
     });
   }
 
-  /** A speech bubble over a shelf: dark box, coloured text, gone after a moment. */
+  /** A speech bubble over a shelf: UI kit panel, coloured text, gone after a moment. */
   private bubble(x: number, text: string, tint: number): void {
     const label = this.scene.add
       .bitmapText(0, this.floor.bubbleY, PIXEL_FONT, text)
       .setTint(tint);
     label.x = Math.round(x - label.width / 2);
-    const box = this.scene.add
-      .rectangle(label.x - 3, label.y - 2, label.width + 6, 12, 0x111518)
-      .setOrigin(0)
-      .setStrokeStyle(1, tint);
+    const box = new Panel(
+      this.scene,
+      label.x - 4,
+      label.y - 3,
+      label.width + 8,
+      14,
+    );
     this.floor.content.add([box, label]);
     this.scene.time.delayedCall(BUBBLE_MS, () => {
       box.destroy();

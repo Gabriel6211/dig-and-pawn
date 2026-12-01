@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { COLORS } from '../ui/colors';
+import { applyPixelCursor } from '../ui/cursor';
 import { PIXEL_FONT } from '../ui/pixelFont';
+import { loadUiKit } from '../ui/uiKit';
 import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
 import { fadeTo } from './transition';
@@ -13,8 +15,8 @@ const BAR_HEIGHT = 6;
  * data file there with this.load.*, and the bar fills as they arrive. create()
  * runs once everything has loaded.
  *
- * Nothing is queued yet, so the bar fills straight away. Later tasks only add
- * this.load.image(...) lines here.
+ * Later tasks only add this.load.image(...) lines here. The bar is drawn flat
+ * because the UI kit images are among the files it is waiting for.
  */
 export class PreloadScene extends Phaser.Scene {
   constructor() {
@@ -50,9 +52,12 @@ export class PreloadScene extends Phaser.Scene {
       draw();
     });
     onLayout(this, draw);
+
+    loadUiKit(this.load);
   }
 
   create(): void {
+    applyPixelCursor(this.game);
     fadeTo(this, SceneKey.Shop);
   }
 }

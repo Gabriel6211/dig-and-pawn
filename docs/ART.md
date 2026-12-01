@@ -15,8 +15,9 @@ If a rule here gets in the way, change the rule here first (and log it in
 4. [Outlines](#outlines)
 5. [Pixel rules](#pixel-rules)
 6. [Rarity colours](#rarity-colours)
-7. [Naming](#naming)
-8. [Reference board](#reference-board)
+7. [UI kit](#ui-kit)
+8. [Naming](#naming)
+9. [Reference board](#reference-board)
 
 ## Palette
 
@@ -73,15 +74,15 @@ only (see [DESIGN.md › Tech notes](../DESIGN.md#tech-notes)), so 1 game pixel 
 square block of screen pixels. Never draw art at 2x "to look sharper": it would show as
 mismatched pixel sizes next to the rest.
 
-| What                 | Size                              | Notes                                                                                               |
-| -------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Tiles                | **16x16**                         | Ground, water, walls. Bigger props (rocks, the pier) are made of several tiles or are 16-multiples. |
-| Characters           | **body about 16x24, frame 32x32** | Player, customers. The spare room in the frame is for the detector sweep and the shovel.            |
-| Item icons           | **24x24**                         | One icon per item, used everywhere (bag, cards, shelves, dig reveal). See below.                    |
-| Small UI icons       | **8x8**                           | Money, time, bag, sound. Same height as the 8 px font.                                              |
-| Font                 | **5x8** glyphs                    | Our own bitmap font for now (`src/ui/pixelFont.ts`); A7 may replace it.                             |
-| UI layout grid       | **multiples of 4 px**             | Padding, gaps and button heights snap to 4 (current UI: 16 px buttons, 28 px bag slots, 4 px gaps). |
-| Portraits (haggling) | **48x48**                         | Proposed for A6; confirm there.                                                                     |
+| What                 | Size                                     | Notes                                                                                               |
+| -------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Tiles                | **16x16**                                | Ground, water, walls. Bigger props (rocks, the pier) are made of several tiles or are 16-multiples. |
+| Characters           | **body about 16x24, frame 32x32**        | Player, customers. The spare room in the frame is for the detector sweep and the shovel.            |
+| Item icons           | **24x24**                                | One icon per item, used everywhere (bag, cards, shelves, dig reveal). See below.                    |
+| Small UI icons       | **8x8**                                  | Money, time, bag, sound. Same height as the 8 px font.                                              |
+| Font                 | **m5x7**: capitals 7 px, 2 px descenders | Bitmap font (A7), see [UI kit](#ui-kit).                                                            |
+| UI layout grid       | **multiples of 4 px**                    | Padding, gaps and button heights snap to 4 (current UI: 16 px buttons, 28 px bag slots, 4 px gaps). |
+| Portraits (haggling) | **48x48**                                | Proposed for A6; confirm there.                                                                     |
 
 **Item icons are 24x24 because** the bag slot is already 28x28 with a 2 px rarity border, so a
 24x24 icon fills it exactly. Small items (a ring, a coin) sit in the middle of the 24x24 canvas
@@ -115,7 +116,7 @@ An outline separates a sprite from the background so it reads at a glance.
 | Item icons                        | 1 px, `181425` all round. The rarity frame is drawn by the UI around the slot, not inside the icon.        |
 | Props you can touch (rocks, logs) | 1 px on the outer edge, in the darkest colour of the prop's own ramp (a "coloured outline"), not `181425`. |
 | Ground tiles, water, walls        | **None.** Tiles must join seamlessly; edges come from shading changes instead.                             |
-| UI panels and buttons             | 1 px, `181425` (A7 draws these).                                                                           |
+| UI panels and buttons             | 1 px, `181425`, corners cut by one pixel (see [UI kit](#ui-kit)).                                          |
 
 - Outlines are 1 px thick, never 2.
 - Inside a sprite, separate parts (arm against body) with a darker shade of the part, not
@@ -155,11 +156,39 @@ The nearest Endesga colour for each:
 | Epic      | `#a45ee5` | `#b55088` (29)     | **Poor.** Endesga 32 has no bright violet; 29 is pink-purple. |
 | Legendary | `#e8b23a` | `#feae34` (11)     | Good.                                                         |
 
-**Rule:** art (frames, glows, item tints) uses the palette column. A5 (rarity frames) and A7
-(UI kit) switch `RARITY_COLORS` and the placeholder UI colours in `src/ui/colors.ts` to
-palette colours. For epic, A5 decides between `#b55088` (stays in the palette, reads as
+**Rule:** art (frames, glows, item tints) uses the palette column. A7 switched
+`RARITY_COLORS` and the UI colours in `src/ui/colors.ts` to the palette column. For epic, A5 decides between `#b55088` (stays in the palette, reads as
 magenta) and keeping a violet as the one UI-only exception; see the open question in
 [DESIGN.md](../DESIGN.md#open-questions).
+
+## UI kit
+
+Every screen is built from the same few pieces (A7), so menus drawn months apart still match.
+Code: `src/ui/uiKit.ts` (keys and frame sizes), `src/ui/Panel.ts`, `src/ui/Button.ts`.
+
+| File (`public/assets/sprites/`) | Size                       | What it is                                                                                             |
+| ------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `ui-panel.png`                  | 7x7, 9-slice, 3 px corners | A window: `262b44` fill, `3a4466` lit edge top and left, `181425` outline.                             |
+| `ui-inset.png`                  | 7x7, 9-slice, 3 px corners | A sunken well (slots, bars, the price box): `181425`, lit `3a4466` lip bottom and right.               |
+| `ui-button.png`                 | 4 frames of 7x7, 9-slice   | Normal, hover, pressed, disabled, left to right. Pressed swaps the light edge for a shadow at the top. |
+| `ui-cursor.png`                 | 8x12                       | The mouse pointer; the tip is the top-left pixel.                                                      |
+| `icon-money.png`                | 8x8                        | Gold coin, next to the money in the HUD.                                                               |
+| `icon-time.png`                 | 8x8                        | Clock face, next to the run timer (drawn at 2x there, like the timer text).                            |
+
+**9-slice** means the image is cut into a 3x3 grid: corners stay as drawn, edges and the middle
+stretch. So the edges must be the same colour all along: a pattern in an edge would get smeared.
+**Editing them:** open the PNG in Aseprite, keep the size and frame layout, use only palette
+colours, and export over the same file. If you change the size or corner, update `PANEL_ART` in
+`src/ui/uiKit.ts`.
+
+**Text:** cream `ead4aa` for normal text, `8b9bb4` for hints and disabled labels, gold `feae34` for
+money and titles, `e43b44` for warnings. The keyboard focus outline is gold too.
+
+**Font:** [m5x7](https://managore.itch.io/m5x7) by Daniel Linssen, CC0. The game loads it as a
+**bitmap font**: a PNG of white letters (tinted in code) plus an XML map, in
+`public/assets/fonts/`. Use size 8 for normal text and 16 (exactly 2x) for headings, never in
+between. To change font, put the `.ttf` in `art/fonts/`, point `scripts/build-font.mjs` at it and
+run `node scripts/build-font.mjs`; it only works for real pixel fonts drawn on a grid.
 
 ## Naming
 
@@ -200,5 +229,7 @@ from it.
 
 ## Credits
 
-- Palette: [Endesga 32](https://lospec.com/palette-list/endesga-32) by ENDESGA. When
-  `CREDITS.md` exists (A8), list it there too.
+- Palette: [Endesga 32](https://lospec.com/palette-list/endesga-32) by ENDESGA.
+- Font: [m5x7](https://managore.itch.io/m5x7) by Daniel Linssen, CC0 1.0 (credit not
+  required, given anyway).
+- When `CREDITS.md` exists (A8), list both there too.

@@ -10,6 +10,7 @@ import {
   createItemCard,
   itemDefOf,
 } from '../ui/itemCard';
+import { fillRing, Panel } from '../ui/Panel';
 import { PIXEL_FONT } from '../ui/pixelFont';
 import { safeArea } from './layout';
 import { onLayout } from './resize';
@@ -34,10 +35,6 @@ const WARNING_MS = 10_000;
 
 /** Key events already acted on (see handleKey). */
 const handledEvents = new WeakSet<KeyboardEvent>();
-
-const PANEL = 0x1d2328;
-const PANEL_BORDER = 0x3a4a52;
-const SLOT_BACK = 0x111518;
 
 /**
  * The bag overlay (C6), launched by RunScene on top of itself. Two uses:
@@ -91,11 +88,8 @@ export class BagScene extends Phaser.Scene {
   }
 
   create(): void {
-    const dim = this.add.rectangle(0, 0, 1, 1, 0x000000, 0.55).setOrigin(0);
-    const panel = this.add
-      .rectangle(0, 0, PANEL_WIDTH, PANEL_HEIGHT, PANEL)
-      .setOrigin(0)
-      .setStrokeStyle(1, PANEL_BORDER);
+    const dim = this.add.rectangle(0, 0, 1, 1, COLORS.shade, 0.6).setOrigin(0);
+    const panel = new Panel(this, 0, 0, PANEL_WIDTH, PANEL_HEIGHT);
     const text = (value = '', tint: number = COLORS.text) =>
       this.add.bitmapText(0, 0, PIXEL_FONT, value).setTint(tint);
 
@@ -104,6 +98,11 @@ export class BagScene extends Phaser.Scene {
       : text(`BAG ${this.bag.items.length}/${this.bag.size}`);
     this.timeText = text().setOrigin(1, 0);
     if (this.choosing) this.timeText.setVisible(false);
+    // A sunken well per slot; redraw() adds borders and items on top.
+    const wells = Array.from(
+      { length: this.bag.size },
+      () => new Panel(this, 0, 0, SLOT, SLOT, 'inset'),
+    );
     this.slots = this.add.graphics();
     this.emptyText = text('Empty slot', COLORS.textDim);
     const tooltipLabel = text(
@@ -138,7 +137,7 @@ export class BagScene extends Phaser.Scene {
       const zone = this.add
         .zone(0, 0, SLOT, SLOT)
         .setOrigin(0)
-        .setInteractive({ useHandCursor: this.choosing });
+        .setInteractive();
       zone.on('pointerover', () => this.select(i));
       zone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
         if (this.isFresh(pointer.event?.timeStamp)) this.choose(i);
@@ -160,6 +159,7 @@ export class BagScene extends Phaser.Scene {
       zones.forEach((zone, i) => {
         const slot = this.slotPosition(i);
         zone.setPosition(slot.x, slot.y);
+        wells[i].setPosition(slot.x, slot.y);
       });
       const rows = Math.ceil(this.bag.size / COLUMNS);
       this.discard?.setPosition(
@@ -309,18 +309,14 @@ export class BagScene extends Phaser.Scene {
       const { x, y } = this.slotPosition(i);
       const item = this.bag.items[i];
       if (i === this.selected) {
-        g.fillStyle(COLORS.focus).fillRect(x - 2, y - 2, SLOT + 4, SLOT + 4);
-        g.fillStyle(PANEL).fillRect(x - 1, y - 1, SLOT + 2, SLOT + 2);
+        fillRing(g.fillStyle(COLORS.focus), x - 2, y - 2, SLOT + 4, SLOT + 4);
       }
-      // Border in the item's rarity colour; empty slots get a dim one.
-      const border = item
-        ? RARITY_COLORS[itemDefOf(item).rarity]
-        : PANEL_BORDER;
-      g.fillStyle(border).fillRect(x, y, SLOT, SLOT);
-      g.fillStyle(SLOT_BACK).fillRect(x + 2, y + 2, SLOT - 4, SLOT - 4);
+      // Empty slots show the bare well; items get a rarity-coloured border.
       if (item) {
+        const border = RARITY_COLORS[itemDefOf(item).rarity];
+        fillRing(g.fillStyle(border), x, y, SLOT, SLOT, 2);
         // Placeholder icon until the art phase (A5): a rarity-coloured gem.
-        g.fillStyle(border).fillRect(x + 9, y + 9, SLOT - 18, SLOT - 18);
+        g.fillRect(x + 9, y + 9, SLOT - 18, SLOT - 18);
       }
     }
     this.discard?.setFocused(this.selected === this.bag.size);

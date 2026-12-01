@@ -52,7 +52,7 @@ src/
                transition.ts fades between them
   systems/     Pure game logic (economy, loot, haggling, saves) + tests
   data/        Content: items, locations, upgrades
-  ui/          Reusable UI pieces (Button, Menu keyboard focus, pixel font)
+  ui/          UI kit: Panel (9-slice), Button, Menu keyboard focus, font, cursor
   debug/       Hidden F9 debug panel (add money, export/import/reset the save)
   types/       Shared TypeScript types
 public/assets/ Sprites, audio and fonts, served as-is

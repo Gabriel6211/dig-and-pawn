@@ -18,7 +18,7 @@ export class LocationSelectScene extends Phaser.Scene {
         { label: 'Beach', onClick: () => fadeTo(this, SceneKey.Run, beach) },
         { label: 'Back', onClick: () => fadeTo(this, SceneKey.Shop) },
       ],
-      background: 0x1f2a33,
+      background: 0x193c3e, // palette 16
     });
   }
 }

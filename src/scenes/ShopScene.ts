@@ -29,6 +29,7 @@ import { Button } from '../ui/Button';
 import { COLORS, RARITY_COLORS } from '../ui/colors';
 import { itemDefOf } from '../ui/itemCard';
 import { claimKey, Menu } from '../ui/Menu';
+import { fillRing, Panel } from '../ui/Panel';
 import { PIXEL_FONT } from '../ui/pixelFont';
 import { MIN_WIDTH, safeArea } from './layout';
 import { onLayout } from './resize';
@@ -71,8 +72,11 @@ const PRICE_BOX = { x: 300, width: 60 };
 /** Digits the price box takes (MAX_PRICE has 5). */
 const MAX_DIGITS = 5;
 
-const SLOT_BORDER = 0x3a4a52;
-const SLOT_BACK = 0x111518;
+const SLOT_BORDER = 0x3a4466; // palette 24
+const SLOT_BACK = COLORS.ink;
+/** The two windows under the shop floor: storage (left) and the item (right). */
+const STORAGE_PANEL = { x: 8, y: 118, width: 232, height: 118 };
+const ITEM_PANEL = { x: 244, y: 118, width: 228, height: 118 };
 const FLOOR_COLOR = 0x3b2f2a;
 const WALL_COLOR = 0x2f2522;
 const TABLE_COLOR = 0x6b4f3a;
@@ -130,6 +134,7 @@ export class ShopScene extends Phaser.Scene {
   private statusText!: Phaser.GameObjects.BitmapText;
   private infoLines: Phaser.GameObjects.BitmapText[] = [];
   private priceBox!: Phaser.GameObjects.Graphics;
+  private priceWell!: Panel;
   private priceText!: Phaser.GameObjects.BitmapText;
   private priceHelp!: Phaser.GameObjects.BitmapText;
   private shelfButtons: Button[] = [];
@@ -289,13 +294,15 @@ export class ShopScene extends Phaser.Scene {
       const zone = this.add
         .zone(x - TABLE_WIDTH / 2, SHELF_ITEM_Y - 4, TABLE_WIDTH, 42)
         .setOrigin(0)
-        .setInteractive({ useHandCursor: true });
+        .setInteractive();
       zone.on('pointerdown', () => this.select({ kind: 'shelf', slot }));
       this.content.add(zone);
     });
   }
 
   private createBackroom(): void {
+    const { x, y, width, height } = STORAGE_PANEL;
+    this.content.add(new Panel(this, x, y, width, height));
     this.text(GRID_X, GRID_Y - 12, 'STORAGE', COLORS.textDim);
     this.sortButton = new Button(this, GRID_X + 104, GRID_Y - 9, {
       label: '',
@@ -324,7 +331,7 @@ export class ShopScene extends Phaser.Scene {
       const zone = this.add
         .zone(x, y, SLOT, SLOT)
         .setOrigin(0)
-        .setInteractive({ useHandCursor: true });
+        .setInteractive();
       zone.on('pointerdown', () => {
         const index = this.scrollRow * COLUMNS + i;
         if (index < this.items.length) this.select({ kind: 'backroom', index });
@@ -334,6 +341,8 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private createPanel(): void {
+    const { x, y, width, height } = ITEM_PANEL;
+    this.content.add(new Panel(this, x, y, width, height));
     for (let i = 0; i < 6; i++) {
       this.infoLines.push(this.text(PANEL_X, 122 + i * 10));
     }
@@ -367,8 +376,16 @@ export class ShopScene extends Phaser.Scene {
     // Shelf item: -5 -1 [price] +1 +5, and back to the backroom.
     const small = (x: number, label: string, step: number) =>
       button(x, SMALL_BUTTON, label, () => this.nudgePrice(step));
+    this.priceWell = new Panel(
+      this,
+      PRICE_BOX.x,
+      CONTROLS_Y - BUTTON_HEIGHT / 2,
+      PRICE_BOX.width,
+      BUTTON_HEIGHT,
+      'inset',
+    );
     this.priceBox = this.add.graphics();
-    this.content.add(this.priceBox);
+    this.content.add([this.priceWell, this.priceBox]);
     this.priceText = this.text(0, CONTROLS_Y - 4);
     this.priceHelp = this.text(
       PANEL_X,
@@ -387,7 +404,7 @@ export class ShopScene extends Phaser.Scene {
         BUTTON_HEIGHT,
       )
       .setOrigin(0)
-      .setInteractive({ useHandCursor: true });
+      .setInteractive();
     this.priceZone.on('pointerdown', () => {
       if (this.selectedShelfItem()) {
         this.draft = '';
@@ -867,20 +884,19 @@ export class ShopScene extends Phaser.Scene {
     this.priceHelp.setVisible(onShelf);
     this.priceText.setVisible(onShelf);
     const g = this.priceBox.clear();
+    this.priceWell.setVisible(onShelf);
     if (onShelf) {
       const typing = this.draft !== null;
-      g.fillStyle(typing ? COLORS.focus : SLOT_BORDER).fillRect(
-        PRICE_BOX.x,
-        CONTROLS_Y - BUTTON_HEIGHT / 2,
-        PRICE_BOX.width,
-        BUTTON_HEIGHT,
-      );
-      g.fillStyle(SLOT_BACK).fillRect(
-        PRICE_BOX.x + 1,
-        CONTROLS_Y - BUTTON_HEIGHT / 2 + 1,
-        PRICE_BOX.width - 2,
-        BUTTON_HEIGHT - 2,
-      );
+      // A gold outline while typing a price.
+      if (typing) {
+        fillRing(
+          g.fillStyle(COLORS.focus),
+          PRICE_BOX.x,
+          CONTROLS_Y - BUTTON_HEIGHT / 2,
+          PRICE_BOX.width,
+          BUTTON_HEIGHT,
+        );
+      }
       const value = typing
         ? `$${this.draft}_`
         : shelf.price > 0

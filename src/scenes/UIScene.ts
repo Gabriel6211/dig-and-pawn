@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { gameStore } from '../systems/gameStore';
 import { COLORS } from '../ui/colors';
 import { PIXEL_FONT } from '../ui/pixelFont';
+import { ICON_MONEY, ICON_SIZE } from '../ui/uiKit';
 import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
 
@@ -19,6 +20,7 @@ export class UIScene extends Phaser.Scene {
   }
 
   create(): void {
+    const coin = this.add.image(0, 0, ICON_MONEY).setOrigin(0);
     const money = this.add.bitmapText(0, 0, PIXEL_FONT).setTint(COLORS.gold);
     const showMoney = () => money.setText(`$${gameStore.get().money}`);
     showMoney();
@@ -33,7 +35,10 @@ export class UIScene extends Phaser.Scene {
 
     // Anchored to the screen corners, not the safe area (see layout.ts).
     onLayout(this, (width) => {
-      money.setPosition(MARGIN, MARGIN);
+      // The coin is 8 px tall and the capitals 7, so the coin sits 1 px
+      // higher to line up with the text's top and bottom.
+      coin.setPosition(MARGIN, MARGIN - 1);
+      money.setPosition(MARGIN + ICON_SIZE + 3, MARGIN);
       hint.setPosition(width - MARGIN, MARGIN);
     });
   }

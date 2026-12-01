@@ -33,6 +33,7 @@ import { COLORS, RARITY_COLORS } from '../ui/colors';
 import { CARD_HEIGHT, CARD_WIDTH, createItemCard } from '../ui/itemCard';
 import type { ItemInstance } from '../types/items';
 import { PIXEL_FONT } from '../ui/pixelFont';
+import { ICON_SIZE, ICON_TIME } from '../ui/uiKit';
 import { onLayout } from './resize';
 import {
   SceneKey,
@@ -64,7 +65,7 @@ const HUD_MARGIN = 8;
 /** Heights of the dark strips behind the HUD: top fits money + bag. */
 const HUD_TOP_HEIGHT = 32;
 const HUD_BOTTOM_HEIGHT = 20;
-const HUD_STRIP = 0x14181c;
+const HUD_STRIP = COLORS.shade;
 const HUD_STRIP_ALPHA = 0.6;
 /** The signal meter in the bottom-right corner. */
 const METER_WIDTH = 64;
@@ -116,6 +117,7 @@ export class RunScene extends Phaser.Scene {
   private playerBody!: Phaser.Physics.Arcade.Body;
   private keys!: DirectionKeys;
   private timerText!: Phaser.GameObjects.BitmapText;
+  private timeIcon!: Phaser.GameObjects.Image;
   private remainingMs = 0;
   private ended = false;
   /** Last frame's walking direction, to notice when it changes. */
@@ -382,7 +384,7 @@ export class RunScene extends Phaser.Scene {
     // than the detector reaches (you'd walk over it without a beep).
     for (const target of this.targets) {
       const reachable = target.depthCm <= this.detector.maxDepthCm;
-      const colour = reachable ? RARITY_COLORS[target.item.rarity] : 0x555555;
+      const colour = reachable ? RARITY_COLORS[target.item.rarity] : 0x5a6988;
       const dot = this.add.rectangle(target.x, target.y, 4, 4, colour);
       const label = this.add
         .bitmapText(
@@ -629,6 +631,12 @@ export class RunScene extends Phaser.Scene {
       .bitmapText(0, 0, PIXEL_FONT, '', 16)
       .setOrigin(0.5, 0)
       .setScrollFactor(0);
+    // The clock icon, at 2x like the clock text (whole-number scale only).
+    this.timeIcon = this.add
+      .image(0, 0, ICON_TIME)
+      .setOrigin(0, 0)
+      .setScale(2)
+      .setScrollFactor(0);
     this.showTime();
 
     this.bagText = this.add.bitmapText(0, 0, PIXEL_FONT, '').setScrollFactor(0);
@@ -670,6 +678,7 @@ export class RunScene extends Phaser.Scene {
       topStrip.setSize(width, HUD_TOP_HEIGHT);
       bottomStrip.setSize(width, HUD_BOTTOM_HEIGHT).setPosition(0, height);
       this.timerText.setPosition(Math.floor(width / 2), HUD_MARGIN);
+      this.placeTimeIcon();
       this.bagText.setPosition(HUD_MARGIN, HUD_MARGIN + 12);
       this.hint.setPosition(HUD_MARGIN, height - HUD_MARGIN);
       // The meter sits bottom-right: the top-right corner belongs to the
@@ -687,6 +696,13 @@ export class RunScene extends Phaser.Scene {
     this.timerText
       .setText(formatTime(this.remainingMs))
       .setTint(this.remainingMs <= WARNING_MS ? COLORS.danger : COLORS.text);
+    this.placeTimeIcon();
+  }
+
+  /** Keeps the clock icon just left of the (centred) clock text. */
+  private placeTimeIcon(): void {
+    const left = Math.floor(this.timerText.x - this.timerText.width / 2);
+    this.timeIcon.setPosition(left - 2 * ICON_SIZE - 4, this.timerText.y);
   }
 
   private endRun(): void {

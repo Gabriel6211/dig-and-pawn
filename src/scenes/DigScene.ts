@@ -16,6 +16,7 @@ import { gameStore } from '../systems/gameStore';
 import { createRng, type Rng } from '../systems/rng';
 import { formatTime } from '../systems/run';
 import { COLORS, RARITY_COLORS } from '../ui/colors';
+import { Panel } from '../ui/Panel';
 import { PIXEL_FONT } from '../ui/pixelFont';
 import { safeArea } from './layout';
 import { onLayout } from './resize';
@@ -36,11 +37,8 @@ const RESULT_MS = 1200;
 /** The run clock turns red in its last seconds, here too. */
 const WARNING_MS = 10_000;
 
-const PANEL = 0x1d2328;
-const PANEL_BORDER = 0x3a4a52;
-const BAR_BACK = 0x111518;
-const CURSOR = 0xffffff;
-const HIT = 0x6fae7c;
+const CURSOR = 0xffffff; // palette 20
+const HIT = COLORS.barFull;
 const HIT_HZ = 880;
 const MISS_HZ = 140;
 
@@ -102,11 +100,8 @@ export class DigScene extends Phaser.Scene {
         : null;
 
     // Dim the beach behind the panel; the run's HUD still shows through.
-    const dim = this.add.rectangle(0, 0, 1, 1, 0x000000, 0.55).setOrigin(0);
-    const panel = this.add
-      .rectangle(0, 0, PANEL_WIDTH, PANEL_HEIGHT, PANEL)
-      .setOrigin(0)
-      .setStrokeStyle(1, PANEL_BORDER);
+    const dim = this.add.rectangle(0, 0, 1, 1, COLORS.shade, 0.6).setOrigin(0);
+    const panel = new Panel(this, 0, 0, PANEL_WIDTH, PANEL_HEIGHT);
     const text = (value = '', tint: number = COLORS.text) =>
       this.add.bitmapText(0, 0, PIXEL_FONT, value).setTint(tint);
 
@@ -114,10 +109,7 @@ export class DigScene extends Phaser.Scene {
     this.timeText = text().setOrigin(1, 0);
     this.stepText = text('', COLORS.textDim);
     this.dots = this.add.graphics();
-    const barBack = this.add
-      .rectangle(0, 0, BAR_WIDTH, BAR_HEIGHT, BAR_BACK)
-      .setOrigin(0)
-      .setStrokeStyle(1, PANEL_BORDER);
+    const barBack = new Panel(this, 0, 0, BAR_WIDTH, BAR_HEIGHT, 'inset');
     // The target zone shows the item's rarity colour: a rarer item means
     // more steps anyway, so the colour just makes that readable.
     this.target = this.add

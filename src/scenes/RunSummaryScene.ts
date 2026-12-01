@@ -5,6 +5,7 @@ import { Button } from '../ui/Button';
 import { COLORS, RARITY_COLORS } from '../ui/colors';
 import { itemDefOf } from '../ui/itemCard';
 import { Menu } from '../ui/Menu';
+import { Panel } from '../ui/Panel';
 import { PIXEL_FONT } from '../ui/pixelFont';
 import { MIN_WIDTH, safeArea } from './layout';
 import { onLayout } from './resize';
@@ -19,6 +20,8 @@ const ROW_HEIGHT = 12;
 const LIST_TOP = 64;
 /** More rows than this and the rest become "+N more", so the button never moves off-screen. */
 const MAX_ROWS = 8;
+/** The window's left edge; it's centred, so the right edge mirrors it. */
+const PANEL_LEFT = LIST_LEFT - 20;
 
 /**
  * What you found on the run (C7), rarest first, with its total value and the
@@ -47,10 +50,14 @@ export class RunSummaryScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.cameras.main.setBackgroundColor(0x2e2433);
+    this.cameras.main.setBackgroundColor(0x3e2731); // palette 07
     // Everything sits in a container on the safe area, so children use
     // simple 0..480 x 0..270 coordinates.
     const content = this.add.container();
+    // One window behind the title, the list and the stats.
+    content.add(
+      new Panel(this, PANEL_LEFT, 10, MIN_WIDTH - 2 * PANEL_LEFT, 206),
+    );
     const text = (x: number, y: number, value: string, tint: number) => {
       const t = this.add.bitmapText(x, y, PIXEL_FONT, value).setTint(tint);
       content.add(t);
