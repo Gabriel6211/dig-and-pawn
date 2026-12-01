@@ -34,8 +34,10 @@ const NOW: Record<string, (state: Readonly<GameState>) => string> = {
   bag: (s) => `${bagSize(s)} bag slots`,
   battery: (s) => `${runDurationMs(s) / 1000} s runs`,
   coil: (s) => `detects ${detectorStats(s).maxDepthCm} cm deep`,
-  shovel: (s) =>
-    `dig zones ${Math.round((digTools(s).targetWidthMultiplier - 1) * 100)}% wider`,
+  shovel: (s) => {
+    const percent = Math.round((digTools(s).targetWidthMultiplier - 1) * 100);
+    return percent > 0 ? `dig zones ${percent}% wider` : 'normal dig zones';
+  },
   shelf: (s) => `${displaySlotCount(s)} shelves`,
 };
 
