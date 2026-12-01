@@ -77,16 +77,16 @@ only (see [DESIGN.md › Tech notes](../DESIGN.md#tech-notes)), so 1 game pixel 
 square block of screen pixels. Never draw art at 2x "to look sharper": it would show as
 mismatched pixel sizes next to the rest.
 
-| What                 | Size                              | Notes                                                                                                                      |
-| -------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Tiles                | **32x32**                         | Ground, water, walls. Bigger props (rocks, the pier) are made of several tiles or are 32-multiples.                        |
-| Characters           | **body about 32x48, frame 64x64** | Player, customers. The spare room in the frame is for the detector sweep and the shovel.                                   |
-| Item icons           | **24x24 art, drawn at 2x**        | A5's icons, drawn at a whole 2x since F8 (48x48 on screen). New or redrawn icons may use 48x48 art at 1x for finer detail. |
-| Upgrade icons        | **48x48**                         | One per upgrade track (all levels share it), shown in the upgrade tree's slots. Drawn in A7.                               |
-| Small UI icons       | **16x16**                         | Money, time, bag, sound. Same height as a line of text (the font is drawn at 2x).                                          |
-| Font                 | **5x8** glyphs, drawn at **2x**   | Our own bitmap font (`src/ui/pixelFont.ts`), each font pixel a 2x2 block so text stays readable (F8). A7 may replace it.   |
-| UI layout grid       | **multiples of 4 px**             | Padding, gaps and button heights snap to 4 (current UI: 32 px buttons, 56 px bag slots, 8 px gaps).                        |
-| Portraits (haggling) | **96x96**                         | Proposed for A6; confirm there.                                                                                            |
+| What                 | Size                              | Notes                                                                                                                                  |
+| -------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Tiles                | **32x32**                         | Ground, water, walls. Bigger props (rocks, the pier) are made of several tiles or are 32-multiples.                                    |
+| Characters           | **body about 50x72, frame 96x96** | Player, customers (A3: was 32x48 in 64x64, too small on screen). The spare room in the frame is for the detector sweep and the shovel. |
+| Item icons           | **24x24 art, drawn at 2x**        | A5's icons, drawn at a whole 2x since F8 (48x48 on screen). New or redrawn icons may use 48x48 art at 1x for finer detail.             |
+| Upgrade icons        | **48x48**                         | One per upgrade track (all levels share it), shown in the upgrade tree's slots. Drawn in A7.                                           |
+| Small UI icons       | **16x16**                         | Money, time, bag, sound. Same height as a line of text (the font is drawn at 2x).                                                      |
+| Font                 | **5x8** glyphs, drawn at **2x**   | Our own bitmap font (`src/ui/pixelFont.ts`), each font pixel a 2x2 block so text stays readable (F8). A7 may replace it.               |
+| UI layout grid       | **multiples of 4 px**             | Padding, gaps and button heights snap to 4 (current UI: 32 px buttons, 56 px bag slots, 8 px gaps).                                    |
+| Portraits (haggling) | **96x96**                         | Proposed for A6; confirm there.                                                                                                        |
 
 **Item icons are 48x48 on screen** (F8): A5's 24x24 art drawn at a whole 2x, which fits the
 56 px bag slot inside its 2 px rarity border. Small items (a ring, a coin) sit in the middle of
@@ -118,13 +118,13 @@ character's feet on the frame's **bottom row** (no empty rows below them).
 
 An outline separates a sprite from the background so it reads at a glance.
 
-| What                              | Outline                                                                                                    |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Characters, customers             | 1 px, `181425` all round.                                                                                  |
-| Item icons                        | 1 px, `181425` all round. The rarity frame is drawn by the UI around the slot, not inside the icon.        |
-| Props you can touch (rocks, logs) | 1 px on the outer edge, in the darkest colour of the prop's own ramp (a "coloured outline"), not `181425`. |
-| Ground tiles, water, walls        | **None.** Tiles must join seamlessly; edges come from shading changes instead.                             |
-| UI panels and buttons             | 1 px, `181425` (A7 draws these).                                                                           |
+| What                              | Outline                                                                                                                                     |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Characters, customers             | 1 px, each part in its **own material's dark colour** (coat `181425`, skin and tweed `3e2731`, beard `3a4466`), like Graveyard Keeper (A3). |
+| Item icons                        | 1 px, `181425` all round. The rarity frame is drawn by the UI around the slot, not inside the icon.                                         |
+| Props you can touch (rocks, logs) | 1 px on the outer edge, in the darkest colour of the prop's own ramp (a "coloured outline"), not `181425`.                                  |
+| Ground tiles, water, walls        | **None.** Tiles must join seamlessly; edges come from shading changes instead.                                                              |
+| UI panels and buttons             | 1 px, `181425` (A7 draws these).                                                                                                            |
 
 - Outlines are 1 px thick, never 2.
 - Inside a sprite, separate parts (arm against body) with a darker shade of the part, not
@@ -200,6 +200,31 @@ without touching the scenes.
 - `npm test` checks every icon: 24x24, palette letters only, a closed 1 px outline (no
   coloured pixel next to a transparent one), and one icon for every item in
   `src/data/items.ts`. A new item without an icon fails the test.
+
+### Characters in code
+
+The player (A3) is drawn from **hand-shaped parts**: in `src/art/player.ts` each part (hair,
+head, scarf, shirt, each arm, the hips and near leg, the far leg, each boot, the detector) is a
+list of rows, `[row, first column, last column]`, written by hand so the silhouette and anatomy
+are designed, not generated from circles or boxes. Parts are drawn back to front on a 96x96
+`PartCanvas` (`src/art/pixelCanvas.ts`).
+
+- **Shading is automatic:** each part is treated as a soft pillow (higher the further a pixel is
+  from the part's edge), lit from the top-left, and every pixel snaps to one of the part's 4 ramp
+  colours. The far arm and far leg use a darker ramp, since they're turned away.
+- **No outlines:** a part's edge pixels take its darkest ramp colour, so two touching parts are
+  split by their own darker tones (a sleeve against the shirt, a boot against the trousers).
+- **Details** (brows, eyes, mouth, stubble) are single colours on top, unshaded.
+- **Style rules from the owner's reviews:** realistic proportions (about 5–6 heads tall, legs
+  under the hips, inside the waist's width); a lively three-quarter pose with weight on one leg,
+  never stiff and mirror-symmetric; bold blocks of light over dark; no skirt-like coats.
+- **Animation** is the same parts at moved positions: a step lifts one leg and bobs the upper
+  body, the far arm swings, the sweep moves the coil, the dig moves the shovel and hands.
+  Left-facing frames are the right-facing ones mirrored.
+
+Boot packs every frame into one `char-player` sheet (frames named `0`, `1`… like an Aseprite
+export) with one animation per tag. `npm test` checks every frame: 96x96, palette only, no
+`181425`, edges only in the parts' dark tones, feet at the bottom, and every tag present.
 
 ## Naming
 

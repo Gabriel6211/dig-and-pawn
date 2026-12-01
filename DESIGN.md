@@ -82,6 +82,8 @@ The active part of the game.
 - **Decided (C1):** the beach is 3840x2160 (4x the screen; 1920x1080 before F8): sand, the sea along the bottom edge
   (you can't walk in) and a few rocks and driftwood logs. Move with WASD or arrow keys at
   120 px/s; diagonals are not faster. The camera is locked to the player (no lag) and stops at the map edges. The HUD shows time left (top centre, red in the last 10 s) and bag slots used.
+  **(A3)** The player collides with a box around the feet only (28x14), and their position is
+  where they stand: the detector reads, and you dig, at the feet.
   The run ends when time hits 0 or you press Esc, then the Run summary shows. Click-to-move for
   touch is not built yet (see [Open questions](#open-questions)).
 - **Decided (A4):** the beach is a tile map made in Tiled (`public/assets/maps/beach.tmj`,
@@ -680,7 +682,7 @@ first.
 - **Decided:** our own 5x8 bitmap pixel font, generated in code. A7 may replace it.
 - **Decided (A1):** the full art rules live in **[docs/ART.md](docs/ART.md)**. In short: the
   [Endesga 32](https://lospec.com/palette-list/endesga-32) palette only (files in
-  `art/palette/`); tiles 32x32, characters about 32x48 in a 64x64 frame, item icons 48x48 (they
+  `art/palette/`); tiles 32x32, characters about 30x72 in a 96x96 frame (A3), item icons 48x48 (they
   sit in the 56 px bag slot inside its 2 px rarity border; sizes doubled in F8); light from the top-left; 1 px
   `#181425` outlines on characters and items, coloured outlines on props, none on tiles.
   Reference: Graveyard Keeper.
@@ -688,6 +690,20 @@ first.
   sheet (PNG) plus JSON with animation tags; sources in `art/sprites/`, exports in
   `public/assets/sprites/`, listed in `src/data/spriteSheets.ts`. Steps in
   [docs/ART.md › Getting art into the game](docs/ART.md#getting-art-into-the-game).
+- **Decided (A3):** the player is a scruffy scavenger (messy hair, stubble, a frown, a loose light
+  shirt with rolled sleeves, a red scarf, dark baggy trousers, worn boots), about 30x72 in 96x96
+  frames: `idle`, `walk` and `sweep` in four directions (`-down`, `-up`, `-left`, `-right`) and
+  `dig-left`/`dig-right`, 4 frames each. Views: front three-quarters (facing down), back (facing
+  up) and profile (facing right; left mirrored). Style, from the owner's reviews and references
+  (Graveyard Keeper, a samurai sprite on itch.io): realistic proportions, a lively asymmetric
+  three-quarter pose, bold light-over-dark colour blocks, and no black outlines (each part's
+  edge is its own darkest tone). Standing still idles; standing still while the detector has a
+  signal sweeps it to pinpoint; walking walks; the dig minigame plays the shovel animation (side
+  view only, so facing up or down digs to the right). On a diagonal the player keeps facing the
+  way they were if it's one of the two directions walked, else turns sideways. Drawn in code
+  from hand-shaped parts (`src/art/player.ts`, see
+  [docs/ART.md › Characters in code](docs/ART.md#characters-in-code)); the choice of animation is
+  `playerAnimTag()` in `src/systems/playerAnim.ts`.
 - **Decided (A4):** maps are made in Tiled and saved as JSON (`.tmj`) with the tileset embedded;
   see [docs/ART.md › Maps](docs/ART.md#maps-tiled).
 - **Decided (A5):** every item has a 24x24 icon (drawn at 2x since F8, so 48x48 on screen), shown in a 28x28 rarity frame (bevelled, lit
@@ -957,3 +973,7 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-12-01 | Targets spawn only inside the map's spawn rectangles, each picked in proportion to its area; the old "64 px from the edges" rule became a rule for drawing spawn areas, checked by a test                                         | Map makers decide where digging makes sense (not under the pier, not in the sea). Weighting by area keeps every patch of sand equally likely.                                                                                                                                                                                                     |
 | 2026-12-01 | Beach tileset drawn by a script (`scripts/build-beach-tileset.mjs`, 32x32, Endesga only) and the first map laid out by a one-off script; both are normal Tiled files now                                                          | Neither Tiled nor Aseprite was installed. A script keeps every tile reproducible and inside the palette; the map is a plain `.tmj` that opens and saves in Tiled.                                                                                                                                                                                 |
 | 2026-12-01 | Tile animations (the waves) are defined in Tiled and played by `RunScene` swapping tile indexes; timing from `animationFrame()`                                                                                                   | Phaser 3 draws Tiled maps but ignores their tile animations. Swapping indexes on the scene clock is a few lines and freezes with the pause menu.                                                                                                                                                                                                  |
+| 2026-12-01 | **A3:** the player is drawn in code from hand-shaped parts (rows of pixels per part) that are shaded automatically as soft bevels lit from the top-left, packed into one `char-player` texture                                    | The owner rejected three earlier looks (boxy rectangles, round balloons, a chunky grandpa) as not like Graveyard Keeper. Hand-shaped parts keep real anatomy and silhouettes; automatic shading keeps 56 frames affordable. Aseprite isn't installed; the sheet uses Aseprite's frame naming, so an export can replace it later.                  |
+| 2026-12-01 | **A3:** characters are about 30x72 in a 96x96 frame (was 32x48 in 64x64), with realistic proportions, muted Endesga ramps, and no outline: each part's edge is its own darkest tone                                               | Owner: the first sprite was too small, and they don't want black borders defining the shape. They chose the size and to keep the Endesga 32 palette. Item icons keep the `181425` outline.                                                                                                                                                        |
+| 2026-12-01 | **A3:** left-facing frames are the right-facing ones mirrored, even though that lights them from the top-right                                                                                                                    | Halves the side-view drawing. At this size the flipped light is hard to notice; draw the left side separately if it ever looks wrong.                                                                                                                                                                                                             |
+| 2026-12-01 | **A3:** standing still over a signal plays the detector sweep; the collision box is the feet only                                                                                                                                 | The sweep then shows you're pinpointing something. Feet-only collision is standard top-down: your head can overlap a rock you stand below.                                                                                                                                                                                                        |
