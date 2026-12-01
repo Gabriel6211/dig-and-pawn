@@ -37,6 +37,8 @@ interface Part {
 interface Line {
   kind: 'title' | 'flow' | 'item';
   parts: Part[];
+  /** A 'flow' line that starts indented, like an item name. */
+  indent?: boolean;
 }
 
 /**
@@ -83,7 +85,7 @@ export class DayReportPanel {
 
     lines.forEach((line, row) => {
       const lineY = y + PADDING + row * LINE;
-      let partX = x + PADDING;
+      let partX = x + PADDING + (line.indent ? ITEM_INDENT : 0);
       line.parts.forEach((part, i) => {
         const text = scene.add
           .bitmapText(partX, lineY, PIXEL_FONT, part.text)
@@ -145,6 +147,13 @@ function reportLines(day: number, report: DayReport): Line[] {
         text: `${visitors} visitor${visitors === 1 ? '' : 's'}:`,
         tint: COLORS.text,
       },
+    ],
+  });
+  // On a line of their own: with two-digit counts they don't fit after the total.
+  lines.push({
+    kind: 'flow',
+    indent: true,
+    parts: [
       ...CUSTOMER_TYPE_IDS.filter((t) => report.visitors[t] > 0).map((t) => {
         const n = report.visitors[t];
         const name = CUSTOMER_TYPE_NAMES[t];
