@@ -59,11 +59,11 @@ describe('the C9 upgrade data', () => {
 
   it('grows each track away from the hub, one cell per level', () => {
     const byId = (id: string) => UPGRADES.find((u) => u.id === id);
-    expect(byId('battery-1')).toMatchObject({ x: 3, y: 2 }); // up
-    expect(byId('battery-3')).toMatchObject({ x: 3, y: 0 });
-    expect(byId('shovel-3')).toMatchObject({ x: 8, y: 3 }); // right
-    expect(byId('bag-3')).toMatchObject({ x: 4, y: 6 }); // down
-    expect(byId('shelf-3')).toMatchObject({ x: 0, y: 3 }); // left
+    expect(byId('battery-1')).toMatchObject({ x: 12, y: 4 }); // up-left
+    expect(byId('battery-3')).toMatchObject({ x: 6, y: 0 });
+    expect(byId('shovel-3')).toMatchObject({ x: 27, y: 9 }); // right
+    expect(byId('bag-3')).toMatchObject({ x: 8, y: 12 }); // down-left
+    expect(byId('shelf-3')).toMatchObject({ x: 3, y: 9 }); // left
     for (const track of UPGRADE_TRACKS) {
       expect(track.cells).toHaveLength(track.costs.length);
     }

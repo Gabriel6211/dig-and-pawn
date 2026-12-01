@@ -40,9 +40,9 @@ const TREE_BOTTOM = 248; // ...and ends above the bottom bar
 const BUTTON_Y = 258;
 
 // Tree pixels, measured from the tree's top-left corner (before panning).
-const PAD = 3; // empty space around the tree
-const CELL_W = 46; // one grid cell (UpgradeDef.x/y count these)
-const CELL_H = 32;
+const PAD = 8; // room for slots that stick out past their cell
+const CELL_W = 16; // one grid cell, a tile (UpgradeDef.x/y count these)
+const CELL_H = 16;
 const ICON = 24; // icon size, as in docs/ART.md
 const BORDER = 2; // the state colour around the icon
 const SLOT = ICON + 2 * BORDER;
@@ -744,31 +744,35 @@ function initials(name: string): string {
 }
 
 /**
- * Draws a line between two boxes with 1-pixel rectangles only (sloped lines
- * would blur across pixels): straight when they line up, otherwise across to
- * halfway, up or down, then across again.
+ * A straight line from one box's centre to the other's, at any angle. It's
+ * drawn one game pixel at a time with Bresenham's line algorithm (it picks
+ * the pixel nearest the true line at each step), because Phaser's own sloped
+ * lines are smoothed and would blur across pixels. The slots are drawn on
+ * top, so only the part between them shows.
  */
 function connect(g: Phaser.GameObjects.Graphics, from: Box, to: Box): void {
-  const midX = (b: Box) => b.left + Math.floor(b.width / 2);
-  const midY = (b: Box) => b.top + Math.floor(b.height / 2);
-  if (midX(from) === midX(to)) {
-    const upper = Math.min(from.top + from.height, to.top + to.height);
-    const lower = Math.max(from.top, to.top);
-    g.fillRect(midX(from), upper, 1, lower - upper);
-    return;
+  let x = from.left + Math.floor(from.width / 2);
+  let y = from.top + Math.floor(from.height / 2);
+  const endX = to.left + Math.floor(to.width / 2);
+  const endY = to.top + Math.floor(to.height / 2);
+  const dx = Math.abs(endX - x);
+  const dy = -Math.abs(endY - y);
+  const stepX = x < endX ? 1 : -1;
+  const stepY = y < endY ? 1 : -1;
+  let error = dx + dy; // how far the drawn pixels are from the true line
+  for (;;) {
+    g.fillRect(x, y, 1, 1);
+    if (x === endX && y === endY) return;
+    const twice = 2 * error;
+    if (twice >= dy) {
+      error += dy;
+      x += stepX;
+    }
+    if (twice <= dx) {
+      error += dx;
+      y += stepY;
+    }
   }
-  const goingRight = to.left > from.left;
-  const startX = goingRight ? from.left + from.width : from.left;
-  const endX = goingRight ? to.left : to.left + to.width;
-  if (midY(from) === midY(to)) {
-    g.fillRect(Math.min(startX, endX), midY(from), Math.abs(endX - startX), 1);
-    return;
-  }
-  const turnX = Math.floor((startX + endX) / 2);
-  const [y1, y2] = [midY(from), midY(to)];
-  g.fillRect(Math.min(startX, turnX), y1, Math.abs(turnX - startX), 1);
-  g.fillRect(turnX, Math.min(y1, y2), 1, Math.abs(y2 - y1) + 1);
-  g.fillRect(Math.min(turnX, endX), y2, Math.abs(endX - turnX), 1);
 }
 
 /** The popup's last lines when nothing else is going on: cost or why not. */

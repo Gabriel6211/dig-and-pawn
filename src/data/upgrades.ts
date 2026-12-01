@@ -11,7 +11,7 @@ export interface TreeCell {
  * upgrade (nothing to buy or save); every node with no prerequisites hangs
  * off it, and the branches grow outwards from it.
  */
-export const TREE_ROOT: TreeCell = { x: 4, y: 3 };
+export const TREE_ROOT: TreeCell = { x: 15, y: 6 };
 
 /**
  * A line of upgrades bought one level at a time (C9). Each level is its own
@@ -33,16 +33,18 @@ export interface UpgradeTrack {
 }
 
 // Starting values for the C9 playtest; tune freely. On the tree, Detector
-// grows up from the hub, Digging right, Gear down and Shop left.
+// fans out from the hub: Batteries up-left, Coil up-right, Digging right,
+// Shop left and Gear down-left. Cells are 16 px (one tile), so arms can
+// run at any angle; nodes need about 3 cells between them.
 export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
   {
     id: 'bag',
     name: 'Bigger Bag',
     branch: 'gear',
     cells: [
-      { x: 4, y: 4 },
-      { x: 4, y: 5 },
-      { x: 4, y: 6 },
+      { x: 14, y: 9 },
+      { x: 11, y: 11 },
+      { x: 8, y: 12 },
     ],
     perLevel: '+2 bag slots',
     effects: [{ stat: 'bagSlots', add: 2 }],
@@ -53,9 +55,9 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     name: 'Fresh Batteries',
     branch: 'detector',
     cells: [
-      { x: 3, y: 2 },
-      { x: 3, y: 1 },
-      { x: 3, y: 0 },
+      { x: 12, y: 4 },
+      { x: 9, y: 2 },
+      { x: 6, y: 0 },
     ],
     perLevel: '+15 s per run',
     effects: [{ stat: 'runSeconds', add: 15 }],
@@ -66,9 +68,9 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     name: 'Deeper Coil',
     branch: 'detector',
     cells: [
-      { x: 5, y: 2 },
-      { x: 5, y: 1 },
-      { x: 5, y: 0 },
+      { x: 18, y: 4 },
+      { x: 21, y: 2 },
+      { x: 24, y: 0 },
     ],
     perLevel: '+10 cm detector depth',
     effects: [{ stat: 'detectorDepthCm', add: 10 }],
@@ -79,9 +81,9 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     name: 'Better Shovel',
     branch: 'digging',
     cells: [
-      { x: 6, y: 3 },
-      { x: 7, y: 3 },
-      { x: 8, y: 3 },
+      { x: 19, y: 7 },
+      { x: 23, y: 8 },
+      { x: 27, y: 9 },
     ],
     perLevel: 'Dig zones 15% wider',
     effects: [{ stat: 'shovelAccuracy', add: 0.15 }],
@@ -92,9 +94,9 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     name: 'Extra Shelf',
     branch: 'shop',
     cells: [
-      { x: 2, y: 3 },
-      { x: 1, y: 3 },
-      { x: 0, y: 3 },
+      { x: 11, y: 7 },
+      { x: 7, y: 8 },
+      { x: 3, y: 9 },
     ],
     perLevel: '+1 shelf in the shop',
     effects: [{ stat: 'displaySlots', add: 1 }],
@@ -142,9 +144,9 @@ export const TREE_LABELS: readonly (TreeCell & {
   /** Shown dimmed, e.g. a branch with no upgrades yet. */
   soon?: boolean;
 })[] = [
-  { branch: 'detector', x: 4, y: 0 },
-  { branch: 'digging', x: 7, y: 2 },
-  { branch: 'gear', x: 5, y: 6 },
-  { branch: 'shop', x: 1, y: 2 },
-  { branch: 'knowledge', x: 1, y: 5, soon: true },
+  { branch: 'detector', x: 15, y: 1 },
+  { branch: 'digging', x: 25, y: 6 },
+  { branch: 'gear', x: 5, y: 12 },
+  { branch: 'shop', x: 3, y: 7 },
+  { branch: 'knowledge', x: 24, y: 12, soon: true },
 ];

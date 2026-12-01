@@ -45,8 +45,8 @@ export interface UpgradeDef {
    */
   icon: string;
   /**
-   * Where the node sits on the tree (P1), in tree cells, not pixels: x is the
-   * column (0 = leftmost), y the row (0 = top). The scene turns cells into
+   * Where the node's centre sits on the tree (P1), in 16 px cells, not pixels:
+   * x counts from the left, y from the top. The scene turns cells into
    * pixels, so node sizes can change without touching the data.
    */
   x: number;
