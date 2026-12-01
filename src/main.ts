@@ -16,6 +16,7 @@ import { UpgradesScene } from './scenes/UpgradesScene';
 import { MIN_HEIGHT, MIN_WIDTH } from './scenes/layout';
 import { gameStore } from './systems/gameStore';
 import { computeViewport } from './systems/scaling';
+import { applyPixelCursor } from './ui/cursor';
 
 // The game is drawn small and scaled up by a whole number so every game pixel
 // is the same size (see systems/scaling.ts). 960x540 is the MINIMUM area: when
@@ -77,6 +78,7 @@ window.addEventListener('resize', () => {
   const { width, height, zoom } = currentViewport();
   game.scale.resize(width, height);
   game.scale.setZoom(zoom);
+  applyPixelCursor(game); // keep the cursor's pixels the game's size
 });
 
 // Autosave (scene changes also save, see scenes/transition.ts):

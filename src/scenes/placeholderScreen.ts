@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { Button } from '../ui/Button';
 import { COLORS } from '../ui/colors';
 import { Menu } from '../ui/Menu';
+import { Panel } from '../ui/Panel';
 import { PIXEL_FONT } from '../ui/pixelFont';
 import { fontSize, MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
@@ -18,7 +19,7 @@ export interface PlaceholderScreenOptions {
 
 /**
  * Builds a temporary screen: a title, a few lines of text and a column of
- * buttons, centred in the safe area, with keyboard control and a fade-in.
+ * buttons in a UI kit window, centred in the safe area, with keyboard control and a fade-in.
  * Later tasks replace each scene's placeholder with the real thing.
  */
 export function buildPlaceholderScreen(
@@ -37,11 +38,30 @@ export function buildPlaceholderScreen(
     text.x = Math.floor((px(MIN_WIDTH, k) - text.width) / 2);
   };
 
+  // A window behind everything, from above the title to below the buttons.
+  const windowTop = 72;
+  const windowBottom = 300 + (options.buttons.length - 1) * 56 + 56;
+  const frame = new Panel(
+    scene,
+    0,
+    px(windowTop, k),
+    1,
+    px(windowBottom - windowTop, k),
+    'panel',
+    k,
+  );
+  content.add(frame);
+
   const title = scene.add
     .bitmapText(0, px(112, k), PIXEL_FONT, options.title, fontSize(16, k))
     .setTint(COLORS.gold);
   centreX(title);
   content.add(title);
+  // At least 400 design pixels wide, and wider than the title (text grows
+  // in whole steps, so it can outgrow the design at some scales).
+  const windowWidth = Math.max(px(400, k), title.width + px(64, k));
+  frame.resize(windowWidth, frame.panelHeight);
+  frame.x = Math.floor((px(MIN_WIDTH, k) - windowWidth) / 2);
 
   (options.lines ?? []).forEach((line, i) => {
     const text = scene.add
@@ -59,6 +79,7 @@ export function buildPlaceholderScreen(
         width: px(256, k),
         height: px(40, k),
         fontSize: fontSize(8, k),
+        k: k,
       }),
   );
   content.add(buttons);

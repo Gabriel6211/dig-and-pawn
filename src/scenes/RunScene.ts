@@ -25,9 +25,16 @@ import {
   targetIdGuess,
   type DetectorStats,
   type Reading,
+  type Rect,
   type Target,
 } from '../systems/detector';
 import type { DigResult } from '../systems/dig';
+import {
+  clipSpawnArea,
+  feetRange,
+  PLAYER_SHAPE,
+  walkBounds,
+} from '../systems/walkArea';
 import { gameStore } from '../systems/gameStore';
 import { createRng } from '../systems/rng';
 import {
@@ -51,8 +58,20 @@ import {
 import { COLORS, RARITY_COLORS } from '../ui/colors';
 import { CARD_HEIGHT, CARD_WIDTH, createItemCard } from '../ui/itemCard';
 import type { ItemInstance } from '../types/items';
-import { PIXEL_FONT } from '../ui/pixelFont';
+import { Panel } from '../ui/Panel';
+import { PIXEL_FONT, TEXT_HEIGHT } from '../ui/pixelFont';
 import { type Facing, facingFor, playerAnim } from '../systems/playerAnim';
+import {
+  HUD_BAND_HEIGHT,
+  HUD_BUTTON_SIZE,
+  HUD_ICON_GAP,
+  HUD_ICON_SCALE,
+  HUD_ICON_Y,
+  HUD_MARGIN,
+  HUD_TEXT_SIZE,
+  HUD_TEXT_Y,
+} from '../ui/hud';
+import { ICON_BAG, ICON_TIME } from '../ui/uiKit';
 import { onLayout } from './resize';
 import {
   SceneKey,
@@ -70,30 +89,33 @@ import { fadeIn, fadeTo } from './transition';
  */
 const PLAYER_SPEED = 240;
 /**
- * The player's collision box: just the feet, in the sprite's own pixels
- * (a 72x72 frame, docs/ART.md; at PLAYER_SCALE it's 36x12 on screen), so
- * the head can overlap a rock you're standing below, like in most top-down
- * games. The sprite's origin is its feet, so player.x/y is where you stand.
- */
-const FEET_WIDTH = 18;
-const FEET_HEIGHT = 6;
-/** The player sheet's texture key (src/data/spriteSheets.ts). */
-const PLAYER_KEY = 'char-player';
-/**
  * The player sprite is shown at 2x (about 130 px tall): each of its pixels
  * is a 2x2 block of game pixels (owner's call, A3).
  */
 const PLAYER_SCALE = 2;
+/**
+ * The player's collision box: just the feet, in the sprite's own pixels
+ * (a 72x72 frame, docs/ART.md). PLAYER_SHAPE (systems/walkArea.ts) holds
+ * its on-screen size, 36x12, so the head can overlap a rock you're standing
+ * below, like in most top-down games. The sprite's origin is its feet, so
+ * player.x/y is where you stand.
+ */
+const FEET_WIDTH = PLAYER_SHAPE.feetWidth / PLAYER_SCALE;
+const FEET_HEIGHT = PLAYER_SHAPE.feetHeight / PLAYER_SCALE;
+/** The player sheet's texture key (src/data/spriteSheets.ts). */
+const PLAYER_KEY = 'char-player';
 /** How tall the drawn character is, for things shown above its head. */
-const PLAYER_HEIGHT = 132;
+const PLAYER_HEIGHT = PLAYER_SHAPE.height;
+/** Room kept between the character and the top band or the screen edges. */
+const EDGE_GAP = 8;
 /** The clock turns red in the last few seconds. */
 const WARNING_MS = 10_000;
-const HUD_MARGIN = 16;
-/** Heights of the dark strips behind the HUD: top fits money + bag. */
-const HUD_TOP_HEIGHT = 64;
+/** Room the signal meter takes at the bottom (no strip behind it). */
 const HUD_BOTTOM_HEIGHT = 40;
-const HUD_STRIP = 0x14181c;
+const HUD_STRIP = COLORS.shade;
 const HUD_STRIP_ALPHA = 0.6;
+/** The signal bar's sunken well reaches this far around it. */
+const METER_RIM = 2;
 /** The signal meter in the bottom-right corner. */
 const METER_WIDTH = 128;
 const METER_HEIGHT = 12;
@@ -128,6 +150,7 @@ export class RunScene extends Phaser.Scene {
   private playerBody!: Phaser.Physics.Arcade.Body;
   private keys!: DirectionKeys;
   private timerText!: Phaser.GameObjects.BitmapText;
+  private timerIcon!: Phaser.GameObjects.Image;
   private remainingMs = 0;
   private ended = false;
   /** Last frame's walking direction, to notice when it changes. */
@@ -160,6 +183,7 @@ export class RunScene extends Phaser.Scene {
    */
   private overlayClosedAt = 0;
   private bagText!: Phaser.GameObjects.BitmapText;
+  private bagIcon!: Phaser.GameObjects.Image;
   private foundCard: Phaser.GameObjects.Container | null = null;
   /** Debug drawing of each target (F9 → Show targets), by target id. */
   /** Debug outlines of the map's solid and spawn areas (F9 → Show targets). */
@@ -172,7 +196,6 @@ export class RunScene extends Phaser.Scene {
   /** Target ID (P2): the metal guess above the meter. Hidden without the feature. */
   private idText!: Phaser.GameObjects.BitmapText;
   private digPrompt!: Phaser.GameObjects.BitmapText;
-  private hint!: Phaser.GameObjects.BitmapText;
 
   constructor() {
     super(SceneKey.Run);
@@ -205,7 +228,8 @@ export class RunScene extends Phaser.Scene {
 
   create(): void {
     const solids = this.buildMap();
-    this.physics.world.setBounds(0, 0, this.map.width, this.map.height);
+    const walk = this.walkBounds();
+    this.physics.world.setBounds(walk.x, walk.y, walk.width, walk.height);
     const player = this.createPlayer(solids);
     this.buryTargets();
     this.createBeeper();
@@ -232,13 +256,6 @@ export class RunScene extends Phaser.Scene {
     camera.startFollow(target, true);
 
     this.createHud();
-    // Mute may have been switched in the Pause panel. Phaser reuses this
-    // scene object every run, so stop listening when the run ends.
-    const onResume = () => this.showHint();
-    this.events.on(Phaser.Scenes.Events.RESUME, onResume);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () =>
-      this.events.off(Phaser.Scenes.Events.RESUME, onResume),
-    );
     fadeIn(this);
   }
 
@@ -270,8 +287,12 @@ export class RunScene extends Phaser.Scene {
     // diagonal both axes count up from the same point and round to the next
     // pixel on the same frame. Otherwise x and y step on different frames
     // and the square zig-zags (right, down, right...) and looks tilted.
+    // Move the sprite, not body.reset(): reset() places the body at the
+    // sprite's top-left, ignoring that the body sits around the feet, so near
+    // the map's edge it counted as outside and jumped the player ~130 px.
+    // The physics step reads the body's position from the sprite.
     if (dir.x !== this.lastDir.x || dir.y !== this.lastDir.y) {
-      this.playerBody.reset(
+      this.player.setPosition(
         Math.round(this.player.x),
         Math.round(this.player.y),
       );
@@ -436,13 +457,27 @@ export class RunScene extends Phaser.Scene {
    * Buries this run's targets. Each run gets a new seed, so targets move
    * between runs; the seed is logged so a strange run can be replayed.
    */
+  /** Where the feet body may go: the whole character stays in view. */
+  private walkBounds(): Rect {
+    return walkBounds(
+      this.map.width,
+      this.map.height,
+      HUD_BAND_HEIGHT,
+      EDGE_GAP,
+    );
+  }
+
   private buryTargets(): void {
     const seed = Date.now() >>> 0;
     this.runSeed = seed;
     console.info(`[run] targets seed ${seed}`);
     this.targets = spawnTargets(
       this.location,
-      spawnAreaFor(this.map, TARGET_SOLID_PADDING_PX, TARGET_START_CLEAR_PX),
+      // Only where the player can stand, so every target can be dug.
+      clipSpawnArea(
+        spawnAreaFor(this.map, TARGET_SOLID_PADDING_PX, TARGET_START_CLEAR_PX),
+        feetRange(this.walkBounds()),
+      ),
       {},
       createRng(seed),
     );
@@ -637,8 +672,23 @@ export class RunScene extends Phaser.Scene {
 
   private showBagCount(): void {
     this.bagText
-      .setText(`Bag ${this.bag.items.length}/${this.bag.size}`)
+      .setText(`${this.bag.items.length}/${this.bag.size}`)
       .setTint(isFull(this.bag) ? COLORS.gold : COLORS.text);
+    this.placeBag();
+  }
+
+  /**
+   * The bag sits in the top band's right side, just left of the HUD overlay's
+   * pause button: icon, then the count, right-aligned.
+   */
+  private placeBag(): void {
+    const right =
+      this.scale.width - HUD_MARGIN - HUD_BUTTON_SIZE - 2 * HUD_ICON_GAP;
+    this.bagText.setPosition(right - this.bagText.width, HUD_TEXT_Y);
+    this.bagIcon.setPosition(
+      this.bagText.x - HUD_ICON_GAP - 8 * HUD_ICON_SCALE,
+      HUD_ICON_Y,
+    );
   }
 
   /**
@@ -693,55 +743,54 @@ export class RunScene extends Phaser.Scene {
     gameStore.update((state) => {
       state.settings.muted = !state.settings.muted;
     });
-    this.showHint();
-  }
-
-  private showHint(): void {
-    const sound = gameStore.get().settings.muted ? 'unmute' : 'mute';
-    this.hint.setText(
-      `WASD walk  Space dig  Tab bag  M ${sound}  P pause  Esc leave`,
-    );
   }
 
   private createHud(): void {
     // scrollFactor 0 = pinned to the screen instead of the world, so the HUD
     // doesn't scroll away when the camera follows the player.
-    // Dark see-through strips behind the HUD keep it readable on bright sand.
+    // A dark see-through strip behind the top HUD keeps it readable on bright
+    // sand. The bottom has only the signal meter, which sits in its own well.
     const topStrip = this.add
-      .rectangle(0, 0, 1, HUD_TOP_HEIGHT, HUD_STRIP, HUD_STRIP_ALPHA)
+      .rectangle(0, 0, 1, HUD_BAND_HEIGHT, HUD_STRIP, HUD_STRIP_ALPHA)
       .setOrigin(0, 0)
       .setScrollFactor(0);
-    const bottomStrip = this.add
-      .rectangle(0, 0, 1, HUD_BOTTOM_HEIGHT, HUD_STRIP, HUD_STRIP_ALPHA)
-      .setOrigin(0, 1)
-      .setScrollFactor(0);
     this.timerText = this.add
-      .bitmapText(0, 0, PIXEL_FONT, '', 16)
+      .bitmapText(0, 0, PIXEL_FONT, '', HUD_TEXT_SIZE)
       .setOrigin(0.5, 0)
+      .setScrollFactor(0);
+    this.timerIcon = this.add
+      .image(0, 0, ICON_TIME)
+      .setOrigin(0)
+      .setScale(HUD_ICON_SCALE)
       .setScrollFactor(0);
     this.showTime();
 
-    this.bagText = this.add.bitmapText(0, 0, PIXEL_FONT, '').setScrollFactor(0);
+    this.bagIcon = this.add
+      .image(0, 0, ICON_BAG)
+      .setOrigin(0)
+      .setScale(HUD_ICON_SCALE)
+      .setScrollFactor(0);
+    this.bagText = this.add
+      .bitmapText(0, 0, PIXEL_FONT, '', HUD_TEXT_SIZE)
+      .setScrollFactor(0);
     this.showBagCount();
 
-    this.hint = this.add
-      .bitmapText(0, 0, PIXEL_FONT, '')
-      .setOrigin(0, 1)
-      .setTint(COLORS.textDim)
-      .setScrollFactor(0);
-    this.showHint();
-
     // Signal meter: a bar that fills with the strongest signal and turns
-    // gold when you're close enough to dig.
+    // gold when you're close enough to dig. The label is dark: it sits
+    // straight on the bright ground, with no strip behind it.
     const meterLabel = this.add
       .bitmapText(0, 0, PIXEL_FONT, 'SIGNAL')
-      .setOrigin(1, 1)
-      .setTint(COLORS.text)
-      .setScrollFactor(0);
-    const meterBack = this.add
-      .rectangle(0, 0, METER_WIDTH, METER_HEIGHT, COLORS.barEmpty)
       .setOrigin(1, 0)
+      .setTint(COLORS.ink)
       .setScrollFactor(0);
+    const meterBack = new Panel(
+      this,
+      0,
+      0,
+      METER_WIDTH + 2 * METER_RIM,
+      METER_HEIGHT + 2 * METER_RIM,
+      'inset',
+    ).setScrollFactor(0);
     this.meterFill = this.add
       .rectangle(0, 0, 0, METER_HEIGHT, COLORS.barFull)
       .setOrigin(0, 0)
@@ -757,26 +806,30 @@ export class RunScene extends Phaser.Scene {
 
     // Shown above the player (in the world) when a target is in dig range.
     this.digPrompt = this.add
-      .bitmapText(0, 0, PIXEL_FONT, 'Space: dig')
+      .bitmapText(0, 0, PIXEL_FONT, 'Dig here!')
       .setOrigin(0.5, 1)
       .setTint(COLORS.gold)
       .setVisible(false);
 
-    // Anchored to screen edges (see layout.ts). The HUD overlay's money sits
-    // top-left, so the bag goes just under it.
+    // Anchored to screen edges (see layout.ts). The top band is one row on
+    // one centre line (ui/hud.ts): money left (HUD overlay), timer centred,
+    // bag and pause right.
     onLayout(this, (width, height) => {
-      topStrip.setSize(width, HUD_TOP_HEIGHT);
-      bottomStrip.setSize(width, HUD_BOTTOM_HEIGHT).setPosition(0, height);
-      this.timerText.setPosition(Math.floor(width / 2), HUD_MARGIN);
-      this.bagText.setPosition(HUD_MARGIN, HUD_MARGIN + 24);
-      this.hint.setPosition(HUD_MARGIN, height - HUD_MARGIN);
+      topStrip.setSize(width, HUD_BAND_HEIGHT);
+      this.timerText.setPosition(Math.floor(width / 2), HUD_TEXT_Y);
+      this.placeTimerIcon();
+      this.placeBag();
       // The meter sits bottom-right: the top-right corner belongs to the
-      // HUD overlay's key hint. The bar lines up with the label's capitals.
+      // HUD overlay's pause button. The bar lines up with the label's capitals.
       const meterRight = width - HUD_MARGIN;
       const meterLeft = meterRight - METER_WIDTH;
       const meterTop = height - HUD_MARGIN - 14;
-      meterLabel.setPosition(meterLeft - 8, height - HUD_MARGIN);
-      meterBack.setPosition(meterRight, meterTop);
+      // Text's y is the top of its capitals: centre them on the bar.
+      meterLabel.setPosition(
+        meterLeft - 8,
+        meterTop + Math.floor((METER_HEIGHT - TEXT_HEIGHT) / 2),
+      );
+      meterBack.setPosition(meterLeft - METER_RIM, meterTop - METER_RIM);
       this.meterFill.setPosition(meterLeft, meterTop);
       this.idText.setPosition(meterRight, height - HUD_BOTTOM_HEIGHT - 4);
     });
@@ -786,6 +839,17 @@ export class RunScene extends Phaser.Scene {
     this.timerText
       .setText(formatTime(this.remainingMs))
       .setTint(this.remainingMs <= WARNING_MS ? COLORS.danger : COLORS.text);
+    this.placeTimerIcon();
+  }
+
+  /** The hourglass sits just left of the (centred) timer, level with it. */
+  private placeTimerIcon(): void {
+    this.timerIcon.setPosition(
+      Math.floor(this.timerText.x - this.timerText.width / 2) -
+        HUD_ICON_GAP -
+        8 * HUD_ICON_SCALE,
+      HUD_ICON_Y,
+    );
   }
 
   private endRun(): void {

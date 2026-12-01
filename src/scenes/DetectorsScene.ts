@@ -8,17 +8,16 @@ import { buyDetector, equipDetector } from '../systems/detectors';
 import { gameStore } from '../systems/gameStore';
 import type { DetectorDef } from '../types/detectors';
 import { Button } from '../ui/Button';
-import { COLORS } from '../ui/colors';
+import { COLORS, paletteColor } from '../ui/colors';
 import { Menu } from '../ui/Menu';
+import { Panel } from '../ui/Panel';
 import { PIXEL_FONT } from '../ui/pixelFont';
 import { fontSize, MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
 import { fadeIn, fadeTo } from './transition';
 
-const BACKGROUND = 0x1f2a33;
-const ROW_BACKGROUND = 0x27323a;
-const ROW_BORDER = 0x1a2126;
+const BACKGROUND = paletteColor('1');
 // Layout in the 960x540 design (F8); px() scales it by the UI scale k.
 const ROW_TOP = 60;
 const ROW_HEIGHT = 100;
@@ -34,7 +33,6 @@ const PX_PER_METRE = 32;
 /** The parts of one detector's row that change when money or gear changes. */
 interface Row {
   detector: DetectorDef;
-  box: Phaser.GameObjects.Rectangle;
   name: Phaser.GameObjects.BitmapText;
   button: Button;
 }
@@ -74,11 +72,15 @@ export class DetectorsScene extends Phaser.Scene {
 
     DETECTORS.forEach((detector, i) => {
       const y = ROW_TOP + i * ROW_HEIGHT;
-      const box = this.add
-        .rectangle(p(ROW_LEFT), p(y), p(ROW_WIDTH), p(ROW_HEIGHT - 8))
-        .setFillStyle(ROW_BACKGROUND)
-        .setOrigin(0)
-        .setStrokeStyle(p(2), ROW_BORDER);
+      const well = new Panel(
+        this,
+        p(ROW_LEFT),
+        p(y),
+        p(ROW_WIDTH),
+        p(ROW_HEIGHT - 8),
+        'inset',
+        this.k,
+      );
       const x = ROW_LEFT + 12;
       const name = this.text(x, y + 8, detector.name, COLORS.text);
       const lines = [
@@ -98,8 +100,8 @@ export class DetectorsScene extends Phaser.Scene {
           onClick: () => this.choose(detector),
         },
       );
-      content.add([box, name, ...lines, button]);
-      this.rows.push({ detector, box, name, button });
+      content.add([well, name, ...lines, button]);
+      this.rows.push({ detector, name, button });
     });
 
     const back = new Button(this, p(128), p(BUTTON_Y), {
@@ -177,10 +179,9 @@ export class DetectorsScene extends Phaser.Scene {
   /** Each row's button and highlight from the current money and gear. */
   private redraw(): void {
     const state = gameStore.get();
-    for (const { detector, box, name, button } of this.rows) {
+    for (const { detector, name, button } of this.rows) {
       const equipped = state.equippedDetectorId === detector.id;
       const owned = state.ownedDetectorIds.includes(detector.id);
-      box.setStrokeStyle(px(2, this.k), equipped ? COLORS.gold : ROW_BORDER);
       name.setTint(equipped ? COLORS.gold : COLORS.text);
       if (equipped) {
         button.setLabel('Equipped').setLabelTint(COLORS.gold);

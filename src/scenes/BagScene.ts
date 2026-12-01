@@ -7,6 +7,7 @@ import { Button } from '../ui/Button';
 import { COLORS } from '../ui/colors';
 import { ITEM_SLOT_SIZE, ItemSlot, itemSlotScale } from '../ui/itemArt';
 import { cardSize, createItemCard, itemDefOf } from '../ui/itemCard';
+import { Panel } from '../ui/Panel';
 import { PIXEL_FONT } from '../ui/pixelFont';
 import { fontSize, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
@@ -21,7 +22,7 @@ const COLUMNS = 4;
 // Slots are the item frame art at a whole-number scale (itemSlotScale):
 // 2x = 56 px in the design.
 const SLOT_GAP = 8;
-const PANEL_HEIGHT = 400;
+const PANEL_HEIGHT = 372;
 /** Top of the grid and the cards, below the title. */
 const CONTENT_TOP = 60;
 const BUTTON_HEIGHT = 32;
@@ -58,10 +59,6 @@ function scaledSizes(k: number) {
 /** Key events already acted on (see handleKey). */
 const handledEvents = new WeakSet<KeyboardEvent>();
 
-const PANEL = 0x1d2328;
-const PANEL_BORDER = 0x3a4a52;
-const SLOT_BACK = 0x111518;
-
 /**
  * The bag overlay (C6), launched by RunScene on top of itself. Two uses:
  *
@@ -83,8 +80,9 @@ export class BagScene extends Phaser.Scene {
 
   private gridX = 0;
   private gridY = 0;
-  private slots!: Phaser.GameObjects.Graphics;
-  /** One framed icon per bag slot, drawn over `slots`. */
+  /** One framed icon per bag slot, drawn over its well. */
+  /** One sunken well behind each slot. */
+  private wells: Panel[] = [];
   private itemSlots: ItemSlot[] = [];
   private tooltip: Phaser.GameObjects.Container | null = null;
   private tooltipX = 0;
@@ -128,11 +126,16 @@ export class BagScene extends Phaser.Scene {
     const size = scaledSizes(k);
     this.size = size;
     const { pad, slot, slotGap, gridWidth, panelHeight } = size;
-    const dim = this.add.rectangle(0, 0, 1, 1, 0x000000, 0.55).setOrigin(0);
-    const panel = this.add
-      .rectangle(0, 0, size.panelWidth, panelHeight, PANEL)
-      .setOrigin(0)
-      .setStrokeStyle(1, PANEL_BORDER);
+    const dim = this.add.rectangle(0, 0, 1, 1, COLORS.shade, 0.55).setOrigin(0);
+    const panel = new Panel(
+      this,
+      0,
+      0,
+      size.panelWidth,
+      panelHeight,
+      'panel',
+      k,
+    );
     const text = (value = '', tint: number = COLORS.text) =>
       this.add
         .bitmapText(0, 0, PIXEL_FONT, value, fontSize(8, k))
@@ -143,7 +146,10 @@ export class BagScene extends Phaser.Scene {
       : text(`BAG ${this.bag.items.length}/${this.bag.size}`);
     this.timeText = text().setOrigin(1, 0);
     if (this.choosing) this.timeText.setVisible(false);
-    this.slots = this.add.graphics();
+    this.wells = Array.from(
+      { length: this.bag.size },
+      () => new Panel(this, 0, 0, slot, slot, 'inset', k),
+    );
     this.itemSlots = Array.from({ length: this.bag.size }, () =>
       new ItemSlot(this, 0, 0).setScale(itemSlotScale(k)),
     );
@@ -152,19 +158,7 @@ export class BagScene extends Phaser.Scene {
       this.choosing ? 'DROP THIS?' : '',
       COLORS.textDim,
     );
-    const help = text(
-      this.choosing
-        ? 'Click/Space: drop it, keep new   Esc: discard new'
-        : 'Arrows/mouse: look   Tab/I/Esc: close',
-      COLORS.textDim,
-    ).setOrigin(0.5, 1);
-    // Text grows in whole steps (fontSize), not by exactly k, so at some
-    // scales the help line is wider than the design panel: widen to fit.
-    const panelWidth = Math.max(
-      size.panelWidth,
-      Math.ceil(help.width) + 2 * pad,
-    );
-    panel.setSize(panelWidth, panelHeight);
+    const panelWidth = size.panelWidth;
 
     // The new item, shown above the tooltip during the full-bag choice.
     let newLabel: Phaser.GameObjects.BitmapText | null = null;
@@ -177,6 +171,7 @@ export class BagScene extends Phaser.Scene {
         width: gridWidth,
         height: size.buttonHeight,
         fontSize: fontSize(8, k),
+        k: k,
         onClick: () => this.choose(this.bag.size),
       });
       this.discard.on('hover', () => this.select(this.bag.size));
@@ -188,7 +183,7 @@ export class BagScene extends Phaser.Scene {
       const zone = this.add
         .zone(0, 0, slot, slot)
         .setOrigin(0)
-        .setInteractive({ useHandCursor: this.choosing });
+        .setInteractive();
       zone.on('pointerover', () => this.select(i));
       zone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
         if (this.isFresh(pointer.event?.timeStamp)) this.choose(i);
@@ -232,10 +227,6 @@ export class BagScene extends Phaser.Scene {
       this.tooltipX = right;
       this.tooltipY = this.choosing ? top + textRow : top;
       this.emptyText.setPosition(right + px(12, k), this.tooltipY + px(12, k));
-      help.setPosition(
-        x + Math.floor(panelWidth / 2),
-        y + panelHeight - px(12, k),
-      );
       this.redraw();
     });
 
@@ -366,21 +357,16 @@ export class BagScene extends Phaser.Scene {
     };
   }
 
-  /** Draws every slot, the selection outline and the tooltip card. */
+  /** Draws every slot (the selected one lit up) and the tooltip card. */
   private redraw(): void {
-    const g = this.slots.clear();
-    const { slot } = this.size;
     for (let i = 0; i < this.bag.size; i++) {
       const { x, y } = this.slotPosition(i);
       const item = this.bag.items[i];
-      if (i === this.selected) {
-        g.fillStyle(COLORS.focus).fillRect(x - 2, y - 2, slot + 4, slot + 4);
-        g.fillStyle(PANEL).fillRect(x - 1, y - 1, slot + 2, slot + 2);
-      }
-      // Empty slots get a dim border; a filled one gets its rarity frame
-      // and icon from the ItemSlot on top.
-      if (!item) g.fillStyle(PANEL_BORDER).fillRect(x, y, slot, slot);
-      g.fillStyle(SLOT_BACK).fillRect(x + 2, y + 2, slot - 4, slot - 4);
+      // Every slot is a sunken well, lit up when selected; a filled one gets
+      // its rarity frame and icon from the ItemSlot on top.
+      this.wells[i]
+        .setPosition(x, y)
+        .setStyle(i === this.selected ? 'inset-selected' : 'inset');
       this.itemSlots[i]
         .setPosition(x, y)
         .setItem(item ? itemDefOf(item) : null);

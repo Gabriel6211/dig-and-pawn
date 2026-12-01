@@ -8,6 +8,7 @@ import { gameStore } from '../systems/gameStore';
 import { Button } from '../ui/Button';
 import { COLORS } from '../ui/colors';
 import { Menu } from '../ui/Menu';
+import { Panel } from '../ui/Panel';
 import { PIXEL_FONT } from '../ui/pixelFont';
 import { fontSize, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
@@ -16,8 +17,6 @@ import { SceneKey } from './sceneKeys';
 // Sizes in pixels of the 960x540 design, scaled by the UI scale k (layout.ts).
 const PANEL_WIDTH = 440;
 const PANEL_HEIGHT = 272;
-const PANEL = 0x1d2328;
-const PANEL_BORDER = 0x3a4a52;
 /** The volume bar: one square per 10%. */
 const PIP = 12;
 const PIP_GAP = 4;
@@ -27,14 +26,14 @@ const SMALL_BUTTON = 36;
 const WIDE_BUTTON = 256;
 
 /**
- * The Pause overlay (A8): P or the HUD's "II" button opens it on any screen.
+ * The Pause overlay (A8): P or the HUD's pause button opens it on any screen.
  * Everything underneath stops (the run clock, the dig cursor, the shop day)
  * and the music keeps playing, so volume changes can be heard at once.
  *
  * How pausing works: a paused Phaser scene skips its update(), its timers,
  * tweens and physics, and gets no input, but is still drawn. So pausing every
  * running scene freezes the game exactly where it was. The HUD (UIScene)
- * keeps running so its "II" button can close this again.
+ * keeps running so its pause button can close this again.
  *
  * Holds the Music / Effects volumes and Mute until R1 builds the settings
  * screen. Changes are saved in GameState.settings at once.
@@ -77,16 +76,11 @@ export class PauseScene extends Phaser.Scene {
     const s = (n: number) => px(n, k);
     const panelWidth = s(PANEL_WIDTH);
     const panelHeight = s(PANEL_HEIGHT);
-    const dim = this.add.rectangle(0, 0, 1, 1, 0x000000, 0.6).setOrigin(0);
+    const dim = this.add.rectangle(0, 0, 1, 1, COLORS.shade, 0.6).setOrigin(0);
     // Catch clicks on the backdrop so they don't reach the HUD below.
     dim.setInteractive();
     const panel = this.add.container();
-    panel.add(
-      this.add
-        .rectangle(0, 0, panelWidth, panelHeight, PANEL)
-        .setOrigin(0)
-        .setStrokeStyle(1, PANEL_BORDER),
-    );
+    panel.add(new Panel(this, 0, 0, panelWidth, panelHeight, 'panel', k));
     const text = (
       x: number,
       y: number,
@@ -114,6 +108,7 @@ export class PauseScene extends Phaser.Scene {
         width: s(width),
         height: s(SMALL_BUTTON),
         fontSize: fontSize(8, k),
+        k: k,
         onClick,
       });
       panel.add(b);
@@ -147,12 +142,8 @@ export class PauseScene extends Phaser.Scene {
     this.muteButton = button(PANEL_WIDTH / 2, 176, '', WIDE_BUTTON, () =>
       this.toggleMute(),
     );
-    const resume = button(
-      PANEL_WIDTH / 2,
-      224,
-      'Resume (P / Esc)',
-      WIDE_BUTTON,
-      () => this.close(),
+    const resume = button(PANEL_WIDTH / 2, 224, 'Resume', WIDE_BUTTON, () =>
+      this.close(),
     );
     buttons.push(this.muteButton, resume);
     new Menu(this, buttons);
@@ -241,13 +232,13 @@ export class PauseScene extends Phaser.Scene {
         .setTint(settings.muted ? COLORS.textDim : COLORS.text);
     }
     this.muteButton
-      .setLabel(settings.muted ? 'Sound: muted (M)' : 'Sound: on (M)')
+      .setLabel(settings.muted ? 'Sound: muted' : 'Sound: on')
       .setLabelTint(settings.muted ? COLORS.danger : COLORS.text);
   }
 }
 
 /**
- * Opens the Pause overlay, or closes it if it's open (P and the "II" button
+ * Opens the Pause overlay, or closes it if it's open (P and the pause button
  * in the HUD). Scene launch/stop take effect next frame, so a second call in
  * the same frame is harmless.
  */

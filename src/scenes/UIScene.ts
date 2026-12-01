@@ -2,21 +2,30 @@ import Phaser from 'phaser';
 import { gameStore } from '../systems/gameStore';
 import { Button } from '../ui/Button';
 import { COLORS } from '../ui/colors';
+import {
+  HUD_BUTTON_SIZE,
+  HUD_CENTRE_Y,
+  HUD_ICON_GAP,
+  HUD_ICON_SCALE,
+  HUD_ICON_Y,
+  HUD_MARGIN,
+  HUD_TEXT_SIZE,
+  HUD_TEXT_Y,
+} from '../ui/hud';
 import { PIXEL_FONT } from '../ui/pixelFont';
+import { ICON_MONEY, ICON_PAUSE } from '../ui/uiKit';
 import { togglePause } from './PauseScene';
-import { fontSize, uiScale } from './layout';
 import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
-
-const MARGIN = 16;
-/** The pause button, a small square in the top-right corner. */
-const PAUSE_SIZE = 32;
 
 /**
  * The HUD: an overlay scene that runs at the same time as the screen below it
  * and is drawn on top (it's last in the scene list in main.ts). Keeping the
  * HUD in its own scene means it doesn't fade or rebuild when the screen under
  * it changes. Its camera has no background, so the scene below shows through.
+ *
+ * Money (top left) and pause (top right) use the top band's shared size and
+ * centre line (ui/hud.ts), so they line up with the run's timer and bag.
  */
 export class UIScene extends Phaser.Scene {
   constructor() {
@@ -24,23 +33,33 @@ export class UIScene extends Phaser.Scene {
   }
 
   create(): void {
-    const money = this.add.bitmapText(0, 0, PIXEL_FONT).setTint(COLORS.gold);
-    const showMoney = () => money.setText(`$${gameStore.get().money}`);
+    // The coin icon says "money", so the number goes without a $.
+    this.add
+      .image(HUD_MARGIN, HUD_ICON_Y, ICON_MONEY)
+      .setOrigin(0)
+      .setScale(HUD_ICON_SCALE);
+    const money = this.add
+      .bitmapText(
+        HUD_MARGIN + 8 * HUD_ICON_SCALE + HUD_ICON_GAP,
+        HUD_TEXT_Y,
+        PIXEL_FONT,
+        '',
+        HUD_TEXT_SIZE,
+      )
+      .setTint(COLORS.gold);
+    const showMoney = () => money.setText(`${gameStore.get().money}`);
     showMoney();
     // Redraw whenever the state changes; stop listening if the HUD closes.
     const unsubscribe = gameStore.subscribe(showMoney);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, unsubscribe);
 
-    const hint = this.add
-      .bitmapText(0, 0, PIXEL_FONT, 'Tab / arrows + Enter also work')
-      .setOrigin(1, 0) // measure from the right edge
-      .setTint(COLORS.textDim);
-
-    // Pause (A8): the "II" button or P, on every screen from here on.
+    // Pause (A8): the pause button or P, on every screen from here on.
     const pause = new Button(this, 0, 0, {
-      label: 'II',
-      width: PAUSE_SIZE,
-      height: PAUSE_SIZE,
+      label: '',
+      icon: ICON_PAUSE,
+      iconScale: HUD_ICON_SCALE,
+      width: HUD_BUTTON_SIZE,
+      height: HUD_BUTTON_SIZE,
       onClick: () => togglePause(this),
     });
     this.input.keyboard?.on('keydown-P', (event: KeyboardEvent) => {
@@ -48,17 +67,8 @@ export class UIScene extends Phaser.Scene {
     });
 
     // Anchored to the screen corners, not the safe area (see layout.ts).
-    onLayout(this, (width, height) => {
-      // Text grows in whole steps with the UI scale (see layout.ts).
-      const size = fontSize(8, uiScale(width, height));
-      money.setFontSize(size);
-      hint.setFontSize(size);
-      money.setPosition(MARGIN, MARGIN);
-      pause.setPosition(
-        width - MARGIN / 2 - PAUSE_SIZE / 2,
-        MARGIN / 2 + PAUSE_SIZE / 2,
-      );
-      hint.setPosition(width - PAUSE_SIZE - MARGIN, MARGIN);
+    onLayout(this, (width) => {
+      pause.setPosition(width - HUD_MARGIN - HUD_BUTTON_SIZE / 2, HUD_CENTRE_Y);
     });
   }
 }
