@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ItemInstance } from '../types/items';
 import { createRng, type Rng } from './rng';
 import {
+  backroomOrder,
   canOpenShop,
   clampPrice,
   customerArrivals,
@@ -159,5 +160,21 @@ describe('shop day', () => {
     expect(customerArrivals(createRng(7), 60_000)).toEqual(
       customerArrivals(createRng(7), 60_000),
     );
+  });
+});
+
+describe('backroomOrder', () => {
+  it('puts the newest finds first, rarest first within a day', () => {
+    const found = (uid: string, defId: string, day: number) => ({
+      ...item(uid, defId),
+      foundDay: day,
+    });
+    const order = backroomOrder([
+      found('old-rare', 'gold-chain', 1),
+      found('new-common', 'quarter', 7),
+      found('old-common', 'penny', 1),
+      found('new-epic', 'class-ring', 7),
+    ]).map((it) => it.uid);
+    expect(order).toEqual(['new-epic', 'new-common', 'old-rare', 'old-common']);
   });
 });

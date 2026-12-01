@@ -13,6 +13,7 @@ import {
   type Reaction,
 } from './pricing';
 import type { Rng } from './rng';
+import { sortByRarity } from './runSummary';
 import type { GameState } from './state';
 
 /** A price the shop accepts: a whole number of dollars from 1 to MAX_PRICE. */
@@ -138,4 +139,16 @@ export function customerArrivals(rng: Rng, durationMs: number): number[] {
     t += rng.int(min, max);
   }
   return times;
+}
+
+/**
+ * The backroom's order on screen: newest finds first (the last run's items are
+ * always top-left), then rarest first within the same day. Returns a new array.
+ */
+export function backroomOrder(
+  items: readonly ItemInstance[],
+  defs: readonly ItemDef[] = ITEMS,
+): ItemInstance[] {
+  const byRarity = sortByRarity(items, {}, defs);
+  return byRarity.sort((a, b) => b.foundDay - a.foundDay);
 }

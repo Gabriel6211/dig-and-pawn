@@ -177,3 +177,43 @@ export function notebookLines(
   }
   return lines;
 }
+
+/** What the notebook's verdict line says, by reaction. */
+export const VERDICT_TEXT: Record<Reaction, string> = {
+  steal: 'Steal',
+  fair: 'Fair',
+  pricey: 'Pricey',
+  tooPricey: 'Too pricey!',
+};
+
+/**
+ * What the notebook already knows about asking `price` for this item, or null
+ * if nothing recorded covers that price yet. Reactions only get worse as the
+ * price rises, so a price at or above one called "too pricey" is too pricey,
+ * at or below one called "a steal" is a steal, and so on.
+ */
+export function notebookVerdict(
+  item: ItemInstance,
+  price: number,
+  notes: PriceNotes | undefined,
+  defs: readonly ItemDef[] = ITEMS,
+): Reaction | null {
+  if (!notes || price <= 0) return null;
+  const ratio = price / estimatedValue(item, {}, defs);
+  if (notes.tooPriceyMin !== undefined && ratio >= notes.tooPriceyMin) {
+    return 'tooPricey';
+  }
+  if (notes.priceyMin !== undefined && ratio >= notes.priceyMin) {
+    return 'pricey';
+  }
+  if (
+    notes.fairMin !== undefined &&
+    notes.fairMax !== undefined &&
+    ratio >= notes.fairMin &&
+    ratio <= notes.fairMax
+  ) {
+    return 'fair';
+  }
+  if (notes.stealMax !== undefined && ratio <= notes.stealMax) return 'steal';
+  return null;
+}

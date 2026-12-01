@@ -326,8 +326,8 @@ forward). Rules in `src/systems/shop.ts`, `pricing.ts` and `dealer.ts` (all test
 `balance.ts`.
 
 The screen: the **shop floor** on top (shelves on the back wall, a door on the right, customers),
-the **backroom** grid bottom left (run finds, rarest first, 8x3, scrolls with the wheel or
-arrows), the selected item's **panel** bottom right, and "Open shop" / "Go detecting" at the
+the **backroom** grid bottom left (run finds, **newest first** so the last run's items are
+top-left, rarest first within a day; 8x3, scrolls with the wheel or arrows), the selected item's **panel** bottom right, and "Open shop" / "Go detecting" at the
 bottom. Money is the HUD's (top left).
 
 ### Backroom and the dealer
@@ -372,6 +372,11 @@ bottom. Money is the HUD's (top left).
   tightest bounds seen: highest "steal", lowest/highest "fair", lowest "pricey" and "too pricey".
   They're stored as fractions of the real value, so what a worn chain taught also prices a mint
   one, and the screen shows them in dollars for the item you're looking at.
+- **Verdict on the current price:** each shelf's price tag is coloured by what the notebook
+  already says about that exact price (red too pricey, gold pricey, white fair, green steal, dim
+  when nothing covers it yet), and the panel says e.g. "At $450: Too pricey!". Reactions only get
+  worse as the price rises, so a price at or above one called too pricey is too pricey
+  (`notebookVerdict()`). It updates as soon as you change the price (owner playtest).
 - The selected item's panel lists the page ("Steal at $70", "Fair at $90-$105", "Too pricey at
   $150"). Item cards everywhere show a one-line hint ("Fair ~$90-$105", "Worth over $70",
   "Value ???", or "Value ~$X" for common and uncommon).
@@ -645,3 +650,4 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-11-30 | Dealer cut is 30–50% per item (fixed from its uid) instead of a flat 40%                                                              | A flat cut reveals the value (offer ÷ 0.4). A per-item cut is still a lowball and a rough hint. Dealer-price upgrades can come later.                                                                                                                                                |
 | 2026-11-30 | Shop day: 60 s, once per day, ~13 customers (one every 3–6 s), x3 fast-forward; needs a priced shelf item to open                     | Owner chose 1 minute. Once per day keeps runs and shop days alternating. Requiring a priced item stops wasting the day by accident.                                                                                                                                                  |
 | 2026-11-30 | Backroom and shelves are selected by click or arrow keys, not hover; Tab/Enter press buttons; a scene can claim a key from the Menu   | Hover-select would change the selection while the mouse crosses to a button. `claimKey()` lets Enter confirm a typed price without also pressing the focused button.                                                                                                                 |
+| 2026-11-30 | Backroom shows newest finds first; shelf price tags are coloured by the notebook's verdict on that price                              | Owner playtest: a run's commons sorted below 24 older items and looked lost, and the notebook's lesson wasn't visible where the price is set.                                                                                                                                        |

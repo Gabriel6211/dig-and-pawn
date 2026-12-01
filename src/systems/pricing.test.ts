@@ -3,6 +3,7 @@ import type { ItemInstance } from '../types/items';
 import {
   judgePrice,
   notebookLines,
+  notebookVerdict,
   reactionFor,
   recordReaction,
   startingPrice,
@@ -173,5 +174,36 @@ describe('notebookLines', () => {
     expect(notebookLines(chain, { fairMin: 1.09, fairMax: 1.09 })).toEqual([
       'Fair at $109',
     ]);
+  });
+});
+
+describe('notebookVerdict', () => {
+  // class-ring: epic, base 25 → $300.
+  const ring = item('r', 'class-ring');
+
+  it('says too pricey at or above a price that was called too pricey', () => {
+    const notes = { tooPriceyMin: 450 / 300 };
+    expect(notebookVerdict(ring, 450, notes)).toBe('tooPricey');
+    expect(notebookVerdict(ring, 900, notes)).toBe('tooPricey');
+    expect(notebookVerdict(ring, 449, notes)).toBeNull();
+  });
+
+  it('knows steal, fair and pricey prices from what customers said', () => {
+    const notes = {
+      stealMax: 0.7,
+      fairMin: 0.9,
+      fairMax: 1.05,
+      priceyMin: 1.2,
+    };
+    expect(notebookVerdict(ring, 200, notes)).toBe('steal');
+    expect(notebookVerdict(ring, 300, notes)).toBe('fair');
+    expect(notebookVerdict(ring, 400, notes)).toBe('pricey');
+    // Between what's known: no verdict yet.
+    expect(notebookVerdict(ring, 230, notes)).toBeNull();
+  });
+
+  it('has no verdict without notes or without a price', () => {
+    expect(notebookVerdict(ring, 300, undefined)).toBeNull();
+    expect(notebookVerdict(ring, 0, { tooPriceyMin: 0.1 })).toBeNull();
   });
 });

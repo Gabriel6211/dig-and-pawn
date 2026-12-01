@@ -34,7 +34,7 @@ const CUSTOMER_TEXTURE = 'customer';
 /** Placeholder customer colours (A6 brings real sprites). */
 const CUSTOMER_TINTS = [0xd08c5a, 0x6f9fd8, 0x9bc26b, 0xc77dba, 0xd8c46a];
 
-const REACTION_COLORS: Record<Reaction, number> = {
+export const REACTION_COLORS: Record<Reaction, number> = {
   steal: COLORS.barFull,
   fair: COLORS.text,
   pricey: COLORS.gold,

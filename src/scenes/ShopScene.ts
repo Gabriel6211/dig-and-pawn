@@ -7,9 +7,14 @@ import {
   sellToDealer,
 } from '../systems/dealer';
 import { gameStore } from '../systems/gameStore';
-import { notebookLines, valueHint } from '../systems/pricing';
+import {
+  notebookLines,
+  notebookVerdict,
+  valueHint,
+  VERDICT_TEXT,
+} from '../systems/pricing';
 import { formatTime } from '../systems/run';
-import { sortByRarity } from '../systems/runSummary';
+import { backroomOrder } from '../systems/shop';
 import {
   canOpenShop,
   placeOnShelf,
@@ -28,7 +33,7 @@ import { PIXEL_FONT } from '../ui/pixelFont';
 import { MIN_WIDTH, safeArea } from './layout';
 import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
-import { ShopCustomers } from './ShopCustomers';
+import { REACTION_COLORS, ShopCustomers } from './ShopCustomers';
 import { fadeIn, fadeTo } from './transition';
 
 // Everything is in safe-area pixels (0..480 x 0..270).
@@ -106,7 +111,7 @@ export class ShopScene extends Phaser.Scene {
   private status = '';
   private soldToday = 0;
   private earnedToday = 0;
-  /** The backroom, rarest first: what the grid shows. */
+  /** The backroom, newest finds first: what the grid shows. */
   private items: ItemInstance[] = [];
 
   private content!: Phaser.GameObjects.Container;
@@ -665,7 +670,7 @@ export class ShopScene extends Phaser.Scene {
   /** Redraws everything that depends on the state and the selection. */
   private redraw(): void {
     const state = gameStore.get();
-    this.items = sortByRarity(state.backroom);
+    this.items = backroomOrder(state.backroom);
     const count = this.items.length;
     // Keep the selection valid after sales and moves.
     if (this.selection.kind === 'backroom') {
@@ -718,9 +723,18 @@ export class ShopScene extends Phaser.Scene {
 
       const label = this.shelfPrices[slot];
       if (!shelf) label.setText('').setTint(COLORS.textDim);
-      else if (shelf.price > 0)
-        label.setText(`$${shelf.price}`).setTint(COLORS.text);
-      else label.setText('$?').setTint(COLORS.danger);
+      else if (shelf.price > 0) {
+        // The tag's colour is the notebook's verdict on this price: red too
+        // pricey, gold pricey, white fair, green steal, dim when unknown.
+        const verdict = notebookVerdict(
+          shelf.item,
+          shelf.price,
+          gameStore.get().priceBook[shelf.item.defId],
+        );
+        label
+          .setText(`$${shelf.price}`)
+          .setTint(verdict ? REACTION_COLORS[verdict] : COLORS.textDim);
+      } else label.setText('$?').setTint(COLORS.textDim);
       label.x = Math.round(x - label.width / 2);
     });
   }
@@ -770,6 +784,18 @@ export class ShopScene extends Phaser.Scene {
       ]);
       // The notebook: what customers said about this kind of item.
       const notes = state.priceBook[item.defId];
+      // On a shelf: what the notebook says about the price asked right now.
+      if (shelf && shelf.price > 0) {
+        const verdict = notebookVerdict(item, shelf.price, notes);
+        lines.push(
+          verdict
+            ? [
+                `At $${shelf.price}: ${VERDICT_TEXT[verdict]}`,
+                REACTION_COLORS[verdict],
+              ]
+            : [`At $${shelf.price}: no reactions yet`, COLORS.textDim],
+        );
+      }
       const learned = notebookLines(item, notes);
       if (learned.length === 0)
         lines.push([valueHint(item, notes), COLORS.textDim]);
