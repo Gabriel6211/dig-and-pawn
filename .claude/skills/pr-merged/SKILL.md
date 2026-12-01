@@ -33,6 +33,8 @@ Keep a running list of **Needs you** items (things only the owner can do or deci
 - `gh pr view <PR> --json number,title,state,mergedAt,mergeCommit,headRefName,headRefOid,body,url`
 - The task id is the part of the title before the colon (`E5: Appraisal…` → `E5`), else the
   head branch prefix before `/`, upper-cased. A fix PR like `A8 fix: …` belongs to `A8`.
+  A PR that isn't a roadmap task (`Chore: …`, ids that aren't a letter + number) has no task:
+  skip step 5, and its follow-ups use the branch prefix in ids and text (`chore-…`, "From Chore").
 - `state` is not `MERGED` → **stop**. Say the PR is still open (or closed without merging), that
   nothing was changed, and to run `/pr-merged` again after merging.
 
