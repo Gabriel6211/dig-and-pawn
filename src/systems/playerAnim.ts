@@ -1,26 +1,29 @@
 /**
  * Which animation the player shows, as pure functions so they can be tested
  * without Phaser. RunScene asks every frame and plays the answer.
- *
- * The player sprite only has side views (it's drawn for left/right
- * movement), so he faces left or right; walking straight up or down keeps
- * the way he last faced.
  */
 
-/** The two directions the player can face. */
-export type Facing = 'left' | 'right';
+/** The four directions the player can face. */
+export type Facing = 'down' | 'up' | 'left' | 'right';
 
-/** The direction to face while walking in `dir` (each axis -1, 0 or 1). */
+/**
+ * The direction to face while walking in `dir` (each axis -1, 0 or 1).
+ * Standing still keeps the current facing. On a diagonal the current facing
+ * is kept if it's one of the two directions walked, so the sprite doesn't
+ * flip back and forth; otherwise the side view wins.
+ */
 export function facingFor(
   dir: { x: number; y: number },
   current: Facing,
 ): Facing {
-  if (dir.x < 0) return 'left';
-  if (dir.x > 0) return 'right';
-  return current;
+  const across = dir.x < 0 ? 'left' : dir.x > 0 ? 'right' : null;
+  const along = dir.y < 0 ? 'up' : dir.y > 0 ? 'down' : null;
+  if (current === across || current === along) return current;
+  return across ?? along ?? current;
 }
 
 export interface PlayerAnimState {
+  facing: Facing;
   /** A direction key is held. */
   moving: boolean;
   /** The dig minigame is open. */
@@ -29,17 +32,26 @@ export interface PlayerAnimState {
   signal: number;
 }
 
-/** The player sheet's animation tags (public/assets/sprites/char-player.json). */
-export type PlayerAnimTag = 'idle' | 'walk' | 'sweep' | 'dig';
+/** An animation tag from the player sheet, and whether to mirror it. */
+export interface PlayerAnim {
+  tag: string;
+  /** Left-facing poses are the right-facing ones mirrored. */
+  flip: boolean;
+}
 
 /**
- * The animation tag to play: digging beats walking, walking beats standing;
- * standing still over a signal sweeps the detector to pinpoint it,
- * otherwise the player idles. Facing left is the same tag, flipped.
+ * The animation to play (tags in public/assets/sprites/char-player.json):
+ * digging beats walking, walking beats standing; standing still over a
+ * signal sweeps the detector to pinpoint it, otherwise the player idles.
+ * Sweeping and digging are only drawn side-on, so facing up or down they
+ * play facing right.
  */
-export function playerAnimTag(state: PlayerAnimState): PlayerAnimTag {
-  if (state.digging) return 'dig';
-  if (state.moving) return 'walk';
-  if (state.signal > 0) return 'sweep';
-  return 'idle';
+export function playerAnim(state: PlayerAnimState): PlayerAnim {
+  const flip = state.facing === 'left';
+  const side = state.facing === 'left' || state.facing === 'right';
+  const view = side ? 'right' : state.facing;
+  if (state.digging) return { tag: 'dig-right', flip };
+  if (state.moving) return { tag: `walk-${view}`, flip };
+  if (state.signal > 0) return { tag: 'sweep-right', flip };
+  return { tag: `idle-${view}`, flip };
 }

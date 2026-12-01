@@ -77,16 +77,16 @@ only (see [DESIGN.md › Tech notes](../DESIGN.md#tech-notes)), so 1 game pixel 
 square block of screen pixels. Never draw art at 2x "to look sharper": it would show as
 mismatched pixel sizes next to the rest.
 
-| What                 | Size                            | Notes                                                                                                                                     |
-| -------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Tiles                | **32x32**                       | Ground, water, walls. Bigger props (rocks, the pier) are made of several tiles or are 32-multiples.                                       |
-| Characters           | **frame 48x48, shown at 2x**    | The player is the edited Fantasy Ranger (about 30 px tall, side views only); see [The player sprite](#the-player-sprite). Customers: TBD. |
-| Item icons           | **24x24 art, drawn at 2x**      | A5's icons, drawn at a whole 2x since F8 (48x48 on screen). New or redrawn icons may use 48x48 art at 1x for finer detail.                |
-| Upgrade icons        | **48x48**                       | One per upgrade track (all levels share it), shown in the upgrade tree's slots. Drawn in A7.                                              |
-| Small UI icons       | **16x16**                       | Money, time, bag, sound. Same height as a line of text (the font is drawn at 2x).                                                         |
-| Font                 | **5x8** glyphs, drawn at **2x** | Our own bitmap font (`src/ui/pixelFont.ts`), each font pixel a 2x2 block so text stays readable (F8). A7 may replace it.                  |
-| UI layout grid       | **multiples of 4 px**           | Padding, gaps and button heights snap to 4 (current UI: 32 px buttons, 56 px bag slots, 8 px gaps).                                       |
-| Portraits (haggling) | **96x96**                       | Proposed for A6; confirm there.                                                                                                           |
+| What                 | Size                              | Notes                                                                                                                      |
+| -------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Tiles                | **32x32**                         | Ground, water, walls. Bigger props (rocks, the pier) are made of several tiles or are 32-multiples.                        |
+| Characters           | **frame 72x72, about 65 px tall** | The player (made with Meshy AI, converted; see [The player sprite](#the-player-sprite)). Customers: TBD.                   |
+| Item icons           | **24x24 art, drawn at 2x**        | A5's icons, drawn at a whole 2x since F8 (48x48 on screen). New or redrawn icons may use 48x48 art at 1x for finer detail. |
+| Upgrade icons        | **48x48**                         | One per upgrade track (all levels share it), shown in the upgrade tree's slots. Drawn in A7.                               |
+| Small UI icons       | **16x16**                         | Money, time, bag, sound. Same height as a line of text (the font is drawn at 2x).                                          |
+| Font                 | **5x8** glyphs, drawn at **2x**   | Our own bitmap font (`src/ui/pixelFont.ts`), each font pixel a 2x2 block so text stays readable (F8). A7 may replace it.   |
+| UI layout grid       | **multiples of 4 px**             | Padding, gaps and button heights snap to 4 (current UI: 32 px buttons, 56 px bag slots, 8 px gaps).                        |
+| Portraits (haggling) | **96x96**                         | Proposed for A6; confirm there.                                                                                            |
 
 **Item icons are 48x48 on screen** (F8): A5's 24x24 art drawn at a whole 2x, which fits the
 56 px bag slot inside its 2 px rarity border. Small items (a ring, a coin) sit in the middle of
@@ -120,7 +120,7 @@ An outline separates a sprite from the background so it reads at a glance.
 
 | What                              | Outline                                                                                                    |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Characters, customers             | 1 px dark outline (the ranger's own `140f13`), as the pack draws it.                                       |
+| Characters, customers             | 1 px dark outline, as the player sprite has.                                                               |
 | Item icons                        | 1 px, `181425` all round. The rarity frame is drawn by the UI around the slot, not inside the icon.        |
 | Props you can touch (rocks, logs) | 1 px on the outer edge, in the darkest colour of the prop's own ramp (a "coloured outline"), not `181425`. |
 | Ground tiles, water, walls        | **None.** Tiles must join seamlessly; edges come from shading changes instead.                             |
@@ -203,21 +203,25 @@ without touching the scenes.
 
 ### The player sprite
 
-The player is the [Fantasy Ranger](https://chroma-dave.itch.io/fantasy-ranger-character) by
-Chroma Dave (free pack; licence and credit in `CREDITS.md`), edited for this game:
+The player was generated by the owner with [Meshy AI](https://www.meshy.ai) (credit and licence
+in `CREDITS.md`): a sheet of front/side/back poses plus idle, walk, detecting and digging frames,
+as big 1536x864 images of "fake" pixel art (each art pixel about 7-9 screen pixels, soft edges,
+white background). They were converted into `public/assets/sprites/char-player.png`:
 
-- **Bow out, detector in:** every frame had the bow and arrows removed and a metal detector
-  drawn in the front hand (a light steel shaft down to a dark coil near the ground), using the
-  ranger's own colours and dark outline so it matches.
-- **Tags** in `public/assets/sprites/char-player.json`: `idle` (pack idle), `walk` (pack run),
-  `sweep` (idle frames with the coil swinging) and `dig` (a simple shovel; redraw it, or adapt
-  the premium pack's machete swing).
-- **Side views only.** Facing left flips the sprite; up and down keep the last facing.
-- **Shown at 2x** in the Run scene (`PLAYER_SCALE`), the one exception to "one pixel size".
-- It doesn't use Endesga 32: it keeps the pack's colours.
+- **Snapped to a true pixel grid:** each block of the art pixel size becomes one pixel, taking
+  the block's majority colour (sampled from its middle, where AI pixels are clean); colours are
+  rounded slightly to remove noise. Sheets drawn at a different zoom were sampled with a bigger
+  block so he's the same size everywhere (about 65 px tall).
+- **White background removed,** loose specks dropped, and each sheet split into its frames by
+  connected shapes (him plus the detector in his hand), so no frame gets cut.
+- **72x72 frames,** feet on the bottom row, head centred. Tags in `char-player.json`:
+  `idle-down`, `idle-right`, `idle-up`, `walk-right`, `walk-down`, `walk-up`, `sweep-right`,
+  `dig-right`. Left-facing is right mirrored (the code sets `flipX`).
+- **Shown at 1x**, so his pixels match the world's.
 
-To change him, edit the PNG in Aseprite (keep 48x48 frames, frame names `0`, `1`… and the four
-tags) and re-export over `char-player.png` and `.json`; `npm test` checks the export.
+**To add frames** (for example a real walk up/down), ask the AI with the same reference image
+and wording, for 4 frames in one row, then convert them the same way and add a tag. `npm test`
+checks the sheet's export rules.
 
 ## Naming
 
