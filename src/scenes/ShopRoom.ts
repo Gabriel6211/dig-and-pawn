@@ -11,27 +11,27 @@ import { artScale, floorX, px, type Rect } from './layout';
 export { floorX };
 
 // Design pixels of the 960x540 safe area, scaled by k like the rest of the
-// shop. The art itself is drawn at a whole-number scale (artScale).
+// shop. The room fills y 0-282 (the shop redesign); the tray is below it. The art itself is drawn at a whole-number scale (artScale).
 
 /** The top of the cases' cabinets, where the items stand. */
-export const SHELF_TOP = 132;
+export const SHELF_TOP = 182;
 /** The front door on the back wall; customers come and go through it. */
 export const DOOR = { x: 896, width: 48, height: 96 };
 /** Where the back wall meets the floor, and where the floor ends. */
-const FLOOR_TOP = 144;
-const FLOOR_BOTTOM = 232;
+const FLOOR_TOP = 194;
+const FLOOR_BOTTOM = 282;
 /** Where things standing in front of the back wall (the plant) touch the floor. */
-const WALL_FOOT = 160;
+const WALL_FOOT = 210;
 const WAINSCOT_HEIGHT = 48;
-const COUNTER = { x: 16, bottom: 200, height: 80 };
-const CLOCK = { x: 56, y: 60 };
+const COUNTER = { x: 16, bottom: 250, height: 80 };
+const CLOCK = { x: 56, y: 110 };
 /** The framed treasure map, on the wall next to the clock. */
-const MAP = { x: 88, y: 56 };
+const MAP = { x: 88, y: 106 };
 /** The OPEN / CLOSED sign hangs in the door's window, from a nail. */
 const SIGN = { x: 8, y: 8 };
 /** You, behind the counter, between the lamp and the till (feet hidden). */
-const SHOPKEEPER = { x: 50, feet: 186 };
-const SCONCE = { y: 76, width: 12 };
+const SHOPKEEPER = { x: 50, feet: 236 };
+const SCONCE = { y: 126, width: 12 };
 const PLANT = { x: 870, height: 36 };
 const CASE_WIDTH = 96;
 

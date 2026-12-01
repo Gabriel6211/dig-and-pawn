@@ -38,6 +38,7 @@ import {
 import { conditionLabel } from '../systems/value';
 import type { ItemInstance } from '../types/items';
 import { Button } from '../ui/Button';
+import { pixelFrame, SHOP_THEME } from '../ui/shopTheme';
 import { COLORS, RARITY_COLORS } from '../ui/colors';
 import { ITEM_SLOT_SIZE, ItemSlot, itemSlotScale } from '../ui/itemArt';
 import { itemDefOf } from '../ui/itemCard';
@@ -60,44 +61,55 @@ import { fadeIn, fadeTo } from './transition';
 // The shop floor (art and layout in ShopRoom.ts): the counter on the left, a
 // display case per shelf along the back wall, customers come in at the door.
 /** The spinning test coin (A2), on the wall above the door. */
-const COIN = { x: 920, y: 48 };
+const COIN = { x: 920, y: 74 };
 /** Room for 6 cases between the counter (x 16-120) and the door (x 896). */
 const SHELF_SPACING = 128;
 const SHELF_CENTRE_X = 496;
 /** The shelf tooltip's row, on the floor in front of the cases. */
-const TIP_Y = 172;
-const FEET_Y = 224;
-const BUBBLE_Y = 48;
+const TIP_Y = 222;
+const FEET_Y = 274;
+const BUBBLE_Y = 72;
 /** The shelf tooltip stays this far from the safe area's edges (design px). */
 const TIP_MARGIN = 24;
 
+// The tray under the shop (redesign brief §1, at 0.6 of its 1600x900): the
+// scene ends at y 282 with a dark and a gold line, then three framed panels,
+// 12 px from the edges and each other: Storage, Item, Today.
+const SCENE_BOTTOM = 282;
+const TRAY_Y = 298;
+const TRAY_HEIGHT = 230;
+const STORAGE_PANEL = { x: 12, y: TRAY_Y, width: 336, height: TRAY_HEIGHT };
+const ITEM_PANEL = { x: 360, y: TRAY_Y, width: 336, height: TRAY_HEIGHT };
+const TODAY_PANEL = { x: 708, y: TRAY_Y, width: 240, height: TRAY_HEIGHT };
+/** Space between a panel's frame and what's inside it. */
+const PANEL_PAD = 12;
+
 // The backroom grid. Item slots (A5) are the 28 px rarity frame at a
-// whole-number scale (itemSlotScale: 2x = 56 px in the 960x540 design), so
-// their size doesn't follow px(); see grid(). At 2x, 7 columns end at x 472,
-// left of the panel at 496.
+// whole-number scale (itemSlotScale), so their size doesn't follow px(); see
+// grid(). If 7 columns don't fit the Storage panel, the gaps shrink.
 const COLUMNS = 7;
 const ROWS = 3;
 const SLOT_GAP = 8;
-const GRID_X = 32;
-const GRID_Y = 274;
-/** The row of text above the grid ("STORAGE") and the panel's first line. */
-const HEADER_Y = GRID_Y - 24;
+const GRID_X = STORAGE_PANEL.x + PANEL_PAD;
+const GRID_Y = TRAY_Y + 34;
+/** The row of text at the top of each panel ("STORAGE", the item's name). */
+const HEADER_Y = TRAY_Y + 10;
 /** Stacked text lines are this far apart. */
 const LINE_HEIGHT = 20;
 
 // The selected item's panel.
-const PANEL_X = 496;
-const PANEL_WIDTH = 448;
-const CONTROLS_Y = 398;
-const SMALL_BUTTON = 48;
+const PANEL_X = ITEM_PANEL.x + PANEL_PAD;
+const PANEL_WIDTH = ITEM_PANEL.width - 2 * PANEL_PAD;
+const CONTROLS_Y = 464;
+const SMALL_BUTTON = 36;
 const BUTTON_HEIGHT = 32;
 /** Buttons that only hold a short line of text (sort, Bargain / Fair / High). */
 const SHORT_BUTTON_HEIGHT = 24;
-const PRICE_BOX = { x: 600, width: 120 };
+const PRICE_BOX = { x: PANEL_X + 80, width: 84 };
 /** The Bargain / Fair / High row under the price box. */
-const QUICK_Y = CONTROLS_Y + 32;
-const QUICK_WIDTH = 144;
-const QUICK_GAP = 8;
+const QUICK_Y = CONTROLS_Y + 36;
+const QUICK_GAP = 6;
+const QUICK_WIDTH = (PANEL_WIDTH - 2 * QUICK_GAP) / 3;
 const QUICK_LABELS: Record<QuickPrice, string> = {
   bargain: 'Bargain',
   fair: 'Fair',
@@ -107,13 +119,14 @@ const QUICK_LABELS: Record<QuickPrice, string> = {
 const MAX_DIGITS = 5;
 
 /**
- * The two windows (UI kit panels) under the shop floor: storage on the left,
- * the selected item on the right. They stop above the bottom button row.
+ * The Today panel's buttons, stacked (centre x, first centre y, step). Step
+ * 3 of the redesign turns Open shop and Go detecting into big buttons and
+ * moves Upgrades and Detector to the top bar.
  */
-const STORAGE_WINDOW = { x: 12, y: 232, width: 472, height: 260 };
-const ITEM_WINDOW = { x: 484, y: 232, width: 472, height: 260 };
-/** The bottom row: Upgrades, Open shop, Go detecting, Detector. */
-const BOTTOM_ROW_Y = 512;
+const TODAY_X = TODAY_PANEL.x + TODAY_PANEL.width / 2;
+const TODAY_WIDTH = TODAY_PANEL.width - 2 * PANEL_PAD;
+const TODAY_FIRST_Y = TRAY_Y + 58;
+const TODAY_STEP = 36;
 
 /**
  * Key events this scene already acted on. Phaser can deliver the same event
@@ -242,9 +255,10 @@ export class ShopScene extends Phaser.Scene {
     this.time.timeScale = 1;
     this.tweens.timeScale = 1;
 
-    this.cameras.main.setBackgroundColor(0x2a2320);
+    this.cameras.main.setBackgroundColor(SHOP_THEME.tray);
     this.content = this.add.container();
     this.createFloor();
+    this.createTray();
     this.createBackroom();
     this.createPanel();
     // A drag starts only after the mouse moves a few pixels, so a plain
@@ -256,34 +270,35 @@ export class ShopScene extends Phaser.Scene {
     // The scene's own keys first, so a typed price's Enter can be claimed
     // before the Menu would press a button with it.
     this.createControls();
+    const today = (row: number) => TODAY_FIRST_Y + row * TODAY_STEP;
     const go = this.button(
-      680,
-      BOTTOM_ROW_Y,
-      264,
+      TODAY_X,
+      today(1),
+      TODAY_WIDTH,
       BUTTON_HEIGHT,
       'Go detecting',
       () => this.leaveTo(SceneKey.LocationSelect),
     );
     this.openButton = this.button(
-      380,
-      BOTTOM_ROW_Y,
-      312,
+      TODAY_X,
+      today(0),
+      TODAY_WIDTH,
       BUTTON_HEIGHT,
       '',
       () => this.pressOpen(),
     );
     const upgrades = this.button(
-      112,
-      BOTTOM_ROW_Y,
-      176,
+      TODAY_X,
+      today(2),
+      TODAY_WIDTH,
       BUTTON_HEIGHT,
       'Upgrades',
       () => this.leaveTo(SceneKey.Upgrades),
     );
     const detectors = this.button(
-      886,
-      BOTTOM_ROW_Y,
-      132,
+      TODAY_X,
+      today(3),
+      TODAY_WIDTH,
       BUTTON_HEIGHT,
       'Detector',
       () => this.leaveTo(SceneKey.Detectors),
@@ -467,7 +482,7 @@ export class ShopScene extends Phaser.Scene {
     height: number;
   } {
     const size = this.slotSize;
-    const right = this.p(PANEL_X - 8);
+    const right = this.p(STORAGE_PANEL.x + STORAGE_PANEL.width - PANEL_PAD);
     let x = this.p(GRID_X);
     const room = Math.floor((right - x - COLUMNS * size) / (COLUMNS - 1));
     const gap = Math.max(2, Math.min(this.p(SLOT_GAP), room));
@@ -564,26 +579,6 @@ export class ShopScene extends Phaser.Scene {
     });
   }
 
-  /** A UI kit window at a design rectangle, added to the content. */
-  private window(rect: {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  }): void {
-    this.content.add(
-      new Panel(
-        this,
-        this.p(rect.x),
-        this.p(rect.y),
-        this.p(rect.width),
-        this.p(rect.height),
-        'panel',
-        this.k,
-      ),
-    );
-  }
-
   /** A sunken well behind an item slot, added to the content. */
   private well(x: number, y: number): Panel {
     const size = this.slotSize;
@@ -592,14 +587,49 @@ export class ShopScene extends Phaser.Scene {
     return well;
   }
 
+  /**
+   * The tray under the shop (redesign brief §1): the dark and gold line under
+   * the scene, then the three framed panels. Across the whole window width,
+   * like the room's wall and floor.
+   */
+  private createTray(): void {
+    const g = this.add.graphics();
+    const line = Math.max(2, this.p(2));
+    g.fillStyle(SHOP_THEME.trimDark)
+      .fillRect(
+        -this.p(MIN_WIDTH),
+        this.p(SCENE_BOTTOM),
+        this.p(3 * MIN_WIDTH),
+        this.p(4),
+      )
+      .fillStyle(SHOP_THEME.trimGold)
+      .fillRect(
+        -this.p(MIN_WIDTH),
+        this.p(SCENE_BOTTOM + 4),
+        this.p(3 * MIN_WIDTH),
+        this.p(2),
+      );
+    for (const panel of [STORAGE_PANEL, ITEM_PANEL, TODAY_PANEL]) {
+      pixelFrame(
+        g,
+        this.p(panel.x),
+        this.p(panel.y),
+        this.p(panel.width),
+        this.p(panel.height),
+        SHOP_THEME.panel,
+        line,
+      );
+    }
+    this.content.add(g);
+  }
+
   private createBackroom(): void {
-    this.window(STORAGE_WINDOW);
     const grid = this.grid();
     this.text(grid.x, this.p(HEADER_Y), 'STORAGE', COLORS.textDim);
     this.sortButton = this.button(
-      GRID_X + 208,
-      GRID_Y - 18,
-      184,
+      STORAGE_PANEL.x + STORAGE_PANEL.width - PANEL_PAD - 80,
+      HEADER_Y + 8,
+      160,
       SHORT_BUTTON_HEIGHT,
       '',
       () => this.toggleSort(),
@@ -610,12 +640,13 @@ export class ShopScene extends Phaser.Scene {
       grid.x + Math.floor((grid.width - this.emptyText.width) / 2),
       grid.y + Math.floor((grid.height - this.textHeight) / 2),
     );
+    // The last thing that happened, at the top of the Today panel.
     this.statusText = this.text(
-      grid.x,
-      grid.y + grid.height + this.p(10),
+      this.p(TODAY_PANEL.x + PANEL_PAD),
+      this.p(HEADER_Y),
       '',
       COLORS.gold,
-    );
+    ).setMaxWidth(this.p(TODAY_WIDTH));
 
     for (let i = 0; i < COLUMNS * ROWS; i++) {
       const { x, y } = this.slotPosition(i);
@@ -657,7 +688,6 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private createPanel(): void {
-    this.window(ITEM_WINDOW);
     // 7 lines (E5 added the value line), packed a little tighter when needed
     // so the last one still ends above the To shelf / Dealer buttons.
     const lines = 7;
@@ -682,20 +712,27 @@ export class ShopScene extends Phaser.Scene {
 
     // Backroom item: put it on a shelf, or sell it to the dealer right away.
     this.backroomButtons = [
-      (this.toShelfButton = button(PANEL_X + 92, 184, 'To shelf', () =>
-        this.toShelf(),
+      (this.toShelfButton = button(
+        PANEL_X + PANEL_WIDTH / 4,
+        PANEL_WIDTH / 2 - 4,
+        'To shelf',
+        () => this.toShelf(),
       )),
-      (this.dealerButton = button(PANEL_X + 320, 256, '', () =>
-        this.sellToDealer(),
+      (this.dealerButton = button(
+        PANEL_X + PANEL_WIDTH / 2,
+        PANEL_WIDTH,
+        '',
+        () => this.sellToDealer(),
+        QUICK_Y,
       )),
     ];
     // Pay an expert to reveal a rare item's exact value (E5). It sits in the
     // row the Bargain / Fair / High buttons use for shelf items.
     this.appraiseButton = this.button(
-      PANEL_X + 320,
-      QUICK_Y,
-      256,
-      SHORT_BUTTON_HEIGHT,
+      PANEL_X + (PANEL_WIDTH * 3) / 4,
+      CONTROLS_Y,
+      PANEL_WIDTH / 2 - 4,
+      BUTTON_HEIGHT,
       '',
       () => this.appraise(),
     );
@@ -737,11 +774,11 @@ export class ShopScene extends Phaser.Scene {
     });
     this.content.add(this.priceZone);
     this.shelfButtons = [
-      small(PANEL_X + 24, '-5', -5),
-      small(PANEL_X + 76, '-1', -1),
-      small(PRICE_BOX.x + PRICE_BOX.width + 28, '+1', 1),
-      small(PRICE_BOX.x + PRICE_BOX.width + 80, '+5', 5),
-      button(PANEL_X + PANEL_WIDTH - 44, 88, 'Back', () => this.toBackroom()),
+      small(PANEL_X + 18, '-5', -5),
+      small(PANEL_X + 58, '-1', -1),
+      small(PRICE_BOX.x + PRICE_BOX.width + 22, '+1', 1),
+      small(PRICE_BOX.x + PRICE_BOX.width + 62, '+5', 5),
+      button(PANEL_X + PANEL_WIDTH - 32, 64, 'Back', () => this.toBackroom()),
     ];
     // Bargain / Fair / High: one click sets a ready-made price.
     const quick = (index: number, kind: QuickPrice) => {
@@ -761,12 +798,14 @@ export class ShopScene extends Phaser.Scene {
       high: quick(2, 'high'),
     };
 
-    this.junkButton = button(
-      PANEL_X + PANEL_WIDTH / 2,
-      PANEL_WIDTH,
+    // Step 5 of the redesign moves it to the Storage panel's footer.
+    this.junkButton = this.button(
+      TODAY_X,
+      TODAY_FIRST_Y + 4 * TODAY_STEP,
+      TODAY_WIDTH,
+      BUTTON_HEIGHT,
       '',
       () => this.sellJunk(),
-      CONTROLS_Y + 64,
     );
   }
 
