@@ -21,6 +21,8 @@ Several tasks run in parallel, each in its own git worktree under
   - Title: `<TASK-ID>: <task title>`, e.g. `F4: Scene flow skeleton`.
   - Body: what changed, how to try it (the Vercel preview link), the task's "done when" items
     as a checklist, what you tested on the preview, and any follow-ups.
+- After the owner merges, they run `/pr-merged` (`.claude/skills/pr-merged/`): it adds the PR's
+  follow-ups to the roadmap, marks the task Done and removes the worktree.
 - If `main` moved and the PR conflicts, rebase onto `origin/main` and keep both sides' work.
   Never resolve a conflict by deleting another task's code.
 
