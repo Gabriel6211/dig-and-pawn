@@ -71,14 +71,14 @@ import { fadeIn, fadeTo } from './transition';
  */
 const PLAYER_SPEED = 240;
 /**
- * The player's collision box: just the feet (a 96x96 frame, docs/ART.md), so
+ * The player's collision box: just the feet (a 128x128 frame, docs/ART.md), so
  * the head can overlap a rock you're standing below, like in most top-down
  * games. The sprite's origin is its feet, so player.x/y is where you stand.
  */
-const FEET_WIDTH = 28;
-const FEET_HEIGHT = 14;
+const FEET_WIDTH = 40;
+const FEET_HEIGHT = 16;
 /** How tall the drawn character is, for things shown above its head. */
-const PLAYER_HEIGHT = 72;
+const PLAYER_HEIGHT = 98;
 /** The clock turns red in the last few seconds. */
 const WARNING_MS = 10_000;
 const HUD_MARGIN = 16;

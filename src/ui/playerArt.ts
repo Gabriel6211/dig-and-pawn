@@ -10,9 +10,12 @@ export function playerAnimKey(tag: string): string {
   return `${PLAYER_KEY}-${tag}`;
 }
 
+/** Frames per row of the sheet; a grid keeps the texture under 4096 px. */
+const SHEET_COLUMNS = 8;
+
 /**
  * Turns the player's pixel maps (src/art/player.ts) into one texture, a
- * sprite sheet with every frame side by side (named "0", "1"..., like an
+ * sprite sheet with the frames in a grid (named "0", "1"..., like an
  * Aseprite export), and one looping animation per tag. Call once, before the
  * Run scene starts (BootScene does).
  */
@@ -20,9 +23,15 @@ export function registerPlayerArt(scene: Phaser.Scene): void {
   if (scene.textures.exists(PLAYER_KEY)) return;
   const anims = buildPlayerAnims();
   const all = Object.values(anims).flatMap((anim) => anim.frames);
-  const sheet = Array.from({ length: PLAYER_FRAME }, (_, y) =>
-    all.map((frame) => frame[y]).join(''),
-  );
+  const rows = Math.ceil(all.length / SHEET_COLUMNS);
+  const blank = '.'.repeat(PLAYER_FRAME);
+  const sheet = Array.from({ length: rows * PLAYER_FRAME }, (_, y) => {
+    const row = Math.floor(y / PLAYER_FRAME);
+    return Array.from({ length: SHEET_COLUMNS }, (_, col) => {
+      const frame = all[row * SHEET_COLUMNS + col];
+      return frame ? frame[y % PLAYER_FRAME] : blank;
+    }).join('');
+  });
   const texture = scene.textures.generate(PLAYER_KEY, {
     data: sheet,
     pixelWidth: 1,
@@ -31,7 +40,9 @@ export function registerPlayerArt(scene: Phaser.Scene): void {
   });
   if (!texture) throw new Error('Could not make the player texture');
   all.forEach((_, i) => {
-    texture.add(String(i), 0, i * PLAYER_FRAME, 0, PLAYER_FRAME, PLAYER_FRAME);
+    const x = (i % SHEET_COLUMNS) * PLAYER_FRAME;
+    const y = Math.floor(i / SHEET_COLUMNS) * PLAYER_FRAME;
+    texture.add(String(i), 0, x, y, PLAYER_FRAME, PLAYER_FRAME);
   });
 
   let next = 0;

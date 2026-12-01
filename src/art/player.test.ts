@@ -26,15 +26,18 @@ describe('player animations', () => {
     }
   });
 
-  it.each(frames)('$name is 96x96 and uses palette colours only', ({ map }) => {
-    expect(map).toHaveLength(PLAYER_FRAME);
-    for (const row of map) {
-      expect(row).toHaveLength(PLAYER_FRAME);
-      for (const ch of row) {
-        expect(ch === CLEAR || ch in PALETTE, `"${ch}"`).toBe(true);
+  it.each(frames)(
+    '$name is 128x128 and uses palette colours only',
+    ({ map }) => {
+      expect(map).toHaveLength(PLAYER_FRAME);
+      for (const row of map) {
+        expect(row).toHaveLength(PLAYER_FRAME);
+        for (const ch of row) {
+          expect(ch === CLEAR || ch in PALETTE, `"${ch}"`).toBe(true);
+        }
       }
-    }
-  });
+    },
+  );
 
   // Edges are each part's own darkest colour (docs/ART.md), never a black
   // outline: every pixel next to transparency must be one of those.

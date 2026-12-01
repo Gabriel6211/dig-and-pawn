@@ -32,7 +32,7 @@ type Kind = (typeof KINDS)[number];
 /** Frame size each kind must have (docs/ART.md › Sizes). Others are free. */
 const FRAME_SIZES: Partial<Record<Kind, number>> = {
   item: 24,
-  char: 96,
+  char: 128,
   icon: 8,
   portrait: 48,
 };

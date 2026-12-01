@@ -77,16 +77,16 @@ only (see [DESIGN.md › Tech notes](../DESIGN.md#tech-notes)), so 1 game pixel 
 square block of screen pixels. Never draw art at 2x "to look sharper": it would show as
 mismatched pixel sizes next to the rest.
 
-| What                 | Size                              | Notes                                                                                                                                  |
-| -------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Tiles                | **32x32**                         | Ground, water, walls. Bigger props (rocks, the pier) are made of several tiles or are 32-multiples.                                    |
-| Characters           | **body about 50x72, frame 96x96** | Player, customers (A3: was 32x48 in 64x64, too small on screen). The spare room in the frame is for the detector sweep and the shovel. |
-| Item icons           | **24x24 art, drawn at 2x**        | A5's icons, drawn at a whole 2x since F8 (48x48 on screen). New or redrawn icons may use 48x48 art at 1x for finer detail.             |
-| Upgrade icons        | **48x48**                         | One per upgrade track (all levels share it), shown in the upgrade tree's slots. Drawn in A7.                                           |
-| Small UI icons       | **16x16**                         | Money, time, bag, sound. Same height as a line of text (the font is drawn at 2x).                                                      |
-| Font                 | **5x8** glyphs, drawn at **2x**   | Our own bitmap font (`src/ui/pixelFont.ts`), each font pixel a 2x2 block so text stays readable (F8). A7 may replace it.               |
-| UI layout grid       | **multiples of 4 px**             | Padding, gaps and button heights snap to 4 (current UI: 32 px buttons, 56 px bag slots, 8 px gaps).                                    |
-| Portraits (haggling) | **96x96**                         | Proposed for A6; confirm there.                                                                                                        |
+| What                 | Size                                | Notes                                                                                                                                                                          |
+| -------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tiles                | **32x32**                           | Ground, water, walls. Bigger props (rocks, the pier) are made of several tiles or are 32-multiples.                                                                            |
+| Characters           | **body about 48x97, frame 128x128** | Player, customers (A3: was 32x48 in 64x64, too small and thin on screen). Realistic, stocky proportions. The spare room in the frame is for the detector sweep and the shovel. |
+| Item icons           | **24x24 art, drawn at 2x**          | A5's icons, drawn at a whole 2x since F8 (48x48 on screen). New or redrawn icons may use 48x48 art at 1x for finer detail.                                                     |
+| Upgrade icons        | **48x48**                           | One per upgrade track (all levels share it), shown in the upgrade tree's slots. Drawn in A7.                                                                                   |
+| Small UI icons       | **16x16**                           | Money, time, bag, sound. Same height as a line of text (the font is drawn at 2x).                                                                                              |
+| Font                 | **5x8** glyphs, drawn at **2x**     | Our own bitmap font (`src/ui/pixelFont.ts`), each font pixel a 2x2 block so text stays readable (F8). A7 may replace it.                                                       |
+| UI layout grid       | **multiples of 4 px**               | Padding, gaps and button heights snap to 4 (current UI: 32 px buttons, 56 px bag slots, 8 px gaps).                                                                            |
+| Portraits (haggling) | **96x96**                           | Proposed for A6; confirm there.                                                                                                                                                |
 
 **Item icons are 48x48 on screen** (F8): A5's 24x24 art drawn at a whole 2x, which fits the
 56 px bag slot inside its 2 px rarity border. Small items (a ring, a coin) sit in the middle of
@@ -206,7 +206,7 @@ without touching the scenes.
 The player (A3) is drawn from **hand-shaped parts**: in `src/art/player.ts` each part (hair,
 head, scarf, shirt, each arm, the hips and near leg, the far leg, each boot, the detector) is a
 list of rows, `[row, first column, last column]`, written by hand so the silhouette and anatomy
-are designed, not generated from circles or boxes. Parts are drawn back to front on a 96x96
+are designed, not generated from circles or boxes. Parts are drawn back to front on a 128x128
 `PartCanvas` (`src/art/pixelCanvas.ts`).
 
 - **Shading is automatic:** each part is treated as a soft pillow (higher the further a pixel is
@@ -221,9 +221,12 @@ are designed, not generated from circles or boxes. Parts are drawn back to front
 - **Animation** is the same parts at moved positions: a step lifts one leg and bobs the upper
   body, the far arm swings, the sweep moves the coil, the dig moves the shovel and hands.
   Left-facing frames are the right-facing ones mirrored.
+- **Size:** parts are drawn small and `PartCanvas` blows them up (1.6 across, 1.35 down) before
+  shading, so the character is big and stocky while every pixel is still one game pixel. Change
+  `SCALE` in `src/art/player.ts` to make him bigger or broader.
 
 Boot packs every frame into one `char-player` sheet (frames named `0`, `1`… like an Aseprite
-export) with one animation per tag. `npm test` checks every frame: 96x96, palette only, no
+export) with one animation per tag. `npm test` checks every frame: 128x128, palette only, no
 `181425`, edges only in the parts' dark tones, feet at the bottom, and every tag present.
 
 ## Naming

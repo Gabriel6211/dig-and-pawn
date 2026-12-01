@@ -33,14 +33,23 @@ const LIGHT = [-0.55, -0.65, 0.53];
 export class PartCanvas {
   readonly width: number;
   readonly height: number;
+  /**
+   * How many frame pixels one drawing pixel covers, across and down. Parts
+   * are drawn in drawing pixels and blown up before shading, so the shading
+   * and edges are still worked out per frame pixel (no mixed pixel sizes).
+   */
+  private readonly sx: number;
+  private readonly sy: number;
   /** Which part each pixel belongs to; 0 is empty. */
   private readonly part: number[][];
   private readonly materials: Material[] = [];
   private readonly details: (string | null)[][];
 
-  constructor(width: number, height: number) {
+  constructor(width: number, height: number, scale = { x: 1, y: 1 }) {
     this.width = width;
     this.height = height;
+    this.sx = scale.x;
+    this.sy = scale.y;
     this.part = Array.from({ length: height }, () =>
       Array<number>(width).fill(0),
     );
@@ -56,6 +65,16 @@ export class PartCanvas {
       for (let x = a; x <= b; x++) this.setPart(x + dx, y + dy, id);
     }
     return this;
+  }
+
+  /** The frame pixels one drawing pixel covers. */
+  private cover(x: number, y: number): [number, number, number, number] {
+    return [
+      Math.floor(x * this.sx),
+      Math.floor((x + 1) * this.sx),
+      Math.floor(y * this.sy),
+      Math.floor((y + 1) * this.sy),
+    ];
   }
 
   /**
@@ -89,10 +108,13 @@ export class PartCanvas {
   detail(colour: string, rows: Rows, dx = 0, dy = 0): this {
     for (const [y, a, b] of rows) {
       for (let x = a; x <= b; x++) {
-        const px = x + dx;
-        const py = y + dy;
-        if (this.inside(px, py) && this.part[py][px] > 0) {
-          this.details[py][px] = colour;
+        const [x0, x1, y0, y1] = this.cover(x + dx, y + dy);
+        for (let py = y0; py < y1; py++) {
+          for (let px = x0; px < x1; px++) {
+            if (this.inside(px, py) && this.part[py][px] > 0) {
+              this.details[py][px] = colour;
+            }
+          }
         }
       }
     }
@@ -151,10 +173,16 @@ export class PartCanvas {
     return x >= 0 && y >= 0 && x < this.width && y < this.height;
   }
 
+  /** Marks the frame pixels under one drawing pixel as part `id`. */
   private setPart(x: number, y: number, id: number): void {
-    if (this.inside(x, y)) {
-      this.part[y][x] = id;
-      this.details[y][x] = null;
+    const [x0, x1, y0, y1] = this.cover(x, y);
+    for (let py = y0; py < y1; py++) {
+      for (let px = x0; px < x1; px++) {
+        if (this.inside(px, py)) {
+          this.part[py][px] = id;
+          this.details[py][px] = null;
+        }
+      }
     }
   }
 }

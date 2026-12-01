@@ -14,12 +14,17 @@ import {
  * Characters in code): every part below is a list of rows, so a walk is the
  * same parts at moved positions.
  *
- * Frames are 96x96 with the feet on the bottom row; the body is about 30
- * wide and 72 tall, in three views: front three-quarters (facing down),
+ * Frames are 128x128 with the feet on the bottom row; the body is about
+ * 48 wide and 97 tall, in three views: front three-quarters (facing down),
  * back (facing up) and profile (facing right; left is mirrored).
  */
 
-export const PLAYER_FRAME = 96;
+export const PLAYER_FRAME = 128;
+/**
+ * The parts below are drawn small and blown up by this much: more across
+ * than down, so he's stocky rather than thin (owner's review).
+ */
+const SCALE = { x: 1.6, y: 1.35 };
 
 /** One animation: its frames and speed (frames per second). It loops. */
 export interface PlayerAnim {
@@ -72,9 +77,12 @@ export const EDGE_COLOURS = new Set(
     .concat([BROW, MOUTH, STUBBLE]),
 );
 
-/** Where the character's own coordinates start inside the 96x96 frame. */
-const OX = 34;
-const OY = 24;
+/**
+ * Where the character's own coordinates start, in drawing pixels: centred
+ * across the frame, feet on its bottom row.
+ */
+const OX = 25;
+const OY = 23;
 
 /** The rows moved by (dx, dy). */
 function shift(rows: Rows, dx: number, dy: number): Rows {
@@ -220,7 +228,7 @@ function frontBody(c: PartCanvas, p: FrontPose): void {
 }
 
 function frontFrame(p: FrontPose): PixelMap {
-  const c = new PartCanvas(PLAYER_FRAME, PLAYER_FRAME);
+  const c = new PartCanvas(PLAYER_FRAME, PLAYER_FRAME, SCALE);
   const b = p.bob;
   frontBody(c, p);
   // The coil lies ahead, in front of the feet.
@@ -286,7 +294,7 @@ const BACK = {
 } satisfies Record<string, Rows>;
 
 function backFrame(p: FrontPose): PixelMap {
-  const c = new PartCanvas(PLAYER_FRAME, PLAYER_FRAME);
+  const c = new PartCanvas(PLAYER_FRAME, PLAYER_FRAME, SCALE);
   const b = p.bob;
   // Walking away, the coil is ahead: higher up the screen, behind him.
   const [cx, cy] = p.coil;
@@ -425,7 +433,7 @@ interface SidePose {
 }
 
 function sideFrame(p: SidePose): PixelMap {
-  const c = new PartCanvas(PLAYER_FRAME, PLAYER_FRAME);
+  const c = new PartCanvas(PLAYER_FRAME, PLAYER_FRAME, SCALE);
   const b = p.bob;
   part(c, SHIRT_FAR, SIDE.farArm, p.swing, b);
   part(c, SKIN_FAR, SIDE.farHand, p.swing, b);
@@ -490,7 +498,7 @@ const DIG_POSES: DigPose[] = [
  * is put away for it.
  */
 function digFrame(i: number): PixelMap {
-  const c = new PartCanvas(PLAYER_FRAME, PLAYER_FRAME);
+  const c = new PartCanvas(PLAYER_FRAME, PLAYER_FRAME, SCALE);
   const p = DIG_POSES[i];
   const b = p.bob;
   const lean = b >= 2 ? 2 : 0;
