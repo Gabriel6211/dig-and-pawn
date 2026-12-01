@@ -23,6 +23,7 @@ import {
   type Visit,
 } from '../systems/shop';
 import { COLORS } from '../ui/colors';
+import { Panel } from '../ui/Panel';
 import { PIXEL_FONT, PIXEL_FONT_SIZE, TEXT_HEIGHT } from '../ui/pixelFont';
 import { fontSize, MIN_WIDTH, px } from './layout';
 
@@ -255,7 +256,7 @@ export class ShopCustomers {
     });
   }
 
-  /** A speech bubble over a shelf: dark box, coloured text, gone after a moment. */
+  /** A speech bubble over a shelf: a tooltip box, coloured text, gone after a moment. */
   private bubble(x: number, text: string, tint: number): void {
     const size = fontSize(PIXEL_FONT_SIZE, this.floor.k);
     const textHeight = (TEXT_HEIGHT * size) / PIXEL_FONT_SIZE;
@@ -271,16 +272,15 @@ export class ShopCustomers {
     // Text grows in whole steps, so make sure the box still fits it.
     const height = Math.max(this.p(24), textHeight + 8);
     const padX = this.p(6);
-    const box = this.scene.add
-      .rectangle(
-        label.x - padX,
-        label.y - Math.floor((height - textHeight) / 2),
-        label.width + 2 * padX,
-        height,
-        0x111518,
-      )
-      .setOrigin(0)
-      .setStrokeStyle(1, tint);
+    const box = new Panel(
+      this.scene,
+      label.x - padX,
+      label.y - Math.floor((height - textHeight) / 2),
+      label.width + 2 * padX,
+      height,
+      'tooltip',
+      this.floor.k,
+    );
     this.floor.content.add([box, label]);
     this.scene.time.delayedCall(BUBBLE_MS, () => {
       box.destroy();

@@ -43,4 +43,7 @@ settings in `src/data/sounds.ts`. The detector beep is a Web Audio tone (`src/au
 ## Code and fonts
 
 - [Phaser 3](https://phaser.io): MIT licence.
-- The pixel font is our own (`src/ui/pixelFontGlyphs.ts`).
+- Font: [m5x7](https://managore.itch.io/m5x7) by Daniel Linssen, CC0 1.0 (no credit required;
+  credited anyway). Source `art/fonts/m5x7.ttf` with its licence text; the game uses the bitmap
+  version in `public/assets/fonts/`, made by `scripts/build-font.mjs`.
+- The UI frames, icons and cursor are our own (`src/art/`).

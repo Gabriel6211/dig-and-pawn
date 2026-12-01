@@ -25,8 +25,9 @@ import {
 } from '../systems/upgrades';
 import type { ModifierStat, UpgradeDef } from '../types/upgrades';
 import { Button } from '../ui/Button';
-import { COLORS } from '../ui/colors';
+import { COLORS, paletteColor } from '../ui/colors';
 import { claimKey, Menu } from '../ui/Menu';
+import { fillRing, Panel } from '../ui/Panel';
 import { PIXEL_FONT, TEXT_HEIGHT } from '../ui/pixelFont';
 import {
   fontSize,
@@ -63,7 +64,7 @@ const HUB_W = 80; // the START hub is wider than a slot
 
 // The hover popup.
 const POPUP_W = 320;
-const POPUP_PAD = 12;
+const POPUP_PAD = 16; // clear of the window's frame
 const POPUP_GAP = 8; // between the node and the popup
 const LINE_GAP = 6;
 const POPUP_BUTTON_W = 128;
@@ -73,21 +74,21 @@ const POPUP_BUTTON_H = 32;
 const DRAG_THRESHOLD = 8;
 const WHEEL_STEP = 32;
 
-const BACKGROUND = 0x23262f;
-const POPUP_BACKGROUND = 0x1d2027;
+const BACKGROUND = paletteColor('1');
 const LINE_OWNED = COLORS.gold;
-const LINE_UNOWNED = COLORS.buttonHover;
-/** White, so the selection shows next to gold (owned) borders too. */
-const SELECTED_OUTLINE = COLORS.text;
+const LINE_UNOWNED = COLORS.line;
 /** Locked icons are faded so the paths you can take stand out. */
 const LOCKED_ALPHA = 0.4;
 
-/** Slot colours for each node state. */
-const SLOT_LOOK: Record<NodeState, { border: number; fill: number }> = {
-  owned: { border: COLORS.gold, fill: COLORS.button },
-  affordable: { border: COLORS.barFull, fill: COLORS.button },
-  available: { border: COLORS.buttonBorder, fill: COLORS.button },
-  locked: { border: COLORS.buttonBorder, fill: COLORS.barEmpty },
+/**
+ * The ring around each slot's sunken well, by node state: gold owned, green
+ * affordable, a dark line otherwise (locked icons are faded too).
+ */
+const SLOT_RING: Record<NodeState, number> = {
+  owned: COLORS.gold,
+  affordable: COLORS.barFull,
+  available: COLORS.line,
+  locked: COLORS.ink,
 };
 
 /** What a stat is right now, in words, e.g. "8 bag slots". */
@@ -125,8 +126,9 @@ interface Box {
 /** A node on screen: its upgrade, its slot and what's drawn in it. */
 interface TreeNode extends Box {
   def: UpgradeDef;
-  /** The icon, or its placeholder initials until the art exists. */
-  icon: Phaser.GameObjects.Image | Phaser.GameObjects.BitmapText;
+  /** The sunken well behind the icon; lit up when selected. */
+  well: Panel;
+  icon: Phaser.GameObjects.Image;
 }
 
 /**
@@ -160,7 +162,7 @@ export class UpgradesScene extends Phaser.Scene {
 
   /** The hover popup, in screen pixels. */
   private popup!: Phaser.GameObjects.Container;
-  private popupBg!: Phaser.GameObjects.Graphics;
+  private popupBg!: Panel;
   private popupBlocker!: Phaser.GameObjects.Zone;
   private popupLines: Phaser.GameObjects.BitmapText[] = [];
   private buyButton!: Button;
@@ -223,12 +225,6 @@ export class UpgradesScene extends Phaser.Scene {
     this.content = this.add.container();
     const title = this.text(0, this.s(12), 'UPGRADES', COLORS.gold);
     title.x = Math.floor((this.s(MIN_WIDTH) - title.width) / 2);
-    this.text(
-      this.s(MARGIN + BACK_W + 2 * MARGIN),
-      this.s(BUTTON_Y) - Math.floor(this.textHeight / 2),
-      'Hover an upgrade to see it. Click to buy.',
-      COLORS.textDim,
-    );
 
     // The scene's keys first, so claimKey() runs before the Menu sees Enter.
     const keyboard = this.input.keyboard;
@@ -253,6 +249,7 @@ export class UpgradesScene extends Phaser.Scene {
         width: this.s(BACK_W),
         height: this.s(BACK_H),
         fontSize: fontSize(8, this.k),
+        k: this.k,
         onClick: () => fadeTo(this, SceneKey.Shop),
       },
     );
@@ -285,7 +282,7 @@ export class UpgradesScene extends Phaser.Scene {
     const cell = this.s(CELL);
     const slot = this.slot;
     this.hub = cellBox(TREE_ROOT, cell, this.s(HUB_W), slot);
-    this.centredText(this.hub, 'START').setTint(COLORS.buttonBorder);
+    this.centredText(this.hub, 'START').setTint(COLORS.ink);
 
     for (const label of TREE_LABELS) {
       const box = cellBox(label, cell, cell, cell);
@@ -301,7 +298,19 @@ export class UpgradesScene extends Phaser.Scene {
 
     this.nodes = UPGRADES.map((def) => {
       const box = cellBox(def, cell, slot, slot);
-      return { def, ...box, icon: this.makeIcon(def, box) };
+      // The sunken well inside the state ring, under the icon.
+      const inner = box.width - 2 * BORDER;
+      const well = new Panel(
+        this,
+        box.left + BORDER,
+        box.top + BORDER,
+        inner,
+        inner,
+        'inset',
+        this.k,
+      );
+      this.tree.add(well);
+      return { def, ...box, well, icon: this.makeIcon(def, box) };
     });
 
     // One invisible hit box per slot, so the mouse can hover and click it.
@@ -309,7 +318,7 @@ export class UpgradesScene extends Phaser.Scene {
       const zone = this.add
         .zone(node.left, node.top, slot, slot)
         .setOrigin(0)
-        .setInteractive({ useHandCursor: true });
+        .setInteractive();
       zone.on('pointerover', () => this.select(i, false));
       zone.on('pointerout', () => this.unhover(i));
       zone.on('pointerup', () => {
@@ -329,31 +338,24 @@ export class UpgradesScene extends Phaser.Scene {
   }
 
   /**
-   * The node's 48x48 icon (centred, never scaled by a fraction) if its
-   * texture is loaded, otherwise the initials of
-   * its name ("Bigger Bag 2" → "BB") as a placeholder until A7 draws the art.
+   * The node's 48x48 icon (A7, src/art/upgradeIcons.ts), centred and never
+   * scaled by a fraction. A test checks every upgrade has one.
    */
-  private makeIcon(
-    def: UpgradeDef,
-    box: Box,
-  ): Phaser.GameObjects.Image | Phaser.GameObjects.BitmapText {
-    if (this.textures.exists(def.icon)) {
-      const scale = this.k >= 2 ? 2 : 1;
-      const inset = Math.floor((box.width - ICON * scale) / 2);
-      const image = this.add
-        .image(box.left + inset, box.top + inset, def.icon)
-        .setOrigin(0)
-        .setScale(scale);
-      this.tree.add(image);
-      return image;
-    }
-    return this.centredText(box, initials(def.name));
+  private makeIcon(def: UpgradeDef, box: Box): Phaser.GameObjects.Image {
+    const scale = this.k >= 2 ? 2 : 1;
+    const inset = Math.floor((box.width - ICON * scale) / 2);
+    const image = this.add
+      .image(box.left + inset, box.top + inset, def.icon)
+      .setOrigin(0)
+      .setScale(scale);
+    this.tree.add(image);
+    return image;
   }
 
   /** The popup's text lines and its Buy/Cancel buttons, hidden at first. */
   private buildPopup(): void {
     this.popup = this.add.container().setVisible(false);
-    this.popupBg = this.add.graphics();
+    this.popupBg = new Panel(this, 0, 0, 1, 1, 'panel', this.k);
     // Clicks on the popup's background stop here instead of reaching a node
     // or starting a pan underneath it.
     this.popupBlocker = this.add.zone(0, 0, 1, 1).setOrigin(0);
@@ -371,6 +373,7 @@ export class UpgradesScene extends Phaser.Scene {
       width: this.s(POPUP_BUTTON_W),
       height: this.s(POPUP_BUTTON_H),
       fontSize: fontSize(8, this.k),
+      k: this.k,
       onClick: () => this.confirmBuy(),
     });
     this.cancelButton = new Button(this, 0, 0, {
@@ -378,6 +381,7 @@ export class UpgradesScene extends Phaser.Scene {
       width: this.s(POPUP_BUTTON_W),
       height: this.s(POPUP_BUTTON_H),
       fontSize: fontSize(8, this.k),
+      k: this.k,
       onClick: () => this.cancel(),
     });
     this.popup.add([this.buyButton, this.cancelButton]);
@@ -423,21 +427,14 @@ export class UpgradesScene extends Phaser.Scene {
     const slot = this.slot;
     this.nodes.forEach((node, i) => {
       const nodeLook = nodeState(state, node.def.id);
-      const look = SLOT_LOOK[nodeLook];
       const { left: x, top: y } = node;
-      if (i === this.selected) {
-        // Selection outline: 1 px outside the slot.
-        g.fillStyle(SELECTED_OUTLINE);
-        g.fillRect(x - 1, y - 1, slot + 2, slot + 2);
-      }
-      g.fillStyle(look.border).fillRect(x, y, slot, slot);
-      const inner = slot - 2 * BORDER;
-      g.fillStyle(look.fill).fillRect(x + BORDER, y + BORDER, inner, inner);
+      // The selected node's well lights up.
+      node.well.setStyle(i === this.selected ? 'inset-selected' : 'inset');
+      // The state ring; the well (a Panel) covers the inside.
+      g.fillStyle(SLOT_RING[nodeLook]);
+      fillRing(g, x, y, slot, slot, BORDER);
 
       node.icon.setAlpha(nodeLook === 'locked' ? LOCKED_ALPHA : 1);
-      if (node.icon instanceof Phaser.GameObjects.BitmapText) {
-        node.icon.setTint(nodeLook === 'owned' ? COLORS.gold : COLORS.text);
-      }
     });
   }
 
@@ -492,12 +489,8 @@ export class UpgradesScene extends Phaser.Scene {
     }
     const height = y - lineGap + pad;
 
-    // Background with a 1 px border, drawn with rectangles only.
-    this.popupBg.clear();
-    this.popupBg.fillStyle(COLORS.buttonHover).fillRect(0, 0, popupW, height);
-    this.popupBg
-      .fillStyle(POPUP_BACKGROUND)
-      .fillRect(1, 1, popupW - 2, height - 2);
+    // A UI kit window behind the text (A7).
+    this.popupBg.resize(popupW, height);
     this.popupBlocker.setSize(popupW, height);
     this.popupBlocker.input?.hitArea.setSize(popupW, height);
 
@@ -807,16 +800,6 @@ function cellBox(
   };
 }
 
-/** "Bigger Bag 2" → "BB": the first letters of the words, numbers left out. */
-function initials(name: string): string {
-  return name
-    .split(' ')
-    .filter((word) => !/^\d+$/.test(word))
-    .map((word) => word[0].toUpperCase())
-    .join('')
-    .slice(0, 2);
-}
-
 /**
  * A straight line from one box's centre to the other's, at any angle. It's
  * drawn one game pixel at a time with Bresenham's line algorithm (it picks
@@ -859,10 +842,7 @@ function costLines(
     case 'owned':
       return [['Owned', COLORS.gold]];
     case 'affordable':
-      return [
-        [`Cost: $${def.cost}`, COLORS.barFull],
-        ['Click or Enter to buy.', COLORS.textDim],
-      ];
+      return [[`Cost: $${def.cost}`, COLORS.barFull]];
     case 'available':
       return [
         [`Cost: $${def.cost}`, COLORS.danger],

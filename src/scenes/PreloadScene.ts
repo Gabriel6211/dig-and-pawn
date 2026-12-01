@@ -4,13 +4,16 @@ import { MAPS } from '../data/maps';
 import { MUSIC } from '../data/sounds';
 import { SPRITE_PATH, SPRITE_SHEETS } from '../data/spriteSheets';
 import { COLORS } from '../ui/colors';
+import { Panel } from '../ui/Panel';
 import { PIXEL_FONT } from '../ui/pixelFont';
 import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
 import { fadeTo } from './transition';
 
 const BAR_WIDTH = 320;
-const BAR_HEIGHT = 12;
+const BAR_HEIGHT = 16;
+/** The green fill sits inside the well's 2 px rim. */
+const BAR_INSET = 2;
 
 /**
  * Loading screen. Phaser calls preload() first: queue every image, sound and
@@ -33,6 +36,7 @@ export class PreloadScene extends Phaser.Scene {
       this.load.audio(key, track.files);
     }
 
+    const well = new Panel(this, 0, 0, BAR_WIDTH, BAR_HEIGHT, 'inset');
     const bar = this.add.graphics();
     const label = this.add
       .bitmapText(0, 0, PIXEL_FONT, 'Loading...')
@@ -42,12 +46,18 @@ export class PreloadScene extends Phaser.Scene {
     const draw = () => {
       const x = Math.floor((this.scale.width - BAR_WIDTH) / 2);
       const y = Math.floor(this.scale.height / 2);
+      const inner = BAR_WIDTH - 2 * BAR_INSET;
+      well.setPosition(x, y);
       bar.clear();
-      bar.fillStyle(COLORS.barEmpty).fillRect(x, y, BAR_WIDTH, BAR_HEIGHT);
       bar
         .fillStyle(COLORS.barFull)
-        .fillRect(x, y, Math.round(BAR_WIDTH * progress), BAR_HEIGHT);
-      label.setPosition(x, y - 24);
+        .fillRect(
+          x + BAR_INSET,
+          y + BAR_INSET,
+          Math.round(inner * progress),
+          BAR_HEIGHT - 2 * BAR_INSET,
+        );
+      label.setPosition(x, y - 28);
     };
 
     // progress goes from 0 to 1 as files finish loading.

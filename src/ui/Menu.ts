@@ -19,7 +19,8 @@ export function claimKey(event: KeyboardEvent): void {
 
 /**
  * Keyboard control for a scene's buttons:
- * - Tab / arrow keys move the focus outline (Shift+Tab goes back).
+ * - Tab / arrow keys move the focus (Shift+Tab goes back); the focused
+ *   button shows its hover look.
  * - Enter / Space press the focused button.
  * - Hovering a button with the mouse moves the focus to it too.
  *

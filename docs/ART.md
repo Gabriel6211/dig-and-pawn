@@ -15,11 +15,12 @@ If a rule here gets in the way, change the rule here first (and log it in
 4. [Outlines](#outlines)
 5. [Pixel rules](#pixel-rules)
 6. [Rarity colours](#rarity-colours)
-7. [Drawing in code](#drawing-in-code)
-8. [Naming](#naming)
-9. [Getting art into the game](#getting-art-into-the-game)
-10. [Maps (Tiled)](#maps-tiled)
-11. [Reference board](#reference-board)
+7. [UI kit](#ui-kit)
+8. [Drawing in code](#drawing-in-code)
+9. [Naming](#naming)
+10. [Getting art into the game](#getting-art-into-the-game)
+11. [Maps (Tiled)](#maps-tiled)
+12. [Reference board](#reference-board)
 
 ## Palette
 
@@ -82,9 +83,10 @@ mismatched pixel sizes next to the rest.
 | Tiles                | **32x32**                         | Ground, water, walls. Bigger props (rocks, the pier) are made of several tiles or are 32-multiples.                        |
 | Characters           | **frame 72x72, about 65 px tall** | The player (made with Meshy AI, converted; see [The player sprite](#the-player-sprite)). Customers: TBD.                   |
 | Item icons           | **24x24 art, drawn at 2x**        | A5's icons, drawn at a whole 2x since F8 (48x48 on screen). New or redrawn icons may use 48x48 art at 1x for finer detail. |
-| Upgrade icons        | **48x48**                         | One per upgrade track (all levels share it), shown in the upgrade tree's slots. Drawn in A7.                               |
-| Small UI icons       | **16x16**                         | Money, time, bag, sound. Same height as a line of text (the font is drawn at 2x).                                          |
-| Font                 | **5x8** glyphs, drawn at **2x**   | Our own bitmap font (`src/ui/pixelFont.ts`), each font pixel a 2x2 block so text stays readable (F8). A7 may replace it.   |
+| Upgrade icons        | **24x24 art, drawn at 2x**        | One per upgrade track (all levels share it), 48x48 in the upgrade tree's slots. Same rules as item icons (A7).             |
+| Small UI icons       | **8x8 art, drawn at 2x**          | Money, time. 16x16 on screen, about a capital letter's height: their pixels match the font's (A7).                         |
+| Font                 | **m5x7**, drawn at **2x**         | Capitals 7 px, 2 px descenders; each font pixel a 2x2 block so text stays readable (F8). See [UI kit](#ui-kit).            |
+| UI frames, cursor    | **1x**                            | Windows, wells, buttons and the pointer use the finest pixels, like Graveyard Keeper's menus. See [UI kit](#ui-kit).       |
 | UI layout grid       | **multiples of 4 px**             | Padding, gaps and button heights snap to 4 (current UI: 32 px buttons, 56 px bag slots, 8 px gaps).                        |
 | Portraits (haggling) | **96x96**                         | Proposed for A6; confirm there.                                                                                            |
 
@@ -124,7 +126,7 @@ An outline separates a sprite from the background so it reads at a glance.
 | Item icons                        | 1 px, `181425` all round. The rarity frame is drawn by the UI around the slot, not inside the icon.        |
 | Props you can touch (rocks, logs) | 1 px on the outer edge, in the darkest colour of the prop's own ramp (a "coloured outline"), not `181425`. |
 | Ground tiles, water, walls        | **None.** Tiles must join seamlessly; edges come from shading changes instead.                             |
-| UI panels and buttons             | 1 px, `181425` (A7 draws these).                                                                           |
+| UI panels and buttons             | 1 px, `181425`, corners chamfered (see [UI kit](#ui-kit)).                                                 |
 
 - Outlines are 1 px thick, never 2.
 - Inside a sprite, separate parts (arm against body) with a darker shade of the part, not
@@ -156,7 +158,7 @@ The habits that keep pixel art crisp.
 Since A5 every rarity colour is a palette colour, with a darker and a lighter shade for the
 frame's bevel. They live in `RARITY_RAMP` (`src/art/rarityFrames.ts`), and `RARITY_COLORS`
 (`src/ui/colors.ts`) reads the base shade from there, so frames and rarity-coloured text
-always match. A7 (UI kit) still owns the other placeholder UI colours in `colors.ts`.
+always match. Since A7 the other UI colours in `colors.ts` are palette colours too.
 
 | Rarity    | Dark      | Base (the rarity colour) | Light     | Was (C3)  |
 | --------- | --------- | ------------------------ | --------- | --------- |
@@ -176,9 +178,49 @@ always match. A7 (UI kit) still owns the other placeholder UI colours in `colors
   in about 0.6 s, then pauses 2.5 s. It only recolours frame pixels and turns off with
   "reduce motion".
 
+## UI kit
+
+Every menu is built from the same few pieces (A7), so screens drawn months apart still match.
+Art: `src/art/uiFrames.ts`, `uiIcons.ts`, `upgradeIcons.ts` (pixel maps, see
+[Drawing in code](#drawing-in-code)). Code: `src/ui/uiKit.ts` (textures and scales),
+`src/ui/Panel.ts`, `src/ui/Button.ts`.
+
+| Key                 | Art                           | What it is                                                                                                                                                                |
+| ------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ui-panel`          | 36x36, 9-slice, 17 px corners | A window: a dark wooden frame in four bevel steps lit from the top-left, a groove, a thin brass trim, then the navy inside (`262b44`). Iron corner brackets with a rivet. |
+| `ui-inset`          | 12x12, 9-slice                | A sunken well (item slots, bars, the price box): shadowed top/left, a lit lip bottom/right, `181425` inside.                                                              |
+| `ui-inset-selected` | 12x12, 9-slice                | The same well lit up (`5a6988` inside, bright lip): the selected slot, shelf or upgrade, and the price box while typing.                                                  |
+| `ui-tooltip`        | 10x10, 9-slice                | A small raised box for speech bubbles: too small for brackets.                                                                                                            |
+| `ui-button-<state>` | 16x16, 9-slice, 4 looks       | A wooden plaque with a brass rim. `normal`, `hover` (warmer wood, brighter rim), `pressed` (bevel flipped, label drops one pixel), `disabled` (flat grey).                |
+| `ui-cursor`         | 11x17                         | The mouse pointer, a cream arrow; the tip is the top-left pixel. Shown at the game's pixel size, crisp on Retina (`src/ui/cursor.ts`).                                    |
+| `icon-money`        | 8x8, drawn at 2x              | Gold coin, next to the money in the HUD.                                                                                                                                  |
+| `icon-time`         | 8x8, drawn at 4x              | Hourglass, next to the run timer (the timer is 2x text).                                                                                                                  |
+| `icon-pause`        | 8x8, drawn at 2x              | Two bars on the HUD's pause button (top right).                                                                                                                           |
+| `upgrade-<track>`   | 24x24, drawn at 2x            | Upgrade tree icons: bag, battery, coil, shovel, shelf, appraisal.                                                                                                         |
+
+**9-slice** means the image is cut into a 3x3 grid: corners stay as drawn, edges and the middle
+stretch. So all decoration (brackets, rivets, chamfers) lives in the corners, and every row and
+column of an edge is one colour along its stretched part; a test checks this.
+
+**Bigger windows:** menus grow with the UI scale k (`uiScale` in `src/scenes/layout.ts`). Frame
+pixels are drawn `uiArtScale(k)` game pixels big (1 at 960x540, 2 from k = 1.5), and small icons
+match the font's pixel size (`iconScale(k)`). Never a fraction, so everything stays crisp.
+
+**Text colours:** cream `ead4aa` for normal text, `8b9bb4` for hints and disabled labels, gold
+`feae34` for money and titles, `e43b44` for warnings. No thin outlines for selection: a
+selected slot or the price box being typed in switches to the lit well (`ui-inset-selected`), and a
+button with keyboard focus shows its hover look.
+
+**Font:** [m5x7](https://managore.itch.io/m5x7) by Daniel Linssen, CC0. The game loads it as a
+**bitmap font**: a PNG of white letters (tinted in code) plus an XML map, in
+`public/assets/fonts/`, already drawn at 2x. Use `fontSize(8, k)` for normal text and
+`fontSize(16, k)` for headings, never in between. To change font, put the `.ttf` in
+`art/fonts/`, point `scripts/build-font.mjs` at it and run `node scripts/build-font.mjs`; it only
+works for real pixel fonts drawn on a grid.
+
 ## Drawing in code
 
-Item icons and rarity frames are **pixel maps** (A5), not Aseprite exports: text in
+Item icons, rarity frames and the UI kit are **pixel maps** (A5, A7), not Aseprite exports: text in
 TypeScript where each character is one pixel. Boot turns them into textures with the same
 keys a PNG would have (`item-<id>`, `frame-<rarity>`), so a PNG can replace any of them later
 without touching the scenes.
@@ -253,8 +295,8 @@ is the file name without the extension.
 - `item-<item id>` already matches the `sprite` field in `src/data/items.ts`, so an icon
   appears as soon as a texture with that name exists (today a pixel map, see
   [Drawing in code](#drawing-in-code)).
-- `upgrade-<track id>` already matches the `icon` field of each upgrade in
-  `src/data/upgrades.ts`; the tree shows the name's initials until the file exists.
+- `upgrade-<track id>` matches the `icon` field of each upgrade in `src/data/upgrades.ts`;
+  a test checks every track has an icon in `src/art/upgradeIcons.ts`.
 - **Animation tags** (named frame ranges inside an Aseprite file): `<action>-<direction>` in
   lowercase, directions `down`, `up`, `left`, `right`. Examples: `idle-down`, `walk-left`,
   `sweep-right`, `dig`. Actions without a direction have no suffix.
@@ -427,3 +469,5 @@ from it.
 
 - Palette: [Endesga 32](https://lospec.com/palette-list/endesga-32) by ENDESGA. Also listed
   in `CREDITS.md`.
+- Font: [m5x7](https://managore.itch.io/m5x7) by Daniel Linssen, CC0 1.0 (credit not
+  required, given anyway). Also in `CREDITS.md`.

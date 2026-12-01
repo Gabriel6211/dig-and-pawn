@@ -1,24 +1,41 @@
-import { PALETTE } from '../art/palette';
+import { PALETTE, type PaletteKey } from '../art/palette';
 import { RARITY_RAMP } from '../art/rarityFrames';
 import type { Rarity } from '../types/items';
 
-/** Placeholder UI colours. A7 (art direction) will replace these. */
-export const COLORS = {
-  text: 0xe8e4d8,
-  textDim: 0x9aa59c,
-  gold: 0xe8b23a,
-  button: 0x3a4a52,
-  buttonHover: 0x4f6570,
-  buttonPressed: 0x27323a,
-  buttonBorder: 0x1a2126,
-  focus: 0xe8b23a,
-  barEmpty: 0x27323a,
-  barFull: 0x6fae7c,
-  danger: 0xd8574a,
-} as const;
-
 /** A palette colour ('#rrggbb') as the number Phaser takes. */
 const hex = (css: string): number => parseInt(css.slice(1), 16);
+
+/** A palette colour by its letter (src/art/palette.ts), as Phaser's number. */
+export function paletteColor(key: PaletteKey): number {
+  return hex(PALETTE[key]);
+}
+
+/**
+ * UI colours (A7), all from the Endesga 32 palette (src/art/palette.ts).
+ * Boxes and buttons are frame art (ui/uiKit.ts); these are for text, bars,
+ * highlights and things drawn flat on a panel.
+ */
+export const COLORS = {
+  /** Normal text: cream. */
+  text: hex(PALETTE.s),
+  /** Hints, labels and disabled text: grey-blue. */
+  textDim: hex(PALETTE['4']),
+  /** Money, titles, owned things. */
+  gold: hex(PALETTE.Y),
+  /** Gold highlights, e.g. the Speed button's current choice. */
+  focus: hex(PALETTE.Y),
+  /** Darkest colour: outlines, the inside of slots. Never pure black. */
+  ink: hex(PALETTE.o),
+  /** The inside of a window (the panel frame's fill). */
+  panel: hex(PALETTE['1']),
+  /** A lighter line on a panel: dividers, unowned tree paths. */
+  line: hex(PALETTE['2']),
+  barEmpty: hex(PALETTE.o),
+  barFull: hex(PALETTE.G),
+  danger: hex(PALETTE.E),
+  /** Dims the screen behind a pop-up (Bag, Dig, Pause). */
+  shade: hex(PALETTE.o),
+} as const;
 
 /**
  * Rarity colours (C3). Use these everywhere an item's rarity is shown: text, slot borders,

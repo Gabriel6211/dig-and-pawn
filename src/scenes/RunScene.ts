@@ -51,8 +51,10 @@ import {
 import { COLORS, RARITY_COLORS } from '../ui/colors';
 import { CARD_HEIGHT, CARD_WIDTH, createItemCard } from '../ui/itemCard';
 import type { ItemInstance } from '../types/items';
+import { Panel } from '../ui/Panel';
 import { PIXEL_FONT } from '../ui/pixelFont';
 import { type Facing, facingFor, playerAnim } from '../systems/playerAnim';
+import { ICON_TIME } from '../ui/uiKit';
 import { onLayout } from './resize';
 import {
   SceneKey,
@@ -89,11 +91,17 @@ const PLAYER_HEIGHT = 132;
 /** The clock turns red in the last few seconds. */
 const WARNING_MS = 10_000;
 const HUD_MARGIN = 16;
-/** Heights of the dark strips behind the HUD: top fits money + bag. */
+/** Height of the dark strip behind the top HUD: fits money + bag. */
 const HUD_TOP_HEIGHT = 64;
+/** Room the signal meter takes at the bottom (no strip behind it). */
 const HUD_BOTTOM_HEIGHT = 40;
-const HUD_STRIP = 0x14181c;
+const HUD_STRIP = COLORS.shade;
 const HUD_STRIP_ALPHA = 0.6;
+/** The timer is 2x text (size 16), so its hourglass is drawn 4x too. */
+const TIMER_ICON_SCALE = 4;
+const TIMER_ICON_GAP = 8;
+/** The signal bar's sunken well reaches this far around it. */
+const METER_RIM = 2;
 /** The signal meter in the bottom-right corner. */
 const METER_WIDTH = 128;
 const METER_HEIGHT = 12;
@@ -128,6 +136,7 @@ export class RunScene extends Phaser.Scene {
   private playerBody!: Phaser.Physics.Arcade.Body;
   private keys!: DirectionKeys;
   private timerText!: Phaser.GameObjects.BitmapText;
+  private timerIcon!: Phaser.GameObjects.Image;
   private remainingMs = 0;
   private ended = false;
   /** Last frame's walking direction, to notice when it changes. */
@@ -172,7 +181,6 @@ export class RunScene extends Phaser.Scene {
   /** Target ID (P2): the metal guess above the meter. Hidden without the feature. */
   private idText!: Phaser.GameObjects.BitmapText;
   private digPrompt!: Phaser.GameObjects.BitmapText;
-  private hint!: Phaser.GameObjects.BitmapText;
 
   constructor() {
     super(SceneKey.Run);
@@ -232,13 +240,6 @@ export class RunScene extends Phaser.Scene {
     camera.startFollow(target, true);
 
     this.createHud();
-    // Mute may have been switched in the Pause panel. Phaser reuses this
-    // scene object every run, so stop listening when the run ends.
-    const onResume = () => this.showHint();
-    this.events.on(Phaser.Scenes.Events.RESUME, onResume);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () =>
-      this.events.off(Phaser.Scenes.Events.RESUME, onResume),
-    );
     fadeIn(this);
   }
 
@@ -693,55 +694,47 @@ export class RunScene extends Phaser.Scene {
     gameStore.update((state) => {
       state.settings.muted = !state.settings.muted;
     });
-    this.showHint();
-  }
-
-  private showHint(): void {
-    const sound = gameStore.get().settings.muted ? 'unmute' : 'mute';
-    this.hint.setText(
-      `WASD walk  Space dig  Tab bag  M ${sound}  P pause  Esc leave`,
-    );
   }
 
   private createHud(): void {
     // scrollFactor 0 = pinned to the screen instead of the world, so the HUD
     // doesn't scroll away when the camera follows the player.
-    // Dark see-through strips behind the HUD keep it readable on bright sand.
+    // A dark see-through strip behind the top HUD keeps it readable on bright
+    // sand. The bottom has only the signal meter, which sits in its own well.
     const topStrip = this.add
       .rectangle(0, 0, 1, HUD_TOP_HEIGHT, HUD_STRIP, HUD_STRIP_ALPHA)
       .setOrigin(0, 0)
       .setScrollFactor(0);
-    const bottomStrip = this.add
-      .rectangle(0, 0, 1, HUD_BOTTOM_HEIGHT, HUD_STRIP, HUD_STRIP_ALPHA)
-      .setOrigin(0, 1)
-      .setScrollFactor(0);
     this.timerText = this.add
       .bitmapText(0, 0, PIXEL_FONT, '', 16)
       .setOrigin(0.5, 0)
+      .setScrollFactor(0);
+    this.timerIcon = this.add
+      .image(0, 0, ICON_TIME)
+      .setOrigin(0)
+      .setScale(TIMER_ICON_SCALE)
       .setScrollFactor(0);
     this.showTime();
 
     this.bagText = this.add.bitmapText(0, 0, PIXEL_FONT, '').setScrollFactor(0);
     this.showBagCount();
 
-    this.hint = this.add
-      .bitmapText(0, 0, PIXEL_FONT, '')
-      .setOrigin(0, 1)
-      .setTint(COLORS.textDim)
-      .setScrollFactor(0);
-    this.showHint();
-
     // Signal meter: a bar that fills with the strongest signal and turns
-    // gold when you're close enough to dig.
+    // gold when you're close enough to dig. The label is dark: it sits
+    // straight on the bright ground, with no strip behind it.
     const meterLabel = this.add
       .bitmapText(0, 0, PIXEL_FONT, 'SIGNAL')
       .setOrigin(1, 1)
-      .setTint(COLORS.text)
+      .setTint(COLORS.ink)
       .setScrollFactor(0);
-    const meterBack = this.add
-      .rectangle(0, 0, METER_WIDTH, METER_HEIGHT, COLORS.barEmpty)
-      .setOrigin(1, 0)
-      .setScrollFactor(0);
+    const meterBack = new Panel(
+      this,
+      0,
+      0,
+      METER_WIDTH + 2 * METER_RIM,
+      METER_HEIGHT + 2 * METER_RIM,
+      'inset',
+    ).setScrollFactor(0);
     this.meterFill = this.add
       .rectangle(0, 0, 0, METER_HEIGHT, COLORS.barFull)
       .setOrigin(0, 0)
@@ -757,7 +750,7 @@ export class RunScene extends Phaser.Scene {
 
     // Shown above the player (in the world) when a target is in dig range.
     this.digPrompt = this.add
-      .bitmapText(0, 0, PIXEL_FONT, 'Space: dig')
+      .bitmapText(0, 0, PIXEL_FONT, 'Dig here!')
       .setOrigin(0.5, 1)
       .setTint(COLORS.gold)
       .setVisible(false);
@@ -766,17 +759,16 @@ export class RunScene extends Phaser.Scene {
     // top-left, so the bag goes just under it.
     onLayout(this, (width, height) => {
       topStrip.setSize(width, HUD_TOP_HEIGHT);
-      bottomStrip.setSize(width, HUD_BOTTOM_HEIGHT).setPosition(0, height);
       this.timerText.setPosition(Math.floor(width / 2), HUD_MARGIN);
+      this.placeTimerIcon();
       this.bagText.setPosition(HUD_MARGIN, HUD_MARGIN + 24);
-      this.hint.setPosition(HUD_MARGIN, height - HUD_MARGIN);
       // The meter sits bottom-right: the top-right corner belongs to the
-      // HUD overlay's key hint. The bar lines up with the label's capitals.
+      // HUD overlay's pause button. The bar lines up with the label's capitals.
       const meterRight = width - HUD_MARGIN;
       const meterLeft = meterRight - METER_WIDTH;
       const meterTop = height - HUD_MARGIN - 14;
       meterLabel.setPosition(meterLeft - 8, height - HUD_MARGIN);
-      meterBack.setPosition(meterRight, meterTop);
+      meterBack.setPosition(meterLeft - METER_RIM, meterTop - METER_RIM);
       this.meterFill.setPosition(meterLeft, meterTop);
       this.idText.setPosition(meterRight, height - HUD_BOTTOM_HEIGHT - 4);
     });
@@ -786,6 +778,19 @@ export class RunScene extends Phaser.Scene {
     this.timerText
       .setText(formatTime(this.remainingMs))
       .setTint(this.remainingMs <= WARNING_MS ? COLORS.danger : COLORS.text);
+    this.placeTimerIcon();
+  }
+
+  /** The hourglass sits just left of the (centred) timer, level with it. */
+  private placeTimerIcon(): void {
+    const iconSize = 8 * TIMER_ICON_SCALE;
+    this.timerIcon.setPosition(
+      Math.floor(this.timerText.x - this.timerText.width / 2) -
+        TIMER_ICON_GAP -
+        iconSize,
+      // 8 px icon, 7 px capitals: half an icon pixel higher.
+      this.timerText.y - TIMER_ICON_SCALE / 2,
+    );
   }
 
   private endRun(): void {

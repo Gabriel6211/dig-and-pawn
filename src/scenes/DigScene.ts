@@ -16,9 +16,11 @@ import {
 import { gameStore } from '../systems/gameStore';
 import { createRng, type Rng } from '../systems/rng';
 import { formatTime } from '../systems/run';
-import { COLORS, RARITY_COLORS } from '../ui/colors';
+import { COLORS, paletteColor, RARITY_COLORS } from '../ui/colors';
 import { ITEM_SLOT_SIZE, ItemSlot, itemSlotScale } from '../ui/itemArt';
+import { Panel } from '../ui/Panel';
 import { PIXEL_FONT } from '../ui/pixelFont';
+import { uiArtScale } from '../ui/uiKit';
 import { fontSize, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
 import { SceneKey, type DigData } from './sceneKeys';
@@ -28,7 +30,7 @@ import { SceneKey, type DigData } from './sceneKeys';
  * scale (see uiScale in layout.ts) when it opens, to fill bigger windows.
  */
 const PANEL_WIDTH = 600;
-const PANEL_HEIGHT = 300;
+const PANEL_HEIGHT = 276;
 const PAD = 24;
 const BAR_HEIGHT = 28;
 const CURSOR_WIDTH = 4;
@@ -44,11 +46,11 @@ const RESULT_MS = 1200;
 /** The run clock turns red in its last seconds, here too. */
 const WARNING_MS = 10_000;
 
-const PANEL = 0x1d2328;
-const PANEL_BORDER = 0x3a4a52;
-const BAR_BACK = 0x111518;
-const CURSOR = 0xffffff;
-const HIT = 0x6fae7c;
+/** The bar's cursor: white, the palette's brightest colour. */
+const CURSOR = paletteColor('W');
+const HIT = COLORS.barFull;
+/** The sunken wells around the bars reach this many frame pixels out. */
+const WELL_RIM = 2;
 
 /** The design sizes above, scaled by UI scale `k` to whole pixels. */
 function scaledSizes(k: number) {
@@ -133,11 +135,12 @@ export class DigScene extends Phaser.Scene {
     this.size = size;
     const { panelWidth, panelHeight, pad, barWidth, barHeight } = size;
     // Dim the beach behind the panel; the run's HUD still shows through.
-    const dim = this.add.rectangle(0, 0, 1, 1, 0x000000, 0.55).setOrigin(0);
-    const panel = this.add
-      .rectangle(0, 0, panelWidth, panelHeight, PANEL)
-      .setOrigin(0)
-      .setStrokeStyle(1, PANEL_BORDER);
+    const dim = this.add.rectangle(0, 0, 1, 1, COLORS.shade, 0.55).setOrigin(0);
+    const panel = new Panel(this, 0, 0, panelWidth, panelHeight, 'panel', k);
+    // Sunken wells around the timing bar and the condition bar.
+    const rim = WELL_RIM * uiArtScale(k);
+    const well = (w: number, h: number) =>
+      new Panel(this, 0, 0, w + 2 * rim, h + 2 * rim, 'inset', k);
     const text = (value = '', tint: number = COLORS.text) =>
       this.add
         .bitmapText(0, 0, PIXEL_FONT, value, fontSize(8, k))
@@ -147,10 +150,7 @@ export class DigScene extends Phaser.Scene {
     this.timeText = text().setOrigin(1, 0);
     this.stepText = text('', COLORS.textDim);
     this.dots = this.add.graphics();
-    const barBack = this.add
-      .rectangle(0, 0, barWidth, barHeight, BAR_BACK)
-      .setOrigin(0)
-      .setStrokeStyle(1, PANEL_BORDER);
+    const barBack = well(barWidth, barHeight);
     // The target zone shows the item's rarity colour: a rarer item means
     // more steps anyway, so the colour just makes that readable.
     this.target = this.add
@@ -169,16 +169,10 @@ export class DigScene extends Phaser.Scene {
     this.found = new ItemSlot(this, 0, 0).setScale(itemSlotScale(k));
     const conditionLabel = text('CONDITION', COLORS.textDim);
     this.conditionText = text().setOrigin(1, 0);
-    const conditionBack = this.add
-      .rectangle(0, 0, barWidth, size.conditionHeight, COLORS.barEmpty)
-      .setOrigin(0);
+    const conditionBack = well(barWidth, size.conditionHeight);
     this.conditionFill = this.add
       .rectangle(0, 0, barWidth, size.conditionHeight, COLORS.barFull)
       .setOrigin(0);
-    const help = text(
-      'Space/click in the zone: dig   Esc: give up',
-      COLORS.textDim,
-    ).setOrigin(0.5, 1);
 
     // The dots follow the step text. Text grows in whole steps (fontSize),
     // not by exactly k, so make room for the widest "Step n/n" too.
@@ -203,7 +197,7 @@ export class DigScene extends Phaser.Scene {
       this.dots.setPosition(x + pad + dotsOffset, stepRow);
       this.barX = x + pad;
       this.barY = y + pad + px(80, k);
-      barBack.setPosition(this.barX, this.barY);
+      barBack.setPosition(this.barX - rim, this.barY - rim);
       this.message.setPosition(
         x + Math.floor(panelWidth / 2),
         this.barY + px(52, k),
@@ -211,12 +205,8 @@ export class DigScene extends Phaser.Scene {
       this.placeFound();
       conditionLabel.setPosition(x + pad, y + px(208, k));
       this.conditionText.setPosition(x + panelWidth - pad, y + px(208, k));
-      conditionBack.setPosition(x + pad, y + px(230, k));
+      conditionBack.setPosition(x + pad - rim, y + px(230, k) - rim);
       this.conditionFill.setPosition(x + pad, y + px(230, k));
-      help.setPosition(
-        x + Math.floor(panelWidth / 2),
-        y + panelHeight - px(12, k),
-      );
       this.showStep();
       this.placeCursor();
     });

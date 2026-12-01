@@ -11,12 +11,13 @@ import type { ItemInstance } from '../types/items';
 import { Button } from '../ui/Button';
 import { COLORS, RARITY_COLORS } from '../ui/colors';
 import { itemDefOf } from '../ui/itemCard';
+import { Panel } from '../ui/Panel';
 import { PIXEL_FONT, PIXEL_FONT_SIZE, TEXT_HEIGHT } from '../ui/pixelFont';
 import { fontSize, MIN_HEIGHT, MIN_WIDTH, px } from './layout';
 import { CUSTOMER_COLORS, REACTION_COLORS } from './ShopCustomers';
 
 // Sizes in design pixels of the 960x540 safe area; scaled by the UI scale k
-// with px() (see layout.ts). The 1 px border is a line and isn't scaled.
+// with px() (see layout.ts).
 const WIDTH = 600;
 const PADDING = 20;
 const LINE = 22;
@@ -99,15 +100,12 @@ export class DayReportPanel {
         -5000,
         10000 + p(MIN_WIDTH),
         10000 + p(MIN_HEIGHT),
-        0,
+        COLORS.shade,
         0.6,
       )
       .setOrigin(0)
       .setInteractive();
-    const box = scene.add
-      .rectangle(x, y, width, height, 0x111518)
-      .setOrigin(0)
-      .setStrokeStyle(1, COLORS.gold);
+    const box = new Panel(scene, x, y, width, height, 'panel', k);
     this.root.add([shade, box]);
 
     lines.forEach((line, row) => {
@@ -130,12 +128,13 @@ export class DayReportPanel {
     const ok = new Button(
       scene,
       Math.floor(p(MIN_WIDTH) / 2),
-      y + height - Math.floor(padding / 2) - Math.floor(buttonHeight / 2),
+      y + height - padding - Math.floor(buttonHeight / 2),
       {
         label: 'OK',
         width: p(BUTTON_WIDTH),
         height: buttonHeight,
         fontSize: size,
+        k: k,
         onClick: () => this.close(),
       },
     );

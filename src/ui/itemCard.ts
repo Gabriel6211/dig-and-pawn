@@ -6,13 +6,16 @@ import { conditionLabel } from '../systems/value';
 import type { ItemDef, ItemInstance } from '../types/items';
 import { COLORS, RARITY_COLORS } from './colors';
 import { fontSize, px } from '../scenes/layout';
+import { fillRing, Panel } from './Panel';
 import { PIXEL_FONT } from './pixelFont';
+import { uiArtScale } from './uiKit';
 
 export const CARD_WIDTH = 264;
-export const CARD_HEIGHT = 100;
-const PAD = 12;
+export const CARD_HEIGHT = 108;
+const PAD = 16;
 const LINE = 20;
-const CARD = 0x1d2328;
+/** The rarity line sits this many frame pixels in, just inside the frame. */
+const RARITY_LINE_DEPTH = 7;
 
 /** The card's size at UI scale k (see uiScale in scenes/layout.ts). */
 export function cardSize(k = 1): { width: number; height: number } {
@@ -29,8 +32,8 @@ export function itemDefOf(item: ItemInstance): ItemDef {
 /**
  * An item card (C6): name in its rarity colour, rarity, condition label and
  * its value: exact for common and uncommon (C8), an estimated range for rarer
- * items until an expert appraises them (E5), in a box with a
- * rarity-coloured border. It's a Container,
+ * items until an expert appraises them (E5), in a UI kit window with a
+ * rarity-coloured line inside the frame. It's a Container,
  * so move it with setPosition (top-left corner) and remove it with destroy().
  */
 export function createItemCard(
@@ -44,10 +47,12 @@ export function createItemCard(
   const lineGap = px(LINE, k);
   const def = itemDefOf(item);
   const colour = RARITY_COLORS[def.rarity];
-  const box = scene.add.graphics();
-  // fillRect only, so the 1 px border stays exactly one game pixel.
-  box.fillStyle(colour).fillRect(0, 0, width, height);
-  box.fillStyle(CARD).fillRect(1, 1, width - 2, height - 2);
+  const box = new Panel(scene, 0, 0, width, height, 'panel', k);
+  // A one-pixel line in the rarity colour, just inside the frame.
+  const u = uiArtScale(k);
+  const d = RARITY_LINE_DEPTH * u;
+  const ring = scene.add.graphics().fillStyle(colour);
+  fillRing(ring, d, d, width - 2 * d, height - 2 * d, u);
 
   const line = (row: number, text: string, tint: number) =>
     scene.add
@@ -60,6 +65,7 @@ export function createItemCard(
   const known = estimate.kind === 'exact';
   return scene.add.container(0, 0, [
     box,
+    ring,
     line(0, def.name, colour),
     line(1, def.rarity.toUpperCase(), COLORS.textDim),
     line(

@@ -1,25 +1,33 @@
 import Phaser from 'phaser';
 import { gameStore } from '../systems/gameStore';
+import { applyPixelCursor } from '../ui/cursor';
 import { registerItemArt } from '../ui/itemArt';
-import { registerPixelFont } from '../ui/pixelFont';
+import { loadPixelFont } from '../ui/pixelFont';
+import { registerUiKit } from '../ui/uiKit';
 import { SceneKey } from './sceneKeys';
 
 /**
- * First scene to run. Loads the save (or starts a new game) and sets up what
- * the loading screen itself needs (the pixel font, so it can show text), makes
- * the item icon and rarity frame textures (drawn in code, src/art), then
- * hands over to Preload.
+ * First scene to run. Loads the save (or starts a new game) and the pixel
+ * font (the loading screen needs it to show text), makes the item icon,
+ * rarity frame and UI kit textures (drawn in code, src/art), then hands over
+ * to Preload.
  */
 export class BootScene extends Phaser.Scene {
   constructor() {
     super(SceneKey.Boot);
   }
 
+  /** The font is a file, so it loads before the loading screen needs it. */
+  preload(): void {
+    loadPixelFont(this.load);
+  }
+
   create(): void {
     const status = gameStore.load();
     console.info(`[save] ${status}`);
-    registerPixelFont(this);
     registerItemArt(this);
+    registerUiKit(this);
+    applyPixelCursor(this.game);
     this.scene.start(SceneKey.Preload);
   }
 }

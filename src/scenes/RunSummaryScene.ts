@@ -4,10 +4,12 @@ import { gameStore } from '../systems/gameStore';
 import { sortByRarity } from '../systems/runSummary';
 import { conditionLabel } from '../systems/value';
 import { Button } from '../ui/Button';
-import { COLORS, RARITY_COLORS } from '../ui/colors';
+import { COLORS, paletteColor, RARITY_COLORS } from '../ui/colors';
 import { itemDefOf } from '../ui/itemCard';
 import { Menu } from '../ui/Menu';
+import { Panel } from '../ui/Panel';
 import { PIXEL_FONT } from '../ui/pixelFont';
+import { uiArtScale } from '../ui/uiKit';
 import { fontSize, MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
 import { SceneKey, type RunSummaryData } from './sceneKeys';
@@ -25,6 +27,8 @@ const ROW_HEIGHT = 24;
 const LIST_TOP = 128;
 /** More rows than this and the rest become "+N more", so the button never moves off-screen. */
 const MAX_ROWS = 8;
+/** The window everything sits in (design pixels). */
+const WINDOW = { x: 180, y: 44, width: MIN_WIDTH - 360, height: 460 };
 
 /**
  * What you found on the run (C7), rarest first, with its total value and the
@@ -55,7 +59,7 @@ export class RunSummaryScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.cameras.main.setBackgroundColor(0x2e2433);
+    this.cameras.main.setBackgroundColor(paletteColor('e'));
     const k = uiScale(this.scale.width, this.scale.height);
     this.k = k;
     /** A design length (960x540 pixels) at this UI scale. */
@@ -63,6 +67,17 @@ export class RunSummaryScene extends Phaser.Scene {
     // Everything sits in a container on the (scaled) safe area, so children
     // use design coordinates passed through s().
     const content = this.add.container();
+    content.add(
+      new Panel(
+        this,
+        s(WINDOW.x),
+        s(WINDOW.y),
+        s(WINDOW.width),
+        s(WINDOW.height),
+        'panel',
+        k,
+      ),
+    );
     const text = (x: number, y: number, value: string, tint: number) => {
       const t = this.add
         .bitmapText(s(x), s(y), PIXEL_FONT, value, fontSize(8, k))
@@ -89,9 +104,9 @@ export class RunSummaryScene extends Phaser.Scene {
     };
 
     const { items, stats } = this.summary;
-    centred(40, 'RUN SUMMARY', COLORS.gold, 16);
+    centred(60, 'RUN SUMMARY', COLORS.gold, 16);
     centred(
-      84,
+      98,
       `Day ${this.summary.day} - ${this.summary.locationName}`,
       COLORS.textDim,
     );
@@ -131,7 +146,7 @@ export class RunSummaryScene extends Phaser.Scene {
       rows++;
     }
 
-    // A 1 px line under the list, then the count.
+    // A one-pixel line under the list, then the count.
     const lineY = LIST_TOP + rows * ROW_HEIGHT + 4;
     content.add(
       this.add
@@ -139,8 +154,8 @@ export class RunSummaryScene extends Phaser.Scene {
           s(LIST_LEFT),
           s(lineY),
           s(LIST_RIGHT) - s(LIST_LEFT),
-          1,
-          COLORS.textDim,
+          uiArtScale(k),
+          COLORS.line,
         )
         .setOrigin(0, 0),
     );
@@ -157,6 +172,7 @@ export class RunSummaryScene extends Phaser.Scene {
       width: s(256), // Button's default size, scaled
       height: s(40),
       fontSize: fontSize(8, k),
+      k: k,
       onClick: () => fadeTo(this, SceneKey.Shop),
     });
     content.add(back);

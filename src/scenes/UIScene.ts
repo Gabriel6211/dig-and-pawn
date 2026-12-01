@@ -3,6 +3,7 @@ import { gameStore } from '../systems/gameStore';
 import { Button } from '../ui/Button';
 import { COLORS } from '../ui/colors';
 import { PIXEL_FONT } from '../ui/pixelFont';
+import { ICON_MONEY, ICON_PAUSE, iconScale } from '../ui/uiKit';
 import { togglePause } from './PauseScene';
 import { fontSize, uiScale } from './layout';
 import { onLayout } from './resize';
@@ -24,21 +25,19 @@ export class UIScene extends Phaser.Scene {
   }
 
   create(): void {
+    // The coin icon says "money", so the number goes without a $.
+    const coin = this.add.image(0, 0, ICON_MONEY).setOrigin(0);
     const money = this.add.bitmapText(0, 0, PIXEL_FONT).setTint(COLORS.gold);
-    const showMoney = () => money.setText(`$${gameStore.get().money}`);
+    const showMoney = () => money.setText(`${gameStore.get().money}`);
     showMoney();
     // Redraw whenever the state changes; stop listening if the HUD closes.
     const unsubscribe = gameStore.subscribe(showMoney);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, unsubscribe);
 
-    const hint = this.add
-      .bitmapText(0, 0, PIXEL_FONT, 'Tab / arrows + Enter also work')
-      .setOrigin(1, 0) // measure from the right edge
-      .setTint(COLORS.textDim);
-
-    // Pause (A8): the "II" button or P, on every screen from here on.
+    // Pause (A8): the pause button or P, on every screen from here on.
     const pause = new Button(this, 0, 0, {
-      label: 'II',
+      label: '',
+      icon: ICON_PAUSE,
       width: PAUSE_SIZE,
       height: PAUSE_SIZE,
       onClick: () => togglePause(this),
@@ -50,15 +49,18 @@ export class UIScene extends Phaser.Scene {
     // Anchored to the screen corners, not the safe area (see layout.ts).
     onLayout(this, (width, height) => {
       // Text grows in whole steps with the UI scale (see layout.ts).
-      const size = fontSize(8, uiScale(width, height));
+      // The coin grows with the text: its pixels are the font's pixels.
+      const k = uiScale(width, height);
+      const size = fontSize(8, k);
+      const icon = iconScale(k);
       money.setFontSize(size);
-      hint.setFontSize(size);
-      money.setPosition(MARGIN, MARGIN);
+      // An 8 px coin next to 7 px capitals: half a pixel higher, centred.
+      coin.setScale(icon).setPosition(MARGIN, MARGIN - Math.floor(icon / 2));
+      money.setPosition(MARGIN + 10 * icon, MARGIN);
       pause.setPosition(
         width - MARGIN / 2 - PAUSE_SIZE / 2,
         MARGIN / 2 + PAUSE_SIZE / 2,
       );
-      hint.setPosition(width - PAUSE_SIZE - MARGIN, MARGIN);
     });
   }
 }
