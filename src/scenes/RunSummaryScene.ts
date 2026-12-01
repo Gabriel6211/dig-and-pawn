@@ -13,9 +13,11 @@ import { SceneKey, type RunSummaryData } from './sceneKeys';
 import { fadeIn, fadeTo } from './transition';
 
 /** The item list: left edge, right edge and row height, in safe-area pixels. */
-const LIST_LEFT = 110;
-const LIST_RIGHT = MIN_WIDTH - 110;
-const CONDITION_X = 270;
+// Sized for m5x7 (A7): the longest name ("Gold Pocket Watch") ends near
+// x 182, "Damaged 59%" near 270, and "LEGENDARY" starts near 344.
+const LIST_LEFT = 80;
+const LIST_RIGHT = MIN_WIDTH - 80;
+const CONDITION_X = 200;
 const ROW_HEIGHT = 12;
 const LIST_TOP = 64;
 /** More rows than this and the rest become "+N more", so the button never moves off-screen. */
