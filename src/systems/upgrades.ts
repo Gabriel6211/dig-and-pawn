@@ -1,0 +1,123 @@
+/**
+ * Buying upgrades and adding up what they do (C9). Pure: no Phaser, so it's
+ * tested in upgrades.test.ts.
+ *
+ * Every system reads its bonuses through getModifiers(state), never by
+ * looking at purchasedUpgradeIds itself, so there is one place that knows
+ * how upgrades combine.
+ */
+import { UPGRADE_TRACKS, UPGRADES, levelId } from '../data/upgrades';
+import type { ModifierStat, UpgradeDef } from '../types/upgrades';
+import { STARTING_DISPLAY_SLOTS, type GameState } from './state';
+
+/** The total bonus for every stat, from everything the player has bought. */
+export type Modifiers = Record<ModifierStat, number>;
+
+/** No upgrades: nothing added (0), nothing multiplied (1). */
+export const NO_MODIFIERS: Readonly<Modifiers> = {
+  bagSlots: 0,
+  runSeconds: 0,
+  detectorDepthCm: 0,
+  detectorRadius: 0,
+  shovelAccuracy: 0,
+  displaySlots: 0,
+  customersPerDay: 0,
+  sellPriceMultiplier: 1,
+};
+
+/**
+ * Adds up the effects of every upgrade the player owns. `{ add }` effects are
+ * summed and `{ multiply }` effects multiplied, e.g. two "+2 bag slots" give
+ * bagSlots 4. `upgrades` is only there so tests can pass their own list.
+ */
+export function getModifiers(
+  state: Readonly<GameState>,
+  upgrades: readonly UpgradeDef[] = UPGRADES,
+): Modifiers {
+  const total: Modifiers = { ...NO_MODIFIERS };
+  for (const id of state.purchasedUpgradeIds) {
+    const upgrade = upgrades.find((u) => u.id === id);
+    if (!upgrade) continue; // an upgrade removed from the game: ignore it
+    for (const effect of upgrade.effects) {
+      if ('add' in effect) total[effect.stat] += effect.add;
+      else total[effect.stat] *= effect.multiply;
+    }
+  }
+  return total;
+}
+
+/** How many levels of a track the player owns (0 = none). */
+export function trackLevel(
+  state: Readonly<GameState>,
+  trackId: string,
+): number {
+  const track = UPGRADE_TRACKS.find((t) => t.id === trackId);
+  if (!track) return 0;
+  let level = 0;
+  while (
+    level < track.costs.length &&
+    state.purchasedUpgradeIds.includes(levelId(trackId, level + 1))
+  ) {
+    level++;
+  }
+  return level;
+}
+
+/** Why an upgrade can't be bought, or null when it can. */
+export type BuyProblem =
+  'unknown' | 'owned' | 'needs-previous' | 'not-enough-money';
+
+export function buyProblem(
+  state: Readonly<GameState>,
+  upgradeId: string,
+  upgrades: readonly UpgradeDef[] = UPGRADES,
+): BuyProblem | null {
+  const upgrade = upgrades.find((u) => u.id === upgradeId);
+  if (!upgrade) return 'unknown';
+  if (state.purchasedUpgradeIds.includes(upgradeId)) return 'owned';
+  const hasPrevious = upgrade.prerequisites.every((id) =>
+    state.purchasedUpgradeIds.includes(id),
+  );
+  if (!hasPrevious) return 'needs-previous';
+  if (state.money < upgrade.cost) return 'not-enough-money';
+  return null;
+}
+
+/**
+ * Buys an upgrade: takes the money, records it and applies anything that
+ * changes the save's shape (new shelves). Changes `state` in place (call it
+ * inside gameStore.update). Returns the problem instead when it can't.
+ */
+export function buyUpgrade(
+  state: GameState,
+  upgradeId: string,
+  upgrades: readonly UpgradeDef[] = UPGRADES,
+): BuyProblem | null {
+  const problem = buyProblem(state, upgradeId, upgrades);
+  if (problem) return problem;
+  const upgrade = upgrades.find((u) => u.id === upgradeId)!;
+  state.money -= upgrade.cost;
+  state.purchasedUpgradeIds.push(upgradeId);
+  fitDisplaySlots(state, upgrades);
+  return null;
+}
+
+/** How many shelves the shop has: the starting ones plus Extra Shelf upgrades. */
+export function displaySlotCount(
+  state: Readonly<GameState>,
+  upgrades: readonly UpgradeDef[] = UPGRADES,
+): number {
+  return STARTING_DISPLAY_SLOTS + getModifiers(state, upgrades).displaySlots;
+}
+
+/**
+ * Adds empty shelves until there are displaySlotCount() of them. Never
+ * removes one, so an item on a shelf can't disappear.
+ */
+export function fitDisplaySlots(
+  state: GameState,
+  upgrades: readonly UpgradeDef[] = UPGRADES,
+): void {
+  const count = displaySlotCount(state, upgrades);
+  while (state.displaySlots.length < count) state.displaySlots.push(null);
+}

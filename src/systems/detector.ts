@@ -16,6 +16,7 @@ import type { LocationDef } from '../types/locations';
 import { rollTarget, type LootModifiers } from './loot';
 import type { Rng } from './rng';
 import type { GameState } from './state';
+import { getModifiers } from './upgrades';
 
 /** Something buried: where it is, how deep, and what it is (rolled at spawn). */
 export interface Target {
@@ -62,14 +63,14 @@ export interface DetectorStats {
 const TRIES_PER_TARGET = 200;
 
 /**
- * The detector's stats for this player. Upgrades (C9, P2) will add their
- * bonus here, so every scene asks this function instead of using the numbers.
+ * The detector's stats for this player: the base numbers plus upgrades (C9,
+ * P2). Every scene asks this function instead of using the numbers.
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- used once C9 adds upgrades
-export function detectorStats(_state: Readonly<GameState>): DetectorStats {
+export function detectorStats(state: Readonly<GameState>): DetectorStats {
+  const modifiers = getModifiers(state);
   return {
-    radiusPx: DETECTOR_BASE_RADIUS_PX,
-    maxDepthCm: DETECTOR_BASE_DEPTH_CM,
+    radiusPx: DETECTOR_BASE_RADIUS_PX + modifiers.detectorRadius,
+    maxDepthCm: DETECTOR_BASE_DEPTH_CM + modifiers.detectorDepthCm,
   };
 }
 

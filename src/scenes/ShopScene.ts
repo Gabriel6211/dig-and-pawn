@@ -183,7 +183,7 @@ export class ShopScene extends Phaser.Scene {
       label: 'Go detecting',
       width: 132,
       height: BUTTON_HEIGHT,
-      onClick: () => this.goDetecting(),
+      onClick: () => this.leaveTo(SceneKey.LocationSelect),
     });
     this.openButton = new Button(this, 190, 252, {
       label: '',
@@ -191,7 +191,13 @@ export class ShopScene extends Phaser.Scene {
       height: BUTTON_HEIGHT,
       onClick: () => this.pressOpen(),
     });
-    this.content.add([this.openButton, go]);
+    const upgrades = new Button(this, 56, 252, {
+      label: 'Upgrades',
+      width: 88,
+      height: BUTTON_HEIGHT,
+      onClick: () => this.leaveTo(SceneKey.Upgrades),
+    });
+    this.content.add([upgrades, this.openButton, go]);
     new Menu(
       this,
       [
@@ -199,6 +205,7 @@ export class ShopScene extends Phaser.Scene {
         ...this.backroomButtons,
         ...this.shelfButtons,
         this.junkButton,
+        upgrades,
         this.openButton,
         go,
       ],
@@ -646,13 +653,14 @@ export class ShopScene extends Phaser.Scene {
     this.redraw();
   }
 
-  private goDetecting(): void {
+  /** Go detecting or to the upgrades, but not while customers are in. */
+  private leaveTo(scene: SceneKey): void {
     if (this.customers.isOpen) {
       this.status = 'Wait until the shop closes.';
       this.redraw();
       return;
     }
-    fadeTo(this, SceneKey.LocationSelect);
+    fadeTo(this, scene);
   }
 
   private onVisit(visit: Visit | null): void {

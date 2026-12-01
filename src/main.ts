@@ -10,6 +10,7 @@ import { RunScene } from './scenes/RunScene';
 import { RunSummaryScene } from './scenes/RunSummaryScene';
 import { ShopScene } from './scenes/ShopScene';
 import { UIScene } from './scenes/UIScene';
+import { UpgradesScene } from './scenes/UpgradesScene';
 import { MIN_HEIGHT, MIN_WIDTH } from './scenes/layout';
 import { gameStore } from './systems/gameStore';
 import { computeViewport } from './systems/scaling';
@@ -55,6 +56,7 @@ const game = new Phaser.Game({
     BootScene,
     PreloadScene,
     ShopScene,
+    UpgradesScene,
     LocationSelectScene,
     RunScene,
     RunSummaryScene,

@@ -4,6 +4,7 @@ import { LOCATIONS } from '../data/locations';
 import { debugFlags } from '../debug/debugFlags';
 import {
   addItem,
+  bagSize,
   createBag,
   createItemInstance,
   isFull,
@@ -169,7 +170,7 @@ export class RunScene extends Phaser.Scene {
     this.targets = [];
     this.targetMarkers = new Map();
     this.reading = { strength: 0, target: null, canDig: false };
-    this.bag = createBag(gameStore.get().bagSize);
+    this.bag = createBag(bagSize(gameStore.get()));
     this.finds = 0;
     this.stats = { targetsDug: 0, itemsBroken: 0 };
     this.digging = false;

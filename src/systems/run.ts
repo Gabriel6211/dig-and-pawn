@@ -2,6 +2,7 @@
  * Pure rules for a detecting run (no Phaser here, so it can be tested).
  */
 import type { GameState } from './state';
+import { getModifiers } from './upgrades';
 
 /**
  * How long a run lasts before any upgrades, in seconds.
@@ -10,13 +11,11 @@ import type { GameState } from './state';
 export const BASE_RUN_SECONDS = 60;
 
 /**
- * How long a run lasts for this player, in milliseconds.
- * Upgrades (C9) will add their bonus here, so every scene that needs the run
- * length asks this function instead of using 60 s directly.
+ * How long a run lasts for this player, in milliseconds: the base plus the
+ * run-time upgrades (C9). Every scene asks this function instead of using 60 s.
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- used once C9 adds upgrades
-export function runDurationMs(_state: Readonly<GameState>): number {
-  return BASE_RUN_SECONDS * 1000;
+export function runDurationMs(state: Readonly<GameState>): number {
+  return (BASE_RUN_SECONDS + getModifiers(state).runSeconds) * 1000;
 }
 
 /** Time left as "m:ss", rounded up so the clock shows 0:00 only at the end. */

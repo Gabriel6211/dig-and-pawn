@@ -70,13 +70,13 @@ What should make it fun:
 
 Screen flow (**Decided**, F4): Boot → Preload → Shop (the hub) → Location select → Run → Run
 summary → Shop. The HUD is an overlay scene drawn on top of all of them. Dig is an overlay on Run
-(**Decided**, C4).
+(**Decided**, C4). Upgrades is opened from the Shop and returns to it (**Decided**, C9).
 
 ## Run (detecting)
 
 The active part of the game.
 
-- **Decided:** a run is timed, 60 s at the start. Run-time upgrades make it longer.
+- **Decided:** a run is timed, 60 s at the start. **(C9)** Fresh Batteries add 15 s per level (up to 105 s).
 - **Decided (C1):** the beach is 1920x1080 (4x the screen): sand, the sea along the bottom edge
   (you can't walk in) and a few rocks and driftwood logs. Move with WASD or arrow keys at
   120 px/s; diagonals are not faster. The camera is locked to the player (no lag) and stops at the map edges. The HUD shows time left (top centre, red in the last 10 s) and bag slots used.
@@ -91,7 +91,8 @@ The active part of the game.
   (about 70% within 30 cm), and its item is rolled at spawn by `rollTarget()` (C3). A new seed
   each run, logged to the console. Code: `spawnTargets()` in `src/systems/detector.ts`.
 - **Decided (C2):** the detector has a **radius** (96 px, 6 tiles) and a **max depth** (30 cm),
-  from `detectorStats(state)` so upgrades (C9, P2) change them in one place. Signal strength
+  from `detectorStats(state)` so upgrades (C9, P2) change them in one place. **(C9)** Deeper Coil
+  adds 10 cm max depth per level (up to 60 cm). Signal strength
   (0–1) = distance falloff × depth falloff: distance falls in a straight line from 1 on top of
   the target to 0 at the radius; depth falls from 1 at the surface to 0.25 at max depth
   (`DETECTOR_DEPTH_FALLOFF` = 0.75). Deeper than max depth gives no signal at all. The detector
@@ -138,8 +139,9 @@ and `src/scenes/DigScene.ts` (drawing, input). Numbers in `src/data/balance.ts`.
 - **Condition by misses:** 0 misses = 100, 1 = 65, 2 = 30, and the **3rd miss breaks the item:
   it's lost**, and the dig ends at once. Feedback: "Miss! -35", a low tone, a small screen shake
   (off with "reduce motion"), a red dot in the step row and the condition bar.
-- **Gear:** `digTools(state)` gives a target-width and a cursor-speed multiplier (1 for now), so
-  upgrades (C9) can make digs easier in one place.
+- **Gear:** `digTools(state)` gives a target-width and a cursor-speed multiplier. **(C9)** Better
+  Shovel makes every target zone 15% wider per level (×1.45 at level 3; a zone never exceeds half
+  the bar). Cursor speed isn't upgraded yet.
 - **Controls:** Space or click to press, Esc to give up. The result handed back to the run is
   `{ condition 0–100, abandoned }`; the run shows "<item> 65%", "<item> broke!" (not counted) or
   "Gave up".
@@ -154,8 +156,9 @@ and `src/scenes/DigScene.ts` (drawing, input). Numbers in `src/data/balance.ts`.
 **Decided (C6).** Rules in `src/systems/bag.ts` (tested), overlay in `src/scenes/BagScene.ts`, item
 card in `src/ui/itemCard.ts`.
 
-- The bag has limited slots: `GameState.bagSize`, **6 at the start**, more with Gear upgrades. It
-  never holds more than its size: `addItem` refuses an item when it's full.
+- The bag has limited slots: `bagSize(state)`, **6 at the start** (`GameState.bagSize`) plus 2 per
+  Bigger Bag level (C9, up to 12). It never holds more than its size: `addItem` refuses an item
+  when it's full.
 - The bag belongs to the run: it starts empty every run. **(C7)** When the run ends, its items move
   to the shop's backroom (see [Run summary](#run-summary)).
 - A successful dig turns the target's `ItemDef` into an `ItemInstance` (uid, condition, location,
@@ -302,8 +305,10 @@ conditionCurve(c) = max(SCRAP_VALUE_FACTOR, (c / 100) ^ CONDITION_CURVE_EXPONENT
   off (65 keeps 52%, 30 keeps 16%). `SCRAP_VALUE_FACTOR` = 0.05: a broken item is still scrap.
 - The curve is smooth, not one multiplier per label, so any condition gain (a future cleaning
   upgrade) is worth something even when it doesn't change the label.
-- Player modifiers come in as `ValueModifiers` (`sellPriceMultiplier`, default 1). Callers pass
-  them directly until C9's `getModifiers()` exists.
+- Player modifiers come in as `ValueModifiers` (`sellPriceMultiplier`, default 1).
+  `getModifiers(state)` (C9) returns that field too, so its result can be passed straight in. No
+  upgrade changes sell prices yet, so shop callers still pass `{}`; P3 wires it when the first
+  sell-price upgrade exists.
 - Condition is clamped to 0–100; an unknown item id throws.
 - Example: a rare item with base $20 at condition 65 = 20 × 5 × 0.524 = $52.
 
@@ -342,7 +347,8 @@ bottom. Money is the HUD's (top left).
 
 ### Display (shelves)
 
-- **3 shelves** to start (`GameState.displaySlots`, more with upgrades later). Select a backroom
+- **3 shelves** to start (`GameState.displaySlots`), **+1 per Extra Shelf level** (C9, up to 6;
+  buying one adds an empty shelf to the save). Select a backroom
   item and press "To shelf" to put it on the first free shelf; "Back" returns it. Shelves and
   prices persist across reloads.
 
@@ -430,10 +436,30 @@ shop expansions and new locations.
   (`ModifierStat`: `bagSlots`, `runSeconds`, `detectorDepthCm`, `detectorRadius`,
   `shovelAccuracy`, `displaySlots`, `customersPerDay`, `sellPriceMultiplier`), so a typo is a
   type error. Add a stat to the list when a system needs one.
-- **Proposed (C9):** every system reads upgrades through one `getModifiers(state)` function, so no
-  scene adds up bonuses on its own.
-- **Proposed (C9) first upgrades:** +2 bag slots, +15 s run time, +10 cm detector depth, better
-  shovel accuracy. Each has 3 levels with rising costs.
+- **Decided (C9):** every system reads upgrades through one `getModifiers(state)` function
+  (`src/systems/upgrades.ts`, tested), so no scene adds up bonuses on its own. It sums every owned
+  upgrade's `{ add }` effects and multiplies its `{ multiply }` effects. Run (`runDurationMs`,
+  `detectorStats`), Dig (`digTools`), Bag (`bagSize`) and the shop (`displaySlotCount`) call it.
+- **Decided (C9):** each level is its own `UpgradeDef` (`bag-1`, `bag-2`, `bag-3`) that needs the
+  level before it, generated from a short **track** in `src/data/upgrades.ts`. The save keeps only
+  `purchasedUpgradeIds`, so no save change. `buyUpgrade(state, id)` takes the money or says why
+  it can't (not enough money, needs the previous level, already owned).
+- **Decided (C9) first upgrades** (starting costs for the playtest, tune freely):
+
+  | Upgrade         | Each level            | Costs (levels 1/2/3) | Max      |
+  | --------------- | --------------------- | -------------------- | -------- |
+  | Bigger Bag      | +2 bag slots          | $40 / $120 / $300    | 12 slots |
+  | Fresh Batteries | +15 s per run         | $50 / $150 / $350    | 105 s    |
+  | Deeper Coil     | +10 cm detector depth | $60 / $180 / $400    | 60 cm    |
+  | Better Shovel   | dig zones 15% wider   | $40 / $120 / $300    | ×1.45    |
+  | Extra Shelf     | +1 shop shelf         | $80 / $200 / $450    | 6        |
+
+  Extra Shelf was added at the owner's request (not in the original C9 list).
+
+- **Decided (C9):** the **Upgrades** screen is a simple list (one row per upgrade: level squares,
+  what each level does, what you have now, a Buy button with the next cost, red when you can't
+  afford it, MAX when done). It opens from the shop's **Upgrades** button, not while the shop is
+  open. P1 replaces it with the visual tree.
 - **Proposed (P2) detectors:** 3–5 models, each a bundle of stats (battery/run time, depth,
   radius, discrimination, target ID, pinpointer). Equipped in the shop. Deeper detection means
   better loot but harder digs.
@@ -655,3 +681,7 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-11-30 | The backroom is called **Storage** on screen; code and save keep `backroom`                                                           | Owner playtest: "backroom" wasn't clear. "Inventory" could be confused with the run's bag. Keeping the code name avoids a save change.                                                                                                                                               |
 | 2026-11-30 | Storage sorts newest first by default, with a Sort: Newest / Rarity toggle (S key)                                                    | Owner's request: newest first finds the last run's items; rarity first is for picking what to shelve. The choice isn't saved, to keep the save format unchanged.                                                                                                                     |
 | 2026-11-30 | On load, notebook entries that disagree with the reaction rules are dropped (`cleanNotes`)                                            | Owner playtest: a save from the ±10% version still showed "Fair at $109" and "Pricey at $109". Reactions are exact now, so every stored note can be checked again and wrong ones removed.                                                                                            |
+| 2026-11-30 | Upgrades (C9) go through one `getModifiers(state)`; each level is its own `UpgradeDef` needing the one before                         | One place knows how bonuses combine, so scenes can't disagree. Levels as separate nodes reuse the F6 data shape and the save's `purchasedUpgradeIds`, so there's no save change and P1's tree can use them as they are.                                                              |
+| 2026-11-30 | First upgrades: Bigger Bag, Fresh Batteries, Deeper Coil, Better Shovel, plus Extra Shelf (owner's request), 3 levels each            | The C9 list plus a shop upgrade so money also grows the shop side. Costs ($40–$450) aim at the E6 pacing target: first upgrade after 1–2 runs.                                                                                                                                       |
+| 2026-11-30 | Better Shovel widens the dig's target zones (`shovelAccuracy` → `targetWidthMultiplier`), not the cursor speed                        | A wider zone is easy to see and feel. Slowing the cursor is left for another tool upgrade.                                                                                                                                                                                           |
+| 2026-11-30 | Upgrades screen is a plain list opened from the shop, blocked while the shop is open                                                  | C9 asks for a simple list; P1 makes the tree. Leaving the shop mid-day would end the day, like "Go detecting".                                                                                                                                                                       |
