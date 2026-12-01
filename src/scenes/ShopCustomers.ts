@@ -36,6 +36,8 @@ import { addAsepriteSprite } from './sprites';
 export interface ShopFloor {
   /** The container everything is drawn in (placed on the safe area). */
   content: Phaser.GameObjects.Container;
+  /** Above the customers: speech bubbles and money pop-ups, never covered. */
+  overlay: Phaser.GameObjects.Container;
   /** The UI scale (see uiScale in layout.ts) the shop was built at. */
   k: number;
   /** The x of shelf `slot`'s centre. */
@@ -332,7 +334,7 @@ export class ShopCustomers {
       'tooltip',
       this.floor.k,
     );
-    this.floor.content.add([box, label]);
+    this.floor.overlay.add([box, label]);
     this.scene.time.delayedCall(BUBBLE_MS, () => {
       box.destroy();
       label.destroy();
@@ -351,7 +353,7 @@ export class ShopCustomers {
       )
       .setTint(tint);
     pop.x = Math.round(x - pop.width / 2);
-    this.floor.content.add(pop);
+    this.floor.overlay.add(pop);
     this.scene.tweens.add({
       targets: pop,
       y: pop.y - this.p(24),

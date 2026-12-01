@@ -19,7 +19,7 @@ const WALL_BOTTOM = 178;
 const FLOOR_TOP = 218.4;
 const FLOOR_BOTTOM = 282;
 /** The counter (left), from the mockup. */
-const COUNTER = { x: 57.6, y: 207.6, width: 148.8, height: 37.2 };
+const COUNTER = { x: 57.6, y: 186, width: 148.8, height: 58.8 };
 /** The shopkeeper's centre and head top, from the mockup's keeper picture. */
 const KEEPER = { x: 101, headTop: 146 };
 /** The player sprite's figure, head to feet, in its 72x72 frame. */
@@ -30,7 +30,12 @@ const CLOCK = { x: 141.6, y: 84, size: 29 };
 /** The door (right): its frame's box. */
 const DOOR = { x: 798, y: 100.8, width: 62.4, height: 117.6 };
 /** The OPEN / CLOSED card on the door. */
-const CARD = { x: DOOR.x + 8.4, y: DOOR.y + 25.2, width: 45.6, height: 15.6 };
+const CARD = {
+  x: DOOR.x + 2.4,
+  y: DOOR.y + 25.2,
+  width: 57.6,
+  height: 17,
+};
 /** Two lamps hanging from the ceiling, either side of the PAWN SHOP sign. */
 const LAMP_XS = [362, 598];
 const LAMP = { cordBottom: 62, shadeWidth: 22, shadeHeight: 10 };

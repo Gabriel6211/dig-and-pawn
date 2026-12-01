@@ -62,7 +62,7 @@ import { fadeIn, fadeTo } from './transition';
 // The shop floor (art and layout in ShopRoom.ts): the counter on the left, a
 // display case per shelf along the back wall, customers come in at the door.
 /** The shelf tooltip's row, on the floor in front of the cases. */
-const TIP_Y = 222;
+const TIP_Y = 252;
 const FEET_Y = 274;
 const BUBBLE_Y = 52;
 /** The cases' top (brief §3: y 164 at 1600 wide). */
@@ -201,6 +201,9 @@ export class ShopScene extends Phaser.Scene {
   private items: ItemInstance[] = [];
 
   private content!: Phaser.GameObjects.Container;
+  /** Drawing layers on the floor: customers, then every floor text on top. */
+  private actors!: Phaser.GameObjects.Container;
+  private floorText!: Phaser.GameObjects.Container;
   private room!: ShopRoom;
   /** One display case per shelf, plus a locked one while more can be bought. */
   private cases: DisplayCase[] = [];
@@ -330,7 +333,8 @@ export class ShopScene extends Phaser.Scene {
     this.customers = new ShopCustomers(
       this,
       {
-        content: this.content,
+        content: this.actors,
+        overlay: this.floorText,
         k: this.k,
         shelfX: (slot) => this.shelfX(slot),
         doorX: this.room.doorX,
@@ -508,7 +512,8 @@ export class ShopScene extends Phaser.Scene {
 
   /** Small labels (brief §5): the font at 1x, in whole steps with the art. */
   private get smallFont(): number {
-    return (PIXEL_FONT_SIZE / 2) * Math.max(1, Math.round(this.k));
+    // One step below normal text, never under 2x (1x was too small to read).
+    return Math.max(PIXEL_FONT_SIZE, this.fontPx - PIXEL_FONT_SIZE / 2);
   }
 
   private get smallTextHeight(): number {
@@ -519,12 +524,6 @@ export class ShopScene extends Phaser.Scene {
     const shelves = gameStore.get().displaySlots.length;
     // The wall, floor and furniture (A6); onLayout stretches the wall and floor.
     this.room = new ShopRoom(this, this.content, this.k, this.smallFont);
-    // The looks/passes tooltip (E3), on the floor in front of the cases: the
-    // space above them is for speech bubbles.
-    this.shelfTipBox = new Panel(this, 0, 0, 1, 1, 'tooltip', this.k);
-    this.shelfTipBox.setVisible(false);
-    this.content.add(this.shelfTipBox);
-    this.shelfTip = this.text(0, this.p(TIP_Y)).setVisible(false);
 
     // The display cases (brief §3), at the mockup's size and place.
     const s = this.k;
@@ -575,10 +574,29 @@ export class ShopScene extends Phaser.Scene {
       this.content.add(zone);
     }
 
+    // Layers above the cases: customers, then the floor's texts, so nothing
+    // walks over a text or covers it.
+    this.actors = this.add.container();
+    this.floorText = this.add.container();
+    this.content.add([this.actors, this.floorText]);
     // The floor hint ribbon (brief §3): what's going on, on a dark bar.
     this.ribbon = this.add.graphics();
-    this.content.add(this.ribbon);
-    this.ribbonText = this.text(0, 0, '', SHOP_THEME.text, this.smallFont);
+    this.ribbonText = this.add
+      .bitmapText(0, 0, PIXEL_FONT, '', this.smallFont)
+      .setTint(SHOP_THEME.text);
+    // The looks/passes tooltip (E3) uses the ribbon's row, below the cases,
+    // and hides the ribbon while it's up.
+    this.shelfTipBox = new Panel(this, 0, 0, 1, 1, 'tooltip', this.k);
+    this.shelfTipBox.setVisible(false);
+    this.shelfTip = this.add
+      .bitmapText(0, this.p(TIP_Y), PIXEL_FONT, '', this.fontPx)
+      .setVisible(false);
+    this.floorText.add([
+      this.ribbon,
+      this.ribbonText,
+      this.shelfTipBox,
+      this.shelfTip,
+    ]);
   }
 
   /**
@@ -643,7 +661,7 @@ export class ShopScene extends Phaser.Scene {
         label,
         width,
         height: h,
-        fontSize: fontSize(PIXEL_FONT_SIZE, this.k),
+        fontSize: this.smallFont,
         k: this.k,
         onClick,
         flat: {
@@ -869,9 +887,9 @@ export class ShopScene extends Phaser.Scene {
       return b;
     };
     this.sortButton = chip(
-      right - this.p(92),
+      right - this.p(116),
       this.p(HEADER_Y + 7),
-      this.p(92),
+      this.p(116),
       '',
       () => this.toggleSort(),
     );
@@ -882,7 +900,7 @@ export class ShopScene extends Phaser.Scene {
       .reverse()
       .sort((a, b) => (a === null ? -1 : b === null ? 1 : 0));
     for (const rarity of filters) {
-      const width = this.p(rarity === null ? 44 : 34);
+      const width = this.p(rarity === null ? 56 : 42);
       const button = chip(
         cx,
         this.p(CHIPS_Y + 9),
@@ -956,14 +974,14 @@ export class ShopScene extends Phaser.Scene {
     this.text(
       this.p(GRID_X),
       this.p(FOOTER_Y + 4),
-      'Drag an item onto a shelf, or select it',
+      'Drag items to shelves',
       SHOP_THEME.label,
       this.smallFont,
     );
     this.junkButton = chip(
-      right - this.p(84),
+      right - this.p(124),
       this.p(FOOTER_Y + 9),
-      this.p(84),
+      this.p(124),
       '',
       () => this.sellJunk(),
       SHOP_THEME.panel,
@@ -1060,7 +1078,7 @@ export class ShopScene extends Phaser.Scene {
     this.nothingText = this.text(
       0,
       0,
-      'Select an item in storage or on a shelf',
+      'Select an item',
       SHOP_THEME.label,
       small,
     );
@@ -1123,15 +1141,15 @@ export class ShopScene extends Phaser.Scene {
     );
     this.backroomButtons = [this.toShelfButton, this.dealerButton];
     this.appraiseButton = flat(
-      this.p(PANEL_X + PANEL_WIDTH - 6) - this.p(52),
+      this.p(PANEL_X + PANEL_WIDTH - 4) - this.p(62),
       this.p(I.frame.y + 79),
-      this.p(104),
+      this.p(124),
       this.p(22),
       '',
       SHOP_THEME.chip,
       SHOP_THEME.text,
       () => this.appraise(),
-      { size: small, icon: SHOP_ICONS.magnifier },
+      { size: small },
     );
 
     // A shelf item: - [price] + (typing works too), and back to storage.
@@ -1568,15 +1586,15 @@ export class ShopScene extends Phaser.Scene {
       this.openButton.setLabel(`Speed: x${speed}`);
       this.openButton.setSubtitle(
         this.customers.remainingMs > 0
-          ? `Open - ${formatTime(this.customers.remainingMs)} left`
-          : 'Closing - last customers',
+          ? `${formatTime(this.customers.remainingMs)} left`
+          : 'Closing',
       );
     } else if (canOpenShop(state)) {
       this.openButton.setLabel('Open shop');
       this.openButton.setSubtitle('Let customers in');
     } else {
       this.openButton.setLabel('Closed today');
-      this.openButton.setSubtitle('Go detecting for a new day');
+      this.openButton.setSubtitle('Go detecting');
     }
     this.drawRibbon();
   }
@@ -1592,13 +1610,13 @@ export class ShopScene extends Phaser.Scene {
     if (!text) {
       if (this.customers.isOpen) text = '';
       else if (!canOpenShop(state)) {
-        text = 'Closed for today - go detecting for a new day';
+        text = 'Closed for today - go detecting';
         dot = 0xe5484d;
       } else if (pricedSlots(state).length > 0) {
-        text = 'Ready - press Open shop to let customers in';
+        text = 'Ready - press Open shop';
         dot = 0x59c135;
       } else {
-        text = 'Shop is closed - stock your shelves, then open up';
+        text = 'Closed - stock your shelves, then open up';
         dot = 0xe5484d;
       }
     }
@@ -1660,7 +1678,7 @@ export class ShopScene extends Phaser.Scene {
     this.updateOpenButton();
     const shelves = state.displaySlots;
     this.shelvesStocked.setText(
-      `Shelves ${shelves.filter(Boolean).length} / ${shelves.length} stocked`,
+      `${shelves.filter(Boolean).length}/${shelves.length} stocked`,
     );
     this.shelvesStocked.x =
       this.p(TODAY_PANEL.x + TODAY_PANEL.width - PANEL_PAD) -
@@ -1713,6 +1731,8 @@ export class ShopScene extends Phaser.Scene {
     const show = slot !== null && shelf && line !== null;
     this.shelfTip.setVisible(Boolean(show));
     this.shelfTipBox.setVisible(Boolean(show));
+    this.ribbon.setVisible(!show);
+    this.ribbonText.setVisible(!show && this.ribbonText.text !== '');
     if (!show) return;
 
     const tip = this.shelfTip.setText(line).setTint(this.priceTint(shelf));
@@ -1865,9 +1885,7 @@ export class ShopScene extends Phaser.Scene {
     this.junkButton.setEnabled(junk.count > 0);
     if (!item) {
       if (this.selection.kind === 'shelf') {
-        this.nothingText.setText(
-          `Shelf ${this.selection.slot + 1} is empty - drag an item here`,
-        );
+        this.nothingText.setText('Empty shelf - drag an item here');
         this.nothingText.x = Math.round(
           this.p(ITEM_PANEL.x + ITEM_PANEL.width / 2) -
             this.nothingText.width / 2,
@@ -1875,7 +1893,7 @@ export class ShopScene extends Phaser.Scene {
       }
       return;
     }
-    this.nothingText.setText('Select an item in storage or on a shelf');
+    this.nothingText.setText('Select an item');
 
     const def = itemDefOf(item);
     const color = RARITY_COLORS[def.rarity];
@@ -1958,6 +1976,9 @@ export class ShopScene extends Phaser.Scene {
     );
     // Just the amount: the label above already says "EST. VALUE".
     const estimate = estimateFor(state, item);
+    this.valueText.setFontSize(
+      estimate.kind === 'range' ? this.smallFont : this.fontPx,
+    );
     this.valueText.setText(
       estimate.kind === 'exact'
         ? `$${estimate.value}`
@@ -1997,7 +2018,7 @@ export class ShopScene extends Phaser.Scene {
         ? `$${this.draft}_`
         : shelf.price > 0
           ? `$${shelf.price}`
-          : '$ Set price';
+          : '$?';
       this.priceText
         .setText(value)
         .setTint(
@@ -2025,9 +2046,8 @@ export class ShopScene extends Phaser.Scene {
         .setTint(SHOP_THEME.gold);
       this.noteText.y = this.p(I.boxY + 22);
       this.dealerText.setText(`$${dealerPrice(item)}`);
-      this.dealerSub.x = this.dealerText.x + this.dealerText.width + this.p(6);
-      this.dealerSub.y =
-        this.dealerText.y + this.textHeight - this.smallTextHeight;
+      this.dealerSub.x = this.dealerText.x;
+      this.dealerSub.y = this.dealerText.y + this.textHeight + this.p(4);
       const room = state.displaySlots.includes(null);
       this.toShelfButton.setLabel(room ? 'To shelf' : 'Shelves full');
       this.toShelfButton.setEnabled(room);

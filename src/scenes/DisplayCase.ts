@@ -217,11 +217,11 @@ export class DisplayCase extends Phaser.GameObjects.Container {
       // Darken the whole case.
       g.fillStyle(0x10142a, 0.5).fillRect(d(-4), 0, d(158), d(226));
       this.plateBox(
-        18,
-        143,
-        114,
-        50,
-        ['UNLOCK IN', 'SKILL TREE'],
+        5,
+        141,
+        140,
+        56,
+        ['UNLOCK IN', 'SKILLS'],
         [0xc9bfa8, SHOP_THEME.gold],
       );
     }
