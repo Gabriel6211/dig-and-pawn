@@ -256,6 +256,14 @@ export class ShopScene extends Phaser.Scene {
     const upgrades = this.button(112, 504, 176, BUTTON_HEIGHT, 'Upgrades', () =>
       this.leaveTo(SceneKey.Upgrades),
     );
+    const detectors = this.button(
+      886,
+      504,
+      132,
+      BUTTON_HEIGHT,
+      'Detector',
+      () => this.leaveTo(SceneKey.Detectors),
+    );
     new Menu(
       this,
       [
@@ -268,6 +276,7 @@ export class ShopScene extends Phaser.Scene {
         upgrades,
         this.openButton,
         go,
+        detectors,
       ],
       { arrowKeys: false },
     );

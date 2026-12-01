@@ -10,6 +10,7 @@
  * Music is real files in public/assets/audio/music, listed in CREDITS.md
  * with their licences.
  */
+import { STARTING_DETECTOR_ID } from './detectors';
 import type { Rarity } from '../types/items';
 import type {
   DetectorVoice,
@@ -241,27 +242,27 @@ export const REVEAL_SOUNDS: Record<Rarity, SfxKey> = {
 };
 
 /**
- * The detector beep's voice by tier (index 0 = tier 1). Pitch and speed still
- * come from the signal (systems/detector.ts); the voice is the tone colour.
- * A better detector sounds smoother: buzzy square, bright saw, soft triangle,
- * clean sine.
+ * Each detector model's beep voice (P2), by DetectorDef id. Pitch and speed
+ * still follow the signal (systems/detector.ts); the voice is the tone colour,
+ * and `pitch` shifts the whole range. A better detector sounds smoother:
+ * buzzy square, bright saw, soft triangle, clean sine. The Deep Probe is also
+ * pitched lower, like a big low-frequency coil.
  *
  * Volumes are set so every voice is about as loud as the location music
  * (softer waves need a higher number to sound as loud), and each beep is
  * 80 ms: shorter beeps were lost under the music in playtesting. The fastest
  * beeps come every 100 ms, so they never overlap.
  */
-export const DETECTOR_VOICES: DetectorVoice[] = [
-  { wave: 'square', volume: 0.2, seconds: 0.08 },
-  { wave: 'sawtooth', volume: 0.3, seconds: 0.08 },
-  { wave: 'triangle', volume: 0.35, seconds: 0.08 },
-  { wave: 'sine', volume: 0.28, seconds: 0.08 },
-];
+export const DETECTOR_VOICES: Record<string, DetectorVoice> = {
+  rusty: { wave: 'square', volume: 0.2, seconds: 0.08, pitch: 1 },
+  wide: { wave: 'sawtooth', volume: 0.3, seconds: 0.08, pitch: 1.15 },
+  deep: { wave: 'triangle', volume: 0.4, seconds: 0.08, pitch: 0.7 },
+  pro: { wave: 'sine', volume: 0.28, seconds: 0.08, pitch: 1 },
+};
 
-/** The voice for a detector tier; tiers past the list use the best one. */
-export function detectorVoice(tier: number): DetectorVoice {
-  const index = Math.min(Math.max(1, tier), DETECTOR_VOICES.length) - 1;
-  return DETECTOR_VOICES[index];
+/** A detector's voice; an unknown id gets the starter's. */
+export function detectorVoice(detectorId: string): DetectorVoice {
+  return DETECTOR_VOICES[detectorId] ?? DETECTOR_VOICES[STARTING_DETECTOR_ID];
 }
 
 const MUSIC_DIR = 'assets/audio/music';

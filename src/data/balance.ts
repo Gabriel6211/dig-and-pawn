@@ -32,11 +32,7 @@ export const JUNK_FADE_DEPTH_CM = 40;
 
 // --- Detector (C2) ---------------------------------------------------------
 
-/** How far from a target the starting detector picks it up, in game pixels (6 tiles). */
-export const DETECTOR_BASE_RADIUS_PX = 192;
-
-/** The deepest the starting detector can sense, in cm. Deeper targets give no signal. */
-export const DETECTOR_BASE_DEPTH_CM = 30;
+// Radius, max depth and run time come from the equipped model (src/data/detectors.ts, P2).
 
 /**
  * How much depth weakens the signal. A target at the surface peaks at full strength; one at
@@ -44,6 +40,12 @@ export const DETECTOR_BASE_DEPTH_CM = 30;
  * beeps change less with each step.
  */
 export const DETECTOR_DEPTH_FALLOFF = 0.75;
+
+/**
+ * Target ID (P2) names the metal only once the signal is at least this strong (0–1). Far or
+ * deep targets stay a mystery until you're close; a target at max depth (25% peak) never shows.
+ */
+export const TARGET_ID_MIN_SIGNAL = 0.35;
 
 /** You can dig when standing this close to the strongest target, in game pixels. */
 export const DIG_RANGE_PX = 24;

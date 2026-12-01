@@ -3,20 +3,20 @@
  * everything here is tested in detector.test.ts.
  */
 import {
-  DETECTOR_BASE_DEPTH_CM,
-  DETECTOR_BASE_RADIUS_PX,
   DETECTOR_DEPTH_FALLOFF,
   DIG_RANGE_PX,
+  TARGET_ID_MIN_SIGNAL,
   TARGET_DEPTH_CM,
   TARGET_EDGE_MARGIN_PX,
   TARGET_MIN_SPACING_PX,
 } from '../data/balance';
-import type { ItemDef } from '../types/items';
+import type { ItemDef, Material } from '../types/items';
 import type { LocationDef } from '../types/locations';
 import { rollTarget, type LootModifiers } from './loot';
 import type { Rng } from './rng';
 import type { GameState } from './state';
-import { getModifiers, trackLevel } from './upgrades';
+import { equippedDetector } from './detectors';
+import { getModifiers } from './upgrades';
 
 /** Something buried: where it is, how deep, and what it is (rolled at spawn). */
 export interface Target {
@@ -57,30 +57,28 @@ export interface DetectorStats {
   radiusPx: number;
   /** Deepest target it can sense, in cm. */
   maxDepthCm: number;
+  /** Junk gives no signal (P2). */
+  discrimination: boolean;
+  /** The HUD guesses the target's metal (P2). */
+  targetId: boolean;
 }
 
 /** Spawning tries this many random spots per target before giving up. */
 const TRIES_PER_TARGET = 200;
 
 /**
- * The detector's stats for this player: the base numbers plus upgrades (C9,
- * P2). Every scene asks this function instead of using the numbers.
+ * The detector's stats for this player: the equipped model (P2) plus
+ * upgrades (C9). Every scene asks this function instead of using the numbers.
  */
 export function detectorStats(state: Readonly<GameState>): DetectorStats {
+  const model = equippedDetector(state);
   const modifiers = getModifiers(state);
   return {
-    radiusPx: DETECTOR_BASE_RADIUS_PX + modifiers.detectorRadius,
-    maxDepthCm: DETECTOR_BASE_DEPTH_CM + modifiers.detectorDepthCm,
+    radiusPx: model.radiusPx + modifiers.detectorRadius,
+    maxDepthCm: model.maxDepthCm + modifiers.detectorDepthCm,
+    discrimination: model.discrimination,
+    targetId: model.targetId,
   };
-}
-
-/**
- * The detector's tier, 1 for the starting detector. It picks the beep's voice
- * (DETECTOR_VOICES in src/data/sounds.ts). Until P2 adds detector models,
- * each Deeper Coil level counts as one tier up, so the upgrade sounds new.
- */
-export function detectorTier(state: Readonly<GameState>): number {
-  return 1 + trackLevel(state, 'coil');
 }
 
 /**
@@ -142,7 +140,7 @@ export function rollDepth(rng: Rng): number {
 export function signalStrength(
   distancePx: number,
   depthCm: number,
-  detector: DetectorStats,
+  detector: Pick<DetectorStats, 'radiusPx' | 'maxDepthCm'>,
 ): number {
   if (depthCm > detector.maxDepthCm) return 0;
   const byDistance = Math.max(0, 1 - distancePx / detector.radiusPx);
@@ -161,7 +159,8 @@ export interface Reading {
 
 /**
  * Reads the detector at `position`. Like a real detector it reacts to the
- * strongest target in range, not the sum of them all.
+ * strongest target in range, not the sum of them all. With discrimination
+ * (P2) junk is skipped: it stays buried but never beeps.
  *
  * You can dig when within DIG_RANGE_PX of that target. It's a distance, not
  * a signal threshold, so deep targets with a weak peak can still be dug.
@@ -173,6 +172,7 @@ export function readDetector(
 ): Reading {
   let best: Reading = { strength: 0, target: null, canDig: false };
   for (const target of targets) {
+    if (detector.discrimination && target.item.junk) continue;
     const d = distance(position, target);
     const strength = signalStrength(d, target.depthCm, detector);
     if (strength > best.strength) {
@@ -180,6 +180,20 @@ export function readDetector(
     }
   }
   return best;
+}
+
+/**
+ * Target ID (P2): what the HUD says about the strongest target. null when
+ * the detector has no target ID or nothing is in range; '?' while the signal
+ * is too weak to tell; otherwise the target's metal.
+ */
+export function targetIdGuess(
+  reading: Reading,
+  detector: Pick<DetectorStats, 'targetId'>,
+): Material | '?' | null {
+  if (!detector.targetId || !reading.target) return null;
+  if (reading.strength < TARGET_ID_MIN_SIGNAL) return '?';
+  return reading.target.item.material;
 }
 
 /** Time between beeps: about 1 per second at a faint signal, 10 per second at full. */

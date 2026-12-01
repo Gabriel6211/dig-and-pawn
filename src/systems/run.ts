@@ -1,21 +1,18 @@
 /**
  * Pure rules for a detecting run (no Phaser here, so it can be tested).
  */
+import { equippedDetector } from './detectors';
 import type { GameState } from './state';
 import { getModifiers } from './upgrades';
 
 /**
- * How long a run lasts before any upgrades, in seconds.
- * Moves to src/data/balance.ts once that file exists (F6).
- */
-export const BASE_RUN_SECONDS = 60;
-
-/**
- * How long a run lasts for this player, in milliseconds: the base plus the
- * run-time upgrades (C9). Every scene asks this function instead of using 60 s.
+ * How long a run lasts for this player, in milliseconds: the equipped
+ * detector's battery (P2) plus the run-time upgrades (C9). Every scene asks
+ * this function instead of using a number.
  */
 export function runDurationMs(state: Readonly<GameState>): number {
-  return (BASE_RUN_SECONDS + getModifiers(state).runSeconds) * 1000;
+  const seconds = equippedDetector(state).runSeconds;
+  return (seconds + getModifiers(state).runSeconds) * 1000;
 }
 
 /** Time left as "m:ss", rounded up so the clock shows 0:00 only at the end. */

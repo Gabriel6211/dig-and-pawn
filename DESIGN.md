@@ -93,7 +93,9 @@ The active part of the game.
   (about 70% within 30 cm), and its item is rolled at spawn by `rollTarget()` (C3). A new seed
   each run, logged to the console. Code: `spawnTargets()` in `src/systems/detector.ts`.
 - **Decided (C2):** the detector has a **radius** (96 px, 6 tiles) and a **max depth** (30 cm),
-  from `detectorStats(state)` so upgrades (C9, P2) change them in one place. **(C9)** Deeper Coil
+  from `detectorStats(state)` so upgrades (C9, P2) change them in one place. **(P2)** These
+  are now the starting model's numbers; the equipped model sets them (see
+  [Detectors](#detectors)). **(C9)** Deeper Coil
   adds 10 cm max depth per level (up to 60 cm). Signal strength
   (0–1) = distance falloff × depth falloff: distance falls in a straight line from 1 on top of
   the target to 0 at the radius; depth falls from 1 at the surface to 0.25 at max depth
@@ -110,8 +112,14 @@ The active part of the game.
   float up in its rarity colour. **(C6)** A find goes into the [bag](#bag).
 - **Debug (C2):** F9 → **Show targets** draws each target with its depth; targets deeper than the
   detector reaches are grey.
-- **Proposed (P2):** better detectors add features: **discrimination** (junk gives no signal),
-  **target ID** (the HUD guesses the metal before you dig), better pinpointer, and their own beep.
+- **Decided (P2):** better detectors add features. **Discrimination:** junk stays buried but
+  gives no signal at all (no beep, no meter, no "Space: dig"), so you stop wasting digs on
+  bottle caps. **Target ID:** a gold "ID: GOLD" line above the signal meter names the
+  strongest target's metal (`material`: iron, copper, silver, gold, other) once the signal is
+  at least 35% (`TARGET_ID_MIN_SIGNAL`); weaker, it shows "ID: ?". A target at max depth peaks
+  at 25%, so it never shows. Code: `readDetector` and `targetIdGuess` in
+  `src/systems/detector.ts`. F9 → Show targets greys out junk the detector ignores. A
+  pinpointer is not built (see the roadmap follow-ups).
 - **Proposed (P8, optional):** a daily modifier makes runs differ (low tide exposes more targets,
   softer ground after rain, rare hot spots).
 
@@ -575,12 +583,45 @@ shop expansions and new locations.
   again goes back to the shop. Drag or the mouse wheel pans the tree when it is bigger than its
   window.
 
-- **Proposed (P2) detectors:** 3–5 models, each a bundle of stats (battery/run time, depth,
-  radius, discrimination, target ID, pinpointer). Equipped in the shop. Deeper detection means
-  better loot but harder digs.
 - **Proposed (P3) shop upgrades:** more display slots, lighting and signage (more customers),
   glass cabinet (attracts collectors), advertising, haggling patience, cleaning station (raises
   condition). The shop visibly grows as you buy them.
+
+### Detectors
+
+**Decided (P2).** Data in `src/data/detectors.ts` (`DetectorDef`, `src/types/detectors.ts`),
+rules in `src/systems/detectors.ts` (tested), screen in `src/scenes/DetectorsScene.ts`.
+
+- A detector model is a bundle of stats: radius, max depth, battery (run seconds),
+  discrimination and target ID, plus its own beep (see [Audio](#audio)). You own several and
+  **equip one**; the run uses it. Deeper Coil and Fresh Batteries add on top of whichever model
+  is equipped.
+- Each model has a trade-off, so switching changes how a run plays (starting values, tune
+  freely):
+
+  | Model          | Cost  | Radius         | Depth | Battery | Features                  | Beep                 |
+  | -------------- | ----- | -------------- | ----- | ------- | ------------------------- | -------------------- |
+  | Rusty 100      | free  | 192 px (6 m)   | 30 cm | 60 s    | none                      | square               |
+  | Wide Sweep     | $150  | 240 px (7.5 m) | 30 cm | 60 s    | discrimination            | sawtooth, a bit high |
+  | Deep Probe     | $400  | 144 px (4.5 m) | 50 cm | 90 s    | target ID                 | triangle, low        |
+  | Prospector Pro | $1200 | 224 px (7 m)   | 55 cm | 90 s    | discrimination, target ID | sine                 |
+
+  Every tier must be worth buying: Wide Sweep is the starter with more range and no junk beeps,
+  nothing worse, but no deeper; Deep Probe reaches the deeper, rarer finds and has a long battery for its slow, careful
+  sweeps. Battery differs by up to 45 s so it's felt, not just read. Every radius stays under the 256 px target spacing (a
+  test checks it).
+
+- **Detectors screen:** the shop's **Detector** button (bottom right; blocked while the shop is
+  open, like Upgrades) lists every model with its stats in plain words ("Hears 6 m around you",
+  "Reaches 30 cm deep", "60 s per run"; one 32 px tile (F8) counts as 1 m) under a line saying why
+  they matter: "Deeper targets hold rarer finds. More range finds them sooner." "Buy $X" (green if affordable, red if
+  not) buys it and equips it at once; "Equip" switches to an owned one. Buying or equipping
+  plays one beep in that model's voice. Esc or "Back to shop" returns.
+- **Save v4:** `ownedDetectorIds` (always holds the starter) and `equippedDetectorId`. Old saves
+  get the starter. Unknown ids are dropped on load and an unowned equipped id falls back to the
+  starter (`readDetectors`).
+- **Not built yet:** pinpointer quality, and "deeper detection means harder digs" (the dig
+  doesn't use depth yet).
 
 ### Pacing targets
 
@@ -674,9 +715,11 @@ first.
 
   The last dig step plays the result (jingle or crunch) instead of hit/miss.
 
-- **Detector voice by tier:** square (tier 1), sawtooth, triangle, sine (tier 4): a better
-  detector sounds smoother. Pitch and speed still follow the signal. Until P2 adds detector
-  models, `detectorTier(state)` is 1 + the Deeper Coil level, so buying it changes the beep.
+- **Detector voice by model (P2):** each detector model has its own voice in
+  `DETECTOR_VOICES` (by detector id): square (Rusty 100), sawtooth (Wide Sweep), triangle
+  (Deep Probe), sine (Prospector Pro): a better detector sounds smoother. A `pitch` multiplier
+  shifts the whole 300–1200 Hz range (Wide Sweep ×1.15, Deep Probe ×0.7). Pitch and speed still
+  follow the signal. Deeper Coil no longer changes the beep.
 - **Loudness during a run:** the beep and the dig hit must cut through the music. Each beep
   voice is about as loud as the location music, beeps last 80 ms, and location themes play
   quieter than the shop theme (0.45 vs 0.6). The first mix (beep ~0.06, 50 ms; dig hit
@@ -742,7 +785,8 @@ first.
 | Max depth           | The deepest a detector can sense. Deeper targets give no signal.                              |
 | Discrimination      | A detector feature that filters out junk signals.                                             |
 | Target ID           | A detector feature that guesses a target's metal before you dig.                              |
-| Pinpointer          | A detector feature (P2) that tells you how close you are to the target.                       |
+| Pinpointer          | A detector feature (not built yet) that tells you how close you are to the target.            |
+| Detector model      | A detector you can own and equip (P2): radius, depth, battery, features and its own beep.     |
 | Dig                 | The minigame that unearths a target and sets the item's condition.                            |
 | Fragility           | How easily an item is damaged when a tool hits it (0–1).                                      |
 | Ground hardness     | A location stat: how many hits a soil tile takes. Not used by the C4 dig.                     |
@@ -891,3 +935,11 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-12-01 | Ranges are an upgrade: rare and better stay "Value ???" until Appraisal 1, which unlocks 100%-wide ranges; levels 2-3 narrow them (100% → 49%)                                                                                    | Owner's idea after the first E5 build: unlocking a new way to see value feels like progress, and early pricing stays C8's notebook game. Uncommon stays exact (owner agreed). The "???" items are never pre-selected in the full-bag choice, so it can't hint at their value.                                                                     |
 | 2026-12-01 | Expert appraisal is a flat fee by rarity ($15 / $50 / $150), storage items only; the item then behaves like a common one                                                                                                          | A fee as a share of the value would reveal it. Appraised items show % of value and ratio-based quick prices, which is what paying for the exact value should buy.                                                                                                                                                                                 |
 | 2026-12-01 | Item cards and the run summary show the value line (range or exact) instead of C8's notebook hint / rarity                                                                                                                        | Owner approved. One consistent value line everywhere; the full notebook stays in the shop panel. The summary's layout widened to fit a range.                                                                                                                                                                                                     |
+| 2026-12-01 | Detectors (P2) are models you own and equip on their own screen, not upgrade-tree nodes; four models, each with a trade-off                                                                                                       | Tree nodes are bought once and always on; "own several, use one" needs an equip choice. Trade-offs (wide but shallow, deep but narrow) make switching change how a run plays, as the task asks.                                                                                                                                                   |
+| 2026-12-01 | The equipped model sets the base radius, depth and run time; Deeper Coil and Fresh Batteries add on top                                                                                                                           | Keeps the C9 upgrades worth buying whatever detector you use, and every system still reads one function (`detectorStats`, `runDurationMs`).                                                                                                                                                                                                       |
+| 2026-12-01 | Discrimination silences junk (it stays buried) instead of using loot's `discrimination` (less junk spawns)                                                                                                                        | The task asks that junk gives no signal. Silent junk is something you feel during a run; fewer junk spawns would be invisible. Loot's `discrimination` stays unused.                                                                                                                                                                              |
+| 2026-12-01 | Target ID names the metal only from 35% signal, otherwise "?"                                                                                                                                                                     | A guess you have to earn by getting close keeps the hunt; always showing it would make far and deep targets trivial.                                                                                                                                                                                                                              |
+| 2026-12-01 | Beep voice comes from the equipped model (wave + pitch), replacing A8's "1 + Deeper Coil level" tier                                                                                                                              | A8 left the tier for P2 to replace. A pitch shift on top of the wave makes the four models easy to tell apart.                                                                                                                                                                                                                                    |
+| 2026-12-01 | Save v4 adds `ownedDetectorIds` and `equippedDetectorId`; load cleans unknown ids                                                                                                                                                 | Equipping is a real choice that must survive a reload. Cleaning on load means a removed or renamed detector can't break a save.                                                                                                                                                                                                                   |
+| 2026-12-01 | Detectors screen shows range in metres (1 tile = 1 m) and stats in plain words; batteries range 45–90 s                                                                                                                           | Owner playtest: "px" meant nothing to a player, depth's purpose wasn't explained, and 60/60/60/75 s barely differed. Battery is now a trade-off (big coil drains it, the slow deep probe gets more).                                                                                                                                              |
+| 2026-12-01 | Wide Sweep keeps the starter's 30 cm and 60 s instead of 25 cm and 45 s                                                                                                                                                           | Owner playtest: the second tier wasn't worth $150 when it was worse than the free detector in two of three stats. A tier may give up one stat for a big gain elsewhere (Deep Probe: range for depth), but not be worse in most of them.                                                                                                           |

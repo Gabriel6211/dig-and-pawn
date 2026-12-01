@@ -15,9 +15,9 @@ import {
 } from '../systems/bag';
 import {
   detectorStats,
-  detectorTier,
   readDetector,
   spawnTargets,
+  targetIdGuess,
   type DetectorStats,
   type Reading,
   type Rect,
@@ -155,6 +155,8 @@ export class RunScene extends Phaser.Scene {
     (Phaser.GameObjects.Rectangle | Phaser.GameObjects.BitmapText)[]
   >();
   private meterFill!: Phaser.GameObjects.Rectangle;
+  /** Target ID (P2): the metal guess above the meter. Hidden without the feature. */
+  private idText!: Phaser.GameObjects.BitmapText;
   private digPrompt!: Phaser.GameObjects.BitmapText;
   private hint!: Phaser.GameObjects.BitmapText;
 
@@ -391,10 +393,12 @@ export class RunScene extends Phaser.Scene {
       createRng(seed),
     );
 
-    // Debug markers: a dot per target and its depth. Dim when it's deeper
-    // than the detector reaches (you'd walk over it without a beep).
+    // Debug markers: a dot per target and its depth. Dim when the detector
+    // can't hear it: deeper than it reaches, or junk with discrimination.
     for (const target of this.targets) {
-      const reachable = target.depthCm <= this.detector.maxDepthCm;
+      const reachable =
+        target.depthCm <= this.detector.maxDepthCm &&
+        !(this.detector.discrimination && target.item.junk);
       const colour = reachable ? RARITY_COLORS[target.item.rarity] : 0x555555;
       const dot = this.add.rectangle(target.x, target.y, 8, 8, colour);
       const label = this.add
@@ -416,7 +420,7 @@ export class RunScene extends Phaser.Scene {
    */
   private createBeeper(): void {
     const output = beepOutput();
-    const voice = detectorVoice(detectorTier(gameStore.get()));
+    const voice = detectorVoice(gameStore.get().equippedDetectorId);
     this.beeper = output
       ? new Beeper(output, voice, () =>
           channelVolume(gameStore.get().settings, 'sfx'),
@@ -437,6 +441,10 @@ export class RunScene extends Phaser.Scene {
     this.meterFill
       .setSize(Math.round(strength * METER_WIDTH), METER_HEIGHT)
       .setFillStyle(canDig ? COLORS.gold : COLORS.barFull);
+    const guess = targetIdGuess(this.reading, this.detector);
+    this.idText
+      .setVisible(guess !== null)
+      .setText(`ID: ${guess === null ? '' : guess.toUpperCase()}`);
     this.digPrompt
       .setVisible(canDig)
       .setPosition(position.x, position.y - PLAYER_HEIGHT / 2 - 8);
@@ -518,6 +526,7 @@ export class RunScene extends Phaser.Scene {
     this.reading = { strength: 0, target: null, canDig: false };
     this.digPrompt.setVisible(false);
     this.meterFill.setSize(0, METER_HEIGHT);
+    this.idText.setVisible(false);
     this.beeper?.update(0, performance.now());
     this.playerBody.setVelocity(0, 0);
     // The last find's card would show through the overlay's dimmed backdrop.
@@ -671,6 +680,14 @@ export class RunScene extends Phaser.Scene {
       .setOrigin(0, 0)
       .setScrollFactor(0);
 
+    // Target ID sits just above the meter, right-aligned with it.
+    this.idText = this.add
+      .bitmapText(0, 0, PIXEL_FONT, '')
+      .setOrigin(1, 1)
+      .setTint(COLORS.gold)
+      .setScrollFactor(0)
+      .setVisible(false);
+
     // Shown above the player (in the world) when a target is in dig range.
     this.digPrompt = this.add
       .bitmapText(0, 0, PIXEL_FONT, 'Space: dig')
@@ -694,6 +711,7 @@ export class RunScene extends Phaser.Scene {
       meterLabel.setPosition(meterLeft - 8, height - HUD_MARGIN);
       meterBack.setPosition(meterRight, meterTop);
       this.meterFill.setPosition(meterLeft, meterTop);
+      this.idText.setPosition(meterRight, height - HUD_BOTTOM_HEIGHT - 4);
     });
   }
 

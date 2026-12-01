@@ -24,6 +24,7 @@ import {
   DEFAULT_SFX_VOLUME,
 } from './audioSettings';
 import { cleanNotes } from './pricing';
+import { readDetectors } from './detectors';
 import type { StorageAdapter } from './storage';
 
 export const SAVE_KEY = 'dig-and-pawn.save';
@@ -55,6 +56,9 @@ export const MIGRATIONS: Record<number, Migration> = {
           },
         }
       : save,
+  // v4 (P2): owned and equipped detectors. Nothing to change: readState()
+  // gives a save without them the starting detector.
+  3: (save) => save,
 };
 
 /** The text we store: plain JSON. */
@@ -276,6 +280,10 @@ function readState(raw: Record<string, unknown>): GameState {
       'purchasedUpgradeIds',
       isStringArray,
       fresh.purchasedUpgradeIds,
+    ),
+    ...readDetectors(
+      read(raw, 'ownedDetectorIds', isStringArray, fresh.ownedDetectorIds),
+      read(raw, 'equippedDetectorId', isString, fresh.equippedDetectorId),
     ),
     unlockedLocationIds: read(
       raw,

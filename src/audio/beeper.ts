@@ -14,8 +14,8 @@ import type { DetectorVoice } from '../types/sounds';
  * Call update() every frame with the signal strength. It decides when the next
  * beep is due: faster and higher as the signal grows, silent at 0.
  *
- * The voice (wave shape, loudness, length) comes from the detector's tier
- * (DETECTOR_VOICES in src/data/sounds.ts); `volume()` is the effects volume,
+ * The voice (wave shape, loudness, length, pitch) comes from the equipped
+ * detector model (DETECTOR_VOICES in src/data/sounds.ts); `volume()` is the effects volume,
  * read on every beep so the Pause panel and M apply straight away.
  */
 export class Beeper {
@@ -50,7 +50,7 @@ export class Beeper {
       if (nowMs - this.lastBeepAt < beepIntervalMs(strength)) return;
     }
     this.lastBeepAt = nowMs;
-    this.play(beepPitchHz(strength));
+    this.play(beepPitchHz(strength) * this.voice.pitch);
   }
 
   private play(frequencyHz: number): void {
