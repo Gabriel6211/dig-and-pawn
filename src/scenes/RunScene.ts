@@ -779,6 +779,16 @@ export class RunScene extends Phaser.Scene {
         height - HUD_BOTTOM_HEIGHT - 8 - CARD_HEIGHT,
       );
     this.foundCard = card;
+    // Slides in from the right edge (A10), then fades out.
+    const restX = card.x;
+    card.x = width;
+    this.tweens.add({
+      targets: card,
+      x: restX,
+      duration: 250,
+      ease: 'Back.Out',
+      onUpdate: () => card.setX(Math.round(card.x)),
+    });
     this.tweens.add({
       targets: card,
       alpha: 0,

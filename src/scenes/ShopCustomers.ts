@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { playSfx } from '../audio/audio';
 import { SHOP_DAY_MS } from '../data/balance';
 import type { SpriteSheetKey } from '../data/spriteSheets';
+import { SALE_COINS } from '../data/juice';
 import { gameStore } from '../systems/gameStore';
 import {
   decisionLine,
@@ -28,6 +29,7 @@ import { Panel } from '../ui/Panel';
 import { PIXEL_FONT, PIXEL_FONT_SIZE, TEXT_HEIGHT } from '../ui/pixelFont';
 import { fontSize, MIN_WIDTH, px, shopSpriteScale } from './layout';
 import { addAsepriteSprite } from './sprites';
+import { burst } from './effects';
 
 /**
  * Where customers walk, in game pixels inside the content container (set by
@@ -261,6 +263,7 @@ export class ShopCustomers {
       );
       if (result.buys) {
         this.moneyPop(x, `+$${result.price}`, COLORS.gold);
+        this.coins(x);
         playSfx('cashRegister');
         const { tip } = result;
         if (tip > 0) {
@@ -338,6 +341,20 @@ export class ShopCustomers {
     this.scene.time.delayedCall(BUBBLE_MS, () => {
       box.destroy();
       label.destroy();
+    });
+  }
+
+  /** A little fountain of gold coins from the shelf on a sale (A10). */
+  private coins(x: number): void {
+    const { content, k, bubbleY } = this.floor;
+    burst(this.scene, content.x + x, content.y + bubbleY + this.p(36), {
+      count: SALE_COINS,
+      colors: ['Y', 'y', 'O'],
+      size: Math.max(2, Math.round(3 * k)),
+      speed: [this.p(120), this.p(220)],
+      angle: [240, 300],
+      gravity: this.p(700),
+      lifespanMs: 700,
     });
   }
 

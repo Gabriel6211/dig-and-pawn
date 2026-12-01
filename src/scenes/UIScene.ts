@@ -1,8 +1,11 @@
 import Phaser from 'phaser';
+import { MONEY_COUNT_MS } from '../data/juice';
 import { gameStore } from '../systems/gameStore';
+import { countedMoney, moneyChangeText } from '../systems/juice';
 import { Button } from '../ui/Button';
 import { COLORS } from '../ui/colors';
 import {
+  HUD_BAND_HEIGHT,
   HUD_BUTTON_SIZE,
   HUD_CENTRE_Y,
   HUD_ICON_GAP,
@@ -14,6 +17,7 @@ import {
 } from '../ui/hud';
 import { PIXEL_FONT } from '../ui/pixelFont';
 import { ICON_MONEY, ICON_PAUSE } from '../ui/uiKit';
+import { bump, floatAway } from './effects';
 import { togglePause } from './PauseScene';
 import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
@@ -47,8 +51,45 @@ export class UIScene extends Phaser.Scene {
         HUD_TEXT_SIZE,
       )
       .setTint(COLORS.gold);
-    const showMoney = () => money.setText(`${gameStore.get().money}`);
-    showMoney();
+    // The money on screen counts to the new amount instead of jumping, and a
+    // "+$X" / "-$X" floats under it so you see where the money went (A10).
+    let target = gameStore.get().money;
+    let shown = target;
+    const counter = { t: 0 };
+    let counting: Phaser.Tweens.Tween | null = null;
+    money.setText(`${shown}`);
+    const showMoney = () => {
+      const next = gameStore.get().money;
+      if (next === target) return;
+      const change = next - target;
+      const from = shown;
+      target = next;
+      counting?.stop();
+      counter.t = 0;
+      counting = this.tweens.add({
+        targets: counter,
+        t: 1,
+        duration: MONEY_COUNT_MS,
+        ease: 'Quad.Out',
+        onUpdate: () => {
+          shown = countedMoney(from, next, counter.t);
+          money.setText(`${shown}`);
+        },
+        onComplete: () => {
+          shown = next;
+          money.setText(`${shown}`);
+        },
+      });
+      // The shop has its own money plaque (and pop-up) and hides this one.
+      if (!money.visible) return;
+      // 4x text bumped by 0.25 is 5x: still whole font pixels.
+      bump(this, money);
+      const pop = this.add
+        .bitmapText(money.x, HUD_BAND_HEIGHT, PIXEL_FONT, '', HUD_TEXT_SIZE / 2)
+        .setText(moneyChangeText(change))
+        .setTint(change > 0 ? COLORS.gold : COLORS.danger);
+      floatAway(this, pop, 24, 1_200, 200);
+    };
     // Redraw whenever the state changes; stop listening if the HUD closes.
     const unsubscribe = gameStore.subscribe(showMoney);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, unsubscribe);
