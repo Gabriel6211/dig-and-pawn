@@ -129,6 +129,8 @@ export function customerVisit(
     decision.ratio,
   );
   if (decision.buys) {
+    const page = state.priceBook[item.defId];
+    page.sold = (page.sold ?? 0) + 1;
     state.displaySlots[slot] = null;
     state.money += price;
     state.stats.totalEarned += price;

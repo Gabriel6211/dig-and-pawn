@@ -40,6 +40,8 @@ export interface PriceNotes {
   tooPriceyMin?: number;
   /** The last asking price the player set for this kind of item, in dollars. */
   lastPrice?: number;
+  /** How many of this kind customers have bought (E5). Narrows its appraisal range. */
+  sold?: number;
 }
 
 export interface GameStats {

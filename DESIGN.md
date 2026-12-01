@@ -177,10 +177,13 @@ card in `src/ui/itemCard.ts`.
   closes it.
 - **The run clock keeps ticking** while the bag is open (like the dig): walking stops, time doesn't.
   If time runs out during the full-bag choice, the new find is lost.
-- The card's condition shows its label (C5), e.g. "Good 65%". **(C8)** Its last line is the
-  notebook's hint for rare and better ("Value ???" until customers have reacted to that kind of
-  item), or "Value ~$X" for common and uncommon. Never the real
-  value.
+- The card's condition shows its label (C5), e.g. "Good 65%". **(E5)** Its last line is the
+  value: "Value ~$X" for common and uncommon; for rare and better "Value ???", or the appraisal
+  range ("Est. $40-$95") once you own Appraisal 1, or "Value $X" once an expert has appraised the
+  item (see
+  [Appraisal](#items--condition)). The price notebook is in the shop panel.
+- **(E5)** The full-bag choice selects the item that _looks_ cheapest first (a range counts as
+  its middle), so the pick doesn't give a hidden value away.
 
 ## Run summary
 
@@ -193,9 +196,9 @@ card in `src/ui/itemCard.ts`.
   summary screen can't lose the finds.
 - **One run = one day.** Every run advances the day by one, whether you found anything or not.
 - The summary lists the bag's items **rarest first** (same rarity: most valuable first): name in
-  its rarity colour, condition label and %, and its rarity. Under the list: how many went to the
-  backroom. More than 8 rows shows "+N more". **(C8)** No values or total: they're hidden until
-  customers teach them.
+  its rarity colour, condition label and %, and **(E5)** its value as the cards show it ("Value
+  ~$X", "Est. $40-$95" or "Value $X"). Under the list: how many went to the backroom. More than
+  8 rows shows "+N more". No total.
 - **Run stats:** targets dug (digs finished, broken ones included; give-ups don't count) and items
   broken.
 - "Back to shop" (click, Enter or Space) returns to the Shop, where the finds wait in the
@@ -317,10 +320,38 @@ conditionCurve(c) = max(SCRAP_VALUE_FACTOR, (c / 100) ^ CONDITION_CURVE_EXPONENT
 - Condition is clamped to 0–100; an unknown item id throws.
 - Example: a rare item with base $20 at condition 65 = 20 × 5 × 0.524 = $52.
 
-**Hidden value** (**Decided (C8)**, replaces E5's range): for rare and better items the player
-never sees `estimatedValue()` (common and uncommon show it). They learn what an item kind is worth from customer reactions, written in the
-**price notebook** (see [Pricing](#pricing-and-the-price-notebook)). Appraisal upgrades and a paid
-expert appraisal (E5) can later reveal more.
+**Hidden value** (**Decided (C8)**): for rare and better items the player never sees
+`estimatedValue()` (common and uncommon show it). They learn what an item kind is worth from an
+appraisal range (below) and from customer reactions, written in the **price notebook** (see
+[Pricing](#pricing-and-the-price-notebook)).
+
+**Appraisal** (**Decided (E5)**): rules in `src/systems/appraisal.ts` (tested), numbers in
+`balance.ts`.
+
+- Rare and better items show "Value ???" until you buy **Appraisal 1** (the skill tree's
+  Knowledge branch), then an **estimated range** ("Est. $40-$95"). `estimateFor(state, item)`
+  returns what the player knows: `exact` (common, uncommon, appraised), a `range`, or `unknown`.
+  Cards, the shop panel and the run summary all show it through `estimateText()`.
+- The range **always contains the real value, but not in the middle**: each item has a fixed
+  spot inside its range (0 = bottom, 1 = top), picked from its uid like the dealer cut (with a
+  different seed, so the two don't hint at each other). Otherwise the midpoint would be the
+  answer.
+- **Width**, as a fraction of the value: starts at `APPRAISAL_BASE_WIDTH` = 100% (a $60 item
+  might show $35-$95) at Appraisal 1, **30% narrower per level after that** (levels 2 and 3,
+  `APPRAISAL_LEVEL_NARROWING`) and **10% narrower per customer sale** of that item kind
+  (`APPRAISAL_SALE_NARROWING`, counting at most `APPRAISAL_MAX_SALES` = 5, stored as `sold` on
+  the notebook page; sales made before Appraisal 1 count once it's bought). Never below
+  `APPRAISAL_MIN_WIDTH` = 10%. The range narrows around the item's spot, so a narrower range always
+  sits inside the wider one. Dealer sales don't count: only customers teach you the market.
+- The bottom is rounded down and the top up (bottom at least $1), so rounding can't push the value
+  outside.
+- **Expert appraisal:** select a rare-or-better item in storage and press "Appraise: $X" to pay
+  a flat fee (`EXPERT_APPRAISAL_FEE`: rare $15, epic $50, legendary $150) and see its exact value
+  ("Value $X"). Flat by rarity, because a share of the value would give the value away (fee ÷
+  share). The item is marked `appraised` and from then on behaves like a common one: priced at its
+  value when shelved (unless that kind already has a price), price shown as a % of value, and
+  Bargain/Fair/High from `QUICK_PRICE_RATIO`. Only storage items can be appraised; take a shelf
+  item back first.
 
 **Collections** (**Proposed (P6)**): a book of every item found per location, with silhouettes
 for undiscovered items and the best condition found. Completing a **set** (e.g. all Roman coins)
@@ -366,8 +397,9 @@ bottom. Money is the HUD's (top left).
   price applies only on Enter, so a customer can't buy at "$1" while you type "$120".
 - **Bargain / Fair / High** buttons (E1) set a ready-made price in one click
   (`quickPrices()`). The button matching the current price is gold.
-  - Common and uncommon (value shown): 80% / 105% / 130% of the value (`QUICK_PRICE_RATIO`),
-    and the panel shows the price as a % of value ("At $25 (104%): Fair").
+  - Common, uncommon and appraised (value shown, `isValueKnown()`): 80% / 105% / 130% of the
+    value (`QUICK_PRICE_RATIO`), and the panel shows the price as a % of value ("At $25 (104%):
+    Fair").
   - Rare and better (value hidden): from the price notebook, so they never give the value
     away. Bargain is the highest price called a steal, Fair the highest called fair, High the
     lowest called pricey. Each button stays dim until a customer has said it. No % is shown.
@@ -399,9 +431,9 @@ bottom. Money is the HUD's (top left).
   when nothing covers it yet), and the panel says e.g. "At $450: Too pricey!". Reactions only get
   worse as the price rises, so a price at or above one called too pricey is too pricey
   (`notebookVerdict()`). It updates as soon as you change the price (owner playtest).
-- The selected item's panel lists the page ("Steal at $70", "Fair at $90-$105", "Too pricey at
-  $150"). Item cards everywhere show a one-line hint ("Fair ~$90-$105", "Worth over $70",
-  "Value ???", or "Value ~$X" for common and uncommon).
+- The selected item's panel shows its value line (E5: "Value ~$X", "Est. $40-$95" or "Value
+  $X") and lists the page ("Steal at $70", "Fair at $90-$105", "Too pricey at $150"). Item cards
+  show the value line only (E5 replaced C8's one-line notebook hint).
 
 ### Passive sales (the shop day)
 
@@ -480,13 +512,16 @@ shop expansions and new locations.
 
 - **Decided (P1) branches:** Detector, Digging, Gear (bag), Shop, Knowledge (appraisal,
   haggling), in that order (`UPGRADE_BRANCHES`). Nodes have prerequisites, so players choose a
-  build. Knowledge shows as "coming soon" until E4/E5 add its upgrades.
+  build. **(E5)** Knowledge has the **Appraisal** track (3 levels, $60 / $160 / $380, each
+  `{ stat: 'appraisal', add: 1 }`): level 1 unlocks value ranges for rare and better items,
+  levels 2 and 3 make them 30% narrower each. A track's `firstLevel` text describes a level 1
+  that differs from the rest. E4 adds haggling upgrades.
 - **Decided (F6):** upgrades are data (`src/types/upgrades.ts`, `src/data/upgrades.ts`). Fields:
   `id`, `branch` (`detector` `digging` `gear` `shop` `knowledge`), `name`, `description`, `cost`,
   `prerequisites` (upgrade ids) and `effects`, a list of typed modifiers: `{ stat, add }` or
   `{ stat, multiply }`, e.g. `{ stat: 'bagSlots', add: 2 }`. `stat` is one of a fixed list
   (`ModifierStat`: `bagSlots`, `runSeconds`, `detectorDepthCm`, `detectorRadius`,
-  `shovelAccuracy`, `displaySlots`, `customersPerDay`, `sellPriceMultiplier`), so a typo is a
+  `shovelAccuracy`, `displaySlots`, `customersPerDay`, `sellPriceMultiplier`, `appraisal`), so a typo is a
   type error. Add a stat to the list when a system needs one.
 - **Decided (C9):** every system reads upgrades through one `getModifiers(state)` function
   (`src/systems/upgrades.ts`, tested), so no scene adds up bonuses on its own. It sums every owned
@@ -719,7 +754,8 @@ first.
 | Dealer / quick sell | Selling an item instantly for a fixed fraction of its value.                                  |
 | Display slot        | A shelf space in the shop where an item is offered at a price.                                |
 | Asking price        | The price you set on a displayed item.                                                        |
-| Estimated value     | What an item is worth, from the value formula. Shown as a range once appraisal exists.        |
+| Estimated value     | What an item is worth, from the value formula. Rare and better show it as a range (E5).       |
+| Appraisal           | Narrowing an item's value range: upgrades and sales narrow it, an expert reveals the value.   |
 | Price ratio         | Asking price ÷ the customer's perceived value. Drives the buy chance.                         |
 | Shop day            | The simulated stretch of customers after you open the shop.                                   |
 | Haggle              | A negotiation with one client over one item.                                                  |
@@ -849,3 +885,9 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-12-01 | Customer types (tourist, collector, bargain hunter) change only the buy chance (the curve's midpoint per rarity), not the reaction                                                                                                | Owner's choice. If types saw different values, one price would be "fair" and "pricey" at once again (the C8 playtest problem) and the notebook would need a page per type.                                                                                                                                                                        |
 | 2026-12-01 | The shop day ends when the last customer leaves, then an end-of-day report opens over the shop                                                                                                                                    | Sales after "Closed" made the closing count wrong. The report (visitors, sales, looked-at-not-sold) shows which prices to change next.                                                                                                                                                                                                            |
 | 2026-12-01 | **F8:** base resolution 960x540 instead of 480x270 (2x on a 1080p screen); tiles 32x32, item and upgrade icons 48x48, bag slot 56; every layout and pixel distance doubled; the font is drawn at 2x (each font pixel a 2x2 block) | The owner compared the UI with Graveyard Keeper: our pixels were twice as big and too coarse for detailed menus. One pixel size for everything (no separate finer UI layer) keeps the art rules simple. Text at 1x was too small in a normal browser window (owner's call), so text keeps its old on-screen size while art gets the finer pixels. |
+| 2026-12-01 | E5: only rare-or-better items get a value range; common and uncommon keep their exact value                                                                                                                                       | Owner's call: keeps C8's "cheap items aren't worth puzzling over". The range replaces "Value ???".                                                                                                                                                                                                                                                |
+| 2026-12-01 | The range sits off-centre around the value, at a fixed spot per item (from its uid), and narrows around that spot                                                                                                                 | A centred range gives the value away (its midpoint). Narrowing around a fixed spot keeps each new range inside the last, so upgrades never contradict what you saw.                                                                                                                                                                               |
+| 2026-12-01 | Range width 100%, −30% per Appraisal level, −10% per customer sale of that kind (max 5), never below 10%                                                                                                                          | Starting values; E6 tunes them. Three levels take 100% to about 34%; sales add a small free narrowing for kinds you sell often.                                                                                                                                                                                                                   |
+| 2026-12-01 | Ranges are an upgrade: rare and better stay "Value ???" until Appraisal 1, which unlocks 100%-wide ranges; levels 2-3 narrow them (100% → 49%)                                                                                    | Owner's idea after the first E5 build: unlocking a new way to see value feels like progress, and early pricing stays C8's notebook game. Uncommon stays exact (owner agreed). The "???" items are never pre-selected in the full-bag choice, so it can't hint at their value.                                                                     |
+| 2026-12-01 | Expert appraisal is a flat fee by rarity ($15 / $50 / $150), storage items only; the item then behaves like a common one                                                                                                          | A fee as a share of the value would reveal it. Appraised items show % of value and ratio-based quick prices, which is what paying for the exact value should buy.                                                                                                                                                                                 |
+| 2026-12-01 | Item cards and the run summary show the value line (range or exact) instead of C8's notebook hint / rarity                                                                                                                        | Owner approved. One consistent value line everywhere; the full notebook stays in the shop panel. The summary's layout widened to fit a range.                                                                                                                                                                                                     |

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { ITEMS } from '../data/items';
 import { gameStore } from '../systems/gameStore';
-import { valueHint } from '../systems/pricing';
+import { estimateFor, estimateText } from '../systems/appraisal';
 import { conditionLabel } from '../systems/value';
 import type { ItemDef, ItemInstance } from '../types/items';
 import { COLORS, RARITY_COLORS } from './colors';
@@ -28,7 +28,8 @@ export function itemDefOf(item: ItemInstance): ItemDef {
 
 /**
  * An item card (C6): name in its rarity colour, rarity, condition label and
- * what the price notebook knows about its value (C8), in a box with a
+ * its value: exact for common and uncommon (C8), an estimated range for rarer
+ * items until an expert appraises them (E5), in a box with a
  * rarity-coloured border. It's a Container,
  * so move it with setPosition (top-left corner) and remove it with destroy().
  */
@@ -52,10 +53,11 @@ export function createItemCard(
     scene.add
       .bitmapText(pad, pad + row * lineGap, PIXEL_FONT, text, fontSize(8, k))
       .setTint(tint);
-  // The real value stays hidden (C8): the card shows what the price notebook
-  // has learned from customers, or "Value ???".
-  const hint = valueHint(item, gameStore.get().priceBook[item.defId]);
-  const known = hint !== 'Value ???';
+  // Rare-or-better values stay hidden (C8): the card shows "Value ???", the
+  // appraisal range (E5), or the exact value once an expert has appraised it.
+  const estimate = estimateFor(gameStore.get(), item);
+  const hint = estimateText(estimate, item);
+  const known = estimate.kind === 'exact';
   return scene.add.container(0, 0, [
     box,
     line(0, def.name, colour),

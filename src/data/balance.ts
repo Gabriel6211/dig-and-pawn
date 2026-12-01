@@ -279,3 +279,36 @@ export const QUICK_PRICE_RATIO = {
   fair: 1.05,
   high: 1.3,
 } as const;
+
+// --- Appraisal (E5) ---------------------------------------------------------
+
+/**
+ * Rare-or-better items show an estimated value range instead of their value. Its width, as a
+ * fraction of the real value, before any narrowing: 1 means the range spans 100% of the value
+ * (a $60 item might show $35-$95). The real value sits at a fixed, random spot inside it.
+ */
+export const APPRAISAL_BASE_WIDTH = 1;
+
+/** Each Appraisal upgrade level makes the range this much narrower (0.3 = 30%). */
+export const APPRAISAL_LEVEL_NARROWING = 0.3;
+
+/** Each customer sale of that kind of item makes the range this much narrower... */
+export const APPRAISAL_SALE_NARROWING = 0.1;
+/** ...counting at most this many sales. */
+export const APPRAISAL_MAX_SALES = 5;
+
+/** The range never gets narrower than this (0.1 = about ±5%). Expert appraisal shows the exact value. */
+export const APPRAISAL_MIN_WIDTH = 0.1;
+
+/**
+ * What an expert charges to reveal one item's exact value, by rarity. A flat fee, not a share
+ * of the value, so the fee can't be used to work out the value. Common and uncommon already
+ * show their value, so they can't be appraised.
+ */
+export const EXPERT_APPRAISAL_FEE: Record<Rarity, number | null> = {
+  common: null,
+  uncommon: null,
+  rare: 15,
+  epic: 50,
+  legendary: 150,
+};

@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { replaceItem, type Bag } from '../systems/bag';
 import { formatTime } from '../systems/run';
-import { estimatedValue } from '../systems/value';
+import { estimateFor, estimateGuess } from '../systems/appraisal';
+import { gameStore } from '../systems/gameStore';
 import { Button } from '../ui/Button';
 import { COLORS } from '../ui/colors';
 import { ITEM_SLOT_SIZE, ItemSlot, itemSlotScale } from '../ui/itemArt';
@@ -337,12 +338,18 @@ export class BagScene extends Phaser.Scene {
     if (bag) this.close(bag);
   }
 
-  /** The bag item worth least: selected first in the full-bag choice. */
+  /**
+   * The bag item that looks cheapest: selected first in the full-bag choice.
+   * Uses what the player can see (the middle of a range, E5), so the choice
+   * doesn't give a hidden value away. A "Value ???" item is never picked
+   * first, unless every item is one (then the first slot).
+   */
   private cheapestSlot(): number {
     let best = 0;
     let bestValue = Infinity;
+    const state = gameStore.get();
     this.bag.items.forEach((item, i) => {
-      const value = estimatedValue(item);
+      const value = estimateGuess(estimateFor(state, item)) ?? Infinity;
       if (value < bestValue) {
         best = i;
         bestValue = value;

@@ -149,6 +149,7 @@ describe('customerVisit', () => {
       lastPrice: 100,
       fairMin: 1,
       fairMax: 1,
+      sold: 1, // E5: counts the sale, which narrows the appraisal range
     });
   });
 

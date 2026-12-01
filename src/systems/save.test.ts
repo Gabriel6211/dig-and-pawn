@@ -173,6 +173,25 @@ describe('migration', () => {
     });
   });
 
+  it('keeps appraised items and sale counts (E5) through a save and load', () => {
+    const base = playedGame();
+    const game = {
+      ...base,
+      backroom: [{ ...base.backroom[0], appraised: true }],
+      priceBook: { 'gold-chain': { fairMin: 1, fairMax: 1, sold: 3 } },
+    };
+    expect(migrate(JSON.parse(JSON.stringify(game)))).toEqual(game);
+  });
+
+  it('rejects an item whose appraised flag is not true or false', () => {
+    const base = playedGame();
+    const game = {
+      ...base,
+      backroom: [{ ...base.backroom[0], appraised: 'yes' }],
+    };
+    expect(migrate(JSON.parse(JSON.stringify(game)))).toBeNull();
+  });
+
   it('rejects a save with no way to migrate it', () => {
     expect(runMigrations({ version: 1 }, {}, 2)).toBeNull();
   });

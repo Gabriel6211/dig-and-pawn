@@ -10,21 +10,9 @@ import {
 } from '../data/balance';
 import { ITEMS } from '../data/items';
 import type { ItemDef, ItemInstance } from '../types/items';
+import { stableFraction } from './rng';
 import type { GameState } from './state';
 import { estimatedValue, type ValueModifiers } from './value';
-
-/**
- * A number from 0 to 1 that always comes out the same for the same text
- * (FNV-1a hash). Used so each item keeps one dealer cut, even after a reload.
- */
-function stableFraction(text: string): number {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0) / 4294967296;
-}
 
 /** This item's dealer cut: a fixed fraction between DEALER_CUT_MIN and DEALER_CUT_MAX. */
 export function dealerCut(item: ItemInstance): number {

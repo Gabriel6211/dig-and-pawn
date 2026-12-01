@@ -21,7 +21,8 @@ export type ModifierStat =
   | 'shovelAccuracy'
   | 'displaySlots'
   | 'customersPerDay'
-  | 'sellPriceMultiplier';
+  | 'sellPriceMultiplier'
+  | 'appraisal';
 
 /** One effect of an upgrade: add to a stat, or multiply it. */
 export type Modifier =

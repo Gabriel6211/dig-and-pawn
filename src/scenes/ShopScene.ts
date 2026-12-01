@@ -3,6 +3,12 @@ import { playMusic, playSfx } from '../audio/audio';
 import { SHOP_FAST_FORWARD } from '../data/balance';
 import { SHOP_MUSIC } from '../data/sounds';
 import {
+  estimateFor,
+  estimateText,
+  expertAppraise,
+  expertFee,
+} from '../systems/appraisal';
+import {
   dealerPrice,
   junkSale,
   sellAllJunk,
@@ -13,7 +19,6 @@ import {
   notebookLines,
   notebookVerdict,
   quickPrices,
-  valueHint,
   valuePercent,
   VERDICT_TEXT,
   type QuickPrice,
@@ -182,6 +187,8 @@ export class ShopScene extends Phaser.Scene {
   private dragGhost!: ItemSlot;
   private backroomButtons: Button[] = [];
   private dealerButton!: Button;
+  /** "Appraise: $X" (E5): shown for a backroom item whose value is hidden. */
+  private appraiseButton!: Button;
   private junkButton!: Button;
   private openButton!: Button;
   private sortButton!: Button;
@@ -254,6 +261,7 @@ export class ShopScene extends Phaser.Scene {
       [
         this.sortButton,
         ...this.backroomButtons,
+        this.appraiseButton,
         ...this.shelfButtons,
         ...Object.values(this.quickButtons ?? {}),
         this.junkButton,
@@ -586,9 +594,18 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private createPanel(): void {
-    for (let i = 0; i < 6; i++) {
+    // 7 lines (E5 added the value line), packed a little tighter when needed
+    // so the last one still ends above the To shelf / Dealer buttons.
+    const lines = 7;
+    const room =
+      this.p(CONTROLS_Y - BUTTON_HEIGHT / 2) -
+      this.p(HEADER_Y) -
+      this.textHeight -
+      2;
+    const gap = Math.min(this.lineHeight, Math.floor(room / (lines - 1)));
+    for (let i = 0; i < lines; i++) {
       this.infoLines.push(
-        this.text(this.p(PANEL_X), this.p(HEADER_Y) + i * this.lineHeight),
+        this.text(this.p(PANEL_X), this.p(HEADER_Y) + i * gap),
       );
     }
     const button = (
@@ -608,6 +625,16 @@ export class ShopScene extends Phaser.Scene {
         this.sellToDealer(),
       )),
     ];
+    // Pay an expert to reveal a rare item's exact value (E5). It sits in the
+    // row the Bargain / Fair / High buttons use for shelf items.
+    this.appraiseButton = this.button(
+      PANEL_X + 320,
+      QUICK_Y,
+      256,
+      SHORT_BUTTON_HEIGHT,
+      '',
+      () => this.appraise(),
+    );
 
     // Shelf item: -5 -1 [price] +1 +5, and back to the backroom.
     const small = (x: number, label: string, step: number) =>
@@ -899,6 +926,22 @@ export class ShopScene extends Phaser.Scene {
     });
   }
 
+  private appraise(): void {
+    const item = this.selectedBackroomItem();
+    if (!item) return;
+    const name = itemDefOf(item).name;
+    const fee = expertFee(item);
+    gameStore.update((state) => {
+      const problem = expertAppraise(state, item.uid);
+      if (problem === null) {
+        this.status = `Expert appraised ${name}: -$${fee}`;
+        playSfx('upgradeBought');
+      } else if (problem === 'not-enough-money') {
+        this.status = `Appraisal costs $${fee}`;
+      }
+    });
+  }
+
   private sellJunk(): void {
     gameStore.update((state) => {
       const { count, earned } = sellAllJunk(state);
@@ -1173,6 +1216,12 @@ export class ShopScene extends Phaser.Scene {
         `${def.rarity.toUpperCase()}  ${conditionText(item)}`,
         COLORS.textDim,
       ]);
+      // The value: exact, or the appraisal range for hidden ones (E5).
+      const estimate = estimateFor(state, item);
+      lines.push([
+        estimateText(estimate, item),
+        estimate.kind === 'exact' ? COLORS.text : COLORS.textDim,
+      ]);
       // The notebook: what customers said about this kind of item.
       const notes = state.priceBook[item.defId];
       // On a shelf: what the notebook says about the price asked right now.
@@ -1190,10 +1239,9 @@ export class ShopScene extends Phaser.Scene {
             : [`${at}: no reactions yet`, COLORS.textDim],
         );
       }
-      const learned = notebookLines(item, notes);
-      if (learned.length === 0)
-        lines.push([valueHint(item, notes), COLORS.textDim]);
-      learned.forEach((line) => lines.push([line, COLORS.gold]));
+      notebookLines(item, notes).forEach((line) =>
+        lines.push([line, COLORS.gold]),
+      );
     } else if (this.selection.kind === 'shelf') {
       lines.push([`Shelf ${this.selection.slot + 1}: empty`, COLORS.text]);
       lines.push(['Pick an item in storage, then', COLORS.textDim]);
@@ -1208,6 +1256,9 @@ export class ShopScene extends Phaser.Scene {
     this.backroomButtons.forEach((b) =>
       b.setVisible(backroomItem !== undefined),
     );
+    const fee = backroomItem ? expertFee(backroomItem) : null;
+    this.appraiseButton.setVisible(fee !== null);
+    if (fee !== null) this.appraiseButton.setLabel(`Appraise: $${fee}`);
     if (backroomItem) {
       this.dealerButton.setLabel(`Dealer: $${dealerPrice(backroomItem)}`);
       this.toShelfButton.setLabel(
