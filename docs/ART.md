@@ -222,9 +222,11 @@ white background). They were converted into `public/assets/sprites/char-player.p
 - **Smoother walk from the same frames:** frames are lined up on the jacket's centre (the AI
   draws the head less steadily), and the walk runs at 60 ms a frame so his feet keep pace with
   his 240 px/s walking speed instead of sliding.
-- **Level head on the walk:** the AI drew the head and body slightly differently in each walk
+- **Steady head on the walk:** the AI drew the head and body slightly differently in each walk
   frame. Shorter frames get a few jacket rows repeated so all six are the same height, and every
-  frame gets frame 0's hair and face at exactly the same spot, so the head doesn't bob or tilt.
+  frame gets frame 0's hair, face and neck at the same spot, with a gentle 1 px lift on the two
+  passing frames (feet close together) for a natural bob. Small gaps between head and body are
+  filled so the neck always connects.
 
 **To add frames** (for example a walk up/down, which doesn't exist yet), ask the AI with the same reference image
 and wording, for 4 frames in one row, then convert them the same way and add a tag. `npm test`
