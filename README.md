@@ -56,7 +56,8 @@ src/
   ui/          Reusable UI pieces (Button, Menu keyboard focus, pixel font)
   debug/       Hidden F9 debug panel (add money, export/import/reset the save)
   types/       Shared TypeScript types
-public/assets/ Sprites, audio and fonts, served as-is
+public/assets/ Sprites, audio and fonts, served as-is (exported art, see docs/ART.md)
+art/           Art source files (.aseprite, the palette)
 docs/          Design notes and playtests
 ```
 
