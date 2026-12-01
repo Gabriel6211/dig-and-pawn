@@ -15,6 +15,8 @@ export interface ButtonOptions {
   height?: number;
   /** Text size: fontSize(8, k) by default (see layout.ts). */
   fontSize?: number;
+  /** Bitmap font key: the pixel font by default (e.g. SHOP_FONT). */
+  font?: string;
   /** UI scale (uiScale in scenes/layout.ts); the frame art grows with it. */
   k?: number;
   /** A UI kit icon (uiKit.ts) shown instead of the label, at the font's pixel size. */
@@ -117,7 +119,7 @@ export class Button extends Phaser.GameObjects.Container {
       scene,
       0,
       0,
-      PIXEL_FONT,
+      options.font ?? PIXEL_FONT,
       options.label,
       size,
     );
@@ -152,7 +154,7 @@ export class Button extends Phaser.GameObjects.Container {
         scene,
         this.labelX ?? 0,
         0,
-        PIXEL_FONT,
+        options.font ?? PIXEL_FONT,
         this.flat.subtitle,
         subSize,
       ).setTint(this.flat.subtitleColor ?? this.flat.text);

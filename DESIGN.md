@@ -464,6 +464,10 @@ used at 0.6 (our 960x540).
   tree). The selected case gets a brass cap. The cash register is its own sprite, seen from the
   back, on the counter next to you. A **hint ribbon** on the floor says what to do next or what
   just happened (rule from the brief: text always sits on a solid plate).
+- **Fonts:** the mockup's own. Pixelify Sans for text and Silkscreen for small capital labels,
+  built at high resolution by `scripts/build-font.mjs` and drawn smoothed, at the mockup's sizes
+  scaled with the screen (m5x7 at whole sizes was either too small or too big and crowded).
+  The rest of the game keeps m5x7.
 - **Close-up scale:** the room is drawn like the mockup, scaled with the screen, at its exact
   positions: flat wall and floor with soft stripes (not 1x pixel tiles, which looked far away with
   a high ceiling), the cases at the mockup's size, you and the customers at about 1.6x the UI

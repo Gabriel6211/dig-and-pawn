@@ -2,7 +2,12 @@ import Phaser from 'phaser';
 import type { ItemDef } from '../types/items';
 import { drawPixelIcon } from '../ui/Button';
 import { RARITY_COLORS } from '../ui/colors';
-import { PIXEL_FONT, PIXEL_FONT_SIZE, TEXT_HEIGHT } from '../ui/pixelFont';
+import {
+  LABEL_FONT,
+  PIXEL_FONT_SIZE,
+  SHOP_FONT,
+  TEXT_HEIGHT,
+} from '../ui/pixelFont';
 import { SHOP_ICONS, SHOP_THEME } from '../ui/shopTheme';
 
 /** What a case shows (redesign brief §3). */
@@ -72,14 +77,14 @@ export class DisplayCase extends Phaser.GameObjects.Container {
     this.itemImage = scene.make.image({}, false).setOrigin(0.5, 1);
     this.tagBack = scene.make.graphics({}, false);
     this.tagText = scene.make.bitmapText(
-      { font: PIXEL_FONT, size: tagFont },
+      { font: SHOP_FONT, size: tagFont },
       false,
     );
     this.tag = scene.make.container({}, false);
     this.tag.add([this.tagBack, this.tagText]);
     this.tag.setRotation(Phaser.Math.DegToRad(-6));
     this.plate = [0, 1].map(() =>
-      scene.make.bitmapText({ font: PIXEL_FONT, size: smallFont }, false),
+      scene.make.bitmapText({ font: LABEL_FONT, size: smallFont }, false),
     );
     this.add([this.g, this.itemImage, ...this.plate, this.tag]);
     scene.add.existing(this);
