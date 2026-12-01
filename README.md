@@ -56,7 +56,7 @@ src/
   data/        Content: items, locations, upgrades
   art/         Pixel art drawn in code: palette, item icons, rarity frames, UI kit + tests
   ui/          UI kit: Panel (9-slice), Button, Menu keyboard focus, font, cursor, item slots
-  debug/       Hidden F9 debug panel (add money, export/import/reset the save)
+  debug/       Hidden F9 debug panel (add money or items, export/import/reset the save)
   types/       Shared TypeScript types
 public/assets/ Sprites, tile maps, audio and fonts, served as-is (see docs/ART.md)
 art/           Art source files (.aseprite, the palette)
