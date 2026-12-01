@@ -7,6 +7,7 @@ import { CUSTOMER_GAP_MS, MAX_PRICE } from '../data/balance';
 import { ITEMS } from '../data/items';
 import { RARITIES, type ItemDef, type ItemInstance } from '../types/items';
 import { simulateCustomer, type CustomerType, type Reason } from './customers';
+import { rollHaggle, wantsToHaggle, type Haggle } from './haggle';
 import { recordReaction, startingPrice, type Reaction } from './pricing';
 import type { Rng } from './rng';
 import { sortByRarity } from './runSummary';
@@ -104,6 +105,8 @@ export interface Visit {
   reaction: Reaction;
   reason: Reason;
   buys: boolean;
+  /** E4: the haggle this customer starts instead of buying, or null. */
+  haggle: Haggle | null;
 }
 
 /**
@@ -111,13 +114,20 @@ export interface Visit {
  * (written in the notebook) and maybe buy it (simulateCustomer), which takes
  * it off the shelf and adds the money. Returns null if the shelf has nothing
  * priced on it (sold or emptied since they picked it).
+ *
+ * With `canHaggle` (E4), a customer looking at a rare-or-better item that
+ * isn't a steal may start a haggle instead (wantsToHaggle, rollHaggle): then
+ * nothing is bought yet and `haggle` holds the open negotiation.
  */
 export function customerVisit(
   state: GameState,
   slot: number,
   customer: CustomerType,
   rng: Rng,
-  defs: readonly ItemDef[] = ITEMS,
+  {
+    canHaggle = false,
+    defs = ITEMS,
+  }: { canHaggle?: boolean; defs?: readonly ItemDef[] } = {},
 ): Visit | null {
   const shelf = state.displaySlots[slot];
   if (!shelf || shelf.price <= 0) return null;
@@ -128,6 +138,25 @@ export function customerVisit(
     decision.reaction,
     decision.ratio,
   );
+  const visit: Visit = {
+    item,
+    price,
+    customer,
+    reaction: decision.reaction,
+    reason: decision.reason,
+    buys: false,
+    haggle: null,
+  };
+  const rarity = defs.find((d) => d.id === item.defId)?.rarity;
+  if (
+    canHaggle &&
+    rarity &&
+    decision.reaction !== 'steal' &&
+    wantsToHaggle(rarity, customer, rng)
+  ) {
+    visit.haggle = rollHaggle(item, price, customer, rng, defs);
+    if (visit.haggle) return visit;
+  }
   if (decision.buys) {
     const page = state.priceBook[item.defId];
     page.sold = (page.sold ?? 0) + 1;
@@ -135,14 +164,8 @@ export function customerVisit(
     state.money += price;
     state.stats.totalEarned += price;
   }
-  return {
-    item,
-    price,
-    customer,
-    reaction: decision.reaction,
-    reason: decision.reason,
-    buys: decision.buys,
-  };
+  visit.buys = decision.buys;
+  return visit;
 }
 
 /** The shop opens once per day (one run = one day). */

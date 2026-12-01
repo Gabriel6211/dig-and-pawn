@@ -35,7 +35,15 @@ function playedGame(): GameState {
     ownedDetectorIds: ['rusty', 'deep'],
     equippedDetectorId: 'deep',
     unlockedLocationIds: ['beach', 'park'],
-    stats: { runs: 4, itemsFound: 9, totalEarned: 2000 },
+    angryUntil: { collector: 7 },
+    stats: {
+      runs: 4,
+      itemsFound: 9,
+      totalEarned: 2000,
+      hagglesWon: 2,
+      hagglesLost: 1,
+      bestDeal: { defId: 'gold-chain', price: 140, asking: 110 },
+    },
     settings: {
       muted: true,
       musicVolume: 0.3,
@@ -142,6 +150,40 @@ describe('migration', () => {
     const state = migrate(v3);
     expect(state?.ownedDetectorIds).toEqual(['rusty']);
     expect(state?.equippedDetectorId).toBe('rusty');
+  });
+
+  it('v4 -> v5 (E4) gives an old save empty haggle stats and no grudges', () => {
+    const game = playedGame();
+    const v4 = {
+      ...game,
+      version: 4,
+      stats: { runs: 4, itemsFound: 9, totalEarned: 2000 },
+    } as Record<string, unknown>;
+    delete v4.angryUntil;
+    const state = migrate(v4);
+    expect(state?.angryUntil).toEqual({});
+    expect(state?.stats).toEqual({
+      runs: 4,
+      itemsFound: 9,
+      totalEarned: 2000,
+      hagglesWon: 0,
+      hagglesLost: 0,
+      bestDeal: null,
+    });
+  });
+
+  it('drops grudges of customer types that no longer exist', () => {
+    const save = { ...playedGame(), angryUntil: { collector: 7, scammer: 9 } };
+    expect(migrate(save)?.angryUntil).toEqual({ collector: 7 });
+  });
+
+  it('rejects a malformed best deal', () => {
+    const game = playedGame();
+    const save = {
+      ...game,
+      stats: { ...game.stats, bestDeal: { defId: 'gold-chain' } },
+    };
+    expect(migrate(save)).toBeNull();
   });
 
   it('drops unknown detectors and never equips one that is not owned', () => {

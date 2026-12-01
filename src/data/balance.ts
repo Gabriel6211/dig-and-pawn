@@ -323,3 +323,65 @@ export const EXPERT_APPRAISAL_FEE: Record<Rarity, number | null> = {
   epic: 50,
   legendary: 150,
 };
+
+// --- Haggling (E4) ----------------------------------------------------------
+
+/** Only items of these rarities can start a haggle. */
+export const HAGGLE_RARITIES: readonly Rarity[] = ['rare', 'epic', 'legendary'];
+
+/**
+ * How each customer type haggles. All prices are fractions of the item's real value.
+ *
+ * - `chance`: how often a customer looking at a rare-or-better item haggles instead of the
+ *   normal buy roll.
+ * - `max`: their hidden top price is a random fraction of value in this range.
+ * - `opening`: their first offer is this fraction of their max (random in the range).
+ * - `patience`: the bar starts full (1) and the client storms out at 0.
+ * - `cost`: what a counter above their max takes off patience: `base` every time, plus
+ *   `greed` × how far over their max it is (0.2 = 20% over). Greedier counters cost more.
+ * - `raise`: when you come down (counter below your last price), they move this share of the
+ *   way from their offer to their max.
+ *
+ * Collectors pay the most but don't sit through greed; tourists jump at a lower price;
+ * bargain hunters (the "dealer" of the design) offer little but are very patient.
+ */
+export const HAGGLE_TYPES = {
+  tourist: {
+    chance: 0.25,
+    max: [0.95, 1.25],
+    opening: [0.7, 0.9],
+    cost: { base: 0.2, greed: 1.5 },
+    raise: 0.7,
+  },
+  collector: {
+    chance: 0.6,
+    max: [1.15, 1.45],
+    opening: [0.75, 0.85],
+    cost: { base: 0.25, greed: 2.5 },
+    raise: 0.5,
+  },
+  bargainHunter: {
+    chance: 0.4,
+    max: [0.8, 1.0],
+    opening: [0.6, 0.75],
+    cost: { base: 0.1, greed: 1 },
+    raise: 0.3,
+  },
+} as const satisfies Record<
+  keyof typeof CUSTOMER_TYPES,
+  {
+    chance: number;
+    max: readonly [number, number];
+    opening: readonly [number, number];
+    cost: { base: number; greed: number };
+    raise: number;
+  }
+>;
+
+/** A client who storms out makes their type come this much less often (0.5 = half)... */
+export const ANGRY_VISIT_FACTOR = 0.5;
+/** ...for this many days after today. */
+export const ANGRY_DAYS = 3;
+
+/** The haggle slider goes up to this multiple of the higher of the asking price and the offer. */
+export const HAGGLE_SLIDER_TOP = 1.6;
