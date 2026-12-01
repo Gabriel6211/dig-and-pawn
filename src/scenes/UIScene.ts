@@ -4,12 +4,13 @@ import { Button } from '../ui/Button';
 import { COLORS } from '../ui/colors';
 import { PIXEL_FONT } from '../ui/pixelFont';
 import { togglePause } from './PauseScene';
+import { fontSize, uiScale } from './layout';
 import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
 
-const MARGIN = 8;
+const MARGIN = 16;
 /** The pause button, a small square in the top-right corner. */
-const PAUSE_SIZE = 16;
+const PAUSE_SIZE = 32;
 
 /**
  * The HUD: an overlay scene that runs at the same time as the screen below it
@@ -47,7 +48,11 @@ export class UIScene extends Phaser.Scene {
     });
 
     // Anchored to the screen corners, not the safe area (see layout.ts).
-    onLayout(this, (width) => {
+    onLayout(this, (width, height) => {
+      // Text grows in whole steps with the UI scale (see layout.ts).
+      const size = fontSize(8, uiScale(width, height));
+      money.setFontSize(size);
+      hint.setFontSize(size);
       money.setPosition(MARGIN, MARGIN);
       pause.setPosition(
         width - MARGIN / 2 - PAUSE_SIZE / 2,

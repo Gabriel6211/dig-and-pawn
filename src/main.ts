@@ -17,9 +17,9 @@ import { gameStore } from './systems/gameStore';
 import { computeViewport } from './systems/scaling';
 
 // The game is drawn small and scaled up by a whole number so every game pixel
-// is the same size (see systems/scaling.ts). 480x270 is the MINIMUM area: when
+// is the same size (see systems/scaling.ts). 960x540 is the MINIMUM area: when
 // the window has extra room, the game area grows to fill it instead of leaving
-// black borders. On a fullscreen 1080p monitor it's exactly 480x270 at 4x.
+// black borders. On a fullscreen 1080p monitor it's exactly 960x540 at 2x (F8: half-size pixels, like Graveyard Keeper).
 const currentViewport = () =>
   computeViewport(
     window.innerWidth,

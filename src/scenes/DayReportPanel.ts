@@ -11,19 +11,26 @@ import type { ItemInstance } from '../types/items';
 import { Button } from '../ui/Button';
 import { COLORS, RARITY_COLORS } from '../ui/colors';
 import { itemDefOf } from '../ui/itemCard';
-import { PIXEL_FONT } from '../ui/pixelFont';
-import { MIN_HEIGHT, MIN_WIDTH } from './layout';
+import { PIXEL_FONT, PIXEL_FONT_SIZE, TEXT_HEIGHT } from '../ui/pixelFont';
+import { fontSize, MIN_HEIGHT, MIN_WIDTH, px } from './layout';
 import { CUSTOMER_COLORS, REACTION_COLORS } from './ShopCustomers';
 
-const WIDTH = 300;
-const PADDING = 10;
-const LINE = 11;
+// Sizes in design pixels of the 960x540 safe area; scaled by the UI scale k
+// with px() (see layout.ts). The 1 px border is a line and isn't scaled.
+const WIDTH = 600;
+const PADDING = 20;
+const LINE = 22;
 const MAX_SALES = 5;
 const MAX_UNSOLD = 3;
-const BUTTON_HEIGHT = 16;
+const BUTTON_HEIGHT = 32;
+const BUTTON_WIDTH = 120;
+/** Space between the last line and the OK button. */
+const BUTTON_GAP = 12;
+/** Space between the parts of a 'flow' line. */
+const PART_GAP = 16;
 /** Item rows: the name is indented; the other parts start at these x offsets. */
-const ITEM_INDENT = 8;
-const ITEM_COLUMNS = [170, 220];
+const ITEM_INDENT = 16;
+const ITEM_COLUMNS = [340, 440];
 
 interface Part {
   text: string;
@@ -62,52 +69,73 @@ export class DayReportPanel {
     day: number,
     report: DayReport,
     onClose: () => void,
+    /** The shop's UI scale (see uiScale in layout.ts). */
+    k = 1,
   ) {
     this.onClose = onClose;
     this.root = scene.add.container();
     parent.add(this.root);
 
+    const p = (length: number) => px(length, k);
+    const size = fontSize(PIXEL_FONT_SIZE, k);
+    // Text grows in whole steps, so a line is never shorter than the text.
+    const lineHeight = Math.max(
+      p(LINE),
+      (TEXT_HEIGHT * size) / PIXEL_FONT_SIZE + 4,
+    );
     const lines = reportLines(day, report);
-    const height = PADDING * 2 + lines.length * LINE + 6 + BUTTON_HEIGHT;
-    const x = (MIN_WIDTH - WIDTH) / 2;
-    const y = Math.round((MIN_HEIGHT - height) / 2);
+    const width = p(WIDTH);
+    const padding = p(PADDING);
+    const buttonHeight = p(BUTTON_HEIGHT);
+    const height =
+      padding * 2 + lines.length * lineHeight + p(BUTTON_GAP) + buttonHeight;
+    const x = Math.floor((p(MIN_WIDTH) - width) / 2);
+    const y = Math.round((p(MIN_HEIGHT) - height) / 2);
 
     // A dark layer bigger than any screen, which eats clicks.
     const shade = scene.add
-      .rectangle(-2000, -2000, 4000 + MIN_WIDTH, 4000 + MIN_HEIGHT, 0, 0.6)
+      .rectangle(
+        -5000,
+        -5000,
+        10000 + p(MIN_WIDTH),
+        10000 + p(MIN_HEIGHT),
+        0,
+        0.6,
+      )
       .setOrigin(0)
       .setInteractive();
     const box = scene.add
-      .rectangle(x, y, WIDTH, height, 0x111518)
+      .rectangle(x, y, width, height, 0x111518)
       .setOrigin(0)
       .setStrokeStyle(1, COLORS.gold);
     this.root.add([shade, box]);
 
     lines.forEach((line, row) => {
-      const lineY = y + PADDING + row * LINE;
-      let partX = x + PADDING + (line.indent ? ITEM_INDENT : 0);
+      const lineY = y + padding + row * lineHeight;
+      let partX = x + padding + (line.indent ? p(ITEM_INDENT) : 0);
       line.parts.forEach((part, i) => {
         const text = scene.add
-          .bitmapText(partX, lineY, PIXEL_FONT, part.text)
+          .bitmapText(partX, lineY, PIXEL_FONT, part.text, size)
           .setTint(part.tint);
         if (line.kind === 'title') {
-          text.x = Math.floor(x + (WIDTH - text.width) / 2);
+          text.x = Math.floor(x + (width - text.width) / 2);
         } else if (line.kind === 'item') {
-          text.x = x + PADDING + (i === 0 ? ITEM_INDENT : ITEM_COLUMNS[i - 1]);
+          text.x = x + padding + p(i === 0 ? ITEM_INDENT : ITEM_COLUMNS[i - 1]);
         }
-        partX = text.x + text.width + 8;
+        partX = text.x + text.width + p(PART_GAP);
         this.root.add(text);
       });
     });
 
     const ok = new Button(
       scene,
-      MIN_WIDTH / 2,
-      y + height - PADDING / 2 - BUTTON_HEIGHT / 2,
+      Math.floor(p(MIN_WIDTH) / 2),
+      y + height - Math.floor(padding / 2) - Math.floor(buttonHeight / 2),
       {
         label: 'OK',
-        width: 60,
-        height: BUTTON_HEIGHT,
+        width: p(BUTTON_WIDTH),
+        height: buttonHeight,
+        fontSize: size,
         onClick: () => this.close(),
       },
     );

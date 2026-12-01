@@ -33,7 +33,7 @@ export const JUNK_FADE_DEPTH_CM = 40;
 // --- Detector (C2) ---------------------------------------------------------
 
 /** How far from a target the starting detector picks it up, in game pixels (6 tiles). */
-export const DETECTOR_BASE_RADIUS_PX = 96;
+export const DETECTOR_BASE_RADIUS_PX = 192;
 
 /** The deepest the starting detector can sense, in cm. Deeper targets give no signal. */
 export const DETECTOR_BASE_DEPTH_CM = 30;
@@ -46,7 +46,7 @@ export const DETECTOR_BASE_DEPTH_CM = 30;
 export const DETECTOR_DEPTH_FALLOFF = 0.75;
 
 /** You can dig when standing this close to the strongest target, in game pixels. */
-export const DIG_RANGE_PX = 12;
+export const DIG_RANGE_PX = 24;
 
 /**
  * Targets are buried between these depths (cm), more often near the shallow end: about 70%
@@ -58,10 +58,10 @@ export const TARGET_DEPTH_CM: readonly [min: number, max: number] = [2, 60];
  * Targets are at least this far apart (8 tiles). It's more than the detector's radius, so
  * standing on one target you never hear another, and finds spread over the whole beach.
  */
-export const TARGET_MIN_SPACING_PX = 128;
+export const TARGET_MIN_SPACING_PX = 256;
 
 /** Targets stay this far from the map's edges (2 tiles), so none hug the border. */
-export const TARGET_EDGE_MARGIN_PX = 32;
+export const TARGET_EDGE_MARGIN_PX = 64;
 
 // --- Dig minigame (C4) -----------------------------------------------------
 // A timing bar: a cursor bounces back and forth along the bar without stopping. Press Space

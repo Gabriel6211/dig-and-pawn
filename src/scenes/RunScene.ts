@@ -47,38 +47,38 @@ import {
 } from './sceneKeys';
 import { fadeIn, fadeTo } from './transition';
 
-/** The beach is 4x the 480x270 screen: 1920x1080 game pixels. */
-const WORLD_WIDTH = 1920;
-const WORLD_HEIGHT = 1080;
+/** The beach is 4x the 960x540 screen: 3840x2160 game pixels. */
+const WORLD_WIDTH = 3840;
+const WORLD_HEIGHT = 2160;
 /** The sea fills the bottom of the map; the player can't walk into it. */
-const WATER_HEIGHT = 160;
-const WET_SAND_HEIGHT = 24;
+const WATER_HEIGHT = 320;
+const WET_SAND_HEIGHT = 48;
 /**
- * Walking speed in game pixels per second. 120 = exactly 2 px per frame at
- * 60 Hz (1 px at 120 Hz). Speeds that aren't a whole number of pixels per
+ * Walking speed in game pixels per second. 240 = exactly 4 px per frame at
+ * 60 Hz (2 px at 120 Hz). Speeds that aren't a whole number of pixels per
  * frame move in uneven 1-2-2-1 steps once snapped to pixels, which stutters.
  */
-const PLAYER_SPEED = 120;
+const PLAYER_SPEED = 240;
 const PLAYER_TEXTURE = 'run-player';
-const PLAYER_WIDTH = 12;
-const PLAYER_HEIGHT = 16;
+const PLAYER_WIDTH = 24;
+const PLAYER_HEIGHT = 32;
 /** The clock turns red in the last few seconds. */
 const WARNING_MS = 10_000;
-const HUD_MARGIN = 8;
+const HUD_MARGIN = 16;
 /** Heights of the dark strips behind the HUD: top fits money + bag. */
-const HUD_TOP_HEIGHT = 32;
-const HUD_BOTTOM_HEIGHT = 20;
+const HUD_TOP_HEIGHT = 64;
+const HUD_BOTTOM_HEIGHT = 40;
 const HUD_STRIP = 0x14181c;
 const HUD_STRIP_ALPHA = 0.6;
 /** The signal meter in the bottom-right corner. */
-const METER_WIDTH = 64;
-const METER_HEIGHT = 6;
+const METER_WIDTH = 128;
+const METER_HEIGHT = 12;
 /** How long the item card stays up after a find, before it fades. */
 const FOUND_CARD_MS = 2000;
 /** No target is buried this close to where the player starts. */
-const START_CLEAR_RADIUS = 120;
+const START_CLEAR_RADIUS = 240;
 /** Targets stay this far from rocks and the sea, so you can stand on them. */
-const BLOCKED_PADDING = 10;
+const BLOCKED_PADDING = 20;
 
 const SAND = 0xd9c48c;
 const WET_SAND = 0xb8a26e;
@@ -90,13 +90,13 @@ const PLAYER = 0xd8574a;
 
 /** Rocks and driftwood: x, y (top-left corner), width, height, colour. */
 const OBSTACLES: [number, number, number, number, number][] = [
-  [300, 220, 40, 32, ROCK],
-  [760, 140, 24, 24, ROCK],
-  [1180, 380, 56, 40, ROCK],
-  [1620, 260, 32, 48, ROCK],
-  [520, 620, 72, 12, DRIFTWOOD],
-  [1380, 760, 96, 14, DRIFTWOOD],
-  [180, 820, 36, 28, ROCK],
+  [600, 440, 80, 64, ROCK],
+  [1520, 280, 48, 48, ROCK],
+  [2360, 760, 112, 80, ROCK],
+  [3240, 520, 64, 96, ROCK],
+  [1040, 1240, 144, 24, DRIFTWOOD],
+  [2760, 1520, 192, 28, DRIFTWOOD],
+  [360, 1640, 72, 56, ROCK],
 ];
 
 interface DirectionKeys {
@@ -396,11 +396,11 @@ export class RunScene extends Phaser.Scene {
     for (const target of this.targets) {
       const reachable = target.depthCm <= this.detector.maxDepthCm;
       const colour = reachable ? RARITY_COLORS[target.item.rarity] : 0x555555;
-      const dot = this.add.rectangle(target.x, target.y, 4, 4, colour);
+      const dot = this.add.rectangle(target.x, target.y, 8, 8, colour);
       const label = this.add
         .bitmapText(
-          target.x + 4,
-          target.y - 4,
+          target.x + 8,
+          target.y - 8,
           PIXEL_FONT,
           `${target.depthCm}cm`,
         )
@@ -439,7 +439,7 @@ export class RunScene extends Phaser.Scene {
       .setFillStyle(canDig ? COLORS.gold : COLORS.barFull);
     this.digPrompt
       .setVisible(canDig)
-      .setPosition(position.x, position.y - PLAYER_HEIGHT / 2 - 4);
+      .setPosition(position.x, position.y - PLAYER_HEIGHT / 2 - 8);
 
     for (const markers of this.targetMarkers.values()) {
       for (const marker of markers) {
@@ -576,7 +576,7 @@ export class RunScene extends Phaser.Scene {
       .setScrollFactor(0, 0, true)
       .setPosition(
         width - HUD_MARGIN - CARD_WIDTH,
-        height - HUD_BOTTOM_HEIGHT - 4 - CARD_HEIGHT,
+        height - HUD_BOTTOM_HEIGHT - 8 - CARD_HEIGHT,
       );
     this.foundCard = card;
     this.tweens.add({
@@ -604,7 +604,7 @@ export class RunScene extends Phaser.Scene {
       .setTint(tint);
     this.tweens.add({
       targets: label,
-      y: label.y - 16,
+      y: label.y - 32,
       alpha: 0,
       delay: 600,
       duration: 600,
@@ -684,14 +684,14 @@ export class RunScene extends Phaser.Scene {
       topStrip.setSize(width, HUD_TOP_HEIGHT);
       bottomStrip.setSize(width, HUD_BOTTOM_HEIGHT).setPosition(0, height);
       this.timerText.setPosition(Math.floor(width / 2), HUD_MARGIN);
-      this.bagText.setPosition(HUD_MARGIN, HUD_MARGIN + 12);
+      this.bagText.setPosition(HUD_MARGIN, HUD_MARGIN + 24);
       this.hint.setPosition(HUD_MARGIN, height - HUD_MARGIN);
       // The meter sits bottom-right: the top-right corner belongs to the
       // HUD overlay's key hint. The bar lines up with the label's capitals.
       const meterRight = width - HUD_MARGIN;
       const meterLeft = meterRight - METER_WIDTH;
-      const meterTop = height - HUD_MARGIN - 7;
-      meterLabel.setPosition(meterLeft - 4, height - HUD_MARGIN);
+      const meterTop = height - HUD_MARGIN - 14;
+      meterLabel.setPosition(meterLeft - 8, height - HUD_MARGIN);
       meterBack.setPosition(meterRight, meterTop);
       this.meterFill.setPosition(meterLeft, meterTop);
     });

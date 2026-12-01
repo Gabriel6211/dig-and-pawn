@@ -8,8 +8,8 @@ import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
 import { fadeTo } from './transition';
 
-const BAR_WIDTH = 160;
-const BAR_HEIGHT = 6;
+const BAR_WIDTH = 320;
+const BAR_HEIGHT = 12;
 
 /**
  * Loading screen. Phaser calls preload() first: queue every image, sound and
@@ -45,7 +45,7 @@ export class PreloadScene extends Phaser.Scene {
       bar
         .fillStyle(COLORS.barFull)
         .fillRect(x, y, Math.round(BAR_WIDTH * progress), BAR_HEIGHT);
-      label.setPosition(x, y - 12);
+      label.setPosition(x, y - 24);
     };
 
     // progress goes from 0 to 1 as files finish loading.

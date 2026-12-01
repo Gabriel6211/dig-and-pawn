@@ -70,26 +70,29 @@ These are the ramps to reach for first (numbers are the `.gpl` swatch numbers).
 
 ## Sizes
 
-All sizes are in **game pixels** at 1x. The game is 480x270 and scales up by whole numbers
+All sizes are in **game pixels** at 1x. The game is 960x540 (F8; it was 480x270, whose pixels
+looked too big next to Graveyard Keeper) and scales up by whole numbers
 only (see [DESIGN.md › Tech notes](../DESIGN.md#tech-notes)), so 1 game pixel is always a
 square block of screen pixels. Never draw art at 2x "to look sharper": it would show as
 mismatched pixel sizes next to the rest.
 
-| What                 | Size                              | Notes                                                                                               |
-| -------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Tiles                | **16x16**                         | Ground, water, walls. Bigger props (rocks, the pier) are made of several tiles or are 16-multiples. |
-| Characters           | **body about 16x24, frame 32x32** | Player, customers. The spare room in the frame is for the detector sweep and the shovel.            |
-| Item icons           | **24x24**                         | One icon per item, used everywhere (bag, cards, shelves, dig reveal). See below.                    |
-| Upgrade icons        | **24x24**                         | One per upgrade track (all levels share it), shown in the upgrade tree's slots. Drawn in A7.        |
-| Small UI icons       | **8x8**                           | Money, time, bag, sound. Same height as the 8 px font.                                              |
-| Font                 | **5x8** glyphs                    | Our own bitmap font for now (`src/ui/pixelFont.ts`); A7 may replace it.                             |
-| UI layout grid       | **multiples of 4 px**             | Padding, gaps and button heights snap to 4 (current UI: 16 px buttons, 28 px bag slots, 4 px gaps). |
-| Portraits (haggling) | **48x48**                         | Proposed for A6; confirm there.                                                                     |
+| What                 | Size                              | Notes                                                                                                                      |
+| -------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Tiles                | **32x32**                         | Ground, water, walls. Bigger props (rocks, the pier) are made of several tiles or are 32-multiples.                        |
+| Characters           | **body about 32x48, frame 64x64** | Player, customers. The spare room in the frame is for the detector sweep and the shovel.                                   |
+| Item icons           | **24x24 art, drawn at 2x**        | A5's icons, drawn at a whole 2x since F8 (48x48 on screen). New or redrawn icons may use 48x48 art at 1x for finer detail. |
+| Upgrade icons        | **48x48**                         | One per upgrade track (all levels share it), shown in the upgrade tree's slots. Drawn in A7.                               |
+| Small UI icons       | **16x16**                         | Money, time, bag, sound. Same height as a line of text (the font is drawn at 2x).                                          |
+| Font                 | **5x8** glyphs, drawn at **2x**   | Our own bitmap font (`src/ui/pixelFont.ts`), each font pixel a 2x2 block so text stays readable (F8). A7 may replace it.   |
+| UI layout grid       | **multiples of 4 px**             | Padding, gaps and button heights snap to 4 (current UI: 32 px buttons, 56 px bag slots, 8 px gaps).                        |
+| Portraits (haggling) | **96x96**                         | Proposed for A6; confirm there.                                                                                            |
 
-**Item icons are 24x24 because** the bag slot is already 28x28 with a 2 px rarity border, so a
-24x24 icon fills it exactly. Small items (a ring, a coin) sit in the middle of the 24x24 canvas
-at roughly 12–16 px; big items (a helmet, a sword hilt) use the whole canvas. Keeping one size
-means one icon works on every screen and nothing ever gets scaled.
+**Item icons are 48x48 on screen** (F8): A5's 24x24 art drawn at a whole 2x, which fits the
+56 px bag slot inside its 2 px rarity border. Small items (a ring, a coin) sit in the middle of
+the 24x24 canvas at roughly 12–16 px; big items (a helmet, a sword hilt) use the whole canvas.
+Icons are only ever drawn at whole-number scales (never 1.44x); menus that grow with the window
+(UI scale, `src/scenes/layout.ts`) make the slot bigger and centre the icon in it. A later art
+pass can redraw icons as 48x48 art at 1x for finer detail.
 
 **Anchor points (origin):** characters stand on their feet: origin at the bottom-centre of the
 body, so y-sorting (who's drawn in front) works by comparing feet. Tiles and icons use the

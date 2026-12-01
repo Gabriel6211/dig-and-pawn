@@ -23,13 +23,18 @@ import {
   type Visit,
 } from '../systems/shop';
 import { COLORS } from '../ui/colors';
-import { PIXEL_FONT } from '../ui/pixelFont';
-import { MIN_WIDTH } from './layout';
+import { PIXEL_FONT, PIXEL_FONT_SIZE, TEXT_HEIGHT } from '../ui/pixelFont';
+import { fontSize, MIN_WIDTH, px } from './layout';
 
-/** Where customers walk, in safe-area pixels (set by ShopScene). */
+/**
+ * Where customers walk, in game pixels inside the content container (set by
+ * ShopScene, already scaled by `k`).
+ */
 export interface ShopFloor {
   /** The container everything is drawn in (placed on the safe area). */
   content: Phaser.GameObjects.Container;
+  /** The UI scale (see uiScale in layout.ts) the shop was built at. */
+  k: number;
   /** The x of shelf `slot`'s centre. */
   shelfX: (slot: number) => number;
   /** Where customers come in and leave. */
@@ -40,12 +45,14 @@ export interface ShopFloor {
   bubbleY: number;
 }
 
-const WALK_SPEED = 70; // game pixels per second
+/** Design pixels (960x540) per second; scaled by k like every length. */
+const WALK_SPEED = 140;
 const LOOK_MS = 900;
 const BUBBLE_MS = 1_600;
-/** Bubbles stay at least this far from the safe area's edges. */
-const BUBBLE_MARGIN = 12;
-const CUSTOMER_TEXTURE = 'customer';
+/** Bubbles stay at least this far from the safe area's edges (design px). */
+const BUBBLE_MARGIN = 24;
+/** The customer's size in design pixels. */
+const CUSTOMER = { width: 20, height: 32 };
 /** Placeholder colour per customer type (A6 brings real sprites). */
 export const CUSTOMER_COLORS: Record<CustomerType, number> = {
   tourist: 0xd08c5a,
@@ -84,6 +91,8 @@ export class ShopCustomers {
   private inside = 0;
   /** Today's report, filled as customers come and go. */
   report: DayReport = createDayReport();
+  /** The generated customer texture for this UI scale. */
+  private readonly texture: string;
 
   constructor(
     scene: Phaser.Scene,
@@ -93,14 +102,24 @@ export class ShopCustomers {
     this.scene = scene;
     this.floor = floor;
     this.onVisit = onVisit;
-    if (!scene.textures.exists(CUSTOMER_TEXTURE)) {
-      // A white 10x16 body with a skin-coloured head, tinted per customer.
+    const p = (length: number) => px(length, floor.k);
+    const width = p(CUSTOMER.width);
+    const height = p(CUSTOMER.height);
+    // One texture per size, so a different UI scale doesn't reuse a wrong one.
+    this.texture = `customer-${width}x${height}`;
+    if (!scene.textures.exists(this.texture)) {
+      // A white 20x32 body with a skin-coloured head, tinted per customer.
       const g = scene.make.graphics({}, false);
-      g.fillStyle(0xffffff).fillRect(0, 5, 10, 11);
-      g.fillStyle(0xe8d0b0).fillRect(2, 0, 6, 5);
-      g.generateTexture(CUSTOMER_TEXTURE, 10, 16);
+      g.fillStyle(0xffffff).fillRect(0, p(10), width, height - p(10));
+      g.fillStyle(0xe8d0b0).fillRect(p(4), 0, width - 2 * p(4), p(10));
+      g.generateTexture(this.texture, width, height);
       g.destroy();
     }
+  }
+
+  /** A design length (960x540 pixels) at the shop's UI scale. */
+  private p(length: number): number {
+    return px(length, this.floor.k);
   }
 
   /** True from opening until the last customer has left. */
@@ -167,13 +186,14 @@ export class ShopCustomers {
     // Each customer picks a priced shelf as they walk in.
     const priced = pricedSlots(gameStore.get());
     const slot = priced.length > 0 ? this.rng.pick(priced) : null;
-    const targetX = this.floor.shelfX(slot ?? 0) + this.rng.int(-6, 6);
+    const targetX =
+      this.floor.shelfX(slot ?? 0) + this.rng.int(-this.p(12), this.p(12));
     const type = pickCustomerType(this.rng);
     recordVisitor(this.report, type);
     this.inside++;
 
     const customer = this.scene.add
-      .image(doorX, feetY, CUSTOMER_TEXTURE)
+      .image(doorX, feetY, this.texture)
       .setOrigin(0.5, 1)
       .setTint(CUSTOMER_COLORS[type]);
     content.add(customer);
@@ -230,24 +250,35 @@ export class ShopCustomers {
     this.scene.tweens.add({
       targets: customer,
       x,
-      duration: (Math.abs(customer.x - x) / WALK_SPEED) * 1000,
+      duration: (Math.abs(customer.x - x) / this.p(WALK_SPEED)) * 1000,
       onComplete: onDone,
     });
   }
 
   /** A speech bubble over a shelf: dark box, coloured text, gone after a moment. */
   private bubble(x: number, text: string, tint: number): void {
+    const size = fontSize(PIXEL_FONT_SIZE, this.floor.k);
+    const textHeight = (TEXT_HEIGHT * size) / PIXEL_FONT_SIZE;
     const label = this.scene.add
-      .bitmapText(0, this.floor.bubbleY, PIXEL_FONT, text)
+      .bitmapText(0, this.floor.bubbleY, PIXEL_FONT, text, size)
       .setTint(tint);
     // Centred over the shelf, but kept inside the safe area.
     label.x = Phaser.Math.Clamp(
       Math.round(x - label.width / 2),
-      BUBBLE_MARGIN,
-      MIN_WIDTH - BUBBLE_MARGIN - label.width,
+      this.p(BUBBLE_MARGIN),
+      this.p(MIN_WIDTH - BUBBLE_MARGIN) - label.width,
     );
+    // Text grows in whole steps, so make sure the box still fits it.
+    const height = Math.max(this.p(24), textHeight + 8);
+    const padX = this.p(6);
     const box = this.scene.add
-      .rectangle(label.x - 3, label.y - 2, label.width + 6, 12, 0x111518)
+      .rectangle(
+        label.x - padX,
+        label.y - Math.floor((height - textHeight) / 2),
+        label.width + 2 * padX,
+        height,
+        0x111518,
+      )
       .setOrigin(0)
       .setStrokeStyle(1, tint);
     this.floor.content.add([box, label]);
@@ -260,13 +291,19 @@ export class ShopCustomers {
   /** "+$X" rising from the shelf after a sale. */
   private moneyPop(x: number, price: number): void {
     const pop = this.scene.add
-      .bitmapText(0, this.floor.bubbleY + 14, PIXEL_FONT, `+$${price}`)
+      .bitmapText(
+        0,
+        this.floor.bubbleY + this.p(28),
+        PIXEL_FONT,
+        `+$${price}`,
+        fontSize(PIXEL_FONT_SIZE, this.floor.k),
+      )
       .setTint(COLORS.gold);
     pop.x = Math.round(x - pop.width / 2);
     this.floor.content.add(pop);
     this.scene.tweens.add({
       targets: pop,
-      y: pop.y - 12,
+      y: pop.y - this.p(24),
       alpha: 0,
       duration: 1_200,
       onComplete: () => pop.destroy(),

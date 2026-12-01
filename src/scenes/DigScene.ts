@@ -17,22 +17,28 @@ import { gameStore } from '../systems/gameStore';
 import { createRng, type Rng } from '../systems/rng';
 import { formatTime } from '../systems/run';
 import { COLORS, RARITY_COLORS } from '../ui/colors';
-import { ITEM_SLOT_SIZE, ItemSlot } from '../ui/itemArt';
+import { ITEM_SLOT_SIZE, ItemSlot, itemSlotScale } from '../ui/itemArt';
 import { PIXEL_FONT } from '../ui/pixelFont';
-import { safeArea } from './layout';
+import { fontSize, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
 import { SceneKey, type DigData } from './sceneKeys';
 
-const PANEL_WIDTH = 300;
-const PANEL_HEIGHT = 150;
-const PAD = 12;
-const BAR_WIDTH = PANEL_WIDTH - 2 * PAD;
-const BAR_HEIGHT = 14;
-const CURSOR_WIDTH = 2;
-const CURSOR_OVERHANG = 3;
-const CONDITION_HEIGHT = 6;
-const DOT = 8;
-const DOT_GAP = 4;
+/**
+ * Layout in 960x540 design pixels. The overlay multiplies them by its UI
+ * scale (see uiScale in layout.ts) when it opens, to fill bigger windows.
+ */
+const PANEL_WIDTH = 600;
+const PANEL_HEIGHT = 300;
+const PAD = 24;
+const BAR_HEIGHT = 28;
+const CURSOR_WIDTH = 4;
+const CURSOR_OVERHANG = 6;
+const CONDITION_HEIGHT = 12;
+const DOT = 16;
+const DOT_GAP = 8;
+/** The step row: "Step 2/5" text, then the dots after it. */
+const STEP_ROW = PAD + 36;
+const DOTS_OFFSET = 120;
 /** How long "Found!" / "Broken!" shows before the dig closes. */
 const RESULT_MS = 1200;
 /** The run clock turns red in its last seconds, here too. */
@@ -43,6 +49,26 @@ const PANEL_BORDER = 0x3a4a52;
 const BAR_BACK = 0x111518;
 const CURSOR = 0xffffff;
 const HIT = 0x6fae7c;
+
+/** The design sizes above, scaled by UI scale `k` to whole pixels. */
+function scaledSizes(k: number) {
+  const panelWidth = px(PANEL_WIDTH, k);
+  const pad = px(PAD, k);
+  return {
+    panelWidth,
+    panelHeight: px(PANEL_HEIGHT, k),
+    pad,
+    barWidth: panelWidth - 2 * pad,
+    barHeight: px(BAR_HEIGHT, k),
+    cursorWidth: px(CURSOR_WIDTH, k),
+    cursorOverhang: px(CURSOR_OVERHANG, k),
+    conditionHeight: px(CONDITION_HEIGHT, k),
+    dot: px(DOT, k),
+    dotGap: px(DOT_GAP, k),
+    /** Space between the found item's icon and the message. */
+    foundGap: px(12, k),
+  };
+}
 
 /** Each step's outcome, for the row of dots: null = not played yet. */
 type Outcome = StepOutcome | null;
@@ -67,6 +93,12 @@ export class DigScene extends Phaser.Scene {
   private openedAt = 0;
   private barX = 0;
   private barY = 0;
+  /**
+   * Sizes for the UI scale this dig opened with. A resize only re-centres
+   * the panel; the next dig picks up the new scale (restarting would lose
+   * the dig).
+   */
+  private size = scaledSizes(1);
 
   private timeText!: Phaser.GameObjects.BitmapText;
   private stepText!: Phaser.GameObjects.BitmapText;
@@ -96,67 +128,95 @@ export class DigScene extends Phaser.Scene {
   }
 
   create(): void {
+    const k = uiScale(this.scale.width, this.scale.height);
+    const size = scaledSizes(k);
+    this.size = size;
+    const { panelWidth, panelHeight, pad, barWidth, barHeight } = size;
     // Dim the beach behind the panel; the run's HUD still shows through.
     const dim = this.add.rectangle(0, 0, 1, 1, 0x000000, 0.55).setOrigin(0);
     const panel = this.add
-      .rectangle(0, 0, PANEL_WIDTH, PANEL_HEIGHT, PANEL)
+      .rectangle(0, 0, panelWidth, panelHeight, PANEL)
       .setOrigin(0)
       .setStrokeStyle(1, PANEL_BORDER);
     const text = (value = '', tint: number = COLORS.text) =>
-      this.add.bitmapText(0, 0, PIXEL_FONT, value).setTint(tint);
+      this.add
+        .bitmapText(0, 0, PIXEL_FONT, value, fontSize(8, k))
+        .setTint(tint);
 
     const title = text(`Dig: ${this.digData.depthCm} cm down`);
     this.timeText = text().setOrigin(1, 0);
     this.stepText = text('', COLORS.textDim);
     this.dots = this.add.graphics();
     const barBack = this.add
-      .rectangle(0, 0, BAR_WIDTH, BAR_HEIGHT, BAR_BACK)
+      .rectangle(0, 0, barWidth, barHeight, BAR_BACK)
       .setOrigin(0)
       .setStrokeStyle(1, PANEL_BORDER);
     // The target zone shows the item's rarity colour: a rarer item means
     // more steps anyway, so the colour just makes that readable.
     this.target = this.add
-      .rectangle(0, 0, 1, BAR_HEIGHT, RARITY_COLORS[this.digData.item.rarity])
+      .rectangle(0, 0, 1, barHeight, RARITY_COLORS[this.digData.item.rarity])
       .setOrigin(0);
     this.cursor = this.add
-      .rectangle(0, 0, CURSOR_WIDTH, BAR_HEIGHT + 2 * CURSOR_OVERHANG, CURSOR)
+      .rectangle(
+        0,
+        0,
+        size.cursorWidth,
+        barHeight + 2 * size.cursorOverhang,
+        CURSOR,
+      )
       .setOrigin(0);
     this.message = text().setOrigin(0.5, 0);
-    this.found = new ItemSlot(this, 0, 0);
+    this.found = new ItemSlot(this, 0, 0).setScale(itemSlotScale(k));
     const conditionLabel = text('CONDITION', COLORS.textDim);
     this.conditionText = text().setOrigin(1, 0);
     const conditionBack = this.add
-      .rectangle(0, 0, BAR_WIDTH, CONDITION_HEIGHT, COLORS.barEmpty)
+      .rectangle(0, 0, barWidth, size.conditionHeight, COLORS.barEmpty)
       .setOrigin(0);
     this.conditionFill = this.add
-      .rectangle(0, 0, BAR_WIDTH, CONDITION_HEIGHT, COLORS.barFull)
+      .rectangle(0, 0, barWidth, size.conditionHeight, COLORS.barFull)
       .setOrigin(0);
     const help = text(
       'Space/click in the zone: dig   Esc: give up',
       COLORS.textDim,
     ).setOrigin(0.5, 1);
 
+    // The dots follow the step text. Text grows in whole steps (fontSize),
+    // not by exactly k, so make room for the widest "Step n/n" too.
+    const steps = this.dig.steps.length;
+    this.stepText.setText(`Step ${steps}/${steps}`);
+    const dotsOffset = Math.max(
+      px(DOTS_OFFSET, k),
+      Math.ceil(this.stepText.width) + px(16, k),
+    );
+
     // The panel sits in the centred safe area (see layout.ts).
     onLayout(this, (width, height) => {
       dim.setSize(width, height);
-      const safe = safeArea(width, height);
-      const x = safe.x + Math.floor((safe.width - PANEL_WIDTH) / 2);
-      const y = safe.y + Math.floor((safe.height - PANEL_HEIGHT) / 2);
+      const safe = safeArea(width, height, k);
+      const x = safe.x + Math.floor((safe.width - panelWidth) / 2);
+      const y = safe.y + Math.floor((safe.height - panelHeight) / 2);
+      const stepRow = y + px(STEP_ROW, k);
       panel.setPosition(x, y);
-      title.setPosition(x + PAD, y + PAD);
-      this.timeText.setPosition(x + PANEL_WIDTH - PAD, y + PAD);
-      this.stepText.setPosition(x + PAD, y + PAD + 18);
-      this.dots.setPosition(x + PAD + 60, y + PAD + 18);
-      this.barX = x + PAD;
-      this.barY = y + PAD + 40;
+      title.setPosition(x + pad, y + pad);
+      this.timeText.setPosition(x + panelWidth - pad, y + pad);
+      this.stepText.setPosition(x + pad, stepRow);
+      this.dots.setPosition(x + pad + dotsOffset, stepRow);
+      this.barX = x + pad;
+      this.barY = y + pad + px(80, k);
       barBack.setPosition(this.barX, this.barY);
-      this.message.setPosition(x + PANEL_WIDTH / 2, this.barY + 26);
+      this.message.setPosition(
+        x + Math.floor(panelWidth / 2),
+        this.barY + px(52, k),
+      );
       this.placeFound();
-      conditionLabel.setPosition(x + PAD, y + 104);
-      this.conditionText.setPosition(x + PANEL_WIDTH - PAD, y + 104);
-      conditionBack.setPosition(x + PAD, y + 115);
-      this.conditionFill.setPosition(x + PAD, y + 115);
-      help.setPosition(x + PANEL_WIDTH / 2, y + PANEL_HEIGHT - 6);
+      conditionLabel.setPosition(x + pad, y + px(208, k));
+      this.conditionText.setPosition(x + panelWidth - pad, y + px(208, k));
+      conditionBack.setPosition(x + pad, y + px(230, k));
+      this.conditionFill.setPosition(x + pad, y + px(230, k));
+      help.setPosition(
+        x + Math.floor(panelWidth / 2),
+        y + panelHeight - px(12, k),
+      );
       this.showStep();
       this.placeCursor();
     });
@@ -241,12 +301,12 @@ export class DigScene extends Phaser.Scene {
     if (step) {
       this.target
         .setPosition(
-          this.barX + Math.round(this.dig.targetStart * BAR_WIDTH),
+          this.barX + Math.round(this.dig.targetStart * this.size.barWidth),
           this.barY,
         )
         .setSize(
-          Math.max(1, Math.round(step.targetWidth * BAR_WIDTH)),
-          BAR_HEIGHT,
+          Math.max(1, Math.round(step.targetWidth * this.size.barWidth)),
+          this.size.barHeight,
         );
     }
     const shown = Math.min(this.dig.current + 1, this.dig.steps.length);
@@ -257,8 +317,9 @@ export class DigScene extends Phaser.Scene {
   /** One dot per step: green hit, red miss, gold for the current one. */
   private drawDots(): void {
     const g = this.dots.clear();
+    const { dot, dotGap } = this.size;
     this.outcomes.forEach((outcome, i) => {
-      const x = i * (DOT + DOT_GAP);
+      const x = i * (dot + dotGap);
       const current = i === this.dig.current && this.dig.status === 'digging';
       const colour =
         outcome === 'hit'
@@ -268,14 +329,18 @@ export class DigScene extends Phaser.Scene {
             : current
               ? COLORS.gold
               : COLORS.barEmpty;
-      g.fillStyle(colour).fillRect(x, 0, DOT, DOT);
+      g.fillStyle(colour).fillRect(x, 0, dot, dot);
     });
   }
 
   /** Whole pixels only, so the moving cursor doesn't shimmer. */
   private placeCursor(): void {
-    const x = this.barX + Math.round(this.dig.cursor * BAR_WIDTH);
-    this.cursor.setPosition(x - 1, this.barY - CURSOR_OVERHANG);
+    const { barWidth, cursorWidth, cursorOverhang } = this.size;
+    const x = this.barX + Math.round(this.dig.cursor * barWidth);
+    this.cursor.setPosition(
+      x - Math.floor(cursorWidth / 2),
+      this.barY - cursorOverhang,
+    );
   }
 
   private showCondition(): void {
@@ -285,7 +350,10 @@ export class DigScene extends Phaser.Scene {
       .setText(`${condition}`)
       .setTint(low ? COLORS.danger : COLORS.text);
     this.conditionFill
-      .setSize(Math.round((condition / 100) * BAR_WIDTH), CONDITION_HEIGHT)
+      .setSize(
+        Math.round((condition / 100) * this.size.barWidth),
+        this.size.conditionHeight,
+      )
       .setFillStyle(low ? COLORS.danger : COLORS.barFull);
   }
 
@@ -308,13 +376,12 @@ export class DigScene extends Phaser.Scene {
 
   /** Puts the found item's icon just left of the (centred) message. */
   private placeFound(): void {
-    const gap = 6;
+    const gap = this.size.foundGap;
+    const slot = ITEM_SLOT_SIZE * this.found.scale;
     this.found.setPosition(
-      Math.round(
-        this.message.x - this.message.width / 2 - gap - ITEM_SLOT_SIZE,
-      ),
+      Math.round(this.message.x - this.message.width / 2 - gap - slot),
       // Centred on the message line, clear of the bar's cursor above.
-      this.message.y + 4 - ITEM_SLOT_SIZE / 2,
+      Math.round(this.message.y + this.message.height / 2 - slot / 2),
     );
   }
 

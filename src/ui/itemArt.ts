@@ -13,6 +13,16 @@ import type { ItemDef, Rarity } from '../types/items';
 /** An item slot is a rarity frame with the icon inside: 28x28. */
 export const ITEM_SLOT_SIZE = FRAME_SIZE;
 
+/**
+ * Whole-number scale to draw item slots at, for UI scale k (see uiScale in
+ * scenes/layout.ts): 2x (56 px) in the 960x540 design, 3x, 4x... in bigger
+ * windows. Pixel art is never scaled by a fraction, so it stays crisp.
+ */
+export function itemSlotScale(k = 1): number {
+  // Rounded down, so a slot never outgrows the rest of the layout (px(56, k)).
+  return Math.max(2, Math.floor(2 * k));
+}
+
 const RARITIES: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
 const SHINE_ANIM = 'frame-legendary-shine';
 /** Shine sweep speed, and the pause between sweeps. */

@@ -3,7 +3,7 @@ import { Button } from '../ui/Button';
 import { COLORS } from '../ui/colors';
 import { Menu } from '../ui/Menu';
 import { PIXEL_FONT } from '../ui/pixelFont';
-import { MIN_WIDTH, safeArea } from './layout';
+import { fontSize, MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
 import { fadeIn } from './transition';
 
@@ -28,19 +28,24 @@ export function buildPlaceholderScreen(
   // The camera background fills the whole screen at any size.
   scene.cameras.main.setBackgroundColor(options.background);
 
-  // Everything sits in a container placed on the safe area, so children use
-  // simple 0..480 x 0..270 coordinates.
+  // Everything sits in a container placed on the (scaled) safe area, so
+  // children use simple 0..960 x 0..540 coordinates times the UI scale k.
+  const k = uiScale(scene.scale.width, scene.scale.height);
   const content = scene.add.container();
+  /** Centre text horizontally in the scaled safe area, on a whole pixel. */
+  const centreX = (text: Phaser.GameObjects.BitmapText) => {
+    text.x = Math.floor((px(MIN_WIDTH, k) - text.width) / 2);
+  };
 
   const title = scene.add
-    .bitmapText(0, 56, PIXEL_FONT, options.title, 16)
+    .bitmapText(0, px(112, k), PIXEL_FONT, options.title, fontSize(16, k))
     .setTint(COLORS.gold);
   centreX(title);
   content.add(title);
 
   (options.lines ?? []).forEach((line, i) => {
     const text = scene.add
-      .bitmapText(0, 88 + i * 12, PIXEL_FONT, line)
+      .bitmapText(0, px(176 + i * 24, k), PIXEL_FONT, line, fontSize(8, k))
       .setTint(COLORS.textDim);
     centreX(text);
     content.add(text);
@@ -48,19 +53,25 @@ export function buildPlaceholderScreen(
 
   const buttons = options.buttons.map(
     ({ label, onClick }, i) =>
-      new Button(scene, MIN_WIDTH / 2, 150 + i * 28, { label, onClick }),
+      new Button(scene, px(MIN_WIDTH / 2, k), px(300 + i * 56, k), {
+        label,
+        onClick,
+        width: px(256, k),
+        height: px(40, k),
+        fontSize: fontSize(8, k),
+      }),
   );
   content.add(buttons);
   new Menu(scene, buttons);
 
   onLayout(scene, (width, height) => {
-    const safe = safeArea(width, height);
+    // A different UI scale means different sizes: rebuild the screen.
+    if (Math.abs(uiScale(width, height) - k) > 0.001) {
+      scene.scene.restart();
+      return;
+    }
+    const safe = safeArea(width, height, k);
     content.setPosition(safe.x, safe.y);
   });
   fadeIn(scene);
-}
-
-/** Centre text horizontally in the safe area, on a whole pixel. */
-function centreX(text: Phaser.GameObjects.BitmapText): void {
-  text.x = Math.floor((MIN_WIDTH - text.width) / 2);
 }
