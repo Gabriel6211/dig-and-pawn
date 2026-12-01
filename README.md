@@ -20,14 +20,15 @@ npm install
 npm run dev       # start the dev server, then open the printed URL
 ```
 
-| Script            | What it does                                                |
-| ----------------- | ----------------------------------------------------------- |
-| `npm run dev`     | Dev server with hot reload                                  |
-| `npm run build`   | Type-check, then build the game into `dist/`                |
-| `npm run preview` | Serve the built `dist/` locally                             |
-| `npm run lint`    | Check code with ESLint                                      |
-| `npm run format`  | Format all files with Prettier (`format:check` only checks) |
-| `npm test`        | Run the Vitest unit tests                                   |
+| Script            | What it does                                                 |
+| ----------------- | ------------------------------------------------------------ |
+| `npm run dev`     | Dev server with hot reload                                   |
+| `npm run build`   | Type-check, then build the game into `dist/`                 |
+| `npm run preview` | Serve the built `dist/` locally                              |
+| `npm run lint`    | Check code with ESLint                                       |
+| `npm run format`  | Format all files with Prettier (`format:check` only checks)  |
+| `npm test`        | Run the Vitest unit tests                                    |
+| `npm run sim`     | Simulate a player's progression and check the pacing targets |
 
 ## How we work
 

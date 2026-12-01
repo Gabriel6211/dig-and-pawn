@@ -8,7 +8,8 @@
  */
 import { UPGRADE_TRACKS, UPGRADES, levelId } from '../data/upgrades';
 import type { ModifierStat, UpgradeDef } from '../types/upgrades';
-import { STARTING_DISPLAY_SLOTS, type GameState } from './state';
+import { STARTING_DISPLAY_SLOTS } from '../data/balance';
+import type { GameState } from './state';
 
 /** The total bonus for every stat, from everything the player has bought. */
 export type Modifiers = Record<ModifierStat, number>;

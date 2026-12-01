@@ -1,0 +1,529 @@
+/**
+ * Economy simulation (E6): plays a fresh save with an "average player" through
+ * the real game rules, so balance is set with numbers, not guesses.
+ * `npm run sim` prints the results (scripts/simulate.ts) and simulation.test.ts
+ * fails if a balance change breaks the pacing targets.
+ *
+ * What is real: target depths and loot (rollDepth, rollTarget), the detector's
+ * depth, radius and discrimination, the dig's zones and speeds and how misses
+ * become condition (createDig, press), the bag, item values, customers and
+ * the shop day (customerArrivals, pickCustomerType, customerVisit), the
+ * dealer, and buying (buyUpgrade, buyDetector). Changing balance.ts or the
+ * content data changes the simulation.
+ *
+ * What is modelled: the player. How long they take to find a target, how
+ * often they hit a dig zone, how they price and how long menus take are the
+ * assumptions in AVERAGE_PLAYER. Positions on the map are not simulated.
+ */
+import {
+  QUICK_PRICE_RATIO,
+  SHOP_DAY_MS,
+  SHOP_FAST_FORWARD,
+  TIER_UNLOCK_COSTS,
+} from '../data/balance';
+import { DETECTORS } from '../data/detectors';
+import { LOCATIONS } from '../data/locations';
+import { UPGRADE_TRACKS, UPGRADES, levelId } from '../data/upgrades';
+import type { ItemDef, ItemInstance } from '../types/items';
+import type { LocationDef } from '../types/locations';
+import {
+  addItem,
+  bagSize,
+  createBag,
+  createItemInstance,
+  replaceItem,
+  type Bag,
+} from './bag';
+import { pickCustomerType } from './customers';
+import { isJunk, sellAllJunk, sellToDealer } from './dealer';
+import { detectorStats, rollDepth } from './detector';
+import { buyDetector, detectorBuyProblem } from './detectors';
+import {
+  createDig,
+  currentStep,
+  digResult,
+  digTools,
+  press,
+  travelTo,
+} from './dig';
+import { rollTarget } from './loot';
+import { createRng, type Rng } from './rng';
+import { runDurationMs } from './run';
+import { finishRun } from './runSummary';
+import {
+  customerArrivals,
+  customerVisit,
+  openShop,
+  placeOnShelf,
+  pricedSlots,
+  setShelfPrice,
+} from './shop';
+import { createNewGame, type GameState } from './state';
+import { buyProblem, buyUpgrade } from './upgrades';
+import { estimatedValue } from './value';
+
+/** How the simulated player plays: assumptions about people, not game rules. */
+export interface PlayerModel {
+  /**
+   * Seconds of walking and sweeping to find and pinpoint one target with a
+   * detector of `searchRadiusPx`. A wider coil finds them faster (scaled by
+   * radius), a narrower one slower.
+   */
+  searchSeconds: number;
+  /** The radius `searchSeconds` is for, in game pixels (the starter's). */
+  searchRadiusPx: number;
+  /**
+   * Dig skill: the chance to hit a zone is 1 − e^(−window ÷ reactionSeconds),
+   * where window is how long the cursor stays inside it (width ÷ speed).
+   * 0.095 hits the first zone 95% of the time and a legendary's last about 40%.
+   */
+  reactionSeconds: number;
+  /** How many times faster than normal the player runs the shop day (the x3 button). */
+  shopSpeed: number;
+  /** Seconds the last customers take to leave after closing. */
+  shopTailSeconds: number;
+  /** Seconds per day spent in menus: the summary, shelving, the upgrade tree. */
+  menuSeconds: number;
+  /** Price ÷ value the player asks (assumes they've learned prices from the notebook). */
+  priceRatio: number;
+  /** Non-junk items kept in storage per shelf; the cheaper extra ones go to the dealer. */
+  storagePerShelf: number;
+}
+
+export const AVERAGE_PLAYER: PlayerModel = {
+  searchSeconds: 8,
+  searchRadiusPx: 192,
+  reactionSeconds: 0.095,
+  shopSpeed: SHOP_FAST_FORWARD,
+  shopTailSeconds: 5,
+  menuSeconds: 30,
+  priceRatio: QUICK_PRICE_RATIO.fair,
+  storagePerShelf: 2,
+};
+
+/** Something the player saves up for: an upgrade level, a detector or a location. */
+export interface Goal {
+  id: string;
+  name: string;
+  kind: 'upgrade' | 'detector' | 'location';
+  cost: number;
+}
+
+const DETECTOR_PREFIX = 'detector:';
+
+/** Every goal in the game, cheapest first. */
+export function allGoals(): Goal[] {
+  const goals: Goal[] = [
+    ...UPGRADES.map((u) => ({
+      id: u.id,
+      name: u.name,
+      kind: 'upgrade' as const,
+      cost: u.cost,
+    })),
+    ...DETECTORS.filter((d) => d.cost > 0).map((d) => ({
+      id: DETECTOR_PREFIX + d.id,
+      name: d.name,
+      kind: 'detector' as const,
+      cost: d.cost,
+    })),
+    ...Object.entries(TIER_UNLOCK_COSTS)
+      .filter(([tier]) => Number(tier) > 1)
+      .map(([tier, cost]) => ({
+        id: `tier-${tier}`,
+        name: `Tier ${tier} location`,
+        kind: 'location' as const,
+        cost,
+      })),
+  ];
+  return goals.sort((a, b) => a.cost - b.cost);
+}
+
+/** One day: a run, then the shop, then buying upgrades. */
+export interface DayLog {
+  run: number;
+  /** Minutes of play at the end of this day. */
+  minutes: number;
+  /** Items brought home from the run. */
+  found: number;
+  /** Money earned today (shop and dealer). */
+  earned: number;
+  /** Money left after buying. */
+  money: number;
+  /** Goal ids bought today. */
+  bought: string[];
+}
+
+export interface SimResult {
+  days: DayLog[];
+  /** Goal id → when it was bought. */
+  reached: Record<string, { run: number; minutes: number }>;
+}
+
+export interface SimOptions {
+  seed: number;
+  maxRuns?: number;
+  player?: PlayerModel;
+}
+
+/**
+ * Plays one fresh save on the Beach until every goal is bought or `maxRuns`
+ * runs are over. A location goal is only paid for: the player stays on the
+ * Beach, since later locations don't exist yet (P4).
+ */
+export function simulateGame({
+  seed,
+  maxRuns = 150,
+  player = AVERAGE_PLAYER,
+}: SimOptions): SimResult {
+  const rng = createRng(seed);
+  const state = createNewGame();
+  const location = LOCATIONS[0];
+  const goals = allGoals();
+  const unlocked = new Set<string>();
+  const days: DayLog[] = [];
+  const reached: SimResult['reached'] = {};
+  let seconds = 0;
+
+  for (let run = 1; run <= maxRuns; run++) {
+    const before = state.stats.totalEarned;
+    const found = playRun(state, location, rng, player);
+    finishRun(state, found.items);
+    shopDay(state, rng, player);
+    seconds +=
+      found.seconds +
+      SHOP_DAY_MS / 1000 / player.shopSpeed +
+      player.shopTailSeconds +
+      player.menuSeconds;
+    const minutes = seconds / 60;
+    const bought = buyGoals(state, goals, unlocked);
+    for (const id of bought) reached[id] = { run, minutes };
+    days.push({
+      run,
+      minutes,
+      found: found.items.length,
+      earned: state.stats.totalEarned - before,
+      money: state.money,
+      bought,
+    });
+    if (Object.keys(reached).length === goals.length) break;
+  }
+  return { days, reached };
+}
+
+/**
+ * One detecting run: the player finds the targets the detector hears, one
+ * after another, and digs each until the clock runs out. A dig still going
+ * at the end is lost. A full bag drops its cheapest item for a better find.
+ */
+export function playRun(
+  state: GameState,
+  location: LocationDef,
+  rng: Rng,
+  player: PlayerModel = AVERAGE_PLAYER,
+): { items: ItemInstance[]; seconds: number } {
+  const detector = detectorStats(state);
+  const duration = runDurationMs(state) / 1000;
+  const searchTime =
+    player.searchSeconds * (player.searchRadiusPx / detector.radiusPx);
+
+  const heard: ItemDef[] = [];
+  for (let i = 0; i < location.targetCount; i++) {
+    const depthCm = rollDepth(rng);
+    const item = rollTarget(location, depthCm, {}, rng);
+    const silentJunk = detector.discrimination && item.junk;
+    if (depthCm <= detector.maxDepthCm && !silentJunk) heard.push(item);
+  }
+
+  let bag = createBag(bagSize(state));
+  let time = 0;
+  for (const def of heard) {
+    time += searchTime;
+    if (time >= duration) break;
+    const dig = playDig(state, def, rng, player);
+    time += dig.seconds;
+    if (time >= duration) break;
+    if (dig.condition <= 0) continue; // broke: nothing to keep
+    const found = createItemInstance(
+      def,
+      dig.condition,
+      location.id,
+      state.day,
+      `sim-${state.day}-${rng.int(0, 1e9)}`,
+    );
+    bag = addItem(bag, found) ?? swapForCheapest(bag, found);
+  }
+  return { items: [...bag.items], seconds: duration };
+}
+
+/** Bag full: drops the cheapest item for the new find, if the find is worth more. */
+function swapForCheapest(bag: Bag, found: ItemInstance): Bag {
+  const cheapest = bag.items.reduce((a, b) =>
+    estimatedValue(b) < estimatedValue(a) ? b : a,
+  );
+  if (estimatedValue(found) <= estimatedValue(cheapest)) return bag;
+  return replaceItem(bag, cheapest.uid, found) ?? bag;
+}
+
+/**
+ * Plays the real dig minigame with the modelled player: wait for the cursor
+ * to reach each zone, then press, hitting with the PlayerModel's chance.
+ * Returns the item's condition (0 = broke) and the seconds it took.
+ */
+export function playDig(
+  state: GameState,
+  def: ItemDef,
+  rng: Rng,
+  player: PlayerModel = AVERAGE_PLAYER,
+): { condition: number; seconds: number } {
+  const dig = createDig(def.rarity, digTools(state), rng);
+  let seconds = 0;
+  for (let step = currentStep(dig); step; step = currentStep(dig)) {
+    const start = dig.targetStart;
+    const end = start + step.targetWidth;
+    const window = step.targetWidth / step.speed;
+    seconds +=
+      travelTo(dig.cursor, dig.direction, start, end) / step.speed + window / 2;
+    const hit = rng.float() < 1 - Math.exp(-window / player.reactionSeconds);
+    // Put the cursor where the press lands; press() decides hit or miss.
+    dig.cursor = hit ? (start + end) / 2 : start > 0 ? 0 : 1;
+    press(dig, rng);
+  }
+  return { condition: digResult(dig).condition, seconds };
+}
+
+/**
+ * The shop day: junk to the dealer, the best items on the shelves at the
+ * player's price, then the day's customers (restocking after each sale).
+ * Afterwards storage keeps only the best few items; the rest go to the dealer.
+ */
+export function shopDay(
+  state: GameState,
+  rng: Rng,
+  player: PlayerModel = AVERAGE_PLAYER,
+): void {
+  sellAllJunk(state);
+  restock(state, player);
+  if (pricedSlots(state).length > 0 && openShop(state)) {
+    const customers = customerArrivals(rng, SHOP_DAY_MS).length;
+    for (let i = 0; i < customers; i++) {
+      const priced = pricedSlots(state);
+      if (priced.length === 0) break;
+      const slot = rng.pick(priced);
+      const visit = customerVisit(state, slot, pickCustomerType(rng), rng);
+      if (visit?.buys) restock(state, player);
+    }
+  }
+  const keep = state.displaySlots.length * player.storagePerShelf;
+  for (const item of byValue(state.backroom).slice(keep)) {
+    sellToDealer(state, item.uid);
+  }
+}
+
+/** Puts the most valuable storage items on empty shelves at the player's price. */
+function restock(state: GameState, player: PlayerModel): void {
+  for (const item of byValue(state.backroom)) {
+    if (!state.displaySlots.includes(null)) return;
+    if (isJunk(item)) continue;
+    const slot = placeOnShelf(state, item.uid);
+    if (slot !== null) {
+      setShelfPrice(state, slot, estimatedValue(item) * player.priceRatio);
+    }
+  }
+}
+
+/** Most valuable first. */
+function byValue(items: readonly ItemInstance[]): ItemInstance[] {
+  return [...items].sort((a, b) => estimatedValue(b) - estimatedValue(a));
+}
+
+/** Buys the cheapest goal it can, again and again. Returns the ids bought. */
+function buyGoals(
+  state: GameState,
+  goals: readonly Goal[],
+  unlocked: Set<string>,
+): string[] {
+  const bought: string[] = [];
+  for (;;) {
+    const next = goals.find((goal) => canBuy(state, goal, unlocked));
+    if (!next) return bought;
+    if (next.kind === 'upgrade') buyUpgrade(state, next.id);
+    else if (next.kind === 'detector') {
+      buyDetector(state, next.id.slice(DETECTOR_PREFIX.length));
+    } else {
+      state.money -= next.cost;
+      unlocked.add(next.id);
+    }
+    bought.push(next.id);
+  }
+}
+
+function canBuy(
+  state: GameState,
+  goal: Goal,
+  unlocked: ReadonlySet<string>,
+): boolean {
+  switch (goal.kind) {
+    case 'upgrade':
+      return buyProblem(state, goal.id) === null;
+    case 'detector':
+      return (
+        detectorBuyProblem(state, goal.id.slice(DETECTOR_PREFIX.length)) ===
+        null
+      );
+    case 'location':
+      return !unlocked.has(goal.id) && state.money >= goal.cost;
+  }
+}
+
+/** Plays `games` fresh saves with seeds 1, 2, 3… */
+export function simulateMany(
+  games: number,
+  options: Omit<SimOptions, 'seed'> = {},
+): SimResult[] {
+  return Array.from({ length: games }, (_, i) =>
+    simulateGame({ ...options, seed: i + 1 }),
+  );
+}
+
+// --- Summaries and pacing checks --------------------------------------------
+
+/** The middle value (the mean of the two middle ones for an even count). */
+export function median(values: readonly number[]): number {
+  if (values.length === 0) return NaN;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+/** The value `p` (0–1) of the way up the sorted values: 0.1 = the fastest 10% are below it. */
+export function percentile(values: readonly number[], p: number): number {
+  if (values.length === 0) return NaN;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
+}
+
+export interface GoalSummary {
+  goal: Goal;
+  /** How many of the games bought it. */
+  reachedIn: number;
+  medianRun: number;
+  medianMinutes: number;
+  p10Minutes: number;
+  p90Minutes: number;
+}
+
+/** When each goal was bought, across many games. */
+export function summarizeGoals(results: readonly SimResult[]): GoalSummary[] {
+  return allGoals().map((goal) => {
+    const hits = results.flatMap((r) => r.reached[goal.id] ?? []);
+    const minutes = hits.map((h) => h.minutes);
+    return {
+      goal,
+      reachedIn: hits.length,
+      medianRun: median(hits.map((h) => h.run)),
+      medianMinutes: median(minutes),
+      p10Minutes: percentile(minutes, 0.1),
+      p90Minutes: percentile(minutes, 0.9),
+    };
+  });
+}
+
+/** The pacing targets (DESIGN.md › Pacing targets), checked on the median game. */
+export const PACING_TARGETS = {
+  /** The first purchase comes after this many runs. */
+  firstPurchaseRun: [1, 2],
+  /** The tier 2 location is bought after this many minutes of play. */
+  secondLocationMinutes: [15, 20],
+  /** Each tier takes this many times longer to reach than the one before. */
+  tierGrowth: [1.5, 2],
+} as const satisfies Record<string, readonly [number, number]>;
+
+/** A group of goals reached together: a ring of the upgrade tree, or one detector. */
+export interface Tier {
+  name: string;
+  goalIds: string[];
+}
+
+/**
+ * The tiers whose spacing is checked: upgrade tier N is every track's level N
+ * (a ring of the tree); detector tiers are the paid models, cheapest first.
+ */
+export function progressionTiers(): { upgrades: Tier[]; detectors: Tier[] } {
+  const levels = Math.max(...UPGRADE_TRACKS.map((t) => t.costs.length));
+  const upgrades = Array.from({ length: levels }, (_, i) => ({
+    name: `Upgrade level ${i + 1}`,
+    goalIds: UPGRADE_TRACKS.filter((t) => t.costs.length > i).map((t) =>
+      levelId(t.id, i + 1),
+    ),
+  }));
+  const detectors = DETECTORS.filter((d) => d.cost > 0).map((d) => ({
+    name: d.name,
+    goalIds: [DETECTOR_PREFIX + d.id],
+  }));
+  return { upgrades, detectors };
+}
+
+/** Median minutes until every goal of the tier is bought (Infinity if not in most games). */
+export function tierMinutes(results: readonly SimResult[], tier: Tier): number {
+  return median(
+    results.map((r) =>
+      Math.max(...tier.goalIds.map((id) => r.reached[id]?.minutes ?? Infinity)),
+    ),
+  );
+}
+
+export interface PacingCheck {
+  name: string;
+  value: number;
+  range: readonly [number, number];
+  ok: boolean;
+}
+
+function check(
+  name: string,
+  value: number,
+  range: readonly [number, number],
+): PacingCheck {
+  return { name, value, range, ok: value >= range[0] && value <= range[1] };
+}
+
+/** Each tier's time to reach (from the tier before) ÷ the tier before's. */
+function growthChecks(
+  results: readonly SimResult[],
+  tiers: readonly Tier[],
+): PacingCheck[] {
+  const times = tiers.map((tier) => tierMinutes(results, tier));
+  const gaps = times.map((t, i) => t - (i === 0 ? 0 : times[i - 1]));
+  return tiers
+    .slice(1)
+    .map((tier, i) =>
+      check(
+        `${tier.name} vs ${tiers[i].name} (time to reach)`,
+        gaps[i + 1] / gaps[i],
+        PACING_TARGETS.tierGrowth,
+      ),
+    );
+}
+
+/** Every pacing target, measured on the median game. */
+export function checkPacing(results: readonly SimResult[]): PacingCheck[] {
+  const firstRun = median(
+    results.map(
+      (r) => r.days.find((d) => d.bought.length > 0)?.run ?? Infinity,
+    ),
+  );
+  const tier2 = median(
+    results.map((r) => r.reached['tier-2']?.minutes ?? Infinity),
+  );
+  const { upgrades, detectors } = progressionTiers();
+  return [
+    check('First purchase (run)', firstRun, PACING_TARGETS.firstPurchaseRun),
+    check(
+      'Tier 2 location (minutes)',
+      tier2,
+      PACING_TARGETS.secondLocationMinutes,
+    ),
+    ...growthChecks(results, upgrades),
+    ...growthChecks(results, detectors),
+  ];
+}

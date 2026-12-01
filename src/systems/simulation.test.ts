@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { DIG_CONDITION_AFTER_MISSES } from '../data/balance';
+import { ITEMS } from '../data/items';
+import { LOCATIONS } from '../data/locations';
+import { bagSize } from './bag';
+import { createRng } from './rng';
+import {
+  AVERAGE_PLAYER,
+  allGoals,
+  checkPacing,
+  median,
+  playDig,
+  playRun,
+  simulateGame,
+  simulateMany,
+} from './simulation';
+import { createNewGame } from './state';
+
+const beach = LOCATIONS[0];
+const item = (id: string) => ITEMS.find((d) => d.id === id)!;
+
+describe('simulation', () => {
+  it('is deterministic: the same seed plays the same game', () => {
+    expect(simulateGame({ seed: 7 })).toEqual(simulateGame({ seed: 7 }));
+  });
+
+  it('a dig ends in one of the real conditions', () => {
+    const conditions = new Set<number>();
+    for (let seed = 1; seed <= 300; seed++) {
+      const dig = playDig(
+        createNewGame(),
+        item('spanish-escudo'),
+        createRng(seed),
+      );
+      conditions.add(dig.condition);
+      expect(dig.seconds).toBeGreaterThan(0);
+    }
+    expect([...conditions].sort()).toEqual(
+      [0, ...DIG_CONDITION_AFTER_MISSES].sort(),
+    );
+  });
+
+  it('a perfect player never misses; a slow one breaks most legendaries', () => {
+    const perfect = { ...AVERAGE_PLAYER, reactionSeconds: 1e-6 };
+    const slow = { ...AVERAGE_PLAYER, reactionSeconds: 1 };
+    let broken = 0;
+    for (let seed = 1; seed <= 100; seed++) {
+      const state = createNewGame();
+      const def = item('spanish-escudo');
+      expect(playDig(state, def, createRng(seed), perfect).condition).toBe(100);
+      if (playDig(state, def, createRng(seed), slow).condition === 0) broken++;
+    }
+    expect(broken).toBeGreaterThan(50);
+  });
+
+  it('a run never brings home more than the bag holds', () => {
+    for (let seed = 1; seed <= 50; seed++) {
+      const state = createNewGame();
+      const run = playRun(state, beach, createRng(seed));
+      expect(run.items.length).toBeLessThanOrEqual(bagSize(state));
+    }
+  });
+
+  it('every goal is eventually bought, cheapest first', () => {
+    const game = simulateGame({ seed: 1 });
+    const goals = allGoals();
+    expect(Object.keys(game.reached)).toHaveLength(goals.length);
+    const order = game.days.flatMap((d) => d.bought);
+    const costs = order.map((id) => goals.find((g) => g.id === id)!.cost);
+    expect(costs).toEqual([...costs].sort((a, b) => a - b));
+  });
+
+  it('median works for odd and even counts', () => {
+    expect(median([3, 1, 2])).toBe(2);
+    expect(median([4, 1, 2, 3])).toBe(2.5);
+  });
+
+  // The balance guard: change a cost or a balance number and this tells you
+  // if the pacing targets (DESIGN.md › Pacing targets) still hold.
+  // `npm run sim` shows the details.
+  it('meets every pacing target', () => {
+    const checks = checkPacing(simulateMany(200));
+    expect(checks.filter((c) => !c.ok)).toEqual([]);
+  });
+});

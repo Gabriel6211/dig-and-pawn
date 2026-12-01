@@ -1,7 +1,20 @@
 import type { Rarity } from '../types/items';
 
 // Every balance number lives here, so tuning the game means editing this file.
-// All values are starting points, not final.
+// All values are starting points, not final. Content costs (upgrades, detectors,
+// locations) live with their data in src/data. After changing anything here,
+// run `npm run sim` to check the pacing targets (E6, DESIGN.md › Pacing targets).
+
+// --- A new game (F5) ---------------------------------------------------------
+
+/** Money a new game starts with. */
+export const STARTING_MONEY = 0;
+
+/** Bag slots a new game starts with (Bigger Bag adds more). */
+export const STARTING_BAG_SIZE = 6;
+
+/** Shop shelves a new game starts with (Extra Shelf adds more). */
+export const STARTING_DISPLAY_SLOTS = 3;
 
 /**
  * Multiplies an item's base value by its rarity:
@@ -322,4 +335,18 @@ export const EXPERT_APPRAISAL_FEE: Record<Rarity, number | null> = {
   rare: 15,
   epic: 50,
   legendary: 150,
+};
+
+// --- Locations (E6) ----------------------------------------------------------
+
+/**
+ * What unlocking a location of each tier costs. Only the Beach (tier 1, free) exists so far;
+ * tier 2 (City park) is planned and priced here so the pacing simulation (`npm run sim`) can
+ * check it is reached after about 15–20 minutes of play. P4 sets each new location's
+ * `unlockCost` from this table and adds the higher tiers, then re-runs the simulation: their
+ * pacing depends on the loot of the tiers before them, which doesn't exist yet.
+ */
+export const TIER_UNLOCK_COSTS: Readonly<Record<number, number>> = {
+  1: 0,
+  2: 220,
 };
