@@ -34,7 +34,7 @@ export class UIScene extends Phaser.Scene {
 
   create(): void {
     // The coin icon says "money", so the number goes without a $.
-    this.add
+    const coin = this.add
       .image(HUD_MARGIN, HUD_ICON_Y, ICON_MONEY)
       .setOrigin(0)
       .setScale(HUD_ICON_SCALE);
@@ -48,6 +48,12 @@ export class UIScene extends Phaser.Scene {
       )
       .setTint(COLORS.gold);
     const showMoney = () => money.setText(`${gameStore.get().money}`);
+    // The shop shows money and day on its own plaque (shop redesign).
+    this.events.on(Phaser.Scenes.Events.UPDATE, () => {
+      const inShop = this.scene.isActive(SceneKey.Shop);
+      coin.setVisible(!inShop);
+      money.setVisible(!inShop);
+    });
     showMoney();
     // Redraw whenever the state changes; stop listening if the HUD closes.
     const unsubscribe = gameStore.subscribe(showMoney);

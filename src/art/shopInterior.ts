@@ -9,7 +9,8 @@ import type { PaletteKey, PixelMap } from './palette';
  *
  * Colours: green-striped wallpaper over a wood wainscot ('d' panels), a plank
  * floor ('d'), and darker furniture ('e' faces, 'd' lit edges, 'o' shadows)
- * so the counter and the cases stand out against the wall. Light from the
+ * so the counter stands out against the wall. The display cases are drawn
+ * by scenes/DisplayCase.ts (shop redesign). Light from the
  * top-left: lit edges up and left, shadows down and right.
  */
 
@@ -60,54 +61,9 @@ function floor(): PixelMap {
 }
 
 /**
- * A glass display case on a cabinet, 96x104. The item sits inside the glass
- * on row CASE_TOP_ROW (the cabinet top); the brass plate holds the price tag.
+ * The counter with a green banker's lamp, 104x80. The cash register is its
+ * own sprite (seen from the back, `shop-register-back`), placed by ShopRoom.
  */
-export const CASE_TOP_ROW = 72;
-/** The price plate inside the case's cabinet: top row and height. */
-export const CASE_PLATE = { row: 74, height: 26 } as const;
-
-/**
- * `lit`: the selected case, with its lamp on (A6, owner: no outline around
- * the selection). The lamp under the lid glows, warm light falls on the top
- * of the velvet, and the brass posts catch it.
- */
-function displayCase(lit: boolean): PixelMap {
-  const c = new PixelCanvas(96, 104);
-  // The glass box: a wooden lid with a little lamp under it, thin brass
-  // corner posts, and a purple velvet back the item stands against.
-  c.bevel(6, 0, 84, 3, 'd', 'b', 'e');
-  c.rect(10, 3, 76, 69, 'p');
-  c.rect(10, 3, 76, 1, 'e').rect(30, 4, 36, 1, 'P');
-  c.rect(10, 68, 76, 4, 'e').rect(10, 68, 76, 1, 'p');
-  c.rect(8, 3, 2, 69, 'Y').rect(9, 3, 1, 69, 'O');
-  c.rect(86, 3, 2, 69, 'O').rect(87, 3, 1, 69, 'r');
-  if (lit) {
-    // The lamp, and its light fading down the velvet (a dither, then dots).
-    c.rect(26, 4, 44, 1, 'y').rect(22, 5, 52, 1, 'P');
-    for (let y = 6; y < 16; y++) {
-      const step = y < 10 ? 2 : 4;
-      for (let x = 12 + (y % 2) * (step / 2); x < 84; x += step) {
-        c.set(x, y, 'P');
-      }
-    }
-    c.rect(8, 3, 1, 69, 'y').rect(86, 3, 1, 69, 'Y');
-  }
-  // Glints on the glass, clear of where the item sits.
-  for (let i = 0; i < 7; i++) c.set(12 + i, 16 - i, '5');
-  for (let i = 0; i < 4; i++) c.set(12 + i, 21 - i, '4');
-  for (let i = 0; i < 5; i++) c.set(79 + i, 66 - i, '4');
-  // The cabinet: lit top edge, dark body, brass price plate.
-  c.rect(0, 72, 96, 1, 'b').rect(0, 73, 96, 1, 'd');
-  c.bevel(0, CASE_PLATE.row, 96, CASE_PLATE.height, 'e', 'd', 'o');
-  c.bevel(10, CASE_PLATE.row + 1, 76, CASE_PLATE.height - 2, 'o', 'Y', 'O');
-  // Feet, and the cast shadow falling down-right.
-  c.rect(2, 100, 6, 2, 'o').rect(88, 100, 6, 2, 'o');
-  c.rect(8, 100, 80, 2, 'e').rect(6, 102, 90, 2, 'e');
-  return c.toMap();
-}
-
-/** The counter with the cash register and a green banker's lamp, 104x80. */
 function counter(): PixelMap {
   const c = new PixelCanvas(104, 80);
   // Banker's lamp: green shade, brass stem and base.
@@ -118,18 +74,6 @@ function counter(): PixelMap {
   c.rect(11, 21, 14, 1, 'f').rect(13, 22, 10, 1, 'y');
   c.rect(17, 22, 2, 7, 'Y').rect(18, 22, 1, 7, 'O');
   c.bevel(12, 29, 12, 3, 'O', 'Y', 'r');
-  // Cash register: a display on top, brass body with keys, a drawer.
-  c.bevel(60, 0, 24, 8, 'o', 'O', 'r');
-  for (const x of [63, 68, 73, 78]) c.rect(x, 3, 2, 2, 'G');
-  c.bevel(54, 8, 36, 16, 'Y', 'y', 'O');
-  for (const y of [11, 15, 19]) {
-    for (let x = 58; x <= 84; x += 4) {
-      c.rect(x, y, 2, 1, '5').rect(x, y + 1, 2, 1, '3');
-    }
-  }
-  c.rect(90, 12, 4, 2, '4').rect(93, 12, 1, 6, '4').rect(92, 17, 3, 3, 'R');
-  c.bevel(52, 24, 40, 8, 'O', 'Y', 'r');
-  c.rect(68, 27, 8, 2, 'y');
   // The counter: lit wooden top, dark panelled front.
   c.rect(0, 32, 104, 1, 'b').rect(0, 33, 104, 2, 'd').rect(0, 35, 104, 1, 'o');
   c.bevel(2, 36, 100, 40, 'e', 'd', 'o');
@@ -282,8 +226,6 @@ export const SHOP_INTERIOR: Readonly<Record<string, PixelMap>> = {
   'shop-wallpaper': wallpaper(),
   'shop-wainscot': wainscot(),
   'shop-floor': floor(),
-  'shop-case': displayCase(false),
-  'shop-case-lit': displayCase(true),
   'shop-counter': counter(),
   'shop-door': door(),
   'shop-clock': clock(),

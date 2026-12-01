@@ -4,7 +4,6 @@ import { SHOP_FAST_FORWARD } from '../data/balance';
 import { SHOP_MUSIC } from '../data/sounds';
 import {
   estimateFor,
-  estimateText,
   expertAppraise,
   expertFee,
 } from '../systems/appraisal';
@@ -20,7 +19,6 @@ import {
   notebookLines,
   notebookVerdict,
   quickPrices,
-  valuePercent,
   VERDICT_TEXT,
   type QuickPrice,
 } from '../systems/pricing';
@@ -36,9 +34,17 @@ import {
   type Visit,
 } from '../systems/shop';
 import { conditionLabel } from '../systems/value';
-import type { ItemInstance } from '../types/items';
-import { Button } from '../ui/Button';
-import { pixelFrame, SHOP_THEME } from '../ui/shopTheme';
+import { RARITIES, type ItemInstance, type Rarity } from '../types/items';
+import { formatTime } from '../systems/run';
+import { Button, drawPixelIcon } from '../ui/Button';
+import {
+  type PixelIcon,
+  pixelFrame,
+  SHOP_ICONS,
+  SHOP_THEME,
+} from '../ui/shopTheme';
+import { HUD_BUTTON_SIZE, HUD_CENTRE_Y, HUD_MARGIN } from '../ui/hud';
+import { CASE_H, CASE_W, DisplayCase } from './DisplayCase';
 import { COLORS, RARITY_COLORS } from '../ui/colors';
 import { ITEM_SLOT_SIZE, ItemSlot, itemSlotScale } from '../ui/itemArt';
 import { itemDefOf } from '../ui/itemCard';
@@ -51,7 +57,6 @@ import { SceneKey } from './sceneKeys';
 import { DayReportPanel } from './DayReportPanel';
 import { REACTION_COLORS, ShopCustomers } from './ShopCustomers';
 import { DOOR, floorX, ShopRoom } from './ShopRoom';
-import { addAsepriteSprite } from './sprites';
 import { fadeIn, fadeTo } from './transition';
 
 // Everything is in design pixels of the 960x540 safe area. The scene scales
@@ -60,15 +65,23 @@ import { fadeIn, fadeTo } from './transition';
 
 // The shop floor (art and layout in ShopRoom.ts): the counter on the left, a
 // display case per shelf along the back wall, customers come in at the door.
-/** The spinning test coin (A2), on the wall above the door. */
-const COIN = { x: 920, y: 74 };
-/** Room for 6 cases between the counter (x 16-120) and the door (x 896). */
-const SHELF_SPACING = 128;
-const SHELF_CENTRE_X = 496;
 /** The shelf tooltip's row, on the floor in front of the cases. */
 const TIP_Y = 222;
 const FEET_Y = 274;
-const BUBBLE_Y = 72;
+const BUBBLE_Y = 52;
+/** The cases' feet stand here, just in front of the wall (brief §3). */
+const CASE_FEET_Y = 209;
+/** Case centres are this far apart, centred between the counter and door. */
+const CASE_SPACING = 114;
+const CASES_CENTRE_X = 508;
+/** The floor hint ribbon (brief §3), centred on the shop. */
+const RIBBON = { y: 248, height: 23 };
+/** HUD (brief §2): money/day plaque top left, PAWN SHOP sign top centre. */
+const PLAQUE = { x: 12, y: 11, height: 36 };
+const SIGN = { x: 390, y: 19, width: 180, height: 36, chainY: 6 };
+const HUD_BUTTON = { width: 136, height: 32, gap: 8 };
+/** Extra Shelf can take the shop to this many shelves (3 + 3 levels). */
+const MAX_SHELVES = 6;
 /** The shelf tooltip stays this far from the safe area's edges (design px). */
 const TIP_MARGIN = 24;
 
@@ -89,27 +102,20 @@ const PANEL_PAD = 12;
 // grid(). If 7 columns don't fit the Storage panel, the gaps shrink.
 const COLUMNS = 7;
 const ROWS = 3;
-const SLOT_GAP = 8;
+const SLOT_GAP = 5;
+const SLOT = 40;
 const GRID_X = STORAGE_PANEL.x + PANEL_PAD;
-const GRID_Y = TRAY_Y + 34;
+const GRID_Y = TRAY_Y + 64;
+/** The rarity filter chips' row, above the grid. */
+const CHIPS_Y = TRAY_Y + 36;
+/** The footer under the grid: hint and Sell junk. */
+const FOOTER_Y = TRAY_Y + 209;
 /** The row of text at the top of each panel ("STORAGE", the item's name). */
 const HEADER_Y = TRAY_Y + 10;
-/** Stacked text lines are this far apart. */
-const LINE_HEIGHT = 20;
 
 // The selected item's panel.
 const PANEL_X = ITEM_PANEL.x + PANEL_PAD;
 const PANEL_WIDTH = ITEM_PANEL.width - 2 * PANEL_PAD;
-const CONTROLS_Y = 464;
-const SMALL_BUTTON = 36;
-const BUTTON_HEIGHT = 32;
-/** Buttons that only hold a short line of text (sort, Bargain / Fair / High). */
-const SHORT_BUTTON_HEIGHT = 24;
-const PRICE_BOX = { x: PANEL_X + 80, width: 84 };
-/** The Bargain / Fair / High row under the price box. */
-const QUICK_Y = CONTROLS_Y + 36;
-const QUICK_GAP = 6;
-const QUICK_WIDTH = (PANEL_WIDTH - 2 * QUICK_GAP) / 3;
 const QUICK_LABELS: Record<QuickPrice, string> = {
   bargain: 'Bargain',
   fair: 'Fair',
@@ -118,15 +124,24 @@ const QUICK_LABELS: Record<QuickPrice, string> = {
 /** Digits the price box takes (MAX_PRICE has 5). */
 const MAX_DIGITS = 5;
 
-/**
- * The Today panel's buttons, stacked (centre x, first centre y, step). Step
- * 3 of the redesign turns Open shop and Go detecting into big buttons and
- * moves Upgrades and Detector to the top bar.
- */
+/** The Today panel's two big buttons (brief §4c): centre x, width, height. */
 const TODAY_X = TODAY_PANEL.x + TODAY_PANEL.width / 2;
 const TODAY_WIDTH = TODAY_PANEL.width - 2 * PANEL_PAD;
-const TODAY_FIRST_Y = TRAY_Y + 58;
-const TODAY_STEP = 36;
+const TODAY_BUTTON_HEIGHT = 82;
+const OPEN_Y = TRAY_Y + 34 + TODAY_BUTTON_HEIGHT / 2;
+const GO_Y = OPEN_Y + TODAY_BUTTON_HEIGHT + 8;
+
+// The item inspector (brief §4b), inside the Item panel.
+const INSPECT = {
+  frame: { x: PANEL_X, y: TRAY_Y + 11, size: 96 },
+  /** The column right of the frame: name, rarity, condition, value. */
+  infoX: PANEL_X + 108,
+  infoWidth: PANEL_WIDTH - 108,
+  /** The two boxes at the bottom: Display in shop, Sell to dealer. */
+  boxY: TRAY_Y + 117,
+  boxHeight: 102,
+  boxWidth: (PANEL_WIDTH - 6) / 2,
+};
 
 /**
  * Key events this scene already acted on. Phaser can deliver the same event
@@ -140,6 +155,8 @@ const handledEvents = new WeakSet<KeyboardEvent>();
  * every time you come back to the shop (until the page is reloaded).
  */
 let storageSort: StorageSort = 'newest';
+/** The storage rarity filter (brief §4a), remembered the same way. */
+let rarityFilter: Rarity | null = null;
 
 type Selection =
   { kind: 'backroom'; index: number } | { kind: 'shelf'; slot: number };
@@ -184,18 +201,38 @@ export class ShopScene extends Phaser.Scene {
 
   private content!: Phaser.GameObjects.Container;
   private room!: ShopRoom;
-  private shelfPrices: Phaser.GameObjects.BitmapText[] = [];
-  /** Framed item icons, drawn over the slot graphics. */
-  private shelfIcons: ItemSlot[] = [];
-  private backroomIcons: ItemSlot[] = [];
-  /** The sunken wells behind storage slots; lit up when selected. */
-  private backroomWells: Panel[] = [];
-  private title!: Phaser.GameObjects.BitmapText;
-  private range!: Phaser.GameObjects.BitmapText;
+  /** One display case per shelf, plus a locked one while more can be bought. */
+  private cases: DisplayCase[] = [];
+  private backroomIcons: Phaser.GameObjects.Image[] = [];
+  /** Storage slot backgrounds, rarity borders and bars (brief §4a). */
+  private slotGraphics!: Phaser.GameObjects.Graphics;
+  private storageCount!: Phaser.GameObjects.BitmapText;
   private emptyText!: Phaser.GameObjects.BitmapText;
-  private statusText!: Phaser.GameObjects.BitmapText;
-  private infoLines: Phaser.GameObjects.BitmapText[] = [];
-  private priceWell!: Panel;
+  private filterChips: { rarity: Rarity | null; button: Button }[] = [];
+  // HUD (brief §2).
+  private hud!: Phaser.GameObjects.Graphics;
+  private moneyText!: Phaser.GameObjects.BitmapText;
+  private dayText!: Phaser.GameObjects.BitmapText;
+  private hudButtons: Button[] = [];
+  private goButton!: Button;
+  private shelvesStocked!: Phaser.GameObjects.BitmapText;
+  // The floor hint ribbon (brief §3).
+  private ribbon!: Phaser.GameObjects.Graphics;
+  private ribbonText!: Phaser.GameObjects.BitmapText;
+  // The item inspector (brief §4b).
+  private inspector!: Phaser.GameObjects.Graphics;
+  private inspectImage!: Phaser.GameObjects.Image;
+  private nameText!: Phaser.GameObjects.BitmapText;
+  private rarityText!: Phaser.GameObjects.BitmapText;
+  private conditionText!: Phaser.GameObjects.BitmapText;
+  private valueText!: Phaser.GameObjects.BitmapText;
+  private inspectLabels: Phaser.GameObjects.BitmapText[] = [];
+  private displayLabel!: Phaser.GameObjects.BitmapText;
+  private sellLabel!: Phaser.GameObjects.BitmapText;
+  private noteText!: Phaser.GameObjects.BitmapText;
+  private dealerText!: Phaser.GameObjects.BitmapText;
+  private dealerSub!: Phaser.GameObjects.BitmapText;
+  private nothingText!: Phaser.GameObjects.BitmapText;
   private priceText!: Phaser.GameObjects.BitmapText;
   private shelfButtons: Button[] = [];
   private quickButtons: Record<QuickPrice, Button> | null = null;
@@ -234,11 +271,11 @@ export class ShopScene extends Phaser.Scene {
     this.relayoutPending = false;
     this.reportPanel = null;
     this.hoveredShelf = null;
-    this.shelfPrices = [];
-    this.shelfIcons = [];
+    this.cases = [];
     this.backroomIcons = [];
-    this.backroomWells = [];
-    this.infoLines = [];
+    this.filterChips = [];
+    this.hudButtons = [];
+    this.inspectLabels = [];
     this.shelfButtons = [];
     this.quickButtons = null;
     this.dragging = null;
@@ -270,52 +307,21 @@ export class ShopScene extends Phaser.Scene {
     // The scene's own keys first, so a typed price's Enter can be claimed
     // before the Menu would press a button with it.
     this.createControls();
-    const today = (row: number) => TODAY_FIRST_Y + row * TODAY_STEP;
-    const go = this.button(
-      TODAY_X,
-      today(1),
-      TODAY_WIDTH,
-      BUTTON_HEIGHT,
-      'Go detecting',
-      () => this.leaveTo(SceneKey.LocationSelect),
-    );
-    this.openButton = this.button(
-      TODAY_X,
-      today(0),
-      TODAY_WIDTH,
-      BUTTON_HEIGHT,
-      '',
-      () => this.pressOpen(),
-    );
-    const upgrades = this.button(
-      TODAY_X,
-      today(2),
-      TODAY_WIDTH,
-      BUTTON_HEIGHT,
-      'Upgrades',
-      () => this.leaveTo(SceneKey.Upgrades),
-    );
-    const detectors = this.button(
-      TODAY_X,
-      today(3),
-      TODAY_WIDTH,
-      BUTTON_HEIGHT,
-      'Detector',
-      () => this.leaveTo(SceneKey.Detectors),
-    );
+    this.createToday();
+    this.createHud();
     new Menu(
       this,
       [
+        ...this.hudButtons,
         this.sortButton,
-        ...this.backroomButtons,
+        ...this.filterChips.map((chip) => chip.button),
         this.appraiseButton,
+        ...this.backroomButtons,
         ...this.shelfButtons,
         ...Object.values(this.quickButtons ?? {}),
         this.junkButton,
-        upgrades,
         this.openButton,
-        go,
-        detectors,
+        this.goButton,
       ],
       { arrowKeys: false },
     );
@@ -348,6 +354,7 @@ export class ShopScene extends Phaser.Scene {
       const safe = safeArea(width, height, this.k);
       this.content.setPosition(safe.x, safe.y);
       this.room.layout(width, safe.x, safe.y);
+      this.layoutHudButtons(width, safe.x, safe.y);
     });
     this.redraw();
     fadeIn(this);
@@ -411,18 +418,9 @@ export class ShopScene extends Phaser.Scene {
     return PIXEL_FONT_SIZE * artScale(this.k);
   }
 
-  private get floorTextHeight(): number {
-    return (TEXT_HEIGHT * this.floorFontPx) / PIXEL_FONT_SIZE;
-  }
-
   /** How tall a line of text is, in game pixels. */
   private get textHeight(): number {
     return (TEXT_HEIGHT * this.fontPx) / PIXEL_FONT_SIZE;
-  }
-
-  /** Space between stacked text lines (text grows in whole steps, so never less than a line). */
-  private get lineHeight(): number {
-    return Math.max(this.p(LINE_HEIGHT), this.textHeight + 4);
   }
 
   /** Text at already-scaled game pixels. */
@@ -438,42 +436,22 @@ export class ShopScene extends Phaser.Scene {
     return t;
   }
 
-  /** A button from design numbers (centre, size), scaled and added to the content. */
-  private button(
-    x: number,
-    y: number,
-    width: number,
-    height: number,
-    label: string,
-    onClick: () => void,
-  ): Button {
-    const b = new Button(this, this.p(x), this.p(y), {
-      label,
-      width: this.p(width),
-      height: this.p(height),
-      fontSize: this.fontPx,
-      k: this.k,
-      onClick,
-    });
-    this.content.add(b);
-    return b;
-  }
-
   /** An item slot's size in game pixels: the rarity frame at a whole-number scale. */
   private get slotSize(): number {
     return ITEM_SLOT_SIZE * itemSlotScale(this.k);
   }
 
-  /** Top of a shelf item's slot: it stands in its glass case. */
-  private get shelfItemY(): number {
-    return this.room.shelfTop - this.slotSize;
+  /** A storage slot's size in game pixels (brief: 68 px at 1600 wide). */
+  private get gridSlot(): number {
+    return this.p(SLOT);
   }
 
-  /**
-   * The backroom grid in game pixels. Slots grow in whole steps while the
-   * rest grows with k, so if the grid would run into the panel the gaps
-   * shrink (down to 2 px) and then the grid moves left.
-   */
+  /** How big an item icon (24x24 art) is drawn in a storage slot: whole steps. */
+  private get gridIconScale(): number {
+    return Math.max(1, Math.round((this.gridSlot - this.p(8)) / 24));
+  }
+
+  /** The storage grid in game pixels: 7 x 3 slots inside the Storage panel. */
   private grid(): {
     x: number;
     y: number;
@@ -481,21 +459,17 @@ export class ShopScene extends Phaser.Scene {
     width: number;
     height: number;
   } {
-    const size = this.slotSize;
-    const right = this.p(STORAGE_PANEL.x + STORAGE_PANEL.width - PANEL_PAD);
-    let x = this.p(GRID_X);
-    const room = Math.floor((right - x - COLUMNS * size) / (COLUMNS - 1));
-    const gap = Math.max(2, Math.min(this.p(SLOT_GAP), room));
+    const size = this.gridSlot;
+    const gap = this.p(SLOT_GAP);
     const width = COLUMNS * size + (COLUMNS - 1) * gap;
-    x = Math.max(0, Math.min(x, right - width));
     const height = ROWS * size + (ROWS - 1) * gap;
-    return { x, y: this.p(GRID_Y), gap, width, height };
+    return { x: this.p(GRID_X), y: this.p(GRID_Y), gap, width, height };
   }
 
   /** Top-left of visible backroom slot `i`, in game pixels. */
   private slotPosition(i: number): { x: number; y: number } {
     const { x, y, gap } = this.grid();
-    const step = this.slotSize + gap;
+    const step = this.gridSlot + gap;
     return {
       x: x + (i % COLUMNS) * step,
       y: y + Math.floor(i / COLUMNS) * step,
@@ -511,56 +485,73 @@ export class ShopScene extends Phaser.Scene {
 
   /** The x of shelf `slot`'s centre, in game pixels. */
   private shelfX(slot: number): number {
-    const count = gameStore.get().displaySlots.length;
+    const count = this.caseCount;
     return floorX(
-      SHELF_CENTRE_X + (slot - (count - 1) / 2) * SHELF_SPACING,
+      CASES_CENTRE_X + (slot - (count - 1) / 2) * CASE_SPACING,
       this.k,
     );
   }
 
+  /** The cases on the floor: every shelf, plus a locked one if more can be bought. */
+  private get caseCount(): number {
+    const shelves = gameStore.get().displaySlots.length;
+    return shelves < MAX_SHELVES ? shelves + 1 : shelves;
+  }
+
+  /** Small labels (brief §5): the font at 1x, in whole steps with the art. */
+  private get smallFont(): number {
+    return (PIXEL_FONT_SIZE / 2) * artScale(this.k);
+  }
+
+  private get smallTextHeight(): number {
+    return (TEXT_HEIGHT * this.smallFont) / PIXEL_FONT_SIZE;
+  }
+
   private createFloor(): void {
+    const shelves = gameStore.get().displaySlots.length;
     const shelfXs = gameStore.get().displaySlots.map((_, i) => this.shelfX(i));
     // The wall, floor and furniture (A6); onLayout stretches the wall and floor.
     this.room = new ShopRoom(this, this.content, this.k, shelfXs);
-    // A2's pipeline test: a sheet exported from Aseprite, animated by its tag.
-    this.content.add(
-      addAsepriteSprite(
-        this,
-        floorX(COIN.x, this.k),
-        this.p(COIN.y),
-        'fx-coin-spin',
-        'spin',
-      ),
-    );
-    this.title = this.text(0, this.p(16), '', COLORS.gold);
-    // The looks/passes tooltip (E3), on the floor between the cases and the
-    // customers' heads: the space above the cases is for speech bubbles.
-    // A tooltip panel like the customers' speech bubbles (A7's UI kit).
+    // The looks/passes tooltip (E3), on the floor in front of the cases: the
+    // space above them is for speech bubbles.
     this.shelfTipBox = new Panel(this, 0, 0, 1, 1, 'tooltip', this.k);
     this.shelfTipBox.setVisible(false);
     this.content.add(this.shelfTipBox);
     this.shelfTip = this.text(0, this.p(TIP_Y)).setVisible(false);
 
-    shelfXs.forEach((x, slot) => {
-      // The price tag, on the case's brass plate.
-      this.shelfPrices.push(
-        this.text(
-          x,
-          this.room.plateTextY(this.floorTextHeight),
-          '',
-          COLORS.text,
-          this.floorFontPx,
-        ),
+    // The display cases (brief §3), drawn at the art's whole-number scale
+    // like the rest of the room, feet on the floor.
+    const s = artScale(this.k);
+    const itemScale = Math.max(1, Math.round((36 * s) / 24));
+    for (let slot = 0; slot < this.caseCount; slot++) {
+      const centre = this.shelfX(slot);
+      const width = Math.round(CASE_W * 0.6 * s);
+      const height = Math.round(CASE_H * 0.6 * s);
+      const left = Math.round(centre - width / 2);
+      const top = this.p(CASE_FEET_Y) - height;
+      const box = new DisplayCase(
+        this,
+        left,
+        top,
+        s,
+        this.smallFont,
+        this.floorFontPx,
+        itemScale,
       );
-      const left = x - Math.floor(this.slotSize / 2);
-      this.shelfIcons.push(this.itemSlot(left, this.shelfItemY));
-      // A drop zone: a backroom item dragged here lands on this shelf.
-      const bounds = this.room.caseBounds(x);
+      this.content.add(box);
+      this.cases.push(box);
       const zone = this.add
-        .zone(bounds.x, bounds.y, bounds.width, bounds.height)
+        .zone(left, top, width, height)
         .setOrigin(0)
-        .setInteractive({ dropZone: true })
+        .setInteractive({ dropZone: slot < shelves })
         .setData('slot', slot);
+      if (slot >= shelves) {
+        // The locked case: more shelves come from the skill tree.
+        zone.on('pointerdown', () => this.leaveTo(SceneKey.Upgrades));
+        box.setCase({ kind: 'locked' });
+        this.content.add(zone);
+        continue;
+      }
       zone.on('pointerdown', () => {
         // With a storage item selected, clicking an empty shelf puts it there.
         const empty = gameStore.get().displaySlots[slot] === null;
@@ -576,15 +567,213 @@ export class ShopScene extends Phaser.Scene {
         this.drawShelfTip();
       });
       this.content.add(zone);
-    });
+    }
+
+    // The floor hint ribbon (brief §3): what's going on, on a dark bar.
+    this.ribbon = this.add.graphics();
+    this.content.add(this.ribbon);
+    this.ribbonText = this.text(0, 0, '', SHOP_THEME.text, this.smallFont);
   }
 
-  /** A sunken well behind an item slot, added to the content. */
-  private well(x: number, y: number): Panel {
-    const size = this.slotSize;
-    const well = new Panel(this, x, y, size, size, 'inset', this.k);
-    this.content.add(well);
-    return well;
+  /**
+   * The HUD in the shop (brief §2): a wooden plaque with money and the day
+   * (top left; UIScene hides its own money here), the hanging PAWN SHOP sign
+   * (top centre), and Skill tree / Detector next to the pause button.
+   */
+  private createHud(): void {
+    this.hud = this.add.graphics();
+    this.content.add(this.hud);
+    const big = fontSize(PIXEL_FONT_SIZE, this.k);
+    this.moneyText = this.text(0, 0, '', SHOP_THEME.gold, big);
+    this.dayText = this.text(0, 0, '', SHOP_THEME.text, big);
+
+    // The sign: wood on two gold chains, gold letters with a dark shadow.
+    const g = this.add.graphics();
+    const line = Math.max(2, this.p(2));
+    g.fillStyle(0xc9a24a)
+      .fillRect(
+        this.p(SIGN.x + 36),
+        this.p(SIGN.chainY),
+        this.p(2),
+        this.p(SIGN.y - SIGN.chainY),
+      )
+      .fillRect(
+        this.p(SIGN.x + SIGN.width - 38),
+        this.p(SIGN.chainY),
+        this.p(2),
+        this.p(SIGN.y - SIGN.chainY),
+      );
+    pixelFrame(
+      g,
+      this.p(SIGN.x),
+      this.p(SIGN.y),
+      this.p(SIGN.width),
+      this.p(SIGN.height),
+      SHOP_THEME.wood,
+      line,
+    );
+    this.content.add(g);
+    const signSize = fontSize(12, this.k);
+    const shadow = this.text(0, 0, 'PAWN SHOP', 0x2a120c, signSize);
+    const title = this.text(0, 0, 'PAWN SHOP', SHOP_THEME.gold, signSize);
+    title.setPosition(
+      Math.round(this.p(SIGN.x + SIGN.width / 2) - title.width / 2),
+      Math.round(
+        this.p(SIGN.y + SIGN.height / 2) -
+          (TEXT_HEIGHT * signSize) / PIXEL_FONT_SIZE / 2,
+      ),
+    );
+    shadow.setPosition(title.x + line, title.y + line);
+
+    const hudButton = (label: string, icon: PixelIcon, onClick: () => void) => {
+      const b = new Button(this, 0, 0, {
+        label,
+        width: this.p(HUD_BUTTON.width),
+        height: this.p(HUD_BUTTON.height),
+        fontSize: fontSize(PIXEL_FONT_SIZE, this.k),
+        k: this.k,
+        onClick,
+        flat: {
+          fill: SHOP_THEME.wood,
+          text: SHOP_THEME.text,
+          pixelIcon: icon,
+          iconPixel: this.p(2),
+        },
+      });
+      this.content.add(b);
+      return b;
+    };
+    this.hudButtons = [
+      hudButton('Skill tree', SHOP_ICONS.skillTree, () =>
+        this.leaveTo(SceneKey.Upgrades),
+      ),
+      hudButton('Detector', SHOP_ICONS.detector, () =>
+        this.leaveTo(SceneKey.Detectors),
+      ),
+    ];
+  }
+
+  /** Skill tree and Detector sit left of the HUD's pause button (screen corner). */
+  private layoutHudButtons(width: number, safeX: number, safeY: number): void {
+    const w = this.p(HUD_BUTTON.width);
+    const gap = this.p(HUD_BUTTON.gap);
+    let right = width - safeX - HUD_MARGIN - HUD_BUTTON_SIZE - gap;
+    for (const b of [...this.hudButtons].reverse()) {
+      b.setPosition(right - Math.floor(w / 2), HUD_CENTRE_Y - safeY);
+      right -= w + gap;
+    }
+  }
+
+  /** The plaque's money and day, redrawn when they change. */
+  private drawHud(): void {
+    const state = gameStore.get();
+    const g = this.hud.clear();
+    const line = Math.max(2, this.p(2));
+    const unit = this.p(2);
+    const x = this.p(PLAQUE.x);
+    const y = this.p(PLAQUE.y);
+    const h = this.p(PLAQUE.height);
+    this.moneyText.setText(`$${state.money}`);
+    this.dayText.setText(`Day ${state.day}`);
+    const textH = (TEXT_HEIGHT * this.moneyText.fontSize) / PIXEL_FONT_SIZE;
+    const coins = SHOP_ICONS.coins.size * unit;
+    const inset = {
+      x: x + this.p(8) + coins + this.p(7),
+      w: this.moneyText.width + this.p(14),
+      h: this.p(24),
+    };
+    const divider = inset.x + inset.w + this.p(10);
+    const sun = SHOP_ICONS.sun.size * unit;
+    const dayX = divider + line + this.p(10) + sun + this.p(6);
+    const w = dayX + this.dayText.width + this.p(10) - x;
+    pixelFrame(g, x, y, w, h, SHOP_THEME.wood, line);
+    drawPixelIcon(
+      g,
+      SHOP_ICONS.coins,
+      x + this.p(8),
+      Math.round(y + (h - coins) / 2),
+      unit,
+    );
+    g.fillStyle(SHOP_THEME.ink).fillRect(
+      inset.x,
+      Math.round(y + (h - inset.h) / 2),
+      inset.w,
+      inset.h,
+    );
+    g.fillStyle(SHOP_THEME.woodDark).fillRect(divider, y, line, h);
+    drawPixelIcon(
+      g,
+      SHOP_ICONS.sun,
+      divider + line + this.p(10),
+      Math.round(y + (h - sun) / 2),
+      unit,
+    );
+    const textY = Math.round(y + (h - textH) / 2);
+    this.moneyText.setPosition(inset.x + this.p(7), textY);
+    this.dayText.setPosition(dayX, textY);
+  }
+
+  /** The Today panel (brief §4c): header, shelves stocked, two big buttons. */
+  private createToday(): void {
+    const x = this.p(TODAY_PANEL.x + PANEL_PAD);
+    this.text(x, this.p(HEADER_Y), 'TODAY', SHOP_THEME.text);
+    this.shelvesStocked = this.text(
+      0,
+      this.p(HEADER_Y + 4),
+      '',
+      SHOP_THEME.label,
+      this.smallFont,
+    );
+    const big = (
+      y: number,
+      fill: number,
+      text: number,
+      icon: PixelIcon,
+      label: string,
+      subtitle: string,
+      subtitleColor: number,
+      onClick: () => void,
+    ) => {
+      const b = new Button(this, this.p(TODAY_X), this.p(y), {
+        label,
+        width: this.p(TODAY_WIDTH),
+        height: this.p(TODAY_BUTTON_HEIGHT),
+        fontSize: fontSize(PIXEL_FONT_SIZE, this.k),
+        k: this.k,
+        onClick,
+        flat: {
+          fill,
+          text,
+          pixelIcon: icon,
+          iconPixel: this.p(4),
+          subtitle,
+          subtitleColor,
+          subtitleSize: this.smallFont,
+        },
+      });
+      this.content.add(b);
+      return b;
+    };
+    this.openButton = big(
+      OPEN_Y,
+      SHOP_THEME.primary,
+      SHOP_THEME.primaryText,
+      SHOP_ICONS.door,
+      'Open shop',
+      'Let customers in',
+      0x5a3410,
+      () => this.pressOpen(),
+    );
+    this.goButton = big(
+      GO_Y,
+      SHOP_THEME.blue,
+      0xf3f7ff,
+      SHOP_ICONS.goDetecting,
+      'Go detecting',
+      'Start a new run',
+      0xcfe2f7,
+      () => this.leaveTo(SceneKey.LocationSelect),
+    );
   }
 
   /**
@@ -625,35 +814,96 @@ export class ShopScene extends Phaser.Scene {
 
   private createBackroom(): void {
     const grid = this.grid();
-    this.text(grid.x, this.p(HEADER_Y), 'STORAGE', COLORS.textDim);
-    this.sortButton = this.button(
-      STORAGE_PANEL.x + STORAGE_PANEL.width - PANEL_PAD - 80,
-      HEADER_Y + 8,
-      160,
-      SHORT_BUTTON_HEIGHT,
+    const right = this.p(STORAGE_PANEL.x + STORAGE_PANEL.width - PANEL_PAD);
+    const title = this.text(
+      this.p(GRID_X),
+      this.p(HEADER_Y),
+      'STORAGE',
+      SHOP_THEME.text,
+    );
+    this.storageCount = this.text(
+      title.x + title.width + this.p(8),
+      this.p(HEADER_Y + 4),
+      '',
+      SHOP_THEME.label,
+      this.smallFont,
+    );
+    const chip = (
+      x: number,
+      y: number,
+      width: number,
+      label: string,
+      onClick: () => void,
+      fill: number = SHOP_THEME.chip,
+      text: number = SHOP_THEME.text,
+      pixelIcon?: PixelIcon,
+    ) => {
+      const b = new Button(this, x + Math.floor(width / 2), y, {
+        label,
+        width,
+        height: this.p(18),
+        fontSize: this.smallFont,
+        k: this.k,
+        onClick,
+        flat: { fill, text, pixelIcon, iconPixel: this.p(6) },
+      });
+      this.content.add(b);
+      return b;
+    };
+    this.sortButton = chip(
+      right - this.p(92),
+      this.p(HEADER_Y + 7),
+      this.p(92),
       '',
       () => this.toggleSort(),
     );
-    this.range = this.text(0, this.p(HEADER_Y), '', COLORS.textDim);
-    this.emptyText = this.text(0, 0, 'Empty. Go detecting!', COLORS.textDim);
+
+    // Rarity filter chips (brief §4a): All, then one per rarity with its count.
+    let cx = this.p(GRID_X);
+    const filters: (Rarity | null)[] = [null, ...RARITIES]
+      .reverse()
+      .sort((a, b) => (a === null ? -1 : b === null ? 1 : 0));
+    for (const rarity of filters) {
+      const width = this.p(rarity === null ? 44 : 34);
+      const button = chip(
+        cx,
+        this.p(CHIPS_Y + 9),
+        width,
+        '',
+        () => this.setFilter(rarity),
+        SHOP_THEME.chip,
+        SHOP_THEME.text,
+        rarity === null
+          ? undefined
+          : { size: 1, rects: [[0, 0, 1, 1, RARITY_COLORS[rarity]]] },
+      );
+      this.filterChips.push({ rarity, button });
+      cx += width + this.p(5);
+    }
+
+    this.slotGraphics = this.add.graphics();
+    this.content.add(this.slotGraphics);
+    this.emptyText = this.text(0, 0, 'Empty. Go detecting!', SHOP_THEME.label);
     this.emptyText.setPosition(
       grid.x + Math.floor((grid.width - this.emptyText.width) / 2),
       grid.y + Math.floor((grid.height - this.textHeight) / 2),
     );
-    // The last thing that happened, at the top of the Today panel.
-    this.statusText = this.text(
-      this.p(TODAY_PANEL.x + PANEL_PAD),
-      this.p(HEADER_Y),
-      '',
-      COLORS.gold,
-    ).setMaxWidth(this.p(TODAY_WIDTH));
 
+    const size = this.gridSlot;
     for (let i = 0; i < COLUMNS * ROWS; i++) {
       const { x, y } = this.slotPosition(i);
-      this.backroomWells.push(this.well(x, y));
-      this.backroomIcons.push(this.itemSlot(x, y));
+      const icon = this.add
+        .image(
+          x + Math.floor(size / 2),
+          y + Math.floor(size / 2) - this.p(1),
+          '__DEFAULT',
+        )
+        .setScale(this.gridIconScale)
+        .setVisible(false);
+      this.content.add(icon);
+      this.backroomIcons.push(icon);
       const zone = this.add
-        .zone(x, y, this.slotSize, this.slotSize)
+        .zone(x, y, size, size)
         .setOrigin(0)
         .setInteractive({ draggable: true });
       zone.on('pointerdown', () => {
@@ -682,88 +932,203 @@ export class ShopScene extends Phaser.Scene {
       });
       this.content.add(zone);
     }
-    // The wells above were added after these texts: keep the texts on top.
     this.content.bringToTop(this.emptyText);
-    this.content.bringToTop(this.statusText);
+
+    // Footer (brief §4a): a hint, and Sell junk as a small outlined button.
+    this.text(
+      this.p(GRID_X),
+      this.p(FOOTER_Y + 4),
+      'Drag an item onto a shelf, or select it',
+      SHOP_THEME.label,
+      this.smallFont,
+    );
+    this.junkButton = chip(
+      right - this.p(84),
+      this.p(FOOTER_Y + 9),
+      this.p(84),
+      '',
+      () => this.sellJunk(),
+      SHOP_THEME.panel,
+      SHOP_THEME.label,
+    );
+  }
+
+  /** Shows only one rarity in storage, or all of them (null). */
+  private setFilter(rarity: Rarity | null): void {
+    rarityFilter = rarity;
+    this.scrollRow = 0;
+    this.selection = { kind: 'backroom', index: 0 };
+    this.redraw();
   }
 
   private createPanel(): void {
-    // 7 lines (E5 added the value line), packed a little tighter when needed
-    // so the last one still ends above the To shelf / Dealer buttons.
-    const lines = 7;
-    const room =
-      this.p(CONTROLS_Y - BUTTON_HEIGHT / 2) -
-      this.p(HEADER_Y) -
-      this.textHeight -
-      2;
-    const gap = Math.min(this.lineHeight, Math.floor(room / (lines - 1)));
-    for (let i = 0; i < lines; i++) {
-      this.infoLines.push(
-        this.text(this.p(PANEL_X), this.p(HEADER_Y) + i * gap),
-      );
-    }
-    const button = (
-      x: number,
-      width: number,
-      label: string,
-      onClick: () => void,
-      y = CONTROLS_Y,
-    ) => this.button(x, y, width, BUTTON_HEIGHT, label, onClick);
-
-    // Backroom item: put it on a shelf, or sell it to the dealer right away.
-    this.backroomButtons = [
-      (this.toShelfButton = button(
-        PANEL_X + PANEL_WIDTH / 4,
-        PANEL_WIDTH / 2 - 4,
-        'To shelf',
-        () => this.toShelf(),
-      )),
-      (this.dealerButton = button(
-        PANEL_X + PANEL_WIDTH / 2,
-        PANEL_WIDTH,
-        '',
-        () => this.sellToDealer(),
-        QUICK_Y,
-      )),
-    ];
-    // Pay an expert to reveal a rare item's exact value (E5). It sits in the
-    // row the Bargain / Fair / High buttons use for shelf items.
-    this.appraiseButton = this.button(
-      PANEL_X + (PANEL_WIDTH * 3) / 4,
-      CONTROLS_Y,
-      PANEL_WIDTH / 2 - 4,
-      BUTTON_HEIGHT,
+    const I = INSPECT;
+    this.inspector = this.add.graphics();
+    this.content.add(this.inspector);
+    this.inspectImage = this.add.image(0, 0, '__DEFAULT').setVisible(false);
+    this.content.add(this.inspectImage);
+    const small = this.smallFont;
+    this.nameText = this.text(
+      this.p(I.infoX),
+      this.p(I.frame.y),
       '',
-      () => this.appraise(),
+      0xfff1d6,
+    ).setMaxWidth(this.p(I.infoWidth));
+    this.rarityText = this.text(0, 0, '', 0x23140a, small);
+    this.inspectLabels = [
+      this.text(
+        this.p(I.infoX),
+        this.p(I.frame.y + 42),
+        'CONDITION',
+        SHOP_THEME.label,
+        small,
+      ),
+      this.text(
+        this.p(I.infoX + 6),
+        this.p(I.frame.y + 67),
+        'EST. VALUE',
+        SHOP_THEME.label,
+        small,
+      ),
+    ];
+    this.conditionText = this.text(
+      0,
+      this.p(I.frame.y + 42),
+      '',
+      SHOP_THEME.text,
+      small,
+    );
+    this.valueText = this.text(
+      this.p(I.infoX + 6),
+      this.p(I.frame.y + 78),
+      '',
+      SHOP_THEME.gold,
+    );
+    const boxX = [this.p(PANEL_X), this.p(PANEL_X + I.boxWidth + 6)];
+    this.displayLabel = this.text(
+      boxX[0] + this.p(6),
+      this.p(I.boxY + 6),
+      'DISPLAY IN SHOP',
+      SHOP_THEME.label,
+      small,
+    );
+    this.sellLabel = this.text(
+      boxX[1] + this.p(6),
+      this.p(I.boxY + 6),
+      'SELL TO DEALER',
+      SHOP_THEME.label,
+      small,
+    );
+    this.noteText = this.text(
+      boxX[0] + this.p(6),
+      this.p(I.boxY + 50),
+      '',
+      SHOP_THEME.gold,
+      small,
+    ).setMaxWidth(this.p(I.boxWidth - 12));
+    this.dealerText = this.text(
+      boxX[1] + this.p(6),
+      this.p(I.boxY + 22),
+      '',
+      SHOP_THEME.text,
+    );
+    this.dealerSub = this.text(
+      0,
+      this.p(I.boxY + 28),
+      'instant cash',
+      SHOP_THEME.label,
+      small,
+    );
+    this.nothingText = this.text(
+      0,
+      0,
+      'Select an item in storage or on a shelf',
+      SHOP_THEME.label,
+      small,
+    );
+    this.nothingText.setPosition(
+      Math.round(
+        this.p(ITEM_PANEL.x + ITEM_PANEL.width / 2) -
+          this.nothingText.width / 2,
+      ),
+      this.p(ITEM_PANEL.y + ITEM_PANEL.height / 2),
     );
 
-    // Shelf item: -5 -1 [price] +1 +5, and back to the backroom.
-    const small = (x: number, label: string, step: number) =>
-      button(x, SMALL_BUTTON, label, () => this.nudgePrice(step));
-    this.priceWell = new Panel(
-      this,
-      this.p(PRICE_BOX.x),
-      this.p(CONTROLS_Y - BUTTON_HEIGHT / 2),
-      this.p(PRICE_BOX.width),
-      this.p(BUTTON_HEIGHT),
-      'inset',
-      this.k,
+    const flat = (
+      x: number,
+      y: number,
+      width: number,
+      height: number,
+      label: string,
+      fill: number,
+      text: number,
+      onClick: () => void,
+      opts: { size?: number; icon?: PixelIcon } = {},
+    ) => {
+      const b = new Button(this, x, y, {
+        label,
+        width,
+        height,
+        fontSize: opts.size ?? this.fontPx,
+        k: this.k,
+        onClick,
+        flat: { fill, text, pixelIcon: opts.icon, iconPixel: this.p(2) },
+      });
+      this.content.add(b);
+      return b;
+    };
+    const boxW = this.p(I.boxWidth - 12);
+    const bottomY = this.p(I.boxY + I.boxHeight - 18);
+    const centre = (i: number) => boxX[i] + Math.round(this.p(I.boxWidth) / 2);
+    const tall = this.p(26);
+    // Button hierarchy (brief §4b): To shelf primary (gold), Sell now
+    // secondary (wood), Appraise tertiary (small, blue-grey).
+    this.toShelfButton = flat(
+      centre(0),
+      bottomY,
+      boxW,
+      tall,
+      'To shelf',
+      SHOP_THEME.primary,
+      SHOP_THEME.primaryText,
+      () => this.toShelf(),
     );
-    this.content.add(this.priceWell);
+    this.dealerButton = flat(
+      centre(1),
+      bottomY,
+      boxW,
+      tall,
+      'Sell now',
+      SHOP_THEME.wood,
+      SHOP_THEME.text,
+      () => this.sellToDealer(),
+    );
+    this.backroomButtons = [this.toShelfButton, this.dealerButton];
+    this.appraiseButton = flat(
+      this.p(PANEL_X + PANEL_WIDTH - 6) - this.p(52),
+      this.p(I.frame.y + 79),
+      this.p(104),
+      this.p(22),
+      '',
+      SHOP_THEME.chip,
+      SHOP_THEME.text,
+      () => this.appraise(),
+      { size: small, icon: SHOP_ICONS.magnifier },
+    );
+
+    // A shelf item: - [price] + (typing works too), and back to storage.
+    const rowY = this.p(I.boxY + 30);
+    const step = this.p(22);
+    const priceLeft = boxX[0] + this.p(6) + step;
+    const priceWidth = this.p(I.boxWidth - 12) - 2 * step;
     this.priceText = this.text(
       0,
-      this.p(CONTROLS_Y) - Math.floor(this.textHeight / 2),
+      rowY - Math.floor(this.textHeight / 2),
+      '',
+      SHOP_THEME.gold,
     );
-    // Clicking the price box starts typing. It overlaps "To shelf" and
-    // "Dealer", so drawPanel() turns it off unless a shelf item is selected;
-    // otherwise it swallowed clicks on those buttons.
     this.priceZone = this.add
-      .zone(
-        this.p(PRICE_BOX.x),
-        this.p(CONTROLS_Y - BUTTON_HEIGHT / 2),
-        this.p(PRICE_BOX.width),
-        this.p(BUTTON_HEIGHT),
-      )
+      .zone(priceLeft, rowY - this.p(10), priceWidth, this.p(20))
       .setOrigin(0)
       .setInteractive();
     this.priceZone.on('pointerdown', () => {
@@ -774,39 +1139,56 @@ export class ShopScene extends Phaser.Scene {
     });
     this.content.add(this.priceZone);
     this.shelfButtons = [
-      small(PANEL_X + 18, '-5', -5),
-      small(PANEL_X + 58, '-1', -1),
-      small(PRICE_BOX.x + PRICE_BOX.width + 22, '+1', 1),
-      small(PRICE_BOX.x + PRICE_BOX.width + 62, '+5', 5),
-      button(PANEL_X + PANEL_WIDTH - 32, 64, 'Back', () => this.toBackroom()),
+      flat(
+        boxX[0] + this.p(6) + Math.floor(step / 2) - 1,
+        rowY,
+        step - this.p(2),
+        this.p(20),
+        '-',
+        SHOP_THEME.chip,
+        SHOP_THEME.text,
+        () => this.nudgePrice(-5),
+      ),
+      flat(
+        priceLeft + priceWidth + Math.floor(step / 2) + 1,
+        rowY,
+        step - this.p(2),
+        this.p(20),
+        '+',
+        SHOP_THEME.chip,
+        SHOP_THEME.text,
+        () => this.nudgePrice(5),
+      ),
+      flat(
+        centre(0),
+        bottomY,
+        boxW,
+        tall,
+        'Back to storage',
+        SHOP_THEME.wood,
+        SHOP_THEME.text,
+        () => this.toBackroom(),
+        { size: small },
+      ),
     ];
     // Bargain / Fair / High: one click sets a ready-made price.
-    const quick = (index: number, kind: QuickPrice) => {
-      const x = PANEL_X + QUICK_WIDTH / 2 + index * (QUICK_WIDTH + QUICK_GAP);
-      return this.button(
-        x,
-        QUICK_Y,
-        QUICK_WIDTH,
-        SHORT_BUTTON_HEIGHT,
+    const quick = (index: number, kind: QuickPrice) =>
+      flat(
+        centre(1),
+        this.p(I.boxY + 30) + index * this.p(24),
+        boxW,
+        this.p(20),
         QUICK_LABELS[kind],
+        SHOP_THEME.chip,
+        SHOP_THEME.text,
         () => this.setQuickPrice(kind),
+        { size: small },
       );
-    };
     this.quickButtons = {
       bargain: quick(0, 'bargain'),
       fair: quick(1, 'fair'),
       high: quick(2, 'high'),
     };
-
-    // Step 5 of the redesign moves it to the Storage panel's footer.
-    this.junkButton = this.button(
-      TODAY_X,
-      TODAY_FIRST_Y + 4 * TODAY_STEP,
-      TODAY_WIDTH,
-      BUTTON_HEIGHT,
-      '',
-      () => this.sellJunk(),
-    );
   }
 
   // --- Input -----------------------------------------------------------------
@@ -1160,28 +1542,84 @@ export class ShopScene extends Phaser.Scene {
 
   // --- Drawing ---------------------------------------------------------------
 
-  /**
-   * The open button, and the OPEN / CLOSED sign on the door. The shop floor
-   * has no instructions on it (owner, A6): the button and the customers say
-   * what's happening.
-   */
   private updateOpenButton(): void {
     const state = gameStore.get();
     this.room.setOpen(this.customers.isOpen);
     if (this.customers.isOpen) {
       const speed = this.customers.currentSpeed;
       this.openButton.setLabel(`Speed: x${speed}`);
+      this.openButton.setSubtitle(
+        this.customers.remainingMs > 0
+          ? `Open - ${formatTime(this.customers.remainingMs)} left`
+          : 'Closing - last customers',
+      );
     } else if (canOpenShop(state)) {
-      this.openButton.setLabel('Open shop (1 min)');
+      this.openButton.setLabel('Open shop');
+      this.openButton.setSubtitle('Let customers in');
     } else {
-      this.openButton.setLabel('Closed for today');
+      this.openButton.setLabel('Closed today');
+      this.openButton.setSubtitle('Go detecting for a new day');
     }
+    this.drawRibbon();
+  }
+
+  /**
+   * The floor hint ribbon (brief §3): the last thing that happened, or what
+   * to do next while the shop is closed. Hidden while customers are in.
+   */
+  private drawRibbon(): void {
+    const state = gameStore.get();
+    let text = this.status;
+    let dot: number = SHOP_THEME.gold;
+    if (!text) {
+      if (this.customers.isOpen) text = '';
+      else if (!canOpenShop(state)) {
+        text = 'Closed for today - go detecting for a new day';
+        dot = 0xe5484d;
+      } else if (pricedSlots(state).length > 0) {
+        text = 'Ready - press Open shop to let customers in';
+        dot = 0x59c135;
+      } else {
+        text = 'Shop is closed - stock your shelves, then open up';
+        dot = 0xe5484d;
+      }
+    }
+    const g = this.ribbon.clear();
+    this.ribbonText.setVisible(text !== '');
+    if (!text) return;
+    this.ribbonText.setText(text);
+    const pad = this.p(10);
+    const dotSize = this.p(6);
+    const h = Math.max(
+      this.p(RIBBON.height),
+      this.smallTextHeight + this.p(10),
+    );
+    const w = pad * 2 + dotSize + this.p(6) + this.ribbonText.width;
+    const x = Math.round(floorX(MIN_WIDTH / 2, this.k) - w / 2);
+    const y = this.p(RIBBON.y);
+    g.fillStyle(SHOP_THEME.outline, 0.9).fillRect(x, y, w, h);
+    g.fillStyle(0x000000, 0.3).fillRect(x, y + h - this.p(2), w, this.p(2));
+    g.fillStyle(dot).fillRect(
+      x + pad,
+      Math.round(y + (h - dotSize) / 2),
+      dotSize,
+      dotSize,
+    );
+    this.ribbonText.setPosition(
+      x + pad + dotSize + this.p(6),
+      Math.round(y + (h - this.smallTextHeight) / 2),
+    );
   }
 
   /** Redraws everything that depends on the state and the selection. */
   private redraw(): void {
     const state = gameStore.get();
-    this.items = backroomOrder(state.backroom, storageSort);
+    const all = backroomOrder(state.backroom, storageSort);
+    this.items =
+      rarityFilter === null
+        ? all
+        : all.filter((item) => itemDefOf(item).rarity === rarityFilter);
+    this.drawFilterChips(all);
     this.sortButton.setLabel(
       storageSort === 'newest' ? 'Sort: Newest' : 'Sort: Rarity',
     );
@@ -1196,35 +1634,53 @@ export class ShopScene extends Phaser.Scene {
     }
     this.scrollTo(this.scrollRow);
 
-    this.title.setText(`PAWN SHOP - Day ${state.day}`);
-    this.title.x = Math.floor((this.p(MIN_WIDTH) - this.title.width) / 2);
+    this.drawHud();
     this.drawShelves();
     this.drawShelfTip();
     this.drawBackroom();
     this.drawPanel();
     this.updateOpenButton();
-    this.statusText.setText(this.status);
+    const shelves = state.displaySlots;
+    this.shelvesStocked.setText(
+      `Shelves ${shelves.filter(Boolean).length} / ${shelves.length} stocked`,
+    );
+    this.shelvesStocked.x =
+      this.p(TODAY_PANEL.x + TODAY_PANEL.width - PANEL_PAD) -
+      this.shelvesStocked.width;
   }
 
   private drawShelves(): void {
     gameStore.get().displaySlots.forEach((shelf, slot) => {
-      const x = this.shelfX(slot);
-      // The selected shelf's case lights up.
-      this.room.setLit(
-        slot,
-        this.selection.kind === 'shelf' && this.selection.slot === slot,
-      );
-      this.shelfIcons[slot].setItem(shelf ? itemDefOf(shelf.item) : null);
-
-      const label = this.shelfPrices[slot];
-      if (!shelf) label.setText('').setTint(COLORS.textDim);
-      else {
-        label
-          .setText(shelf.price > 0 ? `$${shelf.price}` : '$?')
-          .setTint(this.priceTint(shelf));
-      }
-      label.x = Math.round(x - label.width / 2);
+      const selected =
+        this.selection.kind === 'shelf' && this.selection.slot === slot;
+      this.cases[slot]
+        .setCase(
+          shelf
+            ? {
+                kind: 'stocked',
+                def: itemDefOf(shelf.item),
+                price: shelf.price,
+                dot: this.priceTint(shelf),
+              }
+            : { kind: 'empty' },
+        )
+        .setSelected(selected);
     });
+  }
+
+  /** The filter chips' counts; the chosen one is cream with dark text. */
+  private drawFilterChips(all: ItemInstance[]): void {
+    for (const { rarity, button } of this.filterChips) {
+      const count =
+        rarity === null
+          ? all.length
+          : all.filter((item) => itemDefOf(item).rarity === rarity).length;
+      button.setLabel(rarity === null ? `All ${count}` : `${count}`);
+      button.setFill(
+        rarity === rarityFilter ? SHOP_THEME.text : SHOP_THEME.chip,
+        rarity === rarityFilter ? SHOP_THEME.panel : SHOP_THEME.text,
+      );
+    }
   }
 
   /**
@@ -1276,132 +1732,291 @@ export class ShopScene extends Phaser.Scene {
     const count = this.items.length;
     const first = this.scrollRow * COLUMNS;
     const shownEnd = Math.min(count, first + COLUMNS * ROWS);
-    this.range.setText(
-      count > COLUMNS * ROWS ? `${first + 1}-${shownEnd} of ${count}` : '',
+    this.storageCount.setText(
+      count > COLUMNS * ROWS
+        ? `${first + 1}-${shownEnd} of ${count}`
+        : `${count} item${count === 1 ? '' : 's'}`,
     );
-    const grid = this.grid();
-    this.range.x = grid.x + grid.width - this.range.width;
     this.emptyText.setVisible(count === 0);
-
+    const g = this.slotGraphics.clear();
+    const size = this.gridSlot;
+    const ring = Math.max(2, this.p(2));
     for (let i = 0; i < COLUMNS * ROWS; i++) {
       const index = first + i;
       const item = this.items[index];
-      // The selected slot's well lights up.
+      const { x, y } = this.slotPosition(i);
+      const icon = this.backroomIcons[i];
+      if (!item) {
+        // Empty slot: dark with a faint border.
+        g.fillStyle(0x262e4e).fillRect(x, y, size, size);
+        g.fillStyle(0x151a30).fillRect(
+          x + ring,
+          y + ring,
+          size - 2 * ring,
+          size - 2 * ring,
+        );
+        icon.setVisible(false);
+        continue;
+      }
+      const def = itemDefOf(item);
+      const color = RARITY_COLORS[def.rarity];
       const selected =
         this.selection.kind === 'backroom' && index === this.selection.index;
-      this.backroomWells[i].setStyle(selected ? 'inset-selected' : 'inset');
-      this.backroomIcons[i].setItem(item ? itemDefOf(item) : null);
+      if (selected) {
+        // Soft glow, outer rarity border, cream inner border.
+        g.fillStyle(color, 0.25).fillRect(
+          x - 3 * ring,
+          y - 3 * ring,
+          size + 6 * ring,
+          size + 6 * ring,
+        );
+        g.fillStyle(color).fillRect(
+          x - ring,
+          y - ring,
+          size + 2 * ring,
+          size + 2 * ring,
+        );
+        g.fillStyle(0xfff1d6).fillRect(x, y, size, size);
+        g.fillStyle(0x3a3248).fillRect(
+          x + ring,
+          y + ring,
+          size - 2 * ring,
+          size - 2 * ring,
+        );
+      } else {
+        g.fillStyle(color).fillRect(x, y, size, size);
+        g.fillStyle(0x121729).fillRect(
+          x + ring,
+          y + ring,
+          size - 2 * ring,
+          size - 2 * ring,
+        );
+      }
+      // The rarity bar along the bottom.
+      g.fillStyle(color).fillRect(
+        x + ring,
+        y + size - ring - this.p(3),
+        size - 2 * ring,
+        this.p(3),
+      );
+      icon.setTexture(def.sprite).setScale(this.gridIconScale).setVisible(true);
     }
   }
 
   private drawPanel(): void {
     const state = gameStore.get();
-    const lines: [string, number][] = [];
+    const I = INSPECT;
     const backroomItem = this.selectedBackroomItem();
     const shelf =
       this.selection.kind === 'shelf'
         ? state.displaySlots[this.selection.slot]
         : null;
     const item = backroomItem ?? shelf?.item;
+    const onShelf = shelf !== null && shelf !== undefined;
+    const g = this.inspector.clear();
+    const show = (
+      on: boolean,
+      ...objects: { setVisible(v: boolean): unknown }[]
+    ) => objects.forEach((o) => o.setVisible(on));
 
-    if (item) {
-      const def = itemDefOf(item);
-      lines.push([def.name, RARITY_COLORS[def.rarity]]);
-      lines.push([
-        `${def.rarity.toUpperCase()}  ${conditionText(item)}`,
-        COLORS.textDim,
-      ]);
-      // The value: exact, or the appraisal range for hidden ones (E5).
-      const estimate = estimateFor(state, item);
-      lines.push([
-        estimateText(estimate, item),
-        estimate.kind === 'exact' ? COLORS.text : COLORS.textDim,
-      ]);
-      // The notebook: what customers said about this kind of item.
-      const notes = state.priceBook[item.defId];
-      // On a shelf: what the notebook says about the price asked right now.
-      // Common and uncommon also show it as a share of their value.
-      if (shelf && shelf.price > 0) {
-        const verdict = notebookVerdict(item, shelf.price, notes);
-        const percent = valuePercent(item, shelf.price);
-        const at =
-          percent === null
-            ? `At $${shelf.price}`
-            : `At $${shelf.price} (${percent}%)`;
-        lines.push(
-          verdict
-            ? [`${at}: ${VERDICT_TEXT[verdict]}`, REACTION_COLORS[verdict]]
-            : [`${at}: no reactions yet`, COLORS.textDim],
-        );
-        // E3: the same counters the hover tooltip shows, once someone has
-        // looked ("no reactions yet" above already says nobody has).
-        const counters = shelfCountersLine(shelf);
-        if (counters && (shelf.looks ?? 0) > 0) {
-          lines.push([counters, this.priceTint(shelf)]);
-        }
-      }
-      notebookLines(item, notes).forEach((line) =>
-        lines.push([line, COLORS.gold]),
-      );
-    } else if (this.selection.kind === 'shelf') {
-      lines.push([`Shelf ${this.selection.slot + 1}: empty`, COLORS.text]);
-    }
-    this.infoLines.forEach((text, i) => {
-      const [value, tint] = lines[i] ?? ['', COLORS.text];
-      text.setText(value).setTint(tint);
-    });
-
+    show(
+      Boolean(item),
+      this.inspectImage,
+      this.nameText,
+      this.rarityText,
+      this.conditionText,
+      this.valueText,
+      ...this.inspectLabels,
+      this.displayLabel,
+      this.sellLabel,
+      this.noteText,
+    );
+    this.nothingText.setVisible(!item);
+    const fee = backroomItem ? expertFee(backroomItem) : null;
+    this.appraiseButton.setVisible(fee !== null);
     this.backroomButtons.forEach((b) =>
       b.setVisible(backroomItem !== undefined),
     );
-    const fee = backroomItem ? expertFee(backroomItem) : null;
-    this.appraiseButton.setVisible(fee !== null);
-    if (fee !== null) this.appraiseButton.setLabel(`Appraise: $${fee}`);
-    if (backroomItem) {
-      this.dealerButton.setLabel(`Dealer: $${dealerPrice(backroomItem)}`);
-      this.toShelfButton.setLabel(
-        state.displaySlots.includes(null) ? 'To shelf' : 'Shelves full',
+    show(Boolean(backroomItem), this.dealerText, this.dealerSub);
+    this.shelfButtons.forEach((b) => b.setVisible(onShelf));
+    this.priceText.setVisible(onShelf);
+    if (this.priceZone.input) this.priceZone.input.enabled = onShelf;
+    this.drawQuickButtons(onShelf ? shelf : null);
+    const junk = junkSale(state.backroom);
+    this.junkButton.setLabel(`Sell junk (${junk.count})`);
+    this.junkButton.setEnabled(junk.count > 0);
+    if (!item) {
+      if (this.selection.kind === 'shelf') {
+        this.nothingText.setText(
+          `Shelf ${this.selection.slot + 1} is empty - drag an item here`,
+        );
+        this.nothingText.x = Math.round(
+          this.p(ITEM_PANEL.x + ITEM_PANEL.width / 2) -
+            this.nothingText.width / 2,
+        );
+      }
+      return;
+    }
+    this.nothingText.setText('Select an item in storage or on a shelf');
+
+    const def = itemDefOf(item);
+    const color = RARITY_COLORS[def.rarity];
+    // The item in a big rarity frame with a soft glow.
+    const f = I.frame;
+    const fx = this.p(f.x);
+    const fy = this.p(f.y);
+    const fs = this.p(f.size);
+    const ring = Math.max(2, this.p(2));
+    g.fillStyle(SHOP_THEME.outline).fillRect(
+      fx - ring,
+      fy - ring,
+      fs + 2 * ring,
+      fs + 2 * ring,
+    );
+    g.fillStyle(color).fillRect(fx, fy, fs, fs);
+    g.fillStyle(0x0f1324).fillRect(
+      fx + ring,
+      fy + ring,
+      fs - 2 * ring,
+      fs - 2 * ring,
+    );
+    for (const [r, a] of [
+      [0.42, 0.1],
+      [0.3, 0.12],
+      [0.18, 0.14],
+    ]) {
+      g.fillStyle(color, a).fillCircle(fx + fs / 2, fy + fs / 2, fs * r);
+    }
+    const scale = Math.max(1, Math.floor((fs * 0.75) / 24));
+    this.inspectImage
+      .setTexture(def.sprite)
+      .setScale(scale)
+      .setPosition(Math.round(fx + fs / 2), Math.round(fy + fs / 2));
+
+    // One line: long names are shortened so they don't run into the chip.
+    let name = def.name;
+    this.nameText.setText(name);
+    while (this.nameText.width > this.p(I.infoWidth) && name.length > 4) {
+      name = name.slice(0, -1);
+      this.nameText.setText(`${name.trimEnd()}...`);
+    }
+    // The rarity chip: rarity colour with dark text.
+    const chipY = this.p(f.y + 23);
+    this.rarityText.setText(def.rarity.toUpperCase());
+    const chipH = this.smallTextHeight + this.p(6);
+    g.fillStyle(color).fillRect(
+      this.p(I.infoX),
+      chipY,
+      this.rarityText.width + this.p(10),
+      chipH,
+    );
+    this.rarityText.setPosition(this.p(I.infoX) + this.p(5), chipY + this.p(3));
+
+    // Condition: label, "Good - 90%", and 10 segments.
+    this.conditionText.setText(
+      `${conditionLabel(item.condition)} - ${item.condition}%`,
+    );
+    this.conditionText.x =
+      this.p(I.infoX + I.infoWidth) - this.conditionText.width;
+    const segY = this.p(f.y + 53);
+    const segGap = this.p(2);
+    const segW = Math.floor((this.p(I.infoWidth) - 9 * segGap) / 10);
+    const filled = Math.round(item.condition / 10);
+    for (let i = 0; i < 10; i++) {
+      g.fillStyle(i < filled ? 0x8bd450 : SHOP_THEME.chip).fillRect(
+        this.p(I.infoX) + i * (segW + segGap),
+        segY,
+        segW,
+        this.p(7),
       );
     }
 
-    const onShelf = shelf !== null && shelf !== undefined;
-    if (this.priceZone.input) this.priceZone.input.enabled = onShelf;
-    this.shelfButtons.forEach((b) => b.setVisible(onShelf));
-    this.drawQuickButtons(onShelf ? shelf : null);
-    this.junkButton.setVisible(!onShelf);
-    this.priceText.setVisible(onShelf);
-    this.priceWell.setVisible(onShelf);
+    // Estimated value, with Appraise (E5) when it's hidden.
+    g.fillStyle(SHOP_THEME.well).fillRect(
+      this.p(I.infoX),
+      this.p(f.y + 63),
+      this.p(I.infoWidth),
+      this.p(33),
+    );
+    // Just the amount: the label above already says "EST. VALUE".
+    const estimate = estimateFor(state, item);
+    this.valueText.setText(
+      estimate.kind === 'exact'
+        ? `$${estimate.value}`
+        : estimate.kind === 'range'
+          ? `$${estimate.low}-$${estimate.high}`
+          : '? ? ?',
+    );
+    if (fee !== null) this.appraiseButton.setLabel(`Appraise $${fee}`);
+
+    // The two boxes.
+    const boxX = [this.p(PANEL_X), this.p(PANEL_X + I.boxWidth + 6)];
+    for (const x of boxX) {
+      g.fillStyle(SHOP_THEME.well).fillRect(
+        x,
+        this.p(I.boxY),
+        this.p(I.boxWidth),
+        this.p(I.boxHeight),
+      );
+    }
+    const notes = state.priceBook[item.defId];
     if (onShelf) {
+      this.displayLabel.setText('ON THE SHELF');
+      this.sellLabel.setText('QUICK PRICE');
+      // The price box.
+      const step = this.p(22);
+      const left = boxX[0] + this.p(6) + step;
+      const width = this.p(I.boxWidth - 12) - 2 * step;
+      const rowY = this.p(I.boxY + 30);
       const typing = this.draft !== null;
-      const boxX = this.p(PRICE_BOX.x);
-      const boxWidth = this.p(PRICE_BOX.width);
-      // The box lights up while you type a price.
-      this.priceWell.setStyle(typing ? 'inset-selected' : 'inset');
+      g.fillStyle(typing ? 0x2b3458 : 0x0b0f1e).fillRect(
+        left,
+        rowY - this.p(10),
+        width,
+        this.p(20),
+      );
       const value = typing
         ? `$${this.draft}_`
         : shelf.price > 0
           ? `$${shelf.price}`
-          : 'no price';
+          : '$ Set price';
       this.priceText
         .setText(value)
-        .setTint(!typing && shelf.price === 0 ? COLORS.danger : COLORS.text);
-      this.priceText.x = Math.round(
-        boxX + (boxWidth - this.priceText.width) / 2,
-      );
+        .setTint(
+          !typing && shelf.price === 0 ? SHOP_THEME.label : SHOP_THEME.gold,
+        );
+      this.priceText.x = Math.round(left + (width - this.priceText.width) / 2);
+      // What customers think of the price (E3).
+      let note = '';
+      let tint: number = SHOP_THEME.label;
+      if (shelf.price > 0) {
+        const verdict = notebookVerdict(item, shelf.price, notes);
+        if (verdict) {
+          note = VERDICT_TEXT[verdict];
+          tint = REACTION_COLORS[verdict];
+        } else note = 'No reactions yet';
+        const counters = shelfCountersLine(shelf);
+        if (counters && (shelf.looks ?? 0) > 0) note += ` - ${counters}`;
+      }
+      this.noteText.setText(note).setTint(tint);
+    } else {
+      this.displayLabel.setText('DISPLAY IN SHOP');
+      this.sellLabel.setText('SELL TO DEALER');
+      this.noteText
+        .setText(notebookLines(item, notes)[0] ?? '')
+        .setTint(SHOP_THEME.gold);
+      this.noteText.y = this.p(I.boxY + 22);
+      this.dealerText.setText(`$${dealerPrice(item)}`);
+      this.dealerSub.x = this.dealerText.x + this.dealerText.width + this.p(6);
+      this.dealerSub.y =
+        this.dealerText.y + this.textHeight - this.smallTextHeight;
+      const room = state.displaySlots.includes(null);
+      this.toShelfButton.setLabel(room ? 'To shelf' : 'Shelves full');
+      this.toShelfButton.setEnabled(room);
     }
-
-    const junk = junkSale(state.backroom);
-    this.junkButton.setLabel(
-      junk.count > 0
-        ? `Dealer: all junk (${junk.count}) $${junk.earned}`
-        : 'No junk in storage',
-    );
+    if (onShelf) this.noteText.y = this.p(I.boxY + 48);
   }
 
-  /**
-   * Bargain / Fair / High with their prices. A button whose price isn't known
-   * yet is dim; the one matching the current price is gold.
-   */
   private drawQuickButtons(
     shelf: { item: ItemInstance; price: number } | null,
   ): void {
@@ -1421,15 +2036,11 @@ export class ShopScene extends Phaser.Scene {
       );
       button.setLabelTint(
         price === null
-          ? COLORS.textDim
+          ? SHOP_THEME.label
           : price === shelf.price
-            ? COLORS.gold
-            : COLORS.text,
+            ? SHOP_THEME.gold
+            : SHOP_THEME.text,
       );
     }
   }
-}
-
-function conditionText(item: ItemInstance): string {
-  return `${conditionLabel(item.condition)} ${item.condition}%`;
 }
