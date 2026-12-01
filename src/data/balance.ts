@@ -186,13 +186,83 @@ export const PRICE_REACTION_MAX = {
   pricey: 1.4,
 } as const;
 
-/** The chance a customer buys, by their reaction. */
-export const BUY_CHANCE = {
-  steal: 1,
-  fair: 0.85,
-  pricey: 0.3,
-  tooPricey: 0,
-} as const;
+// --- Customers (E2) ---------------------------------------------------------
+
+/**
+ * The chance a customer buys follows a logistic curve (an S shape) of price ÷ value:
+ *
+ *   chance = 1 / (1 + e^(STEEPNESS × (ratio − midpoint)))
+ *
+ * At `midpoint` the chance is 50%; below it, it climbs towards 100%; above it, it falls towards
+ * 0. STEEPNESS sets how fast: 12 means ±10% of value around the midpoint moves the chance
+ * between about 23% and 77%. Two hard edges keep the reactions honest for every customer: a
+ * steal (up to PRICE_REACTION_MAX.steal) always sells and "way too pricey" (above
+ * PRICE_REACTION_MAX.pricey) never does.
+ */
+export const BUY_CURVE_STEEPNESS = 12;
+
+/**
+ * The midpoint of an average customer: a price at 115% of value sells half the time, 100%
+ * about 86%, 130% about 14%. Customer types move it per rarity (CUSTOMER_TYPES).
+ */
+export const BUY_CURVE_MIDPOINT = 1.15;
+
+/**
+ * Who walks into the shop. `weight`: how often each type comes (odds out of the total).
+ * `midpoint`: where their buy curve crosses 50%, by the item's rarity; higher means they pay
+ * more for it. `notInto`: rarities they pass on with "Not my thing" (the price may be fine).
+ * Everyone sees the real value and reacts the same way (the price notebook stays
+ * exact); only the chance to buy differs.
+ *
+ * - Tourists like cheap souvenirs (common, uncommon) and shy away from big-ticket items.
+ * - Collectors chase rare-and-better items and shrug at junk.
+ * - Bargain hunters only buy below or right at value.
+ */
+export const CUSTOMER_TYPES = {
+  tourist: {
+    weight: 5,
+    midpoint: {
+      common: 1.25,
+      uncommon: 1.25,
+      rare: 1.05,
+      epic: 0.95,
+      legendary: 0.95,
+    },
+    notInto: ['epic', 'legendary'],
+  },
+  collector: {
+    weight: 2,
+    midpoint: {
+      common: 0.95,
+      uncommon: 1.05,
+      rare: 1.3,
+      epic: 1.3,
+      legendary: 1.3,
+    },
+    notInto: ['common'],
+  },
+  bargainHunter: {
+    weight: 3,
+    midpoint: {
+      common: 0.95,
+      uncommon: 0.95,
+      rare: 0.95,
+      epic: 0.95,
+      legendary: 0.95,
+    },
+    notInto: [],
+  },
+} as const satisfies Record<
+  string,
+  {
+    weight: number;
+    midpoint: Record<Rarity, number>;
+    notInto: readonly Rarity[];
+  }
+>;
+
+/** The end-of-day report lists unsold items that were looked at at least this many times. */
+export const REPORT_MIN_LOOKS = 2;
 
 /** The highest asking price the price box accepts, in dollars. */
 export const MAX_PRICE = 99_999;
@@ -200,7 +270,8 @@ export const MAX_PRICE = 99_999;
 /**
  * The Bargain / Fair / High price buttons (E1) for items whose value you can see (common,
  * uncommon), as a fraction of that value. Bargain is the top of "a steal" (always sells), Fair
- * sits safely inside "fair" (85%), High is "pricey" (sells 30% of the time). Rarer items use
+ * sits safely inside "fair" (sells most of the time), High is "pricey" (sometimes; see
+ * BUY_CURVE_MIDPOINT). Rarer items use
  * the price notebook instead (see quickPrices() in systems/pricing.ts).
  */
 export const QUICK_PRICE_RATIO = {

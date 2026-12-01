@@ -6,12 +6,8 @@
 import { CUSTOMER_GAP_MS, MAX_PRICE } from '../data/balance';
 import { ITEMS } from '../data/items';
 import { RARITIES, type ItemDef, type ItemInstance } from '../types/items';
-import {
-  judgePrice,
-  recordReaction,
-  startingPrice,
-  type Reaction,
-} from './pricing';
+import { simulateCustomer, type CustomerType, type Reason } from './customers';
+import { recordReaction, startingPrice, type Reaction } from './pricing';
 import type { Rng } from './rng';
 import { sortByRarity } from './runSummary';
 import type { GameState } from './state';
@@ -104,37 +100,47 @@ export function pricedSlots(state: GameState): number[] {
 export interface Visit {
   item: ItemInstance;
   price: number;
+  customer: CustomerType;
   reaction: Reaction;
+  reason: Reason;
   buys: boolean;
 }
 
 /**
- * A customer looks at one shelf: they react to its price (written in the
- * notebook) and maybe buy it, which takes it off the shelf and adds the money.
- * Returns null if the shelf has nothing priced on it (sold or emptied since
- * they picked it).
+ * A customer of type `customer` looks at one shelf: they react to its price
+ * (written in the notebook) and maybe buy it (simulateCustomer), which takes
+ * it off the shelf and adds the money. Returns null if the shelf has nothing
+ * priced on it (sold or emptied since they picked it).
  */
 export function customerVisit(
   state: GameState,
   slot: number,
+  customer: CustomerType,
   rng: Rng,
   defs: readonly ItemDef[] = ITEMS,
 ): Visit | null {
   const shelf = state.displaySlots[slot];
   if (!shelf || shelf.price <= 0) return null;
   const { item, price } = shelf;
-  const verdict = judgePrice(item, price, rng, defs);
+  const decision = simulateCustomer(item, price, customer, rng, defs);
   state.priceBook[item.defId] = recordReaction(
     state.priceBook[item.defId],
-    verdict.reaction,
-    verdict.ratio,
+    decision.reaction,
+    decision.ratio,
   );
-  if (verdict.buys) {
+  if (decision.buys) {
     state.displaySlots[slot] = null;
     state.money += price;
     state.stats.totalEarned += price;
   }
-  return { item, price, reaction: verdict.reaction, buys: verdict.buys };
+  return {
+    item,
+    price,
+    customer,
+    reaction: decision.reaction,
+    reason: decision.reason,
+    buys: decision.buys,
+  };
 }
 
 /** The shop opens once per day (one run = one day). */

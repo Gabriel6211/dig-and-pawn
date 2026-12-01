@@ -40,6 +40,7 @@ import { PIXEL_FONT } from '../ui/pixelFont';
 import { MIN_WIDTH, safeArea } from './layout';
 import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
+import { DayReportPanel } from './DayReportPanel';
 import { REACTION_COLORS, ShopCustomers } from './ShopCustomers';
 import { addAsepriteSprite } from './sprites';
 import { fadeIn, fadeTo } from './transition';
@@ -135,8 +136,8 @@ export class ShopScene extends Phaser.Scene {
   private draft: string | null = null;
   /** The last thing that happened, shown under the backroom. */
   private status = '';
-  private soldToday = 0;
-  private earnedToday = 0;
+  /** The end-of-day report, while it's on screen. */
+  private reportPanel: DayReportPanel | null = null;
   /** The backroom, newest finds first: what the grid shows. */
   private items: ItemInstance[] = [];
 
@@ -181,8 +182,7 @@ export class ShopScene extends Phaser.Scene {
     this.scrollRow = 0;
     this.draft = null;
     this.status = '';
-    this.soldToday = 0;
-    this.earnedToday = 0;
+    this.reportPanel = null;
     this.shelfPrices = [];
     this.shelfIcons = [];
     this.backroomIcons = [];
@@ -277,8 +277,16 @@ export class ShopScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     if (this.customers.update(delta)) {
       this.customers.setSpeed(1);
-      this.status = `Closed. Sold ${this.soldToday} for $${this.earnedToday}.`;
+      const { report } = this.customers;
+      this.status = `Closed. Sold ${report.sales.length} for $${report.earned}.`;
       this.redraw();
+      this.reportPanel = new DayReportPanel(
+        this,
+        this.content,
+        gameStore.get().day,
+        report,
+        () => (this.reportPanel = null),
+      );
     } else if (this.customers.isOpen) {
       this.updateOpenButton();
     }
@@ -533,6 +541,18 @@ export class ShopScene extends Phaser.Scene {
   private handleKey(event: KeyboardEvent): void {
     if (handledEvents.has(event)) return;
     handledEvents.add(event);
+    // The day report takes every key while it's open; these close it.
+    if (this.reportPanel) {
+      claimKey(event);
+      if (
+        event.key === 'Enter' ||
+        event.key === 'Escape' ||
+        event.key === ' '
+      ) {
+        this.reportPanel.close();
+      }
+      return;
+    }
     if (/^[0-9]$/.test(event.key)) {
       this.typeDigit(event.key);
       return;
@@ -819,8 +839,6 @@ export class ShopScene extends Phaser.Scene {
 
   private onVisit(visit: Visit | null): void {
     if (visit?.buys) {
-      this.soldToday++;
-      this.earnedToday += visit.price;
       this.status = `Sold ${itemDefOf(visit.item).name} for $${visit.price}!`;
       this.redraw();
     }
@@ -837,8 +855,13 @@ export class ShopScene extends Phaser.Scene {
       const time = formatTime(this.customers.remainingMs);
       const speed = this.customers.currentSpeed;
       this.openButton.setLabel(`Speed: x${speed} (click)`);
-      sign = `OPEN ${time} - customers are coming`;
-      tint = COLORS.barFull;
+      if (this.customers.remainingMs > 0) {
+        sign = `OPEN ${time} - customers are coming`;
+        tint = COLORS.barFull;
+      } else {
+        sign = 'CLOSING - the last customers are leaving';
+        tint = COLORS.gold;
+      }
     } else if (canOpenShop(state)) {
       this.openButton.setLabel('Open shop (1 min)');
       sign =

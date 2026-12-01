@@ -139,7 +139,7 @@ describe('customerVisit', () => {
     const state = game();
     placeOnShelf(state, 'chain');
     setShelfPrice(state, 0, 100);
-    const visit = customerVisit(state, 0, rngOf(0.5, 0));
+    const visit = customerVisit(state, 0, 'tourist', rngOf(0.5, 0));
 
     expect(visit).toMatchObject({ price: 100, reaction: 'fair', buys: true });
     expect(state.displaySlots[0]).toBeNull();
@@ -156,7 +156,7 @@ describe('customerVisit', () => {
     const state = game();
     placeOnShelf(state, 'chain');
     setShelfPrice(state, 0, 300);
-    const visit = customerVisit(state, 0, rngOf(0.5, 0));
+    const visit = customerVisit(state, 0, 'tourist', rngOf(0.5, 0));
 
     expect(visit).toMatchObject({ reaction: 'tooPricey', buys: false });
     expect(state.displaySlots[0]?.price).toBe(300);
@@ -166,9 +166,9 @@ describe('customerVisit', () => {
 
   it('does nothing at an empty or unpriced shelf', () => {
     const state = game();
-    expect(customerVisit(state, 0, rngOf())).toBeNull();
+    expect(customerVisit(state, 0, 'tourist', rngOf())).toBeNull();
     placeOnShelf(state, 'chain');
-    expect(customerVisit(state, 0, rngOf())).toBeNull();
+    expect(customerVisit(state, 0, 'tourist', rngOf())).toBeNull();
     expect(state.priceBook).toEqual({});
   });
 });

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { ItemInstance } from '../types/items';
 import {
   cleanNotes,
-  judgePrice,
   notebookLines,
   notebookVerdict,
   quickPrices,
@@ -12,7 +11,6 @@ import {
   valueHint,
   valuePercent,
 } from './pricing';
-import { createRng, type Rng } from './rng';
 
 const item = (uid: string, defId: string, condition = 100): ItemInstance => ({
   uid,
@@ -21,12 +19,6 @@ const item = (uid: string, defId: string, condition = 100): ItemInstance => ({
   foundAt: 'beach',
   foundDay: 1,
 });
-
-/** An Rng whose float() returns these numbers in order (then 0.5). */
-function rngOf(...floats: number[]): Rng {
-  let i = 0;
-  return { ...createRng(1), float: () => floats[i++] ?? 0.5 };
-}
 
 // gold-chain: rare, base 20 → $100 mint, $52 at condition 65.
 const chain = item('c', 'gold-chain');
@@ -40,47 +32,6 @@ describe('reactionFor', () => {
     expect(reactionFor(1.2)).toBe('pricey');
     expect(reactionFor(1.4)).toBe('pricey');
     expect(reactionFor(1.5)).toBe('tooPricey');
-  });
-});
-
-describe('judgePrice', () => {
-  it('compares the price with the value the customer sees', () => {
-    // 0.5 = sees the real value ($100); 0 = buy roll passes.
-    expect(judgePrice(chain, 100, rngOf(0.5, 0))).toEqual({
-      reaction: 'fair',
-      buys: true,
-      ratio: 1,
-    });
-  });
-
-  it('always gives the same reaction to the same price', () => {
-    for (const roll of [0, 0.3, 0.6, 0.99]) {
-      expect(judgePrice(chain, 115, rngOf(roll)).reaction).toBe('pricey');
-      expect(judgePrice(chain, 109, rngOf(roll)).reaction).toBe('fair');
-    }
-  });
-
-  it('never buys when way too pricey, always buys a steal', () => {
-    expect(judgePrice(chain, 500, rngOf(0)).buys).toBe(false);
-    expect(judgePrice(chain, 50, rngOf(0.999)).buys).toBe(true);
-  });
-
-  it('buys a fair price 85% of the time', () => {
-    expect(judgePrice(chain, 100, rngOf(0.84)).buys).toBe(true);
-    expect(judgePrice(chain, 100, rngOf(0.86)).buys).toBe(false);
-  });
-
-  it('uses the condition: a worn chain at $100 is way too pricey', () => {
-    expect(
-      judgePrice(item('w', 'gold-chain', 65), 100, rngOf(0.5, 0)),
-    ).toMatchObject({ reaction: 'tooPricey', buys: false });
-  });
-
-  it('gives every item kind its own value', () => {
-    // class-ring: epic, base 25 → $300. $100 is a steal for it, fair for the chain.
-    expect(
-      judgePrice(item('r', 'class-ring'), 100, rngOf(0.5, 0)).reaction,
-    ).toBe('steal');
   });
 });
 

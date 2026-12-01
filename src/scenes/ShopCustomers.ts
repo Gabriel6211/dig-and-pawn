@@ -2,7 +2,18 @@ import Phaser from 'phaser';
 import { playSfx } from '../audio/audio';
 import { SHOP_DAY_MS } from '../data/balance';
 import { gameStore } from '../systems/gameStore';
-import { REACTION_TEXT, type Reaction } from '../systems/pricing';
+import {
+  decisionLine,
+  pickCustomerType,
+  type CustomerType,
+} from '../systems/customers';
+import {
+  createDayReport,
+  recordLook,
+  recordVisitor,
+  type DayReport,
+} from '../systems/dayReport';
+import type { Reaction } from '../systems/pricing';
 import { createRng, type Rng } from '../systems/rng';
 import {
   customerArrivals,
@@ -13,6 +24,7 @@ import {
 } from '../systems/shop';
 import { COLORS } from '../ui/colors';
 import { PIXEL_FONT } from '../ui/pixelFont';
+import { MIN_WIDTH } from './layout';
 
 /** Where customers walk, in safe-area pixels (set by ShopScene). */
 export interface ShopFloor {
@@ -31,9 +43,15 @@ export interface ShopFloor {
 const WALK_SPEED = 70; // game pixels per second
 const LOOK_MS = 900;
 const BUBBLE_MS = 1_600;
+/** Bubbles stay at least this far from the safe area's edges. */
+const BUBBLE_MARGIN = 12;
 const CUSTOMER_TEXTURE = 'customer';
-/** Placeholder customer colours (A6 brings real sprites). */
-const CUSTOMER_TINTS = [0xd08c5a, 0x6f9fd8, 0x9bc26b, 0xc77dba, 0xd8c46a];
+/** Placeholder colour per customer type (A6 brings real sprites). */
+export const CUSTOMER_COLORS: Record<CustomerType, number> = {
+  tourist: 0xd08c5a,
+  collector: 0xc77dba,
+  bargainHunter: 0x6f9fd8,
+};
 
 export const REACTION_COLORS: Record<Reaction, number> = {
   steal: COLORS.barFull,
@@ -43,10 +61,11 @@ export const REACTION_COLORS: Record<Reaction, number> = {
 };
 
 /**
- * One shop day (C8): a minute of customers who walk to a shelf, react to its
- * price, maybe buy, and leave. The rules (reactions, buying, the notebook)
- * live in systems/shop.ts and systems/pricing.ts; this only schedules and
- * animates them.
+ * One shop day (C8, E2): a minute of customers who walk to a shelf, react to
+ * its price, maybe buy, and leave. The rules (customer types, buying, the
+ * notebook, the day report) live in systems/; this only schedules and
+ * animates them. When the clock runs out the door closes, the customers
+ * still inside finish their visit, and then the day is over.
  *
  * Time: `update(delta)` advances the day's clock at the current speed, and
  * the scene's tweens and timers run at the same speed, so fast-forward
@@ -60,7 +79,11 @@ export class ShopCustomers {
   private arrivals: number[] = [];
   private elapsed = 0;
   private speed = 1;
-  private state: 'before' | 'open' | 'closed' = 'before';
+  private state: 'before' | 'open' | 'closing' | 'closed' = 'before';
+  /** Customers in the shop right now. */
+  private inside = 0;
+  /** Today's report, filled as customers come and go. */
+  report: DayReport = createDayReport();
 
   constructor(
     scene: Phaser.Scene,
@@ -80,8 +103,9 @@ export class ShopCustomers {
     }
   }
 
+  /** True from opening until the last customer has left. */
   get isOpen(): boolean {
-    return this.state === 'open';
+    return this.state === 'open' || this.state === 'closing';
   }
 
   /** Day-clock ms left (the clock runs faster on fast-forward). */
@@ -106,6 +130,8 @@ export class ShopCustomers {
     this.rng = createRng(Date.now() >>> 0);
     this.arrivals = customerArrivals(this.rng, SHOP_DAY_MS);
     this.elapsed = 0;
+    this.inside = 0;
+    this.report = createDayReport();
     this.state = 'open';
     return true;
   }
@@ -116,15 +142,20 @@ export class ShopCustomers {
     this.scene.tweens.timeScale = speed;
   }
 
-  /** Call every frame with Phaser's delta (ms). Returns true when the day just ended. */
+  /**
+   * Call every frame with Phaser's delta (ms). Returns true when the day just
+   * ended: the clock ran out and the last customer has left.
+   */
   update(delta: number): boolean {
-    if (this.state !== 'open') return false;
-    this.elapsed += delta * this.speed;
-    while (this.arrivals.length > 0 && this.arrivals[0] <= this.elapsed) {
-      this.arrivals.shift();
-      this.spawn();
+    if (this.state === 'open') {
+      this.elapsed += delta * this.speed;
+      while (this.arrivals.length > 0 && this.arrivals[0] <= this.elapsed) {
+        this.arrivals.shift();
+        this.spawn();
+      }
+      if (this.elapsed >= SHOP_DAY_MS) this.state = 'closing';
     }
-    if (this.elapsed >= SHOP_DAY_MS) {
+    if (this.state === 'closing' && this.inside === 0) {
       this.state = 'closed';
       return true;
     }
@@ -137,11 +168,14 @@ export class ShopCustomers {
     const priced = pricedSlots(gameStore.get());
     const slot = priced.length > 0 ? this.rng.pick(priced) : null;
     const targetX = this.floor.shelfX(slot ?? 0) + this.rng.int(-6, 6);
+    const type = pickCustomerType(this.rng);
+    recordVisitor(this.report, type);
+    this.inside++;
 
     const customer = this.scene.add
       .image(doorX, feetY, CUSTOMER_TEXTURE)
       .setOrigin(0.5, 1)
-      .setTint(this.rng.pick(CUSTOMER_TINTS));
+      .setTint(CUSTOMER_COLORS[type]);
     content.add(customer);
 
     this.walk(customer, targetX, () => {
@@ -149,31 +183,35 @@ export class ShopCustomers {
         if (slot === null) {
           this.bubble(targetX, 'Nothing for sale?', COLORS.textDim);
         } else {
-          this.look(slot);
+          this.look(slot, type);
         }
         this.scene.time.delayedCall(BUBBLE_MS, () =>
-          this.walk(customer, doorX, () => customer.destroy()),
+          this.walk(customer, doorX, () => {
+            customer.destroy();
+            this.inside--;
+          }),
         );
       });
     });
   }
 
   /** The customer judges the shelf's price now (it may have changed on the way). */
-  private look(slot: number): void {
+  private look(slot: number, type: CustomerType): void {
     let visit: Visit | null = null;
     gameStore.update((state) => {
-      visit = customerVisit(state, slot, this.rng);
+      visit = customerVisit(state, slot, type, this.rng);
     });
     const result = visit as Visit | null;
     const x = this.floor.shelfX(slot);
     if (!result) {
       this.bubble(x, "Oh, it's gone.", COLORS.textDim);
     } else {
-      const text =
-        result.reaction === 'fair' && !result.buys
-          ? 'Fair. Not today.'
-          : REACTION_TEXT[result.reaction];
-      this.bubble(x, text, REACTION_COLORS[result.reaction]);
+      recordLook(this.report, result);
+      this.bubble(
+        x,
+        decisionLine(result.reaction, result.reason),
+        REACTION_COLORS[result.reaction],
+      );
       if (result.buys) {
         this.moneyPop(x, result.price);
         playSfx('cashRegister');
@@ -202,7 +240,12 @@ export class ShopCustomers {
     const label = this.scene.add
       .bitmapText(0, this.floor.bubbleY, PIXEL_FONT, text)
       .setTint(tint);
-    label.x = Math.round(x - label.width / 2);
+    // Centred over the shelf, but kept inside the safe area.
+    label.x = Phaser.Math.Clamp(
+      Math.round(x - label.width / 2),
+      BUBBLE_MARGIN,
+      MIN_WIDTH - BUBBLE_MARGIN - label.width,
+    );
     const box = this.scene.add
       .rectangle(label.x - 3, label.y - 2, label.width + 6, 12, 0x111518)
       .setOrigin(0)

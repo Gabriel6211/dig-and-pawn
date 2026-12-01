@@ -377,16 +377,17 @@ bottom. Money is the HUD's (top left).
   once you set a price for a kind of item, the next one starts at that price.
 - Each customer compares your price with the item's real value. The same price always gets the
   same reaction (owner playtest: a ±10% per-customer blur made the notebook say "Fair at $109"
-  and "Pricey at $109" at once); only buying is a chance:
+  and "Pricey at $109" at once); only buying is a chance, and it depends on the
+  [customer type](#customer-types) (E2):
 
-  | Price ÷ value | Reaction          | Buys? (`BUY_CHANCE`) |
-  | ------------- | ----------------- | -------------------- |
-  | up to 80%     | "What a steal!"   | always               |
-  | up to 110%    | "Fair price."     | 85%                  |
-  | up to 140%    | "Hmm, pricey..."  | 30%                  |
-  | above         | "Way too pricey!" | never                |
+  | Price ÷ value | Reaction          | Buys?                                   |
+  | ------------- | ----------------- | --------------------------------------- |
+  | up to 80%     | "What a steal!"   | always, every customer                  |
+  | up to 110%    | "Fair price."     | often (the buy curve, by customer type) |
+  | up to 140%    | "Hmm, pricey..."  | sometimes (the buy curve)               |
+  | above         | "Way too pricey!" | never, every customer                   |
 
-  The best price sits just under 110% of value: the most that still sells reliably.
+  The best price sits around value: higher prices earn more per sale but sell less often.
 
 - Every reaction is written in the **price notebook** (`GameState.priceBook`), one page per item
   kind (every item kind has its own base value; condition and rarity scale it). A page keeps the
@@ -408,15 +409,51 @@ bottom. Money is the HUD's (top left).
   (`GameState.lastShopDay`; a run ends the day). The button then toggles **x3 fast-forward** and
   shows the clock. It needs at least one priced shelf item. "Go detecting" waits until closing.
 - A **sign on the shop floor** always says what's going on: what to do before opening, "OPEN
-  0:42 - customers are coming", or "CLOSED today. Go detecting to start a new day." (owner
-  playtest: it wasn't clear when customers come).
+  0:42 - customers are coming", "CLOSING - the last customers are leaving", or "CLOSED today. Go
+  detecting to start a new day." (owner playtest: it wasn't clear when customers come).
 - A customer walks in every **3–6 s** (`CUSTOMER_GAP_MS`, about 13 a day), picks a priced shelf,
   walks to it, looks for a moment, then reacts with a **speech bubble** and maybe buys ("+$X").
   They judge the price **when they look**, so changing a price during the day matters. If the
   item sold meanwhile: "Oh, it's gone."
-- You can restock and reprice while the shop is open. When it closes: "Closed. Sold N for $X."
+- When the clock runs out no one new comes in; customers already inside finish their visit, and
+  then the day is over.
+- You can restock and reprice while the shop is open.
 - Reloading during a shop day ends that day (it was already marked as used).
-- **Customer types** (tourists, collectors…) are still **TBD**.
+
+#### Customer types
+
+**Decided (E2).** Rules in `src/systems/customers.ts` (`simulateCustomer`), numbers in
+`balance.ts` (`CUSTOMER_TYPES`, `BUY_CURVE_*`). Each customer is drawn in their type's colour.
+
+- The chance to buy is a **logistic curve** (an S shape) of price ÷ value:
+  `1 / (1 + e^(12 × (ratio − midpoint)))`. At the midpoint it's 50%; it slides smoothly towards
+  100% below and 0% above, with no jumps at the reaction bands. Steals still always sell and "way
+  too pricey" never does, for every type.
+- Types only move the **midpoint**, per rarity. They don't change the reaction, so the notebook
+  stays exact.
+
+  | Type           | How often | Midpoint                                   | Not into        |
+  | -------------- | --------- | ------------------------------------------ | --------------- |
+  | Tourist        | 5 in 10   | 125% common/uncommon, 105% rare, 95% epic+ | epic, legendary |
+  | Collector      | 2 in 10   | 95% common, 105% uncommon, 130% rare+      | common          |
+  | Bargain hunter | 3 in 10   | 95% for everything                         | nothing         |
+
+- Every decision has a **reason**, which picks the bubble: steal ("What a steal!"), wants it
+  ("Fair price." / "Pricey, but I'll take it."), too pricey ("Way too pricey!"), not my thing
+  (a type passing on a rarity it isn't into: "Fair. Not my thing." / "Pricey. Not for me."), or
+  too much ("Fair. Not today." / "Hmm, pricey..."). The bubble's colour is still the reaction.
+- Later: shop upgrades set the arrival rate and attract types (P3); haggling clients (E4) and
+  tips (E7) build on these types.
+
+#### End-of-day report
+
+**Decided (E2).** When the last customer leaves, a report covers the shop (`dayReport.ts`,
+`DayReportPanel.ts`): the visitors by type (in their colours, so it's also the legend), "Sold N
+for $X" with up to 5 sales, and **"Looked at, not sold"**: up to 3 items looked at at least
+`REPORT_MIN_LOOKS` (2) times that didn't sell, with the look count and the reaction they got
+most. OK, Enter, Space or Esc closes it; the status line keeps "Closed. Sold N for $X." The
+report isn't saved.
+
 - **Proposed (P7, optional):** offline earnings: the shop sells a little while the game is closed,
   capped (e.g. 8 hours, a fraction of a real shop day) so active play always wins.
 
@@ -698,7 +735,6 @@ first.
 - **Idle side:** how idle should the game be? Is offline earnings (P7) in or out?
 - **Numbers:** condition thresholds, the condition curve, dealer cut, reaction bands and buy chances
   (C8 values are starting points; E6 tunes them).
-- **Customer types:** the full list and how each one values items.
 - **Backroom:** unlimited, or a capacity that becomes an upgrade?
 - **Touch:** do we support phones and tablets (click-to-move), or desktop only?
 - **Currency:** dollars, or a fictional currency?
@@ -808,3 +844,6 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-12-01 | Shop slots grow from 24 to 28 px; storage shows 7 columns instead of 8                                                                                | A 24x24 icon needs the 28 px slot with its 2 px frame (docs/ART.md). 8 columns of 28 px would run into the item panel; extra rows already scroll.                                                                                                                                    |
 | 2026-12-01 | The legendary frame shine stops when "reduce motion" is on                                                                                            | It's a repeating flash; the setting exists to turn those off.                                                                                                                                                                                                                        |
 | 2026-12-01 | Louder, longer detector beep (80 ms, about music level) and dig hit; location music at 0.45, below the shop's 0.6                                     | Playtest: the owner heard music and clicks but not the beep or the dig "chk". Measured, both were about half the beach theme's loudness and 50–100 ms long, so the music masked them.                                                                                                |
+| 2026-12-01 | Buy chance is a logistic curve of price ÷ value (steepness 12) between the steal and too-pricey edges, replacing the fixed 85% / 30%                  | E2 asks for a curve. Steals always selling and "way too pricey" never selling keep the reaction table true for everyone, and the "done when" items hold by construction.                                                                                                             |
+| 2026-12-01 | Customer types (tourist, collector, bargain hunter) change only the buy chance (the curve's midpoint per rarity), not the reaction                    | Owner's choice. If types saw different values, one price would be "fair" and "pricey" at once again (the C8 playtest problem) and the notebook would need a page per type.                                                                                                           |
+| 2026-12-01 | The shop day ends when the last customer leaves, then an end-of-day report opens over the shop                                                        | Sales after "Closed" made the closing count wrong. The report (visitors, sales, looked-at-not-sold) shows which prices to change next.                                                                                                                                               |
