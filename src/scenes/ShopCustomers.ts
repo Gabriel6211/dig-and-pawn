@@ -61,6 +61,11 @@ export const CUSTOMER_COLORS: Record<CustomerType, number> = {
   bargainHunter: 0x6f9fd8,
 };
 
+/** The "+$X tip" popup and the report's tips (E7): light teal, apart from the sale's gold. */
+export const TIP_COLOR = 0x7fd8d0;
+/** How long after the sale's "+$X" the tip pops up (day-clock ms). */
+const TIP_DELAY_MS = 450;
+
 export const REACTION_COLORS: Record<Reaction, number> = {
   steal: COLORS.barFull,
   fair: COLORS.text,
@@ -234,8 +239,16 @@ export class ShopCustomers {
         REACTION_COLORS[result.reaction],
       );
       if (result.buys) {
-        this.moneyPop(x, result.price);
+        this.moneyPop(x, `+$${result.price}`, COLORS.gold);
         playSfx('cashRegister');
+        const { tip } = result;
+        if (tip > 0) {
+          // A moment later, so it reads as something extra.
+          this.scene.time.delayedCall(TIP_DELAY_MS, () => {
+            this.moneyPop(x, `+$${tip} tip`, TIP_COLOR);
+            playSfx('tipCoin');
+          });
+        }
       } else if (result.reaction === 'tooPricey') {
         playSfx('customerAngry');
       }
@@ -288,17 +301,17 @@ export class ShopCustomers {
     });
   }
 
-  /** "+$X" rising from the shelf after a sale. */
-  private moneyPop(x: number, price: number): void {
+  /** Text like "+$X" rising from the shelf after a sale (or a tip). */
+  private moneyPop(x: number, text: string, tint: number): void {
     const pop = this.scene.add
       .bitmapText(
         0,
         this.floor.bubbleY + this.p(28),
         PIXEL_FONT,
-        `+$${price}`,
+        text,
         fontSize(PIXEL_FONT_SIZE, this.floor.k),
       )
-      .setTint(COLORS.gold);
+      .setTint(tint);
     pop.x = Math.round(x - pop.width / 2);
     this.floor.content.add(pop);
     this.scene.tweens.add({

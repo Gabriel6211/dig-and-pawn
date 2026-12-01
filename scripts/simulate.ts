@@ -66,12 +66,20 @@ console.log(
 );
 console.log(
   table(
-    ['Run', 'Minutes', 'Items found', 'Earned that day', 'Earned in total'],
+    [
+      'Run',
+      'Minutes',
+      'Items found',
+      'Earned that day',
+      'Tips that day',
+      'Earned in total',
+    ],
     sampleRuns.map((run) => [
       run,
       minutes(dayStat(run, (r, i) => r.days[i].minutes)),
       dayStat(run, (r, i) => r.days[i].found),
       dollars(dayStat(run, (r, i) => r.days[i].earned)),
+      dollars(dayStat(run, (r, i) => r.days[i].tips)),
       dollars(
         dayStat(run, (r, i) =>
           r.days.slice(0, i + 1).reduce((sum, d) => sum + d.earned, 0),

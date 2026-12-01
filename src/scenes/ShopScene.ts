@@ -352,7 +352,8 @@ export class ShopScene extends Phaser.Scene {
     if (this.customers.update(delta)) {
       this.customers.setSpeed(1);
       const { report } = this.customers;
-      this.status = `Closed. Sold ${report.sales.length} for $${report.earned}.`;
+      const tips = report.tips > 0 ? ` +$${report.tips} tips` : '';
+      this.status = `Closed. Sold ${report.sales.length} for $${report.earned}${tips}.`;
       this.redraw();
       this.reportPanel = new DayReportPanel(
         this,

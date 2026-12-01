@@ -35,7 +35,7 @@ function playedGame(): GameState {
     ownedDetectorIds: ['rusty', 'deep'],
     equippedDetectorId: 'deep',
     unlockedLocationIds: ['beach', 'park'],
-    stats: { runs: 4, itemsFound: 9, totalEarned: 2000 },
+    stats: { runs: 4, itemsFound: 9, totalEarned: 2000, totalTips: 35 },
     settings: {
       muted: true,
       musicVolume: 0.3,
@@ -177,6 +177,18 @@ describe('migration', () => {
       displaySlots: [{ item: base.backroom[0], price: 40, looks: 'lots' }],
     };
     expect(migrate(JSON.parse(JSON.stringify(game)))).toBeNull();
+  });
+
+  it('v5 -> v6 (E7) starts an old save with no tips', () => {
+    const v5 = { ...playedGame(), version: 5 } as Record<string, unknown>;
+    v5.stats = { runs: 4, itemsFound: 9, totalEarned: 2000 };
+    const state = migrate(v5);
+    expect(state?.stats).toEqual({
+      runs: 4,
+      itemsFound: 9,
+      totalEarned: 2000,
+      totalTips: 0,
+    });
   });
 
   it('drops unknown detectors and never equips one that is not owned', () => {

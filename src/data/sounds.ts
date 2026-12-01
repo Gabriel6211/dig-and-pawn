@@ -21,6 +21,7 @@ import type {
 
 // Note pitches in Hz, so jingles read like music.
 const G5 = 784;
+const B5 = 988;
 const C6 = 1047;
 const E6 = 1319;
 const G6 = 1568;
@@ -175,6 +176,11 @@ export const SOUNDS = {
         duty: 0.2,
       },
     ],
+  },
+  /** A tip (E7): a bright two-note coin "ding-ding", lighter than the register. */
+  tipCoin: {
+    volume: 0.35,
+    layers: notes([B5, E6], 0.07, { sustain: 0.06, decay: 0.3 }),
   },
   /** "Way too pricey!": an annoyed "hmph-hmm". Haggling (E4) will reuse it. */
   customerAngry: {

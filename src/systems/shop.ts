@@ -11,6 +11,7 @@ import { recordReaction, startingPrice, type Reaction } from './pricing';
 import type { Rng } from './rng';
 import { sortByRarity } from './runSummary';
 import type { DisplayedItem, GameState } from './state';
+import { rollTip } from './tips';
 
 /** A price the shop accepts: a whole number of dollars from 1 to MAX_PRICE. */
 export function clampPrice(price: number): number {
@@ -110,13 +111,16 @@ export interface Visit {
   reaction: Reaction;
   reason: Reason;
   buys: boolean;
+  /** Dollars the customer added on top of the price (E7). 0 = no tip, or no sale. */
+  tip: number;
 }
 
 /**
  * A customer of type `customer` looks at one shelf: they react to its price
  * (written in the notebook), are counted as a look (and a pass if they don't
- * buy, E3), and maybe buy it (simulateCustomer), which takes
- * it off the shelf and adds the money. Returns null if the shelf has nothing
+ * buy, E3), and maybe buy it (simulateCustomer), which takes it off the shelf
+ * and adds the money, plus a tip if they leave one (E7, rollTip). Returns
+ * null if the shelf has nothing
  * priced on it (sold or emptied since they picked it).
  */
 export function customerVisit(
@@ -137,12 +141,16 @@ export function customerVisit(
   );
   shelf.looks = (shelf.looks ?? 0) + 1;
   if (!decision.buys) shelf.passes = (shelf.passes ?? 0) + 1;
+  let tip = 0;
   if (decision.buys) {
     const page = state.priceBook[item.defId];
     page.sold = (page.sold ?? 0) + 1;
     state.displaySlots[slot] = null;
-    state.money += price;
-    state.stats.totalEarned += price;
+    // No tip upgrades yet: they'll pass their bonus here.
+    tip = rollTip(item, price, customer, {}, rng, defs);
+    state.money += price + tip;
+    state.stats.totalEarned += price + tip;
+    state.stats.totalTips += tip;
   }
   return {
     item,
@@ -151,6 +159,7 @@ export function customerVisit(
     reaction: decision.reaction,
     reason: decision.reason,
     buys: decision.buys,
+    tip,
   };
 }
 

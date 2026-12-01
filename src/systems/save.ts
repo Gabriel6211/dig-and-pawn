@@ -62,6 +62,9 @@ export const MIGRATIONS: Record<number, Migration> = {
   // v5 (E3): look and pass counters on shelf items. Nothing to change: a
   // shelf item without them has 0 of each.
   4: (save) => save,
+  // v6 (E7): stats.totalTips. Nothing to change: readState() gives a save
+  // without it 0 tips.
+  5: (save) => save,
 };
 
 /** The text we store: plain JSON. */
@@ -307,6 +310,7 @@ function readState(raw: Record<string, unknown>): GameState {
         isNumber,
         fresh.stats.totalEarned,
       ),
+      totalTips: read(stats, 'totalTips', isNumber, fresh.stats.totalTips),
     },
     settings: {
       muted: read(settings, 'muted', isBoolean, fresh.settings.muted),

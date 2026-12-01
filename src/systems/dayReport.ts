@@ -20,7 +20,10 @@ export interface DayReport {
   visitors: Record<CustomerType, number>;
   /** Items sold, in the order they sold. */
   sales: { item: ItemInstance; price: number }[];
+  /** Dollars from sales, tips not included. */
   earned: number;
+  /** Dollars customers tipped on top (E7). */
+  tips: number;
   /** Looks per item, by uid. */
   looks: Record<string, ItemLooks>;
 }
@@ -29,7 +32,7 @@ export function createDayReport(): DayReport {
   const visitors = Object.fromEntries(
     CUSTOMER_TYPE_IDS.map((type) => [type, 0]),
   ) as Record<CustomerType, number>;
-  return { visitors, sales: [], earned: 0, looks: {} };
+  return { visitors, sales: [], earned: 0, tips: 0, looks: {} };
 }
 
 /** Counts a customer walking in. */
@@ -51,6 +54,7 @@ export function recordLook(report: DayReport, visit: Visit): void {
     entry.sold = true;
     report.sales.push({ item: visit.item, price: visit.price });
     report.earned += visit.price;
+    report.tips += visit.tip;
   }
 }
 

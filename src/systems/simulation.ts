@@ -147,6 +147,8 @@ export interface DayLog {
   found: number;
   /** Money earned today (shop and dealer). */
   earned: number;
+  /** The part of `earned` that customers tipped (E7). */
+  tips: number;
   /** Money left after buying. */
   money: number;
   /** Goal ids bought today. */
@@ -186,6 +188,7 @@ export function simulateGame({
 
   for (let run = 1; run <= maxRuns; run++) {
     const before = state.stats.totalEarned;
+    const tipsBefore = state.stats.totalTips;
     const found = playRun(state, location, rng, player);
     finishRun(state, found.items);
     shopDay(state, rng, player);
@@ -202,6 +205,7 @@ export function simulateGame({
       minutes,
       found: found.items.length,
       earned: state.stats.totalEarned - before,
+      tips: state.stats.totalTips - tipsBefore,
       money: state.money,
       bought,
     });
