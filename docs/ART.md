@@ -15,9 +15,10 @@ If a rule here gets in the way, change the rule here first (and log it in
 4. [Outlines](#outlines)
 5. [Pixel rules](#pixel-rules)
 6. [Rarity colours](#rarity-colours)
-7. [Naming](#naming)
-8. [Getting art into the game](#getting-art-into-the-game)
-9. [Reference board](#reference-board)
+7. [Drawing in code](#drawing-in-code)
+8. [Naming](#naming)
+9. [Getting art into the game](#getting-art-into-the-game)
+10. [Reference board](#reference-board)
 
 ## Palette
 
@@ -148,22 +149,53 @@ The habits that keep pixel art crisp.
 
 ## Rarity colours
 
-The rarity colours (C3, `RARITY_COLORS` in `src/ui/colors.ts`) were picked before the palette.
-The nearest Endesga colour for each:
+Since A5 every rarity colour is a palette colour, with a darker and a lighter shade for the
+frame's bevel. They live in `RARITY_RAMP` (`src/art/rarityFrames.ts`), and `RARITY_COLORS`
+(`src/ui/colors.ts`) reads the base shade from there, so frames and rarity-coloured text
+always match. A7 (UI kit) still owns the other placeholder UI colours in `colors.ts`.
 
-| Rarity    | Now       | Nearest in palette | Fit                                                           |
-| --------- | --------- | ------------------ | ------------------------------------------------------------- |
-| Common    | `#9d9d9d` | `#8b9bb4` (22)     | Good (slightly blue grey).                                    |
-| Uncommon  | `#4fbf4f` | `#63c74d` (13)     | Good.                                                         |
-| Rare      | `#4a8fe7` | `#0099db` (18)     | Good (a bit more cyan).                                       |
-| Epic      | `#a45ee5` | `#b55088` (29)     | **Poor.** Endesga 32 has no bright violet; 29 is pink-purple. |
-| Legendary | `#e8b23a` | `#feae34` (11)     | Good.                                                         |
+| Rarity    | Dark      | Base (the rarity colour) | Light     | Was (C3)  |
+| --------- | --------- | ------------------------ | --------- | --------- |
+| Common    | `#5a6988` | `#8b9bb4`                | `#c0cbdc` | `#9d9d9d` |
+| Uncommon  | `#3e8948` | `#63c74d`                | `#fee761` | `#4fbf4f` |
+| Rare      | `#124e89` | `#0099db`                | `#2ce8f5` | `#4a8fe7` |
+| Epic      | `#68386c` | `#b55088`                | `#f6757a` | `#a45ee5` |
+| Legendary | `#f77622` | `#feae34`                | `#fee761` | `#e8b23a` |
 
-**Rule:** art (frames, glows, item tints) uses the palette column. A5 (rarity frames) and A7
-(UI kit) switch `RARITY_COLORS` and the placeholder UI colours in `src/ui/colors.ts` to
-palette colours. For epic, A5 decides between `#b55088` (stays in the palette, reads as
-magenta) and keeping a violet as the one UI-only exception; see the open question in
-[DESIGN.md](../DESIGN.md#open-questions).
+- **Epic** is `#b55088`, a magenta-purple: Endesga 32 has no bright violet, and the owner
+  chose to keep the one-palette rule with no exceptions (A5).
+- **Frames** (`frame-<rarity>`) are 28x28: a 2 px border around the 24x24 icon. The outer ring
+  is light on the top and left edges and dark on the bottom and right (a raised bevel, lit from
+  the top-left); the inner ring is the base colour; the four corner pixels are cut. The UI
+  draws the frame around the icon, never inside it.
+- **Legendary shine:** a light band (white in the middle) sweeps diagonally across the frame
+  in about 0.6 s, then pauses 2.5 s. It only recolours frame pixels and turns off with
+  "reduce motion".
+
+## Drawing in code
+
+Item icons and rarity frames are **pixel maps** (A5), not Aseprite exports: text in
+TypeScript where each character is one pixel. Boot turns them into textures with the same
+keys a PNG would have (`item-<id>`, `frame-<rarity>`), so a PNG can replace any of them later
+without touching the scenes.
+
+```ts
+// src/art/itemIcons.ts, the top of 'item-penny'
+'..........oooo..........',
+'........oottttoo........',
+'.......otttttttto.......',
+'......ottsdddddtdo......',
+```
+
+- **Letters** are the palette, defined in `src/art/palette.ts`: `o` is the `#181425` outline;
+  digits `1`–`5` are the steel ramp, dark to light; `W` is white; `Y`/`y` gold, `c`/`r`
+  copper, `t`/`s`/`b`/`d` sand and earth, `E`/`R` red, `L`/`C`/`B` blue, `P`/`p` purple.
+  `.` is transparent.
+- **Edit an icon** by changing characters in its rows; every row stays 24 characters long.
+  A monospace font shows the shape clearly.
+- `npm test` checks every icon: 24x24, palette letters only, a closed 1 px outline (no
+  coloured pixel next to a transparent one), and one icon for every item in
+  `src/data/items.ts`. A new item without an icon fails the test.
 
 ## Naming
 
@@ -184,7 +216,8 @@ is the file name without the extension.
 | Portrait      | `portrait-<customer>-<mood>` | `portrait-collector-angry`    |
 
 - `item-<item id>` already matches the `sprite` field in `src/data/items.ts`, so an icon
-  appears as soon as a file with that name exists.
+  appears as soon as a texture with that name exists (today a pixel map, see
+  [Drawing in code](#drawing-in-code)).
 - `upgrade-<track id>` already matches the `icon` field of each upgrade in
   `src/data/upgrades.ts`; the tree shows the name's initials until the file exists.
 - **Animation tags** (named frame ranges inside an Aseprite file): `<action>-<direction>` in

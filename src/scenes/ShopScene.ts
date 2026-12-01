@@ -33,6 +33,7 @@ import { conditionLabel } from '../systems/value';
 import type { ItemInstance } from '../types/items';
 import { Button } from '../ui/Button';
 import { COLORS, RARITY_COLORS } from '../ui/colors';
+import { ITEM_SLOT_SIZE, ItemSlot } from '../ui/itemArt';
 import { itemDefOf } from '../ui/itemCard';
 import { claimKey, Menu } from '../ui/Menu';
 import { PIXEL_FONT } from '../ui/pixelFont';
@@ -52,8 +53,9 @@ const DOOR = { x: 452, y: 80, width: 20, height: 36 };
 const COIN = { x: 462, y: 30 };
 const SHELF_SPACING = 72;
 const SHELF_CENTRE_X = 220;
-const SHELF_SLOT = 24;
-const SHELF_ITEM_Y = 40;
+const SHELF_SLOT = ITEM_SLOT_SIZE;
+/** Top of a shelf item's slot: it sits on the table (TABLE_Y). */
+const SHELF_ITEM_Y = 38;
 const TABLE_Y = 66;
 const TABLE_WIDTH = 48;
 const TABLE_HEIGHT = 12;
@@ -61,9 +63,10 @@ const FEET_Y = 112;
 const BUBBLE_Y = 24;
 
 // The backroom grid.
-const COLUMNS = 8;
+// 7 columns of 28 px slots end at x 236, left of the panel at 248.
+const COLUMNS = 7;
 const ROWS = 3;
-const SLOT = 24;
+const SLOT = ITEM_SLOT_SIZE;
 const SLOT_GAP = 4;
 const GRID_X = 16;
 const GRID_Y = 134;
@@ -141,6 +144,9 @@ export class ShopScene extends Phaser.Scene {
   private shelves!: Phaser.GameObjects.Graphics;
   private shelfPrices: Phaser.GameObjects.BitmapText[] = [];
   private slots!: Phaser.GameObjects.Graphics;
+  /** Framed item icons, drawn over the slot graphics. */
+  private shelfIcons: ItemSlot[] = [];
+  private backroomIcons: ItemSlot[] = [];
   private title!: Phaser.GameObjects.BitmapText;
   private range!: Phaser.GameObjects.BitmapText;
   private emptyText!: Phaser.GameObjects.BitmapText;
@@ -153,7 +159,7 @@ export class ShopScene extends Phaser.Scene {
   private quickButtons: Record<QuickPrice, Button> | null = null;
   /** The backroom item being dragged towards a shelf, if any. */
   private dragging: ItemInstance | null = null;
-  private dragGhost!: Phaser.GameObjects.Graphics;
+  private dragGhost!: ItemSlot;
   private backroomButtons: Button[] = [];
   private dealerButton!: Button;
   private junkButton!: Button;
@@ -178,6 +184,8 @@ export class ShopScene extends Phaser.Scene {
     this.soldToday = 0;
     this.earnedToday = 0;
     this.shelfPrices = [];
+    this.shelfIcons = [];
+    this.backroomIcons = [];
     this.infoLines = [];
     this.shelfButtons = [];
     this.quickButtons = null;
@@ -202,7 +210,7 @@ export class ShopScene extends Phaser.Scene {
     // A drag starts only after the mouse moves a few pixels, so a plain
     // click still just selects. The ghost is the item following the mouse.
     this.input.dragDistanceThreshold = 4;
-    this.dragGhost = this.add.graphics().setVisible(false);
+    this.dragGhost = new ItemSlot(this, 0, 0);
     this.content.add(this.dragGhost);
 
     // The scene's own keys first, so a typed price's Enter can be claimed
@@ -320,6 +328,9 @@ export class ShopScene extends Phaser.Scene {
     gameStore.get().displaySlots.forEach((_, slot) => {
       const x = this.shelfX(slot);
       this.shelfPrices.push(this.text(x, TABLE_Y + 2));
+      const icon = new ItemSlot(this, x - SHELF_SLOT / 2, SHELF_ITEM_Y);
+      this.shelfIcons.push(icon);
+      this.content.add(icon);
       // A drop zone: a backroom item dragged here lands on this shelf.
       const zone = this.add
         .zone(x - TABLE_WIDTH / 2, SHELF_ITEM_Y - 4, TABLE_WIDTH, 42)
@@ -362,6 +373,9 @@ export class ShopScene extends Phaser.Scene {
 
     for (let i = 0; i < COLUMNS * ROWS; i++) {
       const { x, y } = slotPosition(i);
+      const icon = new ItemSlot(this, x, y);
+      this.backroomIcons.push(icon);
+      this.content.add(icon);
       const zone = this.add
         .zone(x, y, SLOT, SLOT)
         .setOrigin(0)
@@ -388,7 +402,7 @@ export class ShopScene extends Phaser.Scene {
       );
       zone.on('dragend', () => {
         this.dragging = null;
-        this.dragGhost.setVisible(false);
+        this.dragGhost.setItem(null);
       });
       this.content.add(zone);
     }
@@ -752,16 +766,15 @@ export class ShopScene extends Phaser.Scene {
     });
   }
 
-  /** Moves the dragged item's ghost under the mouse. */
+  /** Moves the dragged item's ghost (its framed icon) under the mouse. */
   private moveDragGhost(pointer: Phaser.Input.Pointer): void {
     if (!this.dragging) return;
-    const border = RARITY_COLORS[itemDefOf(this.dragging).rarity];
-    const g = this.dragGhost.clear().setVisible(true);
-    drawSlot(g, -SLOT / 2, -SLOT / 2, SLOT, border, true);
-    g.setPosition(
-      Math.round(pointer.worldX - this.content.x),
-      Math.round(pointer.worldY - this.content.y),
-    );
+    this.dragGhost
+      .setItem(itemDefOf(this.dragging))
+      .setPosition(
+        Math.round(pointer.worldX - this.content.x - SLOT / 2),
+        Math.round(pointer.worldY - this.content.y - SLOT / 2),
+      );
   }
 
   /** The -5/-1/+1/+5 buttons. An unpriced item starts from $0. */
@@ -898,10 +911,8 @@ export class ShopScene extends Phaser.Scene {
         TABLE_WIDTH,
         TABLE_HEIGHT,
       );
-      const border = shelf
-        ? RARITY_COLORS[itemDefOf(shelf.item).rarity]
-        : SLOT_BORDER;
-      drawSlot(g, left, SHELF_ITEM_Y, SHELF_SLOT, border, shelf !== null);
+      drawSlot(g, left, SHELF_ITEM_Y, SHELF_SLOT, shelf !== null);
+      this.shelfIcons[slot].setItem(shelf ? itemDefOf(shelf.item) : null);
 
       const label = this.shelfPrices[slot];
       if (!shelf) label.setText('').setTint(COLORS.textDim);
@@ -942,8 +953,8 @@ export class ShopScene extends Phaser.Scene {
       ) {
         g.fillStyle(COLORS.focus).fillRect(x - 2, y - 2, SLOT + 4, SLOT + 4);
       }
-      const border = item ? RARITY_COLORS[itemDefOf(item).rarity] : SLOT_BORDER;
-      drawSlot(g, x, y, SLOT, border, item !== undefined);
+      drawSlot(g, x, y, SLOT, item !== undefined);
+      this.backroomIcons[i].setItem(item ? itemDefOf(item) : null);
     }
   }
 
@@ -1090,26 +1101,19 @@ function slotPosition(i: number): { x: number; y: number } {
   };
 }
 
-/** One item slot: a border, a dark inside and, if filled, a placeholder gem (A5 adds icons). */
+/**
+ * One slot's background: a dark inside, plus a dim border when it's empty. A
+ * filled slot's rarity frame and icon come from its ItemSlot, drawn on top.
+ */
 function drawSlot(
   g: Phaser.GameObjects.Graphics,
   x: number,
   y: number,
   size: number,
-  border: number,
   filled: boolean,
 ): void {
-  g.fillStyle(border).fillRect(x, y, size, size);
+  if (!filled) g.fillStyle(SLOT_BORDER).fillRect(x, y, size, size);
   g.fillStyle(SLOT_BACK).fillRect(x + 2, y + 2, size - 4, size - 4);
-  if (filled) {
-    const inset = Math.floor(size / 3);
-    g.fillStyle(border).fillRect(
-      x + inset,
-      y + inset,
-      size - 2 * inset,
-      size - 2 * inset,
-    );
-  }
 }
 
 function conditionText(item: ItemInstance): string {
