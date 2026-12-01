@@ -52,7 +52,7 @@ import { COLORS, RARITY_COLORS } from '../ui/colors';
 import { CARD_HEIGHT, CARD_WIDTH, createItemCard } from '../ui/itemCard';
 import type { ItemInstance } from '../types/items';
 import { Panel } from '../ui/Panel';
-import { PIXEL_FONT } from '../ui/pixelFont';
+import { PIXEL_FONT, TEXT_HEIGHT } from '../ui/pixelFont';
 import { type Facing, facingFor, playerAnim } from '../systems/playerAnim';
 import { ICON_TIME } from '../ui/uiKit';
 import { onLayout } from './resize';
@@ -724,7 +724,7 @@ export class RunScene extends Phaser.Scene {
     // straight on the bright ground, with no strip behind it.
     const meterLabel = this.add
       .bitmapText(0, 0, PIXEL_FONT, 'SIGNAL')
-      .setOrigin(1, 1)
+      .setOrigin(1, 0)
       .setTint(COLORS.ink)
       .setScrollFactor(0);
     const meterBack = new Panel(
@@ -767,7 +767,11 @@ export class RunScene extends Phaser.Scene {
       const meterRight = width - HUD_MARGIN;
       const meterLeft = meterRight - METER_WIDTH;
       const meterTop = height - HUD_MARGIN - 14;
-      meterLabel.setPosition(meterLeft - 8, height - HUD_MARGIN);
+      // Text's y is the top of its capitals: centre them on the bar.
+      meterLabel.setPosition(
+        meterLeft - 8,
+        meterTop + Math.floor((METER_HEIGHT - TEXT_HEIGHT) / 2),
+      );
       meterBack.setPosition(meterLeft - METER_RIM, meterTop - METER_RIM);
       this.meterFill.setPosition(meterLeft, meterTop);
       this.idText.setPosition(meterRight, height - HUD_BOTTOM_HEIGHT - 4);

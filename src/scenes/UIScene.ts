@@ -10,8 +10,12 @@ import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
 
 const MARGIN = 16;
-/** The pause button, a small square in the top-right corner. */
-const PAUSE_SIZE = 32;
+/**
+ * The pause button, a small square in the top-right corner. As tall as the
+ * run's timer (2x text, 28 px capitals), and on the same margin as the money,
+ * so the top row lines up.
+ */
+const PAUSE_SIZE = 28;
 
 /**
  * The HUD: an overlay scene that runs at the same time as the screen below it
@@ -58,8 +62,8 @@ export class UIScene extends Phaser.Scene {
       coin.setScale(icon).setPosition(MARGIN, MARGIN - Math.floor(icon / 2));
       money.setPosition(MARGIN + 10 * icon, MARGIN);
       pause.setPosition(
-        width - MARGIN / 2 - PAUSE_SIZE / 2,
-        MARGIN / 2 + PAUSE_SIZE / 2,
+        width - MARGIN - PAUSE_SIZE / 2,
+        MARGIN + PAUSE_SIZE / 2,
       );
     });
   }
