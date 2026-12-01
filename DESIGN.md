@@ -604,6 +604,10 @@ first.
 - **Detector voice by tier:** square (tier 1), sawtooth, triangle, sine (tier 4): a better
   detector sounds smoother. Pitch and speed still follow the signal. Until P2 adds detector
   models, `detectorTier(state)` is 1 + the Deeper Coil level, so buying it changes the beep.
+- **Loudness during a run:** the beep and the dig hit must cut through the music. Each beep
+  voice is about as loud as the location music, beeps last 80 ms, and location themes play
+  quieter than the shop theme (0.45 vs 0.6). The first mix (beep ~0.06, 50 ms; dig hit
+  ~0.1 s) was inaudible under the beach theme in playtesting.
 - **Music:** CC0 chiptune loops by Juhani Junkala: a shop theme (Shop, Upgrades, Location select)
   and one theme per location (`LOCATION_MUSIC`; a test checks every location has one). Tracks
   crossfade over 0.6 s and keep playing through the run summary. `.ogg` first (loops without a
@@ -803,3 +807,4 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-12-01 | Item icons and rarity frames are pixel maps in TypeScript (`src/art/`), turned into textures at boot, not PNG files                                   | Drawn before A2's Aseprite pipeline landed. Text maps show every pixel in a PR diff and a test can check size, palette and outline. A PNG with the same texture key can replace a map later.                                                                                         |
 | 2026-12-01 | Shop slots grow from 24 to 28 px; storage shows 7 columns instead of 8                                                                                | A 24x24 icon needs the 28 px slot with its 2 px frame (docs/ART.md). 8 columns of 28 px would run into the item panel; extra rows already scroll.                                                                                                                                    |
 | 2026-12-01 | The legendary frame shine stops when "reduce motion" is on                                                                                            | It's a repeating flash; the setting exists to turn those off.                                                                                                                                                                                                                        |
+| 2026-12-01 | Louder, longer detector beep (80 ms, about music level) and dig hit; location music at 0.45, below the shop's 0.6                                     | Playtest: the owner heard music and clicks but not the beep or the dig "chk". Measured, both were about half the beach theme's loudness and 50–100 ms long, so the music masked them.                                                                                                |
