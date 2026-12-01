@@ -1089,7 +1089,7 @@ export class ShopScene extends Phaser.Scene {
         if (final.status === 'sold') {
           this.status = `Haggled: sold the ${item} for $${final.price}!`;
         } else if (final.status === 'angry') {
-          this.status = `The ${name} stormed out. They'll come less for a while.`;
+          this.status = `The ${name} stormed out!`;
         } else {
           this.status = 'No deal.';
         }

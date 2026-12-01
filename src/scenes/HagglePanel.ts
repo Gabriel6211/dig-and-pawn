@@ -18,7 +18,7 @@ import { fontSize, MIN_HEIGHT, MIN_WIDTH, px } from './layout';
 import { CUSTOMER_COLORS } from './ShopCustomers';
 
 // Sizes in design pixels of the 960x540 safe area, scaled by k with px().
-const WIDTH = 600;
+const WIDTH = 640;
 const HEIGHT = 320;
 const PADDING = 20;
 const PORTRAIT = { width: 96, height: 128, head: 40 };
@@ -36,7 +36,7 @@ const ROW = {
 };
 const PATIENCE_BAR = { x: 110, width: 200, height: 12 };
 const SLIDER = { height: 6, knobWidth: 10, knobHeight: 22 };
-const BUTTON = { width: 176, height: 32, gap: 14 };
+const BUTTON = { width: 196, height: 32, gap: 12 };
 
 const MOOD_COLORS: Record<Mood, number> = {
   happy: COLORS.barFull,
@@ -155,7 +155,20 @@ export class HagglePanel {
         .setOrigin(0),
     ]);
     const name = CUSTOMER_TYPE_NAMES[haggle.customer].one;
-    text(portraitX, top + p(PORTRAIT.height + 8), capitalise(name), color);
+    // One word per line, centred under the portrait ("Bargain hunter" is wider
+    // than the portrait and would run into the right-hand column).
+    capitalise(name)
+      .split(' ')
+      .forEach((word, i) => {
+        const caption = text(
+          0,
+          top + p(PORTRAIT.height + 8 + i * 20),
+          word,
+          color,
+        );
+        caption.x =
+          portraitX + Math.floor((p(PORTRAIT.width) - caption.width) / 2);
+      });
 
     const def = itemDefOf(haggle.item);
     const itemText = text(
