@@ -829,7 +829,7 @@ first.
   Saves carry a version number; `migrate()` (`src/systems/save.ts`) runs one step per version and
   fills missing fields with new-game values, so old saves keep working. A save that can't be read
   starts a new game and is copied to `dig-and-pawn.save.broken` first. Autosave on every scene
-  change, on window blur and on page close/reload. Press **F9** for the debug panel (add money,
+  change, on window blur and on page close/reload. Press **F9** for the debug panel (add money or items,
   export/import the save as base64, reset).
 - **Screen size:** the game is drawn at 960x540 or larger and zoomed by a whole number
   (`src/systems/scaling.ts`). When the window has room to spare, the game area grows instead of

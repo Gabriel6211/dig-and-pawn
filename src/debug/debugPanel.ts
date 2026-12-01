@@ -1,9 +1,11 @@
+import { ITEMS } from '../data/items';
 import { LOCATIONS } from '../data/locations';
+import { createItemInstance } from '../systems/bag';
 import { gameStore } from '../systems/gameStore';
 import { rollTarget } from '../systems/loot';
 import { createRng } from '../systems/rng';
 import { exportSave, importSave } from '../systems/save';
-import { RARITIES, type Rarity } from '../types/items';
+import { RARITIES, type ItemDef, type Rarity } from '../types/items';
 import { rarityCss } from '../ui/colors';
 import { debugFlags } from './debugFlags';
 
@@ -12,6 +14,8 @@ import { debugFlags } from './debugFlags';
  * canvas (not Phaser), because HTML gives us a text box for free.
  *
  * - Add money, to test buying things.
+ * - Add items to storage, to test the shop without a run: random Beach
+ *   finds, or one of each rarity (the rare ones have hidden values).
  * - Export the save as a base64 string (to keep a save, or attach to a bug).
  * - Import a string from Export.
  * - Reset to a new game.
@@ -59,6 +63,38 @@ export function installDebugPanel(): void {
     gameStore.save();
     say(`Added $${amount}.`);
   };
+
+  /** Puts items in storage (the backroom), in random condition (60–100). */
+  const addItems = (pick: () => ItemDef[]) => () => {
+    const rng = createRng(Date.now() >>> 0);
+    let count = 0;
+    gameStore.update((state) => {
+      for (const def of pick()) {
+        const uid = `debug-${Date.now()}-${count++}`;
+        const condition = rng.int(60, 100);
+        state.backroom.push(
+          createItemInstance(def, condition, LOCATIONS[0].id, state.day, uid),
+        );
+      }
+    });
+    gameStore.save();
+    say(`Added ${count} items to storage.`);
+  };
+  // Five random Beach finds at random depths, like a run would dig up.
+  const randomFinds = () => {
+    const rng = createRng(Date.now() >>> 0);
+    return Array.from({ length: 5 }, () =>
+      rollTarget(LOCATIONS[0], rng.int(5, 55), {}, rng),
+    );
+  };
+  // One non-junk item of every rarity that has one.
+  const oneOfEach = () =>
+    RARITIES.flatMap((rarity) => {
+      const pool = ITEMS.filter((d) => d.rarity === rarity && !d.junk);
+      return pool.length > 0
+        ? [pool[Math.floor(Math.random() * pool.length)]]
+        : [];
+    });
 
   // Reset needs a second click instead of confirm(): browser dialogs freeze
   // the page, and one mis-click shouldn't wipe a save.
@@ -117,6 +153,10 @@ export function installDebugPanel(): void {
     heading,
     money,
     row(button('+$100', addMoney(100)), button('+$1000', addMoney(1000))),
+    row(
+      button('+5 items', addItems(randomFinds)),
+      button('+1 each rarity', addItems(oneOfEach)),
+    ),
     row(exportButton, importButton, resetButton),
     textBox,
     rollButton,
