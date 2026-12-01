@@ -512,9 +512,12 @@ first.
   [Tech notes](#tech-notes).
 - **Decided:** 16x16 tiles.
 - **Decided:** our own 5x8 bitmap pixel font, generated in code. A7 may replace it.
-- **Proposed (A1):** one palette of about 32 colours (from lospec.com) suited to sand, water,
-  earth and metal shine. Characters about 16x24, item icons 16x16 or 24x24. Light comes from the
-  top-left. Full rules go in `docs/ART.md`.
+- **Decided (A1):** the full art rules live in **[docs/ART.md](docs/ART.md)**. In short: the
+  [Endesga 32](https://lospec.com/palette-list/endesga-32) palette only (files in
+  `art/palette/`); tiles 16x16, characters about 16x24 in a 32x32 frame, item icons 24x24 (they
+  fill the 28 px bag slot inside its 2 px rarity border); light from the top-left; 1 px
+  `#181425` outlines on characters and items, coloured outlines on props, none on tiles.
+  Reference: Graveyard Keeper.
 - **Proposed (A2):** art is made in Aseprite (or the free LibreSprite) and exported as sprite
   sheets with JSON; maps are made in Tiled.
 - **Proposed (A5):** item icons get the most care, since they're what players collect. Each rarity
@@ -604,6 +607,8 @@ first.
 - **Customer types:** the full list and how each one values items.
 - **Backroom:** unlimited, or a capacity that becomes an upgrade?
 - **Touch:** do we support phones and tablets (click-to-move), or desktop only?
+- **Epic colour (A5):** Endesga 32 has no bright violet. Use `#b55088` (in the palette, reads
+  as magenta) or keep a violet as the one UI-only exception? See [docs/ART.md](docs/ART.md#rarity-colours).
 - **Currency:** dollars, or a fictional currency?
 - **Name:** "Dig & Pawn" is a working title.
 - **Monetisation:** if the game ever earns money, the Vercel Hobby plan no longer fits (see
@@ -685,3 +690,6 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-11-30 | First upgrades: Bigger Bag, Fresh Batteries, Deeper Coil, Better Shovel, plus Extra Shelf (owner's request), 3 levels each            | The C9 list plus a shop upgrade so money also grows the shop side. Costs ($40–$450) aim at the E6 pacing target: first upgrade after 1–2 runs.                                                                                                                                       |
 | 2026-11-30 | Better Shovel widens the dig's target zones (`shovelAccuracy` → `targetWidthMultiplier`), not the cursor speed                        | A wider zone is easy to see and feel. Slowing the cursor is left for another tool upgrade.                                                                                                                                                                                           |
 | 2026-11-30 | Upgrades screen is a plain list opened from the shop, blocked while the shop is open                                                  | C9 asks for a simple list; P1 makes the tree. Leaving the shop mid-day would end the day, like "Go detecting".                                                                                                                                                                       |
+| 2026-11-30 | Palette: Endesga 32 (Lospec), every piece of art uses only its 32 colours; files in `art/palette/`                                    | Owner's pick. Warm sand/earth ramps, strong water blues, a long grey ramp for silver and iron, bright golds. One fixed palette keeps art drawn at different times consistent.                                                                                                        |
+| 2026-11-30 | Item icons are 24x24 (one size everywhere); characters about 16x24 in a 32x32 frame; light from the top-left; rules in `docs/ART.md`  | A 24x24 icon fills the existing 28 px bag slot inside its 2 px rarity border, so icons are never scaled. The bigger frame leaves room for the detector sweep and the shovel.                                                                                                         |
+| 2026-11-30 | Outlines: 1 px `#181425` on characters and items, the prop's own darkest shade on props, none on tiles                                | Dark outlines make small sprites readable at 1x; tiles need to join seamlessly; coloured outlines keep props from looking like stickers on the ground.                                                                                                                               |
