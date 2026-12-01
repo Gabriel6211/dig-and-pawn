@@ -118,7 +118,7 @@ export class RunSummaryScene extends Phaser.Scene {
         .rectangle(LIST_LEFT, lineY, LIST_RIGHT - LIST_LEFT, 1, COLORS.textDim)
         .setOrigin(0, 0),
     );
-    text(LIST_LEFT, lineY + 5, `${items.length} to the backroom`, COLORS.text);
+    text(LIST_LEFT, lineY + 5, `${items.length} to storage`, COLORS.text);
 
     centred(
       200,

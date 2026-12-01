@@ -281,7 +281,7 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private createBackroom(): void {
-    this.text(GRID_X, GRID_Y - 12, 'BACKROOM', COLORS.textDim);
+    this.text(GRID_X, GRID_Y - 12, 'STORAGE', COLORS.textDim);
     this.range = this.text(0, GRID_Y - 12, '', COLORS.textDim);
     this.slots = this.add.graphics();
     this.content.add(this.slots);
@@ -802,7 +802,7 @@ export class ShopScene extends Phaser.Scene {
       learned.forEach((line) => lines.push([line, COLORS.gold]));
     } else if (this.selection.kind === 'shelf') {
       lines.push([`Shelf ${this.selection.slot + 1}: empty`, COLORS.text]);
-      lines.push(['Pick a backroom item and', COLORS.textDim]);
+      lines.push(['Pick an item in storage and', COLORS.textDim]);
       lines.push(['press "To shelf".', COLORS.textDim]);
     }
     this.infoLines.forEach((text, i) => {
@@ -857,7 +857,7 @@ export class ShopScene extends Phaser.Scene {
     this.junkButton.setLabel(
       junk.count > 0
         ? `Dealer: all junk (${junk.count}) $${junk.earned}`
-        : 'No junk in the backroom',
+        : 'No junk in storage',
     );
   }
 }
