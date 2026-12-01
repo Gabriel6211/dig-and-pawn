@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
-import { sortByRarity, totalValue } from '../systems/runSummary';
-import { conditionLabel, estimatedValue } from '../systems/value';
+import { sortByRarity } from '../systems/runSummary';
+import { conditionLabel } from '../systems/value';
 import { Button } from '../ui/Button';
 import { COLORS, RARITY_COLORS } from '../ui/colors';
 import { itemDefOf } from '../ui/itemCard';
@@ -97,7 +97,8 @@ export class RunSummaryScene extends Phaser.Scene {
         `${conditionLabel(item.condition)} ${item.condition}%`,
         COLORS.textDim,
       );
-      rightAligned(LIST_RIGHT, y, `$${estimatedValue(item)}`, COLORS.text);
+      // Values are hidden until customers teach them (C8): show the rarity.
+      rightAligned(LIST_RIGHT, y, def.rarity.toUpperCase(), COLORS.textDim);
     });
     let rows = Math.max(1, shown);
     if (sorted.length > shown) {
@@ -110,20 +111,14 @@ export class RunSummaryScene extends Phaser.Scene {
       rows++;
     }
 
-    // A 1 px line under the list, then the total.
+    // A 1 px line under the list, then the count.
     const lineY = LIST_TOP + rows * ROW_HEIGHT + 2;
     content.add(
       this.add
         .rectangle(LIST_LEFT, lineY, LIST_RIGHT - LIST_LEFT, 1, COLORS.textDim)
         .setOrigin(0, 0),
     );
-    text(LIST_LEFT, lineY + 5, `${items.length} to the backroom`, COLORS.text);
-    rightAligned(
-      LIST_RIGHT,
-      lineY + 5,
-      `Total ~$${totalValue(items)}`,
-      COLORS.gold,
-    );
+    text(LIST_LEFT, lineY + 5, `${items.length} to storage`, COLORS.text);
 
     centred(
       200,

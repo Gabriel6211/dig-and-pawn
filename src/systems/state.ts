@@ -13,12 +13,32 @@
 import type { ItemInstance } from '../types/items';
 
 /** The save format version. Bump it whenever GameState's shape changes. */
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 /** An item on a shop shelf, with the price the player chose. */
 export interface DisplayedItem {
   item: ItemInstance;
+  /** Whole dollars. 0 = no price set yet: customers skip it. */
   price: number;
+}
+
+/**
+ * What the player has learned about one kind of item from customer reactions (C8).
+ * Prices are stored as a fraction of the real value (price ÷ value), so what was learned on a
+ * worn item also works for a mint one. The screen turns them back into dollars.
+ */
+export interface PriceNotes {
+  /** The highest price that was called "a steal". */
+  stealMax?: number;
+  /** The lowest and highest prices that were called "fair". */
+  fairMin?: number;
+  fairMax?: number;
+  /** The lowest price that was called "pricey". */
+  priceyMin?: number;
+  /** The lowest price that was called "way too pricey". */
+  tooPriceyMin?: number;
+  /** The last asking price the player set for this kind of item, in dollars. */
+  lastPrice?: number;
 }
 
 export interface GameStats {
@@ -41,6 +61,10 @@ export interface GameState {
   backroom: ItemInstance[];
   /** One entry per shelf space; null means the slot is empty. */
   displaySlots: (DisplayedItem | null)[];
+  /** The price notebook: what customers said, per item id (ItemDef.id). */
+  priceBook: Record<string, PriceNotes>;
+  /** The last day the shop was opened. It opens once per day. */
+  lastShopDay: number;
   bagSize: number;
   purchasedUpgradeIds: string[];
   unlockedLocationIds: string[];
@@ -60,6 +84,8 @@ export function createNewGame(): GameState {
     day: 1,
     backroom: [],
     displaySlots: Array.from({ length: STARTING_DISPLAY_SLOTS }, () => null),
+    priceBook: {},
+    lastShopDay: 0,
     bagSize: STARTING_BAG_SIZE,
     purchasedUpgradeIds: [],
     unlockedLocationIds: [STARTING_LOCATION_ID],

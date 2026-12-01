@@ -15,8 +15,10 @@ import {
   SAVE_VERSION,
   type DisplayedItem,
   type GameState,
+  type PriceNotes,
 } from './state';
 import type { ItemInstance } from '../types/items';
+import { cleanNotes } from './pricing';
 import type { StorageAdapter } from './storage';
 
 export const SAVE_KEY = 'dig-and-pawn.save';
@@ -29,13 +31,13 @@ export type Migration = (
 ) => Record<string, unknown>;
 
 /**
- * MIGRATIONS[n] upgrades a version-n save to version n + 1. Empty for now:
- * version 1 is the first format. When GameState changes, bump SAVE_VERSION
- * and add a step here, e.g.
- *
- *   1: (save) => ({ ...save, gems: 0 }),
+ * MIGRATIONS[n] upgrades a version-n save to version n + 1. When GameState
+ * changes, bump SAVE_VERSION and add a step here.
  */
-export const MIGRATIONS: Record<number, Migration> = {};
+export const MIGRATIONS: Record<number, Migration> = {
+  // v2 (C8): the price notebook and the once-a-day shop.
+  1: (save) => ({ ...save, priceBook: {}, lastShopDay: 0 }),
+};
 
 /** The text we store: plain JSON. */
 export function serialize(state: GameState): string {
@@ -190,6 +192,30 @@ function isDisplaySlot(value: unknown): value is DisplayedItem | null {
   );
 }
 
+const NOTE_FIELDS = [
+  'stealMax',
+  'fairMin',
+  'fairMax',
+  'priceyMin',
+  'tooPriceyMin',
+  'lastPrice',
+] as const;
+
+/** One notebook page: only known fields, each a number if present. */
+function isPriceNotes(value: unknown): value is PriceNotes {
+  return (
+    isRecord(value) &&
+    Object.keys(value).every((key) =>
+      (NOTE_FIELDS as readonly string[]).includes(key),
+    ) &&
+    NOTE_FIELDS.every((key) => value[key] === undefined || isNumber(value[key]))
+  );
+}
+
+function isPriceBook(value: unknown): value is Record<string, PriceNotes> {
+  return isRecord(value) && Object.values(value).every(isPriceNotes);
+}
+
 function read<T>(
   source: Record<string, unknown>,
   key: string,
@@ -217,6 +243,13 @@ function readState(raw: Record<string, unknown>): GameState {
       arrayOf(isDisplaySlot),
       fresh.displaySlots,
     ),
+    // Old notes that disagree with today's reaction rules are dropped.
+    priceBook: Object.fromEntries(
+      Object.entries(read(raw, 'priceBook', isPriceBook, fresh.priceBook)).map(
+        ([id, notes]) => [id, cleanNotes(notes)],
+      ),
+    ),
+    lastShopDay: read(raw, 'lastShopDay', isNumber, fresh.lastShopDay),
     bagSize: read(raw, 'bagSize', isNumber, fresh.bagSize),
     purchasedUpgradeIds: read(
       raw,

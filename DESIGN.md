@@ -160,7 +160,8 @@ card in `src/ui/itemCard.ts`.
   to the shop's backroom (see [Run summary](#run-summary)).
 - A successful dig turns the target's `ItemDef` into an `ItemInstance` (uid, condition, location,
   day). If there's room it goes straight in and an **item card** (name in its rarity colour, rarity,
-  condition, estimated value) shows bottom right for 2 s while you keep walking.
+  condition, and what the price notebook knows of its value, see
+  [Pricing](#pricing-and-the-price-notebook)) shows bottom right for 2 s while you keep walking.
 - **Bag full:** the bag opens with the new find's card. Click a bag item (or select it with the
   arrows and press Space/Enter) to drop it; the new item takes its slot. "Discard new" (or Esc)
   leaves the new find behind. The cheapest bag item is selected first. Presses in the first 0.3 s
@@ -170,8 +171,10 @@ card in `src/ui/itemCard.ts`.
   closes it.
 - **The run clock keeps ticking** while the bag is open (like the dig): walking stops, time doesn't.
   If time runs out during the full-bag choice, the new find is lost.
-- The card's condition shows its label (C5), e.g. "Good 65%", and its value comes from
-  `estimatedValue()` (`src/systems/value.ts`), the one value formula.
+- The card's condition shows its label (C5), e.g. "Good 65%". **(C8)** Its last line is the
+  notebook's hint for rare and better ("Value ???" until customers have reacted to that kind of
+  item), or "Value ~$X" for common and uncommon. Never the real
+  value.
 
 ## Run summary
 
@@ -184,12 +187,13 @@ card in `src/ui/itemCard.ts`.
   summary screen can't lose the finds.
 - **One run = one day.** Every run advances the day by one, whether you found anything or not.
 - The summary lists the bag's items **rarest first** (same rarity: most valuable first): name in
-  its rarity colour, condition label and %, and estimated value. Under the list: how many went to
-  the backroom and their **total estimated value**. More than 8 rows shows "+N more".
+  its rarity colour, condition label and %, and its rarity. Under the list: how many went to the
+  backroom. More than 8 rows shows "+N more". **(C8)** No values or total: they're hidden until
+  customers teach them.
 - **Run stats:** targets dug (digs finished, broken ones included; give-ups don't count) and items
   broken.
-- "Back to shop" (click, Enter or Space) returns to the Shop, which shows the day and the
-  backroom's item count and value until C8 draws the backroom itself.
+- "Back to shop" (click, Enter or Space) returns to the Shop, where the finds wait in the
+  backroom (see [Backroom and quick sell](#backroom-and-quick-sell)).
 
 ## Rarity
 
@@ -303,9 +307,10 @@ conditionCurve(c) = max(SCRAP_VALUE_FACTOR, (c / 100) ^ CONDITION_CURVE_EXPONENT
 - Condition is clamped to 0–100; an unknown item id throws.
 - Example: a rare item with base $20 at condition 65 = 20 × 5 × 0.524 = $52.
 
-**Appraisal** (**Proposed (E5)**): the player sees value as a **range** (e.g. $40–$90), not an
-exact number, so pricing takes judgement. The range narrows with appraisal upgrades and with how
-many of that item you've sold. A paid expert appraisal reveals one item's exact value.
+**Hidden value** (**Decided (C8)**, replaces E5's range): for rare and better items the player
+never sees `estimatedValue()` (common and uncommon show it). They learn what an item kind is worth from customer reactions, written in the
+**price notebook** (see [Pricing](#pricing-and-the-price-notebook)). Appraisal upgrades and a paid
+expert appraisal (E5) can later reveal more.
 
 **Collections** (**Proposed (P6)**): a book of every item found per location, with silhouettes
 for undiscovered items and the best condition found. Completing a **set** (e.g. all Roman coins)
@@ -315,38 +320,83 @@ gives a permanent bonus. You can keep an item in your personal collection instea
 
 The shop is the hub screen and where money comes from.
 
-### Backroom and quick sell
+**Decided (C8)**, built in one PR at the owner's request (it pulls most of E1, E2, E3 and E5
+forward). Rules in `src/systems/shop.ts`, `pricing.ts` and `dealer.ts` (all tested); screen in
+`src/scenes/ShopScene.ts`, customers in `src/scenes/ShopCustomers.ts`. Every number is in
+`balance.ts`.
 
-**Proposed (C8).** Items from runs land in the **backroom**. Any item can be sold instantly to a
-**dealer** for a fixed cut (about 40% of value), plus a "sell all junk" button. This is the
-baseline that shelves and haggling should beat.
+The screen: the **shop floor** on top (shelves on the back wall, a door on the right, customers),
+the **backroom** grid bottom left (run finds, **newest first** so the last run's items are
+top-left, rarest first within a day; a **Sort: Newest / Rarity** button, or the S key, switches to
+rarest first; the choice lasts until the page reloads; 8x3, scrolls with the wheel or arrows), the selected item's **panel** bottom right, and "Open shop" / "Go detecting" at the
+bottom. Money is the HUD's (top left).
 
-### Display
+### Backroom and the dealer
 
-**Proposed (E1).** A limited number of **display slots** (3 at the start, more with Shop upgrades).
-Move items from the backroom to a slot and back. Displayed items show a price tag. Displays and
-prices persist across reloads.
+- Items from runs land in the **backroom** (`GameState.backroom`, no size limit yet).
+- **Dealer** ("skip the customers"): select a backroom item and press "Dealer: $X" to sell it on
+  the spot, or sell all junk at once. Each item has its own fixed cut, **30–50%** of the real
+  value (`DEALER_CUT_MIN/MAX`, picked from the item's uid so it never changes), rounded, at least
+  $1. A fixed cut would give the value away (offer ÷ 0.4); a per-item cut keeps it a lowball hint.
+- Future: upgrades that improve dealer prices (owner's idea; a modifier on the cut).
 
-### Pricing
+### Display (shelves)
 
-**Proposed (E1).** You set an **asking price** per displayed item, shown as a percentage of
-estimated value (about 50%–250%), with quick buttons: bargain, fair, high.
+- **3 shelves** to start (`GameState.displaySlots`, more with upgrades later). Select a backroom
+  item and press "To shelf" to put it on the first free shelf; "Back" returns it. Shelves and
+  prices persist across reloads.
+
+### Pricing and the price notebook
+
+- You set each shelf item's **asking price** in whole dollars ($1–$99,999): type digits (Enter
+  sets it, Esc cancels, Backspace deletes) or press **−5 −1 +1 +5**, which apply at once. A typed
+  price applies only on Enter, so a customer can't buy at "$1" while you type "$120".
+- **Common and uncommon** items (`AUTO_PRICED_RARITIES`) show their value ("Value ~$X") and go
+  on the shelf already priced at it. **Rare and better** hide their value: a kind you've never
+  priced goes on the shelf with **no price** ("$?" in red) and customers skip it. Either way,
+  once you set a price for a kind of item, the next one starts at that price.
+- Each customer compares your price with the item's real value. The same price always gets the
+  same reaction (owner playtest: a ±10% per-customer blur made the notebook say "Fair at $109"
+  and "Pricey at $109" at once); only buying is a chance:
+
+  | Price ÷ value | Reaction          | Buys? (`BUY_CHANCE`) |
+  | ------------- | ----------------- | -------------------- |
+  | up to 80%     | "What a steal!"   | always               |
+  | up to 110%    | "Fair price."     | 85%                  |
+  | up to 140%    | "Hmm, pricey..."  | 30%                  |
+  | above         | "Way too pricey!" | never                |
+
+  The best price sits just under 110% of value: the most that still sells reliably.
+
+- Every reaction is written in the **price notebook** (`GameState.priceBook`), one page per item
+  kind (every item kind has its own base value; condition and rarity scale it). A page keeps the
+  tightest bounds seen: highest "steal", lowest/highest "fair", lowest "pricey" and "too pricey".
+  They're stored as fractions of the real value, so what a worn chain taught also prices a mint
+  one, and the screen shows them in dollars for the item you're looking at.
+- **Verdict on the current price:** each shelf's price tag is coloured by what the notebook
+  already says about that exact price (red too pricey, gold pricey, white fair, green steal, dim
+  when nothing covers it yet), and the panel says e.g. "At $450: Too pricey!". Reactions only get
+  worse as the price rises, so a price at or above one called too pricey is too pricey
+  (`notebookVerdict()`). It updates as soon as you change the price (owner playtest).
+- The selected item's panel lists the page ("Steal at $70", "Fair at $90-$105", "Too pricey at
+  $150"). Item cards everywhere show a one-line hint ("Fair ~$90-$105", "Worth over $70",
+  "Value ???", or "Value ~$X" for common and uncommon).
 
 ### Passive sales (the shop day)
 
-**Proposed (E2).**
-
-- After each run, "Open shop" simulates a **shop day**: about 30–60 s of real time, with
-  fast-forward.
-- Customers arrive at a rate set by shop upgrades. Each looks at a random displayed item.
-- Buy chance falls as `priceRatio = price / perceivedValue` rises, along a logistic (S-shaped)
-  curve: items well under value sell almost instantly, overpriced items don't sell.
-- **Customer types** perceive value differently: tourists overvalue trinkets, collectors value
-  rare and better items. The full list is **TBD**.
-- End-of-day report: items sold, earnings, and items that got many looks but no sales.
-- **Proposed (E3):** customers react with speech bubbles ("Way too pricey", "Hmm, maybe",
-  "What a steal!") and each displayed item counts looks and passes, so the player learns whether
-  a price is right without a tutorial.
+- **"Open shop (1 min)"** runs a shop day: `SHOP_DAY_MS` = 60 s, **once per day**
+  (`GameState.lastShopDay`; a run ends the day). The button then toggles **x3 fast-forward** and
+  shows the clock. It needs at least one priced shelf item. "Go detecting" waits until closing.
+- A **sign on the shop floor** always says what's going on: what to do before opening, "OPEN
+  0:42 - customers are coming", or "CLOSED today. Go detecting to start a new day." (owner
+  playtest: it wasn't clear when customers come).
+- A customer walks in every **3–6 s** (`CUSTOMER_GAP_MS`, about 13 a day), picks a priced shelf,
+  walks to it, looks for a moment, then reacts with a **speech bubble** and maybe buys ("+$X").
+  They judge the price **when they look**, so changing a price during the day matters. If the
+  item sold meanwhile: "Oh, it's gone."
+- You can restock and reprice while the shop is open. When it closes: "Closed. Sold N for $X."
+- Reloading during a shop day ends that day (it was already marked as used).
+- **Customer types** (tourists, collectors…) are still **TBD**.
 - **Proposed (P7, optional):** offline earnings: the shop sells a little while the game is closed,
   capped (e.g. 8 hours, a fraction of a real shop day) so active play always wins.
 
@@ -504,7 +554,7 @@ first.
 | Scrap               | What a broken item (condition 0) is worth.                                                    |
 | Junk                | Low-value finds like bottle caps and pull tabs.                                               |
 | Bag                 | The limited inventory you carry during a run.                                                 |
-| Backroom            | The shop's storage. Run finds land here.                                                      |
+| Storage (backroom)  | The shop's storage, shown as "STORAGE". Run finds land here.                                  |
 | Dealer / quick sell | Selling an item instantly for a fixed fraction of its value.                                  |
 | Display slot        | A shelf space in the shop where an item is offered at a price.                                |
 | Asking price        | The price you set on a displayed item.                                                        |
@@ -523,7 +573,8 @@ first.
 ## Open questions
 
 - **Idle side:** how idle should the game be? Is offline earnings (P7) in or out?
-- **Numbers:** condition thresholds, the condition curve, dealer cut.
+- **Numbers:** condition thresholds, the condition curve, dealer cut, reaction bands and buy chances
+  (C8 values are starting points; E6 tunes them).
 - **Customer types:** the full list and how each one values items.
 - **Backroom:** unlimited, or a capacity that becomes an upgrade?
 - **Touch:** do we support phones and tablets (click-to-move), or desktop only?
@@ -591,3 +642,16 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-11-30 | Full-bag choice selects the cheapest item first and ignores presses in its first 0.3 s                                                | Space is pressed a lot at the end of a dig; a stray press should cost as little as possible.                                                                                                                                                                                         |
 | 2026-11-30 | Every run advances the day by one (C7)                                                                                                | Simplest rule that closes the "Days" open question. Items keep the day they were found; a later task can allow several runs per day if shop days (E2) need it.                                                                                                                       |
 | 2026-11-30 | Run finds move to the backroom when the run ends, before the summary shows                                                            | The scene change autosaves, so a reload or closed tab on the summary screen can't lose a run's finds. The summary only displays what was moved.                                                                                                                                      |
+| 2026-11-30 | Shop (C8) is shelves + customers + price notebook, with the dealer as a "skip" option; built in one PR                                | Owner's design: you place items on a few shelves at prices you choose, don't know what anything is worth at first, and learn from each customer's reaction. Pulls most of E1, E2, E3 and E5 into C8, one PR as the owner asked.                                                      |
+| 2026-11-30 | Real values are hidden everywhere; cards show the notebook's hint, the run summary shows rarity instead of value                      | Pricing is the game: a visible value would make it trivial. Each item kind has its own base value, so the rarity colour alone isn't the answer.                                                                                                                                      |
+| 2026-11-30 | Reactions by price ÷ value: steal ≤80% (buys), fair ≤110% (85%), pricey ≤140% (30%), too pricey (never); same price, same reaction    | Four clear bands give readable feedback. A first version blurred each customer's view by ±10%, but the notebook then showed one price as both fair and pricey (owner playtest), so reactions are exact and only buying is random.                                                    |
+| 2026-11-30 | Common and uncommon items show their value and are priced for you; rare and better start hidden and unpriced                          | Owner's call after playtesting: cheap items aren't worth puzzling over, so the pricing game is about the finds that matter.                                                                                                                                                          |
+| 2026-11-30 | The notebook stores reactions as fractions of value and shows them in dollars for the selected item                                   | One page per item kind works across conditions: what a worn chain taught also prices a mint one, without the player doing maths.                                                                                                                                                     |
+| 2026-11-30 | Prices are whole dollars, typed (applied on Enter) or nudged with −5/−1/+1/+5 (applied at once)                                       | Owner's request. Applying typed digits only on Enter stops a customer buying at a half-typed price.                                                                                                                                                                                  |
+| 2026-11-30 | Dealer cut is 30–50% per item (fixed from its uid) instead of a flat 40%                                                              | A flat cut reveals the value (offer ÷ 0.4). A per-item cut is still a lowball and a rough hint. Dealer-price upgrades can come later.                                                                                                                                                |
+| 2026-11-30 | Shop day: 60 s, once per day, ~13 customers (one every 3–6 s), x3 fast-forward; needs a priced shelf item to open                     | Owner chose 1 minute. Once per day keeps runs and shop days alternating. Requiring a priced item stops wasting the day by accident.                                                                                                                                                  |
+| 2026-11-30 | Backroom and shelves are selected by click or arrow keys, not hover; Tab/Enter press buttons; a scene can claim a key from the Menu   | Hover-select would change the selection while the mouse crosses to a button. `claimKey()` lets Enter confirm a typed price without also pressing the focused button.                                                                                                                 |
+| 2026-11-30 | Backroom shows newest finds first; shelf price tags are coloured by the notebook's verdict on that price                              | Owner playtest: a run's commons sorted below 24 older items and looked lost, and the notebook's lesson wasn't visible where the price is set.                                                                                                                                        |
+| 2026-11-30 | The backroom is called **Storage** on screen; code and save keep `backroom`                                                           | Owner playtest: "backroom" wasn't clear. "Inventory" could be confused with the run's bag. Keeping the code name avoids a save change.                                                                                                                                               |
+| 2026-11-30 | Storage sorts newest first by default, with a Sort: Newest / Rarity toggle (S key)                                                    | Owner's request: newest first finds the last run's items; rarity first is for picking what to shelve. The choice isn't saved, to keep the save format unchanged.                                                                                                                     |
+| 2026-11-30 | On load, notebook entries that disagree with the reaction rules are dropped (`cleanNotes`)                                            | Owner playtest: a save from the ±10% version still showed "Fair at $109" and "Pricey at $109". Reactions are exact now, so every stored note can be checked again and wrong ones removed.                                                                                            |

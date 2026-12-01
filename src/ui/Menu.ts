@@ -8,6 +8,16 @@ const KeyCodes = Phaser.Input.Keyboard.KeyCodes;
 const handledEvents = new WeakSet<KeyboardEvent>();
 
 /**
+ * Tells every Menu to ignore this key event, because the scene already used
+ * it (e.g. Enter confirming a typed price must not also press a button).
+ * Register the scene's keydown listener before creating the Menu, so it runs
+ * first.
+ */
+export function claimKey(event: KeyboardEvent): void {
+  handledEvents.add(event);
+}
+
+/**
  * Keyboard control for a scene's buttons:
  * - Tab / arrow keys move the focus outline (Shift+Tab goes back).
  * - Enter / Space press the focused button.
@@ -19,9 +29,19 @@ const handledEvents = new WeakSet<KeyboardEvent>();
 export class Menu {
   private readonly buttons: Button[];
   private focusIndex = -1;
+  private readonly arrowKeys: boolean;
 
-  constructor(scene: Phaser.Scene, buttons: Button[]) {
+  /**
+   * `arrowKeys: false` leaves the arrow keys to the scene (e.g. a grid of
+   * items); Tab still moves between the buttons.
+   */
+  constructor(
+    scene: Phaser.Scene,
+    buttons: Button[],
+    options: { arrowKeys?: boolean } = {},
+  ) {
     this.buttons = buttons;
+    this.arrowKeys = options.arrowKeys ?? true;
     buttons.forEach((button, i) => button.on('hover', () => this.focus(i)));
 
     const keyboard = scene.input.keyboard;
@@ -58,23 +78,30 @@ export class Menu {
         break;
       case 'ArrowDown':
       case 'ArrowRight':
-        this.step(1);
+        if (this.arrowKeys) this.step(1);
         break;
       case 'ArrowUp':
       case 'ArrowLeft':
-        this.step(-1);
+        if (this.arrowKeys) this.step(-1);
         break;
       case 'Enter':
       case ' ':
         if (event.repeat) return; // holding the key down shouldn't spam clicks
-        if (this.focusIndex < 0) this.step(1);
-        else this.buttons[this.focusIndex].press();
+        if (this.focusIndex < 0 || !this.buttons[this.focusIndex].visible) {
+          this.step(1);
+        } else this.buttons[this.focusIndex].press();
         break;
     }
   }
 
+  /** Moves focus to the next (or previous) button that is visible. */
   private step(direction: 1 | -1): void {
-    this.focus(moveFocus(this.focusIndex, this.buttons.length, direction));
+    let index = this.focusIndex;
+    for (let tries = 0; tries < this.buttons.length; tries++) {
+      index = moveFocus(index, this.buttons.length, direction);
+      if (this.buttons[index].visible) break;
+    }
+    this.focus(index);
   }
 
   private focus(index: number): void {

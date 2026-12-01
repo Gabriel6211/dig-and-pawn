@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { ITEMS } from '../data/items';
-import { conditionLabel, estimatedValue } from '../systems/value';
+import { gameStore } from '../systems/gameStore';
+import { valueHint } from '../systems/pricing';
+import { conditionLabel } from '../systems/value';
 import type { ItemDef, ItemInstance } from '../types/items';
 import { COLORS, RARITY_COLORS } from './colors';
 import { PIXEL_FONT } from './pixelFont';
@@ -20,7 +22,8 @@ export function itemDefOf(item: ItemInstance): ItemDef {
 
 /**
  * An item card (C6): name in its rarity colour, rarity, condition label and
- * estimated value, in a box with a rarity-coloured border. It's a Container,
+ * what the price notebook knows about its value (C8), in a box with a
+ * rarity-coloured border. It's a Container,
  * so move it with setPosition (top-left corner) and remove it with destroy().
  */
 export function createItemCard(
@@ -36,7 +39,10 @@ export function createItemCard(
 
   const line = (row: number, text: string, tint: number) =>
     scene.add.bitmapText(PAD, PAD + row * LINE, PIXEL_FONT, text).setTint(tint);
-  const value = estimatedValue(item);
+  // The real value stays hidden (C8): the card shows what the price notebook
+  // has learned from customers, or "Value ???".
+  const hint = valueHint(item, gameStore.get().priceBook[item.defId]);
+  const known = hint !== 'Value ???';
   return scene.add.container(0, 0, [
     box,
     line(0, def.name, colour),
@@ -46,6 +52,6 @@ export function createItemCard(
       `${conditionLabel(item.condition)} ${item.condition}%`,
       COLORS.text,
     ),
-    line(3, `Value ~$${value}`, COLORS.gold),
+    line(3, hint, known ? COLORS.gold : COLORS.textDim),
   ]);
 }
