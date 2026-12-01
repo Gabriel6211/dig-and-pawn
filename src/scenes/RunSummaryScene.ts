@@ -27,8 +27,14 @@ const ROW_HEIGHT = 24;
 const LIST_TOP = 128;
 /** More rows than this and the rest become "+N more", so the button never moves off-screen. */
 const MAX_ROWS = 8;
-/** The window everything sits in (design pixels). */
-const WINDOW = { x: 180, y: 44, width: MIN_WIDTH - 360, height: 460 };
+/** The window everything sits in (design pixels): the list plus a margin. */
+const WINDOW_PAD = 40;
+const WINDOW = {
+  x: LIST_LEFT - WINDOW_PAD,
+  y: 44,
+  width: LIST_RIGHT - LIST_LEFT + 2 * WINDOW_PAD,
+  height: 460,
+};
 
 /**
  * What you found on the run (C7), rarest first, with its total value and the

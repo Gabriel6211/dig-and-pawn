@@ -25,6 +25,8 @@ import {
   targetIdGuess,
   type DetectorStats,
   type Reading,
+  type Rect,
+  type SpawnArea,
   type Target,
 } from '../systems/detector';
 import type { DigResult } from '../systems/dig';
@@ -98,6 +100,10 @@ const PLAYER_KEY = 'char-player';
 const PLAYER_SCALE = 2;
 /** How tall the drawn character is, for things shown above its head. */
 const PLAYER_HEIGHT = 132;
+/** Half the drawn character's width on screen (body and detector). */
+const PLAYER_HALF_WIDTH = 32;
+/** Room kept between the character and the top band or the screen edges. */
+const EDGE_GAP = 8;
 /** The clock turns red in the last few seconds. */
 const WARNING_MS = 10_000;
 /** Room the signal meter takes at the bottom (no strip behind it). */
@@ -218,7 +224,8 @@ export class RunScene extends Phaser.Scene {
 
   create(): void {
     const solids = this.buildMap();
-    this.physics.world.setBounds(0, 0, this.map.width, this.map.height);
+    const walk = this.walkBounds();
+    this.physics.world.setBounds(walk.x, walk.y, walk.width, walk.height);
     const player = this.createPlayer(solids);
     this.buryTargets();
     this.createBeeper();
@@ -446,13 +453,33 @@ export class RunScene extends Phaser.Scene {
    * Buries this run's targets. Each run gets a new seed, so targets move
    * between runs; the seed is logged so a strange run can be replayed.
    */
+  /**
+   * Where the player's feet may go: the map, minus a strip at the top (so
+   * the whole character stays below the HUD's dark band) and at the sides
+   * and bottom (so it never walks half off the screen). The camera stops at
+   * the map's edges, so the map's edge is the screen's edge there.
+   */
+  private walkBounds(): Rect {
+    const top = HUD_BAND_HEIGHT + EDGE_GAP + PLAYER_HEIGHT - FEET_HEIGHT;
+    const side = PLAYER_HALF_WIDTH + EDGE_GAP - FEET_WIDTH;
+    return {
+      x: side,
+      y: top,
+      width: this.map.width - 2 * side,
+      height: this.map.height - top - EDGE_GAP,
+    };
+  }
+
   private buryTargets(): void {
     const seed = Date.now() >>> 0;
     this.runSeed = seed;
     console.info(`[run] targets seed ${seed}`);
     this.targets = spawnTargets(
       this.location,
-      spawnAreaFor(this.map, TARGET_SOLID_PADDING_PX, TARGET_START_CLEAR_PX),
+      withinWalk(
+        spawnAreaFor(this.map, TARGET_SOLID_PADDING_PX, TARGET_START_CLEAR_PX),
+        this.walkBounds(),
+      ),
       {},
       createRng(seed),
     );
@@ -865,4 +892,18 @@ export class RunScene extends Phaser.Scene {
     };
     fadeTo(this, SceneKey.RunSummary, result);
   }
+}
+
+/** Spawn areas cut to where the player can walk, so every target is reachable. */
+function withinWalk(spawn: SpawnArea, walk: Rect): SpawnArea {
+  const areas = spawn.areas
+    .map((a) => {
+      const x = Math.max(a.x, walk.x);
+      const y = Math.max(a.y, walk.y);
+      const right = Math.min(a.x + a.width, walk.x + walk.width);
+      const bottom = Math.min(a.y + a.height, walk.y + walk.height);
+      return { x, y, width: right - x, height: bottom - y };
+    })
+    .filter((a) => a.width > 0 && a.height > 0);
+  return { ...spawn, areas };
 }
