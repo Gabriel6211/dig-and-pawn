@@ -10,8 +10,9 @@ import { ITEMS } from '../data/items';
 import type { ItemDef, ItemInstance } from '../types/items';
 
 /**
- * Player bonuses that change what items are worth. Filled from upgrades by
- * getModifiers() once that exists (C9); for now callers pass them directly.
+ * Player bonuses that change what items are worth. getModifiers(state) (C9)
+ * returns this field too, so its result can be passed straight in. No upgrade
+ * changes sell prices yet (P3), so callers still pass {}.
  */
 export interface ValueModifiers {
   /** Multiplies every item's value (shop upgrades). 1 = no bonus. */

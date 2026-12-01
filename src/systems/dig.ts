@@ -25,9 +25,10 @@ import {
 import type { Rarity } from '../types/items';
 import type { Rng } from './rng';
 import type { GameState } from './state';
+import { getModifiers } from './upgrades';
 
 /**
- * The player's dig gear. Upgrades (C9) will change these in digTools(), so
+ * The player's dig gear. Upgrades (C9) change these in digTools(), so
  * scenes ask that function instead of assuming 1.
  */
 export interface DigTools {
@@ -75,9 +76,13 @@ export type StepOutcome = 'hit' | 'miss';
 /** How many misses break the item: one more than DIG_CONDITION_AFTER_MISSES lists. */
 export const MISSES_TO_BREAK = DIG_CONDITION_AFTER_MISSES.length;
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- used once C9 adds upgrades
-export function digTools(_state: Readonly<GameState>): DigTools {
-  return { targetWidthMultiplier: 1, speedMultiplier: 1 };
+/** The player's dig gear: Better Shovel (C9) makes every target zone wider. */
+export function digTools(state: Readonly<GameState>): DigTools {
+  const modifiers = getModifiers(state);
+  return {
+    targetWidthMultiplier: 1 + modifiers.shovelAccuracy,
+    speedMultiplier: 1,
+  };
 }
 
 /** A fresh dig: the cursor starts at the left end moving right. */

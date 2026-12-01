@@ -6,12 +6,19 @@
  * makes the rules easy to test and means a scene can't half-change a bag.
  */
 import type { ItemDef, ItemInstance } from '../types/items';
+import type { GameState } from './state';
+import { getModifiers } from './upgrades';
 
 export interface Bag {
-  /** How many items fit (GameState.bagSize; Gear upgrades raise it). */
+  /** How many items fit (bagSize(state), so Gear upgrades raise it). */
   readonly size: number;
   /** In the order they were found. Never longer than `size`. */
   readonly items: readonly ItemInstance[];
+}
+
+/** How many slots this player's bag has: GameState.bagSize plus Bigger Bag upgrades (C9). */
+export function bagSize(state: Readonly<GameState>): number {
+  return state.bagSize + getModifiers(state).bagSlots;
 }
 
 /** An empty bag with `size` slots. */

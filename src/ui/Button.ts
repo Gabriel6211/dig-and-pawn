@@ -102,6 +102,12 @@ export class Button extends Phaser.GameObjects.Container {
     return this;
   }
 
+  /** Colours the label, e.g. red for a price you can't afford. */
+  setLabelTint(color: number): this {
+    this.label.setTint(color);
+    return this;
+  }
+
   /** Click from the keyboard: flash the pressed look briefly, then act. */
   press(): void {
     this.pressed = true;
