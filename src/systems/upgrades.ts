@@ -121,3 +121,85 @@ export function fitDisplaySlots(
   const count = displaySlotCount(state, upgrades);
   while (state.displaySlots.length < count) state.displaySlots.push(null);
 }
+
+/**
+ * How a node looks on the upgrade tree (P1):
+ * - owned: bought.
+ * - affordable: every prerequisite owned and enough money: you can buy it now.
+ * - available: every prerequisite owned, but not enough money yet.
+ * - locked: a prerequisite is missing.
+ * Built on buyProblem, so the tree always agrees with what buyUpgrade allows.
+ */
+export type NodeState = 'owned' | 'affordable' | 'available' | 'locked';
+
+export function nodeState(
+  state: Readonly<GameState>,
+  upgradeId: string,
+  upgrades: readonly UpgradeDef[] = UPGRADES,
+): NodeState {
+  switch (buyProblem(state, upgradeId, upgrades)) {
+    case null:
+      return 'affordable';
+    case 'not-enough-money':
+      return 'available';
+    case 'owned':
+      return 'owned';
+    default:
+      return 'locked';
+  }
+}
+
+/** The prerequisites of an upgrade that the player doesn't own yet. */
+export function missingPrerequisites(
+  state: Readonly<GameState>,
+  upgradeId: string,
+  upgrades: readonly UpgradeDef[] = UPGRADES,
+): UpgradeDef[] {
+  const upgrade = upgrades.find((u) => u.id === upgradeId);
+  if (!upgrade) return [];
+  return upgrade.prerequisites
+    .filter((id) => !state.purchasedUpgradeIds.includes(id))
+    .map((id) => upgrades.find((u) => u.id === id))
+    .filter((u): u is UpgradeDef => u !== undefined);
+}
+
+export type Direction = 'left' | 'right' | 'up' | 'down';
+
+/**
+ * Keyboard movement on the tree: the index of the nearest node in that
+ * direction from node `from`, or `from` itself when there is none. Nodes
+ * straight ahead win over nodes off to the side (sideways distance counts
+ * double). With nothing selected yet (from = -1) it picks the top-left node.
+ */
+export function nextNode(
+  nodes: readonly { x: number; y: number }[],
+  from: number,
+  direction: Direction,
+): number {
+  if (nodes.length === 0) return -1;
+  if (from < 0 || from >= nodes.length) {
+    let best = 0;
+    nodes.forEach((n, i) => {
+      const b = nodes[best];
+      if (n.y < b.y || (n.y === b.y && n.x < b.x)) best = i;
+    });
+    return best;
+  }
+  const start = nodes[from];
+  let best = from;
+  let bestScore = Infinity;
+  nodes.forEach((n, i) => {
+    const dx = n.x - start.x;
+    const dy = n.y - start.y;
+    // "ahead" is the distance in the chosen direction, "side" across it.
+    const ahead = { left: -dx, right: dx, up: -dy, down: dy }[direction];
+    const side = direction === 'left' || direction === 'right' ? dy : dx;
+    if (ahead <= 0) return;
+    const score = ahead + 2 * Math.abs(side);
+    if (score < bestScore) {
+      bestScore = score;
+      best = i;
+    }
+  });
+  return best;
+}

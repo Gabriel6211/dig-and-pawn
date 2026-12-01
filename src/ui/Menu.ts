@@ -94,6 +94,14 @@ export class Menu {
     }
   }
 
+  /**
+   * Removes the focus outline, e.g. when the scene's own keys (like arrows on
+   * the upgrade tree) move the selection somewhere that isn't a button.
+   */
+  blur(): void {
+    this.focus(-1);
+  }
+
   /** Moves focus to the next (or previous) button that is visible. */
   private step(direction: 1 | -1): void {
     let index = this.focusIndex;

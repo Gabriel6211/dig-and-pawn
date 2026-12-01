@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { UPGRADE_TRACKS, UPGRADES } from '../data/upgrades';
+import { TREE_ROOT, UPGRADE_TRACKS, UPGRADES } from '../data/upgrades';
 import type { UpgradeDef } from '../types/upgrades';
 import { bagSize } from './bag';
 import { detectorStats } from './detector';
@@ -13,6 +13,9 @@ import {
   displaySlotCount,
   getModifiers,
   trackLevel,
+  missingPrerequisites,
+  nextNode,
+  nodeState,
 } from './upgrades';
 import { estimatedValue } from './value';
 
@@ -53,6 +56,30 @@ describe('the C9 upgrade data', () => {
     expect(byId('bag-2')?.prerequisites).toEqual(['bag-1']);
     expect(byId('bag-3')?.prerequisites).toEqual(['bag-2']);
   });
+
+  it('grows each track away from the hub, one cell per level', () => {
+    const byId = (id: string) => UPGRADES.find((u) => u.id === id);
+    expect(byId('battery-1')).toMatchObject({ x: 12, y: 4 }); // up-left
+    expect(byId('battery-3')).toMatchObject({ x: 6, y: 0 });
+    expect(byId('shovel-3')).toMatchObject({ x: 27, y: 9 }); // right
+    expect(byId('bag-3')).toMatchObject({ x: 8, y: 12 }); // down-left
+    expect(byId('shelf-3')).toMatchObject({ x: 3, y: 9 }); // left
+    for (const track of UPGRADE_TRACKS) {
+      expect(track.cells).toHaveLength(track.costs.length);
+    }
+  });
+
+  it('gives every level of a track the same icon, named like docs/ART.md', () => {
+    const byId = (id: string) => UPGRADES.find((u) => u.id === id);
+    expect(byId('bag-1')?.icon).toBe('upgrade-bag');
+    expect(byId('bag-3')?.icon).toBe('upgrade-bag');
+  });
+
+  it('keeps the hub cell free', () => {
+    expect(
+      UPGRADES.filter((u) => u.x === TREE_ROOT.x && u.y === TREE_ROOT.y),
+    ).toEqual([]);
+  });
 });
 
 describe('getModifiers', () => {
@@ -81,6 +108,9 @@ describe('getModifiers', () => {
       cost: 1,
       prerequisites: [],
       effects: [{ stat: 'sellPriceMultiplier', multiply }],
+      icon: 'upgrade-test',
+      x: 0,
+      y: 0,
     });
     const upgrades = [shopUpgrade('sign', 1.1), shopUpgrade('lights', 1.5)];
     const modifiers = getModifiers(owning('sign', 'lights'), upgrades);
@@ -177,5 +207,81 @@ describe('buyUpgrade', () => {
     buyUpgrade(state, 'shelf-2');
     buyUpgrade(state, 'shelf-3');
     expect(state.displaySlots).toHaveLength(6);
+  });
+});
+
+describe('nodeState', () => {
+  it('is locked until the level before is owned', () => {
+    const state = createNewGame();
+    state.money = 1000;
+    expect(nodeState(state, 'bag-2')).toBe('locked');
+    expect(missingPrerequisites(state, 'bag-2').map((u) => u.id)).toEqual([
+      'bag-1',
+    ]);
+  });
+
+  it('is affordable, then available, then owned', () => {
+    const state = owning('bag-1');
+    state.money = 120;
+    expect(nodeState(state, 'bag-2')).toBe('affordable');
+    state.money = 119;
+    expect(nodeState(state, 'bag-2')).toBe('available');
+    expect(nodeState(state, 'bag-1')).toBe('owned');
+    expect(missingPrerequisites(state, 'bag-2')).toEqual([]);
+  });
+
+  it('needs every prerequisite when a node has several', () => {
+    const node = (id: string, prerequisites: string[] = []): UpgradeDef => ({
+      id,
+      branch: 'gear',
+      name: id,
+      description: '',
+      cost: 0,
+      prerequisites,
+      effects: [{ stat: 'bagSlots', add: 1 }],
+      icon: 'upgrade-test',
+      x: 0,
+      y: 0,
+    });
+    const tree = [node('a'), node('b'), node('c', ['a', 'b'])];
+    expect(nodeState(owning('a'), 'c', tree)).toBe('locked');
+    expect(
+      missingPrerequisites(owning('a'), 'c', tree).map((u) => u.id),
+    ).toEqual(['b']);
+    expect(nodeState(owning('a', 'b'), 'c', tree)).toBe('affordable');
+  });
+});
+
+describe('nextNode', () => {
+  // A small tree:  0 1 2
+  //                3 . 4
+  const nodes = [
+    { x: 0, y: 0 },
+    { x: 1, y: 0 },
+    { x: 2, y: 0 },
+    { x: 0, y: 1 },
+    { x: 2, y: 1 },
+  ];
+
+  it('starts at the top-left node', () => {
+    expect(nextNode(nodes, -1, 'down')).toBe(0);
+  });
+
+  it('moves to the nearest node in that direction', () => {
+    expect(nextNode(nodes, 0, 'right')).toBe(1);
+    expect(nextNode(nodes, 0, 'down')).toBe(3);
+    expect(nextNode(nodes, 3, 'right')).toBe(4); // skips the empty cell
+    expect(nextNode(nodes, 4, 'up')).toBe(2);
+  });
+
+  it('prefers straight ahead, and goes diagonally when nothing is', () => {
+    expect(nextNode(nodes, 2, 'down')).toBe(4); // straight down
+    expect(nextNode(nodes, 4, 'left')).toBe(3); // straight left, past the gap
+    expect(nextNode(nodes, 1, 'down')).toBe(3); // nothing below 1
+  });
+
+  it('stays put at the edge', () => {
+    expect(nextNode(nodes, 0, 'left')).toBe(0);
+    expect(nextNode(nodes, 4, 'down')).toBe(4);
   });
 });

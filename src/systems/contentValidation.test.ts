@@ -68,6 +68,9 @@ function upgrade(overrides: Partial<UpgradeDef> = {}): UpgradeDef {
     cost: 10,
     prerequisites: [],
     effects: [{ stat: 'bagSlots', add: 2 }],
+    icon: 'upgrade-bag',
+    x: 0,
+    y: 0,
     ...overrides,
   };
 }
@@ -210,6 +213,20 @@ describe('validateContent', () => {
       'upgrade "bag-1": has no effects',
       'upgrade "bag-1": lists itself as a prerequisite',
       'upgrade "bag-1": unknown prerequisite "bag-0"',
+    ]);
+  });
+
+  it('catches upgrades on the same or a negative tree position', () => {
+    const errors = check({
+      upgrades: [
+        upgrade(),
+        upgrade({ id: 'bag-2' }),
+        upgrade({ id: 'x', x: -1 }),
+      ],
+    });
+    expect(errors).toEqual([
+      'upgrade "bag-2": same tree position (0,0) as "bag-1"',
+      'upgrade "x": tree position (-1, 0) must be whole numbers >= 0',
     ]);
   });
 });

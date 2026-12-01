@@ -79,6 +79,7 @@ mismatched pixel sizes next to the rest.
 | Tiles                | **16x16**                         | Ground, water, walls. Bigger props (rocks, the pier) are made of several tiles or are 16-multiples. |
 | Characters           | **body about 16x24, frame 32x32** | Player, customers. The spare room in the frame is for the detector sweep and the shovel.            |
 | Item icons           | **24x24**                         | One icon per item, used everywhere (bag, cards, shelves, dig reveal). See below.                    |
+| Upgrade icons        | **24x24**                         | One per upgrade track (all levels share it), shown in the upgrade tree's slots. Drawn in A7.        |
 | Small UI icons       | **8x8**                           | Money, time, bag, sound. Same height as the 8 px font.                                              |
 | Font                 | **5x8** glyphs                    | Our own bitmap font for now (`src/ui/pixelFont.ts`); A7 may replace it.                             |
 | UI layout grid       | **multiples of 4 px**             | Padding, gaps and button heights snap to 4 (current UI: 16 px buttons, 28 px bag slots, 4 px gaps). |
@@ -177,12 +178,15 @@ is the file name without the extension.
 | Prop          | `prop-<name>`                | `prop-rock`, `prop-pier`      |
 | UI piece      | `ui-<name>`                  | `ui-panel`, `ui-button`       |
 | Small UI icon | `icon-<name>`                | `icon-money`, `icon-time`     |
+| Upgrade icon  | `upgrade-<track id>`         | `upgrade-bag`, `upgrade-coil` |
 | Rarity frame  | `frame-<rarity>`             | `frame-legendary`             |
 | Effect        | `fx-<name>`                  | `fx-dirt`, `fx-sparkle`       |
 | Portrait      | `portrait-<customer>-<mood>` | `portrait-collector-angry`    |
 
 - `item-<item id>` already matches the `sprite` field in `src/data/items.ts`, so an icon
   appears as soon as a file with that name exists.
+- `upgrade-<track id>` already matches the `icon` field of each upgrade in
+  `src/data/upgrades.ts`; the tree shows the name's initials until the file exists.
 - **Animation tags** (named frame ranges inside an Aseprite file): `<action>-<direction>` in
   lowercase, directions `down`, `up`, `left`, `right`. Examples: `idle-down`, `walk-left`,
   `sweep-right`, `dig`. Actions without a direction have no suffix.

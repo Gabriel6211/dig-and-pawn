@@ -1,6 +1,12 @@
-/** The upgrade tree's branches. */
-export type UpgradeBranch =
-  'detector' | 'digging' | 'gear' | 'shop' | 'knowledge';
+/** The upgrade tree's branches, in the order the tree shows them. */
+export const UPGRADE_BRANCHES = [
+  'detector',
+  'digging',
+  'gear',
+  'shop',
+  'knowledge',
+] as const;
+export type UpgradeBranch = (typeof UPGRADE_BRANCHES)[number];
 
 /**
  * Every number an upgrade can change. A fixed list, so a typo in the data is a type
@@ -32,4 +38,17 @@ export interface UpgradeDef {
   /** Ids of upgrades that must be bought first. */
   prerequisites: readonly string[];
   effects: readonly Modifier[];
+  /**
+   * Texture key of the node's 24x24 icon, e.g. 'upgrade-bag' (see docs/ART.md).
+   * Until the art exists (A7) the tree draws a placeholder with the name's
+   * initials, so an icon appears as soon as a file with this name is loaded.
+   */
+  icon: string;
+  /**
+   * Where the node's centre sits on the tree (P1), in 16 px cells, not pixels:
+   * x counts from the left, y from the top. The scene turns cells into
+   * pixels, so node sizes can change without touching the data.
+   */
+  x: number;
+  y: number;
 }
