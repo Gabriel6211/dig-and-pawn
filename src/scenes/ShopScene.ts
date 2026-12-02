@@ -58,7 +58,9 @@ import {
 } from '../ui/pixelFont';
 import { MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
-import { SceneKey } from './sceneKeys';
+import { setBookBackdrop } from './bookParts';
+import { Lectern } from './Lectern';
+import { type FromBook, SceneKey } from './sceneKeys';
 import { togglePause } from './PauseScene';
 import { DayReportPanel } from './DayReportPanel';
 import { floatAway } from './effects';
@@ -85,6 +87,8 @@ function priceTolerance(): number {
 const TIP_Y = 252;
 const FEET_Y = 274;
 const BUBBLE_Y = 52;
+/** The lectern, against the wall left of the counter: its base's middle. */
+const LECTERN = { x: 31, y: 232 };
 /** The cases' top (brief §3: y 164 at 1600 wide). */
 const CASES_TOP = 98.4;
 /** Case centres are this far apart, centred on the screen (brief: 4 cases). */
@@ -276,6 +280,10 @@ export class ShopScene extends Phaser.Scene {
   private shownMoney: number | undefined;
   private dayText!: Phaser.GameObjects.BitmapText;
   private hudButtons: Button[] = [];
+  /** Opened by the closing book: no fade in. */
+  private underBook = false;
+  /** Opens the collections book (P6). */
+  private lectern!: Lectern;
   private goButton!: Button;
   private shelvesStocked!: Phaser.GameObjects.BitmapText;
   // The floor hint ribbon (brief §3).
@@ -325,7 +333,8 @@ export class ShopScene extends Phaser.Scene {
    * Phaser reuses this object every time the shop opens, so reset here.
    * `kept` is passed when the scene restarts to fit a new window size.
    */
-  init(kept?: Partial<KeptState>): void {
+  init(kept?: Partial<KeptState & FromBook>): void {
+    this.underBook = kept?.fromBook ?? false;
     this.shownMoney = undefined;
     this.selection = kept?.selection ?? { kind: 'backroom', index: 0 };
     this.scrollRow = kept?.scrollRow ?? 0;
@@ -376,6 +385,7 @@ export class ShopScene extends Phaser.Scene {
       this,
       [
         ...this.hudButtons,
+        this.lectern,
         this.sortButton,
         ...this.filterChips.map((chip) => chip.button),
         this.appraiseButton,
@@ -420,7 +430,9 @@ export class ShopScene extends Phaser.Scene {
       this.room.layout(width, safe.x, safe.y);
     });
     this.redraw();
-    fadeIn(this);
+    // A camera still black from an earlier fade out would stay black.
+    if (this.underBook) this.cameras.main.resetFX();
+    else fadeIn(this);
   }
 
   update(_time: number, delta: number): void {
@@ -451,13 +463,16 @@ export class ShopScene extends Phaser.Scene {
    */
   private restartIfIdle(): boolean {
     if (this.customers.isOpen || this.reportPanel) return false;
-    const kept: KeptState = {
+    this.scene.restart(this.kept());
+    return true;
+  }
+
+  private kept(): KeptState {
+    return {
       selection: this.selection,
       scrollRow: this.scrollRow,
       status: this.status,
     };
-    this.scene.restart(kept);
-    return true;
   }
 
   // --- Building the screen ---------------------------------------------------
@@ -693,6 +708,13 @@ export class ShopScene extends Phaser.Scene {
     // walks over a text or covers it.
     this.actors = this.add.container();
     this.floorText = this.add.container();
+    this.lectern = new Lectern(this, this.p(LECTERN.x), this.p(LECTERN.y), {
+      k: this.k,
+      body: this.body,
+      overlay: this.floorText,
+      onOpen: () => this.openBook(),
+    });
+    this.room.behindCounter.add(this.lectern);
     this.content.add([this.actors, this.floorText]);
     // The floor hint ribbon (brief §3): what's going on, on a dark bar.
     this.ribbon = this.add.graphics();
@@ -1745,6 +1767,24 @@ export class ShopScene extends Phaser.Scene {
       return;
     }
     fadeTo(this, scene);
+  }
+
+  /**
+   * The book opens over a blurred picture of the shop. The shop waits paused
+   * underneath until the book has slid in, and the book then stops it.
+   */
+  private openBook(): void {
+    if (this.customers.isOpen) {
+      this.leaveTo(SceneKey.Book); // says to wait
+      return;
+    }
+    gameStore.save();
+    this.game.renderer.snapshot((picture) => {
+      if (!this.scene.isActive()) return;
+      if (picture instanceof HTMLImageElement) setBookBackdrop(this, picture);
+      this.scene.launch(SceneKey.Book, { shop: this.kept() });
+      this.scene.pause();
+    });
   }
 
   private onVisit(visit: Visit | null): void {

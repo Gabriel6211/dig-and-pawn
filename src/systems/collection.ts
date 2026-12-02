@@ -1,0 +1,94 @@
+/**
+ * The collections book (P6): which items were ever found, and sets. Pure
+ * rules, no Phaser, tested in collection.test.ts. Set rewards reach the game
+ * through getModifiers().
+ *
+ * Finding an item is enough: it counts for its set for good, even if it's
+ * sold straight away (the owner's choice over a "keep it" button).
+ */
+import { COLLECTION_SETS } from '../data/collections';
+import { ITEMS } from '../data/items';
+import type { CollectionSetDef } from '../types/collections';
+import type { ItemDef, ItemInstance } from '../types/items';
+import type { Modifier } from '../types/upgrades';
+import type { GameState } from './state';
+
+/** Writes found items in the book, keeping the best condition of each kind. */
+export function recordFinds(
+  discovered: GameState['discovered'],
+  items: readonly ItemInstance[],
+): void {
+  for (const { defId, condition } of items) {
+    discovered[defId] = Math.max(discovered[defId] ?? 0, condition);
+  }
+}
+
+/**
+ * What an older save (before P6) must have found: everything it still owns,
+ * plus every kind in its price notebook, whose condition nobody wrote down.
+ */
+export function discoveredFrom(
+  save: Pick<GameState, 'backroom' | 'displaySlots' | 'priceBook'>,
+): GameState['discovered'] {
+  const discovered: GameState['discovered'] = {};
+  for (const defId of Object.keys(save.priceBook)) discovered[defId] = null;
+  recordFinds(discovered, [
+    ...save.backroom,
+    ...save.displaySlots.flatMap((shelf) => (shelf ? [shelf.item] : [])),
+  ]);
+  return discovered;
+}
+
+export function isDiscovered(
+  state: Readonly<GameState>,
+  defId: string,
+): boolean {
+  return Object.hasOwn(state.discovered, defId);
+}
+
+/** The items a location's page shows: everything that can be found there. */
+export function bookItems(
+  locationId: string,
+  defs: readonly ItemDef[] = ITEMS,
+): ItemDef[] {
+  return defs.filter((def) => def.locationIds.includes(locationId));
+}
+
+/** A set's items, in items.ts order. */
+export function setItems(
+  setId: string,
+  defs: readonly ItemDef[] = ITEMS,
+): ItemDef[] {
+  return defs.filter((def) => def.setId === setId);
+}
+
+/** Whether each of the set's items was found at least once. */
+export function isSetComplete(
+  state: Readonly<GameState>,
+  setId: string,
+  defs: readonly ItemDef[] = ITEMS,
+): boolean {
+  const items = setItems(setId, defs);
+  return items.length > 0 && items.every((d) => isDiscovered(state, d.id));
+}
+
+export function completedSets(
+  state: Readonly<GameState>,
+  sets: readonly CollectionSetDef[] = COLLECTION_SETS,
+  defs: readonly ItemDef[] = ITEMS,
+): CollectionSetDef[] {
+  return sets.filter((set) => isSetComplete(state, set.id, defs));
+}
+
+/** The effects of every completed set, for getModifiers(). */
+export function completedSetEffects(state: Readonly<GameState>): Modifier[] {
+  return completedSets(state).flatMap((set) => set.effects);
+}
+
+/** The sets that are complete now and weren't in `before`, e.g. after a run. */
+export function newlyCompletedSets(
+  before: readonly CollectionSetDef[],
+  state: Readonly<GameState>,
+): CollectionSetDef[] {
+  return completedSets(state).filter((set) => !before.includes(set));
+}
