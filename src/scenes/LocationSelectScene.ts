@@ -52,8 +52,8 @@ const PLATE = { x: 8, y: 6, gap: 6 };
 
 /** How thick a landmark's outline is, in map pixels. */
 const OUTLINE = 2;
-/** The selected place's outline swaps between two golds this often. */
-const PULSE_MS = 450;
+/** The selected place's outline fades from gold to yellow and back in this time. */
+const PULSE_MS = 1_800;
 /** The selected pin's height above its spot, one step at a time. */
 const BOB = [0, 1, 2, 3, 4, 3, 2, 1];
 const BOB_STEP_MS = 90;
@@ -362,10 +362,16 @@ export class LocationSelectScene extends Phaser.Scene {
     if (gameStore.get().settings.reduceMotion) return;
     const place = this.places.find((p) => p.location === this.selected);
     if (!place) return;
-    const bright = Math.floor(time / PULSE_MS) % 2 === 1;
-    for (const copy of place.outline) {
-      copy.setTintFill(paletteColor(bright ? 'y' : 'Y'));
-    }
+    // A sine wave from 0 (gold) to 1 (yellow): slows down at both ends.
+    const t = (1 - Math.cos((time / PULSE_MS) * 2 * Math.PI)) / 2;
+    const { r, g, b } = Phaser.Display.Color.Interpolate.ColorWithColor(
+      Phaser.Display.Color.IntegerToColor(paletteColor('Y')),
+      Phaser.Display.Color.IntegerToColor(paletteColor('y')),
+      1,
+      t,
+    );
+    const color = Phaser.Display.Color.GetColor(r, g, b);
+    for (const copy of place.outline) copy.setTintFill(color);
     const step = Math.floor(time / BOB_STEP_MS) % BOB.length;
     place.pin.y = MAP_PLACES[place.location.id].pin.y - BOB[step];
   }
