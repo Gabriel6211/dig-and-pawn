@@ -45,6 +45,7 @@ import { ITEM_SLOT_SIZE, ItemSlot, itemSlotScale } from '../ui/itemArt';
 import { itemDefOf } from '../ui/itemCard';
 import { claimKey, Menu } from '../ui/Menu';
 import { Panel } from '../ui/Panel';
+import { capCentredY, shopText } from '../ui/shopText';
 import {
   LABEL_FONT,
   PIXEL_FONT_SIZE,
@@ -80,12 +81,47 @@ const CASES_LEFT = 214;
 const CASES_RIGHT = 790;
 /** The floor hint ribbon (brief §3), centred on the shop. */
 const RIBBON = { y: 248, height: 23 };
-/** HUD (brief §2): money/day plaque top left, PAWN SHOP sign top centre. */
-const PLAQUE = { x: 12, height: 36 };
-const SIGN = { x: 390, width: 180, height: 36 };
-const HUD_BUTTON = { width: 136, height: 32, gap: 8 };
-/** Every item in the top band is centred on this line. */
-const HUD_LINE_Y = 30;
+// HUD (brief §2), the mockup's numbers x 0.6: money/day plaque top left,
+// PAWN SHOP sign top centre, Skill tree / Detector / pause top right.
+/** Plaque: left 20, top 18, height 60; money box 40 tall; text 32 and 24 bold. */
+const PLAQUE = {
+  x: 12,
+  y: 10.8,
+  height: 36,
+  padLeft: 8.4,
+  coinPixel: 2.4,
+  coinGap: 7.2,
+  moneyBoxHeight: 24,
+  moneyPadX: 7.2,
+  moneySize: 19.2,
+  moneySpacing: 0.6,
+  padRight: 10.8,
+  sunPixel: 1.8,
+  sunGap: 6,
+  daySize: 14.4,
+};
+/** Sign: 300x60 at left 650 top 32, chains from top 10; text 34 bold, 3 spacing. */
+const SIGN = {
+  x: 390,
+  y: 19.2,
+  width: 180,
+  height: 36,
+  chainTop: 6,
+  size: 20.4,
+  spacing: 1.8,
+  shadow: 1.8,
+};
+/** Buttons: 52 tall at top 20, 14 apart, 20 from the right; padding 16, icon 24 + 10, text 20. */
+const HUD_BUTTON = {
+  y: 12,
+  height: 31.2,
+  gap: 8.4,
+  right: 12,
+  padX: 9.6,
+  iconPixel: 1.8,
+  iconGap: 6,
+  size: 12,
+};
 /** Extra Shelf can take the shop to this many shelves (3 + 3 levels). */
 const MAX_SHELVES = 6;
 /** The shelf tooltip stays this far from the safe area's edges (design px). */
@@ -220,8 +256,8 @@ export class ShopScene extends Phaser.Scene {
   private filterChips: { rarity: Rarity | null; button: Button }[] = [];
   // HUD (brief §2).
   private hud!: Phaser.GameObjects.Graphics;
-  private moneyText!: Phaser.GameObjects.BitmapText;
-  private dayText!: Phaser.GameObjects.BitmapText;
+  private moneyText!: Phaser.GameObjects.Text;
+  private dayText!: Phaser.GameObjects.Text;
   private hudButtons: Button[] = [];
   private goButton!: Button;
   private shelvesStocked!: Phaser.GameObjects.BitmapText;
@@ -627,101 +663,116 @@ export class ShopScene extends Phaser.Scene {
   /**
    * The HUD in the shop (brief §2): a wooden plaque with money and the day
    * (top left), the hanging PAWN SHOP sign (top centre), and Skill tree,
-   * Detector and pause (top right). All centred on one line, HUD_LINE_Y;
+   * Detector and pause (top right), at the mockup's positions. Its text is
+   * drawn by the browser (shopText.ts) at the mockup's sizes and weights.
    * UIScene hides its own money and pause while the shop is up.
    */
   private createHud(): void {
     this.hud = this.add.graphics();
     this.content.add(this.hud);
-    const big = this.fontPx;
-    this.moneyText = this.text(0, 0, '', SHOP_THEME.gold, big);
-    this.dayText = this.text(0, 0, '', SHOP_THEME.text, this.capSize(9));
-    const lineY = this.p(HUD_LINE_Y);
+    // The money glows: text-shadow 0 0 8px rgba(245, 197, 66, 0.35).
+    const glow = this.p(4.8);
+    this.moneyText = shopText(this, 0, 0, '', {
+      size: this.p(PLAQUE.moneySize),
+      color: SHOP_THEME.gold,
+      bold: true,
+      spacing: this.p(PLAQUE.moneySpacing),
+    })
+      .setPadding(glow)
+      .setShadow(0, 0, 'rgba(245, 197, 66, 0.35)', glow, false, true);
+    this.dayText = shopText(this, 0, 0, '', {
+      size: this.p(PLAQUE.daySize),
+      color: SHOP_THEME.text,
+      bold: true,
+    });
+    this.content.add([this.moneyText, this.dayText]);
 
-    // The sign: wood on two gold chains that run up off the top of the
-    // screen, gold letters with a dark shadow.
+    // The sign: wood on two gold chains from near the top of the screen,
+    // gold letters with a dark shadow (text-shadow 3px 3px 0 #2a120c).
     const g = this.add.graphics();
     const line = Math.max(2, this.p(2));
-    const signTop = lineY - Math.round(this.p(SIGN.height) / 2);
-    const chain = Math.max(2, this.p(2));
-    const offTop = -this.p(MIN_WIDTH);
+    const signTop = this.p(SIGN.y);
+    const signH = this.p(SIGN.height);
+    const chain = Math.max(2, this.p(2.4));
+    const chainTop = this.p(SIGN.chainTop);
     g.fillStyle(0xc9a24a)
-      .fillRect(this.p(SIGN.x + 36), offTop, chain, signTop - offTop)
-      .fillRect(
-        this.p(SIGN.x + SIGN.width - 38),
-        offTop,
-        chain,
-        signTop - offTop,
-      );
+      .fillRect(this.p(SIGN.x + 36), chainTop, chain, signTop - chainTop)
+      .fillRect(this.p(SIGN.x + 141.6), chainTop, chain, signTop - chainTop);
     pixelFrame(
       g,
       this.p(SIGN.x),
       signTop,
       this.p(SIGN.width),
-      this.p(SIGN.height),
+      signH,
       SHOP_THEME.wood,
       line,
     );
     this.content.add(g);
-    const signSize = this.capSize(13);
-    const shadow = this.text(0, 0, 'PAWN SHOP', 0x2a120c, signSize);
-    const title = this.text(0, 0, 'PAWN SHOP', SHOP_THEME.gold, signSize);
+    const signStyle = {
+      size: this.p(SIGN.size),
+      bold: true,
+      spacing: this.p(SIGN.spacing),
+    };
+    const shadow = shopText(this, 0, 0, 'PAWN SHOP', {
+      ...signStyle,
+      color: 0x2a120c,
+    });
+    const title = shopText(this, 0, 0, 'PAWN SHOP', {
+      ...signStyle,
+      color: SHOP_THEME.gold,
+    });
+    // Letter spacing adds space after the last letter too; CSS centres that.
     title.setPosition(
       Math.round(this.p(SIGN.x + SIGN.width / 2) - title.width / 2),
-      Math.round(lineY - (TEXT_HEIGHT * signSize) / PIXEL_FONT_SIZE / 2),
+      capCentredY(title, signTop + signH / 2),
     );
-    shadow.setPosition(title.x + line, title.y + line);
+    const drop = Math.max(1, this.p(SIGN.shadow));
+    shadow.setPosition(title.x + drop, title.y + drop);
+    this.content.add([shadow, title]);
 
     // Top right, from the safe area's right edge: pause, Detector, Skill tree.
+    // Each button is as wide as its icon and label plus the padding.
     const h = this.p(HUD_BUTTON.height);
-    const gap = this.p(HUD_BUTTON.gap);
+    const centreY = this.p(HUD_BUTTON.y) + Math.floor(h / 2);
     const add = (
-      width: number,
       label: string,
       icon: PixelIcon,
       fill: number,
       onClick: () => void,
     ) => {
-      const b = new Button(this, 0, lineY, {
+      const b = new Button(this, 0, centreY, {
         label,
-        width,
+        width: label ? undefined : h,
         height: h,
-        fontSize: this.smallFont,
         k: this.k,
-        font: SHOP_FONT,
+        textStyle: { size: this.p(HUD_BUTTON.size) },
         onClick,
         flat: {
           fill,
           text: SHOP_THEME.text,
           pixelIcon: icon,
-          iconPixel: this.p(2),
+          iconPixel: Math.max(1, this.p(HUD_BUTTON.iconPixel)),
+          padX: this.p(HUD_BUTTON.padX),
+          iconGap: this.p(HUD_BUTTON.iconGap),
         },
       });
       this.content.add(b);
       return b;
     };
-    const pause = add(h, '', SHOP_ICONS.pause, 0x1a2038, () =>
-      togglePause(this),
-    );
-    const detector = add(
-      this.p(HUD_BUTTON.width),
-      'Detector',
-      SHOP_ICONS.detector,
-      SHOP_THEME.wood,
-      () => this.leaveTo(SceneKey.Detectors),
+    const pause = add('', SHOP_ICONS.pause, 0x1a2038, () => togglePause(this));
+    const detector = add('Detector', SHOP_ICONS.detector, SHOP_THEME.wood, () =>
+      this.leaveTo(SceneKey.Detectors),
     );
     const skills = add(
-      this.p(HUD_BUTTON.width),
       'Skill tree',
       SHOP_ICONS.skillTree,
       SHOP_THEME.wood,
       () => this.leaveTo(SceneKey.Upgrades),
     );
-    let right = this.p(MIN_WIDTH - PLAQUE.x);
+    let right = this.p(MIN_WIDTH - HUD_BUTTON.right);
     for (const b of [pause, detector, skills]) {
-      const w = b === pause ? h : this.p(HUD_BUTTON.width);
-      b.x = right - Math.floor(w / 2);
-      right -= w + gap;
+      b.x = right - Math.ceil(b.width / 2);
+      right -= b.width + this.p(HUD_BUTTON.gap);
     }
     this.hudButtons = [skills, detector, pause];
   }
@@ -731,48 +782,54 @@ export class ShopScene extends Phaser.Scene {
     const state = gameStore.get();
     const g = this.hud.clear();
     const line = Math.max(2, this.p(2));
-    const unit = this.p(2);
     const x = this.p(PLAQUE.x);
+    const y = this.p(PLAQUE.y);
     const h = this.p(PLAQUE.height);
-    const y = this.p(HUD_LINE_Y) - Math.round(h / 2);
+    const midY = y + h / 2;
     this.moneyText.setText(`$${state.money}`);
     this.dayText.setText(`Day ${state.day}`);
-    const textH = (TEXT_HEIGHT * this.moneyText.fontSize) / PIXEL_FONT_SIZE;
-    const coins = SHOP_ICONS.coins.size * unit;
+    const coinUnit = Math.max(1, this.p(PLAQUE.coinPixel));
+    const coins = SHOP_ICONS.coins.size * coinUnit;
+    const glow = this.moneyText.padding.left ?? 0;
+    // Letter spacing adds space after the last digit; CSS keeps it, so do we.
+    const moneyW = Math.ceil(this.moneyText.width - 2 * glow);
     const inset = {
-      x: x + this.p(8) + coins + this.p(7),
-      w: this.moneyText.width + this.p(14),
-      h: this.p(24),
+      x: x + this.p(PLAQUE.padLeft) + coins + this.p(PLAQUE.coinGap),
+      w: moneyW + 2 * this.p(PLAQUE.moneyPadX),
+      h: this.p(PLAQUE.moneyBoxHeight),
     };
-    const divider = inset.x + inset.w + this.p(10);
-    const sun = SHOP_ICONS.sun.size * unit;
-    const dayX = divider + line + this.p(10) + sun + this.p(6);
-    const w = dayX + this.dayText.width + this.p(10) - x;
+    const divider = inset.x + inset.w + this.p(PLAQUE.padRight);
+    const sunUnit = Math.max(1, this.p(PLAQUE.sunPixel));
+    const sun = SHOP_ICONS.sun.size * sunUnit;
+    const sunX = divider + line + this.p(PLAQUE.padRight);
+    const dayX = sunX + sun + this.p(PLAQUE.sunGap);
+    const w =
+      dayX + Math.ceil(this.dayText.width) + this.p(PLAQUE.padRight) - x;
     pixelFrame(g, x, y, w, h, SHOP_THEME.wood, line);
     drawPixelIcon(
       g,
       SHOP_ICONS.coins,
-      x + this.p(8),
-      Math.round(y + (h - coins) / 2),
-      unit,
+      x + this.p(PLAQUE.padLeft),
+      Math.round(midY - coins / 2),
+      coinUnit,
     );
-    g.fillStyle(SHOP_THEME.ink).fillRect(
-      inset.x,
-      Math.round(y + (h - inset.h) / 2),
-      inset.w,
-      inset.h,
-    );
+    const insetY = Math.round(midY - inset.h / 2);
+    g.fillStyle(SHOP_THEME.ink).fillRect(inset.x, insetY, inset.w, inset.h);
+    // box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.5)
+    g.fillStyle(0x000000, 0.5).fillRect(inset.x, insetY, inset.w, line);
     g.fillStyle(SHOP_THEME.woodDark).fillRect(divider, y, line, h);
     drawPixelIcon(
       g,
       SHOP_ICONS.sun,
-      divider + line + this.p(10),
-      Math.round(y + (h - sun) / 2),
-      unit,
+      sunX,
+      Math.round(midY - sun / 2),
+      sunUnit,
     );
-    const textY = Math.round(y + (h - textH) / 2);
-    this.moneyText.setPosition(inset.x + this.p(7), textY);
-    this.dayText.setPosition(dayX, textY);
+    this.moneyText.setPosition(
+      inset.x + this.p(PLAQUE.moneyPadX) - glow,
+      capCentredY(this.moneyText, midY),
+    );
+    this.dayText.setPosition(dayX, capCentredY(this.dayText, midY));
   }
 
   /** The Today panel (brief §4c): header, shelves stocked, two big buttons. */

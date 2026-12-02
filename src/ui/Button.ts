@@ -5,6 +5,7 @@ import { COLORS } from './colors';
 import { Panel } from './Panel';
 import { PIXEL_FONT, PIXEL_FONT_SIZE, TEXT_HEIGHT } from './pixelFont';
 import { type PixelIcon, pixelFrame, SHOP_THEME } from './shopTheme';
+import { capCentredY, hex, shopText, type ShopTextStyle } from './shopText';
 import { iconScale, type PanelStyle, uiArtScale } from './uiKit';
 
 export interface ButtonOptions {
@@ -17,6 +18,11 @@ export interface ButtonOptions {
   fontSize?: number;
   /** Bitmap font key: the pixel font by default (e.g. SHOP_FONT). */
   font?: string;
+  /**
+   * Draw the label in the shop redesign's font (shopText.ts) instead of a
+   * bitmap font; its size and weight replace fontSize and font.
+   */
+  textStyle?: Omit<ShopTextStyle, 'color'>;
   /** UI scale (uiScale in scenes/layout.ts); the frame art grows with it. */
   k?: number;
   /** A UI kit icon (uiKit.ts) shown instead of the label, at the font's pixel size. */
@@ -38,6 +44,13 @@ export interface ButtonOptions {
     subtitle?: string;
     subtitleColor?: number;
     subtitleSize?: number;
+    /**
+     * Space left and right of the icon and label. With it and no width the
+     * button is as wide as its contents, like the mockup's padding: 0 16px.
+     */
+    padX?: number;
+    /** Space between the icon and the label (with padX). */
+    iconGap?: number;
   };
 }
 
@@ -67,7 +80,7 @@ export class Button extends Phaser.GameObjects.Container {
   /** Label x when it's left-aligned after a pixel icon, else null (centred). */
   private labelX: number | null = null;
   private readonly icon: Phaser.GameObjects.Image | null = null;
-  private readonly label: Phaser.GameObjects.BitmapText;
+  private readonly label: Phaser.GameObjects.BitmapText | Phaser.GameObjects.Text;
   private readonly onClick: () => void;
   private readonly boxWidth: number;
   private readonly boxHeight: number;
@@ -88,14 +101,39 @@ export class Button extends Phaser.GameObjects.Container {
   ) {
     super(scene, x, y);
     const k = options.k ?? 1;
-    this.boxWidth = options.width ?? px(256, k);
+    this.flat = options.flat ? { ...options.flat } : undefined;
+    const size = options.fontSize ?? fontSize(PIXEL_FONT_SIZE, k);
+    this.label = options.textStyle
+      ? shopText(scene, 0, 0, options.label, {
+          ...options.textStyle,
+          color: this.flat?.text ?? COLORS.text,
+        })
+      : new Phaser.GameObjects.BitmapText(
+          scene,
+          0,
+          0,
+          options.font ?? PIXEL_FONT,
+          options.label,
+          size,
+        );
+    const flatIcon = this.flat?.pixelIcon;
+    const iconUnit = this.flat?.iconPixel ?? px(3, k);
+    const iconSize = flatIcon ? flatIcon.size * iconUnit : 0;
+    const padX = this.flat?.padX;
+    const iconGap = flatIcon ? (this.flat?.iconGap ?? px(10, k)) : 0;
+    this.boxWidth =
+      options.width ??
+      (padX === undefined
+        ? px(256, k)
+        : 2 * padX +
+          iconSize +
+          (options.label ? iconGap + Math.ceil(this.label.width) : 0));
     this.boxHeight = options.height ?? px(40, k);
     this.onClick = options.onClick;
     this.unit = uiArtScale(k);
 
     const left = -Math.floor(this.boxWidth / 2);
     const top = -Math.floor(this.boxHeight / 2);
-    this.flat = options.flat ? { ...options.flat } : undefined;
     this.line = Math.max(2, px(2, k));
     let back: Phaser.GameObjects.GameObject;
     if (this.flat) {
@@ -114,38 +152,33 @@ export class Button extends Phaser.GameObjects.Container {
       scene.children.remove(this.box); // it lives in this container instead
       back = this.box;
     }
-    const size = options.fontSize ?? fontSize(PIXEL_FONT_SIZE, k);
-    this.label = new Phaser.GameObjects.BitmapText(
-      scene,
-      0,
-      0,
-      options.font ?? PIXEL_FONT,
-      options.label,
-      size,
-    );
     // Centre the label on whole pixels (origin 0.5 could land on half pixels).
-    this.labelY = -Math.floor((TEXT_HEIGHT * size) / PIXEL_FONT_SIZE / 2);
+    this.labelY =
+      this.label instanceof Phaser.GameObjects.Text
+        ? capCentredY(this.label, 0)
+        : -Math.floor((TEXT_HEIGHT * size) / PIXEL_FONT_SIZE / 2);
     this.label.setPosition(-Math.floor(this.label.width / 2), this.labelY);
     this.add([back, this.label]);
-    const flatIcon = this.flat?.pixelIcon;
     if (flatIcon) {
-      // Icon on the left, label (and subtitle) left-aligned after it.
-      const unit = this.flat?.iconPixel ?? px(3, k);
-      const iconSize = flatIcon.size * unit;
-      const pad = Math.max(
-        this.line * 3,
-        Math.round((this.boxHeight - iconSize) / 2),
-      );
+      // Icon on the left, label (and subtitle) left-aligned after it. A
+      // button with no label (pause) gets its icon centred.
+      const iconX =
+        padX !== undefined
+          ? options.label
+            ? left + padX
+            : -Math.floor(iconSize / 2)
+          : left +
+            Math.min(
+              Math.max(
+                this.line * 3,
+                Math.round((this.boxHeight - iconSize) / 2),
+              ),
+              px(14, k),
+            );
       const icon = new Phaser.GameObjects.Graphics(scene);
-      drawPixelIcon(
-        icon,
-        flatIcon,
-        left + Math.min(pad, px(14, k)),
-        -Math.floor(iconSize / 2),
-        unit,
-      );
+      drawPixelIcon(icon, flatIcon, iconX, -Math.floor(iconSize / 2), iconUnit);
       this.add(icon);
-      this.labelX = left + Math.min(pad, px(14, k)) + iconSize + px(10, k);
+      this.labelX = iconX + iconSize + iconGap;
       this.label.x = this.labelX;
     }
     if (this.flat?.subtitle) {
@@ -292,13 +325,22 @@ export class Button extends Phaser.GameObjects.Container {
           ? 'button-hover'
           : 'button-normal';
     this.box?.setStyle(look);
-    this.label.setTint(this.enabled ? this.labelTint : COLORS.textDim);
+    this.colourLabel(this.enabled ? this.labelTint : COLORS.textDim);
     // Pushed in: the label (or icon) drops by one frame pixel while pressed.
     const drop = this.pressed ? this.unit : 0;
     this.label.y = this.labelY + drop;
     if (this.icon) {
       this.icon.y = -Math.floor(this.icon.displayHeight / 2) + drop;
       this.icon.setAlpha(this.enabled ? 1 : 0.5);
+    }
+  }
+
+  /** Colours the label: a tint for bitmap text, the fill colour for Text. */
+  private colourLabel(color: number): void {
+    if (this.label instanceof Phaser.GameObjects.Text) {
+      this.label.setColor(hex(color));
+    } else {
+      this.label.setTint(color);
     }
   }
 
@@ -343,7 +385,7 @@ export class Button extends Phaser.GameObjects.Container {
       g.fillRect(left + this.boxWidth, top, this.line, this.boxHeight);
     }
     this.setAlpha(this.enabled ? 1 : 0.45);
-    this.label.setTint(this.labelTint);
+    this.colourLabel(this.labelTint);
     this.label.y = this.labelY + drop;
   }
 }
