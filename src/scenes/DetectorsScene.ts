@@ -14,7 +14,7 @@ import { Panel } from '../ui/Panel';
 import { PIXEL_FONT } from '../ui/pixelFont';
 import { fontSize, MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
-import { SceneKey } from './sceneKeys';
+import { SceneKey, type MapData } from './sceneKeys';
 import { fadeIn, fadeTo } from './transition';
 
 const BACKGROUND = paletteColor('1');
@@ -39,7 +39,8 @@ interface Row {
 
 /**
  * Detectors (P2): every detector model with its stats. Buy one (it's
- * equipped at once) or equip one you own. Opened from the Shop, returns to it.
+ * equipped at once) or equip one you own. Opened from the Shop or the location
+ * map (P5), returns to where it came from.
  * Buying or equipping plays one beep in that detector's voice, so you can
  * hear the difference before a run.
  */
@@ -47,9 +48,16 @@ export class DetectorsScene extends Phaser.Scene {
   private rows: Row[] = [];
   /** UI scale (F8): how many times the 960x540 design fits the window. */
   private k = 1;
+  /** Set when the location map opened this screen: go back there. */
+  private mapLocationId?: string;
 
   constructor() {
     super(SceneKey.Detectors);
+  }
+
+  /** Phaser reuses this object every time the screen opens, so reset here. */
+  init(data?: MapData): void {
+    this.mapLocationId = data?.mapLocationId;
   }
 
   create(): void {
@@ -105,11 +113,11 @@ export class DetectorsScene extends Phaser.Scene {
     });
 
     const back = new Button(this, p(128), p(BUTTON_Y), {
-      label: 'Back to shop',
+      label: this.mapLocationId ? 'Back to map' : 'Back to shop',
       width: p(224),
       height: p(32),
       fontSize: fontSize(8, this.k),
-      onClick: () => fadeTo(this, SceneKey.Shop),
+      onClick: () => this.leave(),
     });
     const note = this.text(
       264,
@@ -123,7 +131,7 @@ export class DetectorsScene extends Phaser.Scene {
     const keyboard = this.input.keyboard;
     if (keyboard) {
       const onKey = (event: KeyboardEvent) => {
-        if (event.key === 'Escape') fadeTo(this, SceneKey.Shop);
+        if (event.key === 'Escape') this.leave();
       };
       keyboard.on('keydown', onKey);
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, () =>
@@ -138,13 +146,23 @@ export class DetectorsScene extends Phaser.Scene {
     onLayout(this, (width, height) => {
       // A different UI scale means different sizes: rebuild the screen.
       if (Math.abs(uiScale(width, height) - this.k) > 0.001) {
-        this.scene.restart();
+        this.scene.restart(this.mapData);
         return;
       }
       const safe = safeArea(width, height, this.k);
       content.setPosition(safe.x, safe.y);
     });
     fadeIn(this);
+  }
+
+  private get mapData(): MapData {
+    return { mapLocationId: this.mapLocationId };
+  }
+
+  private leave(): void {
+    if (this.mapLocationId) {
+      fadeTo(this, SceneKey.LocationSelect, this.mapData);
+    } else fadeTo(this, SceneKey.Shop);
   }
 
   /** Buy it, or equip it if it's already owned. */

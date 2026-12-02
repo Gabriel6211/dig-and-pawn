@@ -35,6 +35,15 @@ export const SceneKey = {
 
 export type SceneKey = (typeof SceneKey)[keyof typeof SceneKey];
 
+/**
+ * Data handed to LocationSelect and Detectors (P5). The map opens Detectors
+ * with the place that needs one, and gets it back to select it again.
+ */
+export interface MapData {
+  /** The selected location on the map. */
+  mapLocationId?: string;
+}
+
 /** Data handed from LocationSelect to Run. */
 export interface RunData {
   /** A LocationDef id from src/data/locations.ts, e.g. 'beach'. */

@@ -5,6 +5,7 @@ import { LOCATIONS } from '../data/locations';
 import {
   bestUnlockedLocation,
   isLocationUnlocked,
+  locationAction,
   locationById,
   requiredDetectorName,
   unlockLocation,
@@ -119,5 +120,28 @@ describe('unlocking', () => {
     expect(unlockLocation(state, 'battlefield')).toBeNull();
     expect(unlockProblem(state, 'ruins')).toBe('needs-detector');
     expect(requiredDetectorName(location('beach'))).toBeNull();
+  });
+});
+
+describe('locationAction', () => {
+  it('walks from buying the detector to going there', () => {
+    const state = createNewGame();
+    const field = location('battlefield');
+    expect(locationAction(state, location('beach'))).toBe('go');
+    expect(locationAction(state, field)).toBe('buy-detector');
+    state.ownedDetectorIds.push('wide');
+    expect(locationAction(state, field)).toBe('blocked');
+    state.money = field.unlockCost;
+    expect(locationAction(state, field)).toBe('unlock');
+    unlockLocation(state, 'battlefield');
+    expect(locationAction(state, field)).toBe('go');
+  });
+
+  it('offers the detector even while an earlier tier is locked', () => {
+    const state = createNewGame();
+    expect(locationAction(state, location('ruins'))).toBe('buy-detector');
+    state.ownedDetectorIds.push('deep');
+    state.money = 1e6;
+    expect(locationAction(state, location('ruins'))).toBe('blocked');
   });
 });
