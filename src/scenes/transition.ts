@@ -25,7 +25,8 @@ export function fadeIn(scene: Phaser.Scene): void {
 export function fadeTo(
   scene: Phaser.Scene,
   key: SceneKey,
-  data?: object,
+  // Not undefined: Phaser would then hand the scene its previous data again.
+  data: object = {},
 ): void {
   if (leaving.has(scene)) return;
   leaving.add(scene);

@@ -60,7 +60,7 @@ import { MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
 import { setBookBackdrop } from './bookParts';
 import { Lectern } from './Lectern';
-import { SceneKey } from './sceneKeys';
+import { type FromBook, SceneKey } from './sceneKeys';
 import { togglePause } from './PauseScene';
 import { DayReportPanel } from './DayReportPanel';
 import { floatAway } from './effects';
@@ -280,6 +280,8 @@ export class ShopScene extends Phaser.Scene {
   private shownMoney: number | undefined;
   private dayText!: Phaser.GameObjects.BitmapText;
   private hudButtons: Button[] = [];
+  /** Opened by the closing book: no fade in. */
+  private underBook = false;
   /** Opens the collections book (P6). */
   private lectern!: Lectern;
   private goButton!: Button;
@@ -331,7 +333,8 @@ export class ShopScene extends Phaser.Scene {
    * Phaser reuses this object every time the shop opens, so reset here.
    * `kept` is passed when the scene restarts to fit a new window size.
    */
-  init(kept?: Partial<KeptState>): void {
+  init(kept?: Partial<KeptState & FromBook>): void {
+    this.underBook = kept?.fromBook ?? false;
     this.shownMoney = undefined;
     this.selection = kept?.selection ?? { kind: 'backroom', index: 0 };
     this.scrollRow = kept?.scrollRow ?? 0;
@@ -427,7 +430,9 @@ export class ShopScene extends Phaser.Scene {
       this.room.layout(width, safe.x, safe.y);
     });
     this.redraw();
-    fadeIn(this);
+    // A camera still black from an earlier fade out would stay black.
+    if (this.underBook) this.cameras.main.resetFX();
+    else fadeIn(this);
   }
 
   update(_time: number, delta: number): void {
@@ -458,13 +463,16 @@ export class ShopScene extends Phaser.Scene {
    */
   private restartIfIdle(): boolean {
     if (this.customers.isOpen || this.reportPanel) return false;
-    const kept: KeptState = {
+    this.scene.restart(this.kept());
+    return true;
+  }
+
+  private kept(): KeptState {
+    return {
       selection: this.selection,
       scrollRow: this.scrollRow,
       status: this.status,
     };
-    this.scene.restart(kept);
-    return true;
   }
 
   // --- Building the screen ---------------------------------------------------
@@ -1761,7 +1769,10 @@ export class ShopScene extends Phaser.Scene {
     fadeTo(this, scene);
   }
 
-  /** The book opens over a blurred picture of the shop, without a fade. */
+  /**
+   * The book opens over a blurred picture of the shop. The shop waits paused
+   * underneath until the book has slid in, and the book then stops it.
+   */
   private openBook(): void {
     if (this.customers.isOpen) {
       this.leaveTo(SceneKey.Book); // says to wait
@@ -1771,7 +1782,8 @@ export class ShopScene extends Phaser.Scene {
     this.game.renderer.snapshot((picture) => {
       if (!this.scene.isActive()) return;
       if (picture instanceof HTMLImageElement) setBookBackdrop(this, picture);
-      this.scene.start(SceneKey.Book);
+      this.scene.launch(SceneKey.Book, { shop: this.kept() });
+      this.scene.pause();
     });
   }
 

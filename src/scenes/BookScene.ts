@@ -28,8 +28,7 @@ import {
 import { MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { togglePause } from './PauseScene';
 import { onLayout } from './resize';
-import { SceneKey } from './sceneKeys';
-import { fadeTo } from './transition';
+import { type FromBook, SceneKey } from './sceneKeys';
 
 // Layout in the 960x540 design (the handoff's numbers); px() scales it.
 const COVER = { x: 36, y: 54, width: 888, height: 470 };
@@ -65,6 +64,8 @@ interface BookView {
   selected?: number;
   /** Don't play the slide again. */
   still: boolean;
+  /** The shop's own state, handed back to it when the book closes. */
+  shop: object;
 }
 
 /** The page the book was left on, until the game is closed. */
@@ -85,6 +86,12 @@ export class BookScene extends Phaser.Scene {
   /** The set whose pieces stand out in the grid. */
   private highlighted: string | null = null;
   private still = false;
+  private closing = false;
+  private shop: object = {};
+  /** The blurred shop and the dark layer over it. */
+  private behind: (Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle)[] =
+    [];
+  private hud!: Phaser.GameObjects.Container;
   /** The book itself: everything that slides in. */
   private book!: Phaser.GameObjects.Container;
   /** What redraw() makes again. Buttons and zones stay. */
@@ -106,12 +113,13 @@ export class BookScene extends Phaser.Scene {
     this.highlighted = null;
     this.litSet = null;
     this.still = view?.still ?? false;
+    this.closing = false;
+    this.shop = view?.shop ?? {};
   }
 
   create(): void {
     this.k = uiScale(this.scale.width, this.scale.height);
     lastTab = this.tab;
-    this.cameras.main.setBackgroundColor(BOOK.night);
     const backdrop = bookBackdrop(this);
     // Clicking outside the book closes it; the cover's zone is in the way.
     const dim = this.add
@@ -121,7 +129,9 @@ export class BookScene extends Phaser.Scene {
     dim.on('pointerup', () => this.close());
     const content = this.add.container();
     this.book = this.add.container();
-    content.add(this.book);
+    this.hud = this.add.container();
+    content.add([this.book, this.hud]);
+    this.behind = backdrop ? [backdrop, dim] : [dim];
 
     const tabs = this.makeTabs();
     this.drawCover();
@@ -172,7 +182,7 @@ export class BookScene extends Phaser.Scene {
       this.book.add(row);
       return row;
     });
-    const hud = this.makeHud(content);
+    const hud = this.makeHud(this.hud);
 
     // The scene's keys first, so it can claim the arrows before the Menu.
     const keyboard = this.input.keyboard;
@@ -186,8 +196,11 @@ export class BookScene extends Phaser.Scene {
     new Menu(this, [...tabs, ...rows, ...hud], { arrowKeys: false });
 
     this.redraw();
-    if (!this.still) {
-      for (const layer of [dim, this.book]) layer.setAlpha(0);
+    if (this.still) {
+      this.scene.stop(SceneKey.Shop);
+    } else {
+      const layers = [...this.behind, this.book, this.hud];
+      for (const layer of layers) layer.setAlpha(0);
       this.book.y = this.p(SLIDE);
       this.tweens.add({
         targets: this.book,
@@ -196,9 +209,11 @@ export class BookScene extends Phaser.Scene {
         ease: 'Quad.Out',
       });
       this.tweens.add({
-        targets: [dim, this.book],
+        targets: layers,
         alpha: 1,
         duration: SLIDE_MS,
+        // The shop is hidden now: no need to keep it.
+        onComplete: () => this.scene.stop(SceneKey.Shop),
       });
     }
     onLayout(this, (width, height) => {
@@ -238,17 +253,33 @@ export class BookScene extends Phaser.Scene {
   }
 
   private close(): void {
-    this.tweens.add({
-      targets: this.book,
-      y: this.p(SLIDE),
-      alpha: 0,
-      duration: SLIDE_MS,
-    });
-    fadeTo(this, SceneKey.Shop);
+    if (this.closing) return;
+    this.closing = true;
+    this.tweens.killAll();
+    gameStore.save();
+    // The shop is made again underneath; only then does the book slide away.
+    const back: FromBook = { fromBook: true };
+    this.scene
+      .get(SceneKey.Shop)
+      .events.once(Phaser.Scenes.Events.CREATE, () => {
+        this.tweens.add({
+          targets: this.book,
+          y: this.p(SLIDE),
+          duration: SLIDE_MS,
+        });
+        this.tweens.add({
+          targets: [...this.behind, this.book, this.hud],
+          alpha: 0,
+          duration: SLIDE_MS,
+          onComplete: () => this.scene.stop(),
+        });
+      });
+    this.scene.launch(SceneKey.Shop, { ...this.shop, ...back });
   }
 
   private reopen(tab: number, selected?: number): void {
-    const view: BookView = { tab, selected, still: true };
+    if (this.closing) return;
+    const view: BookView = { tab, selected, still: true, shop: this.shop };
     this.scene.restart(view);
   }
 

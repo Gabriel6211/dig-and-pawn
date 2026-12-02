@@ -58,6 +58,12 @@ export interface RunSummaryData {
   remainingMs: number;
 }
 
+/** What the book hands back to the shop, so it looks the way it was left. */
+export interface FromBook {
+  /** The shop appears under the closing book, so it doesn't fade in. */
+  fromBook: true;
+}
+
 /** Data handed from Run to the Dig overlay. */
 export interface DigData {
   /** Shown in the title only. */
