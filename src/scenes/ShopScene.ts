@@ -1244,13 +1244,7 @@ export class ShopScene extends Phaser.Scene {
       SHOP_THEME.label,
       body,
     );
-    this.nothingText = this.text(
-      0,
-      0,
-      '',
-      SHOP_THEME.label,
-      body,
-    );
+    this.nothingText = this.text(0, 0, '', SHOP_THEME.label, body);
     this.nothingText.y = this.p(ITEM_PANEL.y + ITEM_PANEL.height / 2);
 
     const flat = (
@@ -1790,15 +1784,13 @@ export class ShopScene extends Phaser.Scene {
       }
     }
     const g = this.ribbon.clear();
-    this.ribbonText.setVisible(text !== '');
+    // The shelf tooltip hides the ribbon (drawShelfTip); its text goes too.
+    this.ribbonText.setVisible(text !== '' && this.ribbon.visible);
     if (!text) return;
     this.ribbonText.setText(text);
     const pad = this.p(10);
     const dotSize = this.p(6);
-    const h = Math.max(
-      this.p(RIBBON.height),
-      this.bodyTextHeight + this.p(10),
-    );
+    const h = Math.max(this.p(RIBBON.height), this.bodyTextHeight + this.p(10));
     const w = pad * 2 + dotSize + this.p(6) + this.ribbonText.width;
     const x = Math.round(this.p(MIN_WIDTH / 2) - w / 2);
     const y = this.p(RIBBON.y);
