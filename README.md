@@ -8,8 +8,8 @@ Built with [Phaser 3](https://phaser.io), TypeScript and Vite.
 
 **Play it:** https://dig-and-pawn.vercel.app (updates on every merge to `main`; every pull request gets its own preview link)
 
-How the game works (mechanics, numbers, art and tech rules, decisions) is in
-**[DESIGN.md](DESIGN.md)**, the living design doc. Read it before changing anything.
+How the game works lives in the code: tunable numbers in `src/data/balance.ts`, content in
+`src/data/`. Design decisions are explained in each PR's description.
 
 ## Run it
 
@@ -40,7 +40,7 @@ Every change goes through a pull request, never straight to `main`:
    - **GitHub Actions** runs lint, format check, tests and build (the "CI" check).
 3. Merge only when the preview plays well and CI is green. Vercel then updates the live URL.
 
-Hosting is Vercel's free Hobby plan (static files only, no server). See [DESIGN.md](DESIGN.md).
+Hosting is Vercel's free Hobby plan (static files only, no server).
 
 ## Project layout
 
@@ -64,7 +64,7 @@ art/           Art source files (.aseprite, the palette)
 docs/          Design notes and playtests
 ```
 
-Design decisions live in [DESIGN.md](DESIGN.md) (see its Decisions log). Every asset's source
+Design decisions are explained in each PR's description. Every asset's source
 and licence is in [CREDITS.md](CREDITS.md).
 
 ## Licence

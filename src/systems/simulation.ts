@@ -432,7 +432,7 @@ export function summarizeGoals(results: readonly SimResult[]): GoalSummary[] {
   });
 }
 
-/** The pacing targets (DESIGN.md › Pacing targets), checked on the median game. */
+/** The pacing targets, checked on the median game. */
 export const PACING_TARGETS = {
   /** The first purchase comes after this many runs. */
   firstPurchaseRun: [1, 2],

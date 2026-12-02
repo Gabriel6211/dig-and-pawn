@@ -4,8 +4,8 @@ The rules every piece of art follows, so sprites drawn months apart still look l
 Decided in A1. How the art gets into the game (Aseprite export, loading in Phaser) was added
 in A2: see [Getting art into the game](#getting-art-into-the-game).
 
-If a rule here gets in the way, change the rule here first (and log it in
-[DESIGN.md](../DESIGN.md#decisions-log)), then draw. Don't quietly break it in one sprite.
+If a rule here gets in the way, change the rule here first (and say why in
+the PR description), then draw. Don't quietly break it in one sprite.
 
 ## Contents
 
@@ -74,7 +74,7 @@ These are the ramps to reach for first (numbers are the `.gpl` swatch numbers).
 
 All sizes are in **game pixels** at 1x. The game is 960x540 (F8; it was 480x270, whose pixels
 looked too big next to Graveyard Keeper) and scales up by whole numbers
-only (see [DESIGN.md › Tech notes](../DESIGN.md#tech-notes)), so 1 game pixel is always a
+only (see `src/systems/scaling.ts`), so 1 game pixel is always a
 square block of screen pixels. Never draw art at 2x "to look sharper": it would show as
 mismatched pixel sizes next to the rest.
 
@@ -151,7 +151,7 @@ The habits that keep pixel art crisp.
 - **Readability first:** check every sprite at 1x and in the game, not only zoomed in. If a
   coin and a bottle cap look the same at 1x, change the silhouette, not the detail.
 - **Animation:** 4–6 frames per action, about 8–12 frames per second; walking moves a whole
-  number of pixels per frame (the player walks at 2 px a frame, see DESIGN.md).
+  number of pixels per frame (the player walks at 2 px a frame).
 
 ## Rarity colours
 

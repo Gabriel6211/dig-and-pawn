@@ -76,7 +76,7 @@ describe('simulation', () => {
   });
 
   // The balance guard: change a cost or a balance number and this tells you
-  // if the pacing targets (DESIGN.md › Pacing targets) still hold.
+  // if the pacing targets (PACING_TARGETS in simulation.ts) still hold.
   // `npm run sim` shows the details.
   it('meets every pacing target', () => {
     const checks = checkPacing(simulateMany(200));
