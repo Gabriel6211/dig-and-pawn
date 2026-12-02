@@ -94,8 +94,6 @@ export interface GameState {
    * condition; null = found before the book existed, condition unknown.
    */
   discovered: Record<string, number | null>;
-  /** The personal collection (P6): one kept item per kind, by ItemDef id. */
-  collection: Record<string, ItemInstance>;
   bagSize: number;
   purchasedUpgradeIds: string[];
   /** Detector models the player owns (DetectorDef ids, P2). Always has the starter. */
@@ -120,7 +118,6 @@ export function createNewGame(): GameState {
     priceBook: {},
     lastShopDay: 0,
     discovered: {},
-    collection: {},
     bagSize: STARTING_BAG_SIZE,
     purchasedUpgradeIds: [],
     ownedDetectorIds: [STARTING_DETECTOR_ID],

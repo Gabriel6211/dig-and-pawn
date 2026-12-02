@@ -45,6 +45,7 @@ import {
   runDurationMs,
   type Direction,
 } from '../systems/run';
+import { completedSets, newlyCompletedSets } from '../systems/collection';
 import { finishRun, type RunStats } from '../systems/runSummary';
 import {
   animationFrame,
@@ -1017,6 +1018,7 @@ export class RunScene extends Phaser.Scene {
     // change below autosaves, so a reload on the summary can't lose them.
     const day = gameStore.get().day;
     let items = [...this.bag.items];
+    const setsBefore = completedSets(gameStore.get());
     gameStore.update((state) => {
       items = finishRun(state, items); // cleaned (P3), as stored
     });
@@ -1025,6 +1027,9 @@ export class RunScene extends Phaser.Scene {
       day,
       items,
       stats: { ...this.stats },
+      completedSets: newlyCompletedSets(setsBefore, gameStore.get()).map(
+        (set) => set.name,
+      ),
       remainingMs: Math.max(0, this.remainingMs),
     };
     fadeTo(this, SceneKey.RunSummary, result);

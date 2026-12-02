@@ -5,9 +5,7 @@ import type { ItemInstance } from '../types/items';
 import {
   bookItems,
   isSetComplete,
-  keepCandidate,
-  keepItem,
-  missingSetItemsInStorage,
+  newlyCompletedSets,
   recordFinds,
   setItems,
 } from './collection';
@@ -38,59 +36,16 @@ describe('discovering', () => {
   });
 });
 
-describe('keeping items', () => {
-  it('moves the best stored copy into the collection', () => {
-    const state = createNewGame();
-    const [worn, good] = [found('penny', 50), found('penny', 90)];
-    state.backroom = [worn, good];
-    expect(keepItem(state, 'penny').kept).toBe(true);
-    expect(state.collection.penny).toBe(good);
-    expect(state.backroom).toEqual([worn]);
-  });
-
-  it('only swaps in a better copy, and returns the old one to storage', () => {
-    const state = createNewGame();
-    const [old, worse, better] = [50, 40, 95].map((c) => found('penny', c));
-    state.collection.penny = old;
-    state.backroom = [worse];
-    expect(keepItem(state, 'penny').kept).toBe(false);
-    state.backroom.push(better);
-    expect(keepItem(state, 'penny').kept).toBe(true);
-    expect(state.collection.penny).toBe(better);
-    expect(state.backroom).toEqual([worse, old]);
-  });
-
-  it('ignores items on shelves', () => {
-    const state = createNewGame();
-    state.displaySlots[0] = { item: found('penny'), price: 5 };
-    expect(keepCandidate(state, 'penny')).toBeNull();
-  });
-
-  it('counts the kinds in storage that a set still misses', () => {
-    const state = createNewGame();
-    state.backroom = [
-      found('penny'),
-      found('penny'),
-      found('quarter'),
-      found('bottle-cap'), // in no set
-    ];
-    expect(missingSetItemsInStorage(state)).toBe(2);
-    keepItem(state, 'penny');
-    expect(missingSetItemsInStorage(state)).toBe(1);
-  });
-});
-
 describe('sets', () => {
   it.each(COLLECTION_SETS)('completing $name grants its bonus', (set) => {
     const state = createNewGame();
-    const items = setItems(set.id);
-    state.backroom = items.map((d) => found(d.id));
-    items.forEach((def, i) => {
+    for (const def of setItems(set.id)) {
       expect(getModifiers(state)).toEqual(NO_MODIFIERS);
-      const last = i === items.length - 1;
-      expect(keepItem(state, def.id).completedSetId).toBe(last ? set.id : null);
-    });
-    expect(isSetComplete(state, set.id)).toBe(true);
+      expect(isSetComplete(state, set.id)).toBe(false);
+      recordFinds(state.discovered, [found(def.id)]);
+    }
+    expect(newlyCompletedSets([], state)).toEqual([set]);
+    expect(newlyCompletedSets([set], state)).toEqual([]);
     const expected = { ...NO_MODIFIERS };
     for (const effect of set.effects) {
       if ('add' in effect) expected[effect.stat] += effect.add;
@@ -102,7 +57,8 @@ describe('sets', () => {
   it('bonuses reach the game, survive a save and add to upgrades', () => {
     const state = createNewGame();
     for (const id of ['pocket-change', 'bronze-hoard']) {
-      for (const def of setItems(id)) state.collection[def.id] = found(def.id);
+      for (const def of setItems(id))
+        recordFinds(state.discovered, [found(def.id)]);
     }
     state.purchasedUpgradeIds = ['bag-1'];
     const loaded = deserialize(serialize(state))!;
@@ -128,5 +84,18 @@ describe('sets', () => {
     const state = createNewGame();
     recordFinds(state.discovered, [found('penny', 0)]);
     expect(state.discovered).toEqual({ penny: 0 });
+  });
+});
+
+describe('selling a find', () => {
+  it('still counts for its set', () => {
+    const state = createNewGame();
+    const items = setItems('pocket-change');
+    finishRun(
+      state,
+      items.map((d) => found(d.id)),
+    );
+    state.backroom = [];
+    expect(isSetComplete(state, 'pocket-change')).toBe(true);
   });
 });

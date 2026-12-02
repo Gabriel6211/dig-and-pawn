@@ -61,8 +61,16 @@ export interface RunSummaryData {
   /** What was in the bag at the end, in the order found. */
   items: ItemInstance[];
   stats: RunStats;
+  /** Names of the collection sets these finds completed (P6). */
+  completedSets: string[];
   /** Time left on the clock when the run ended, in ms; 0 when it ran out (C10). */
   remainingMs: number;
+}
+
+/** What the book hands back to the shop, so it looks the way it was left. */
+export interface FromBook {
+  /** The shop appears under the closing book, so it doesn't fade in. */
+  fromBook: true;
 }
 
 /** Data handed from Run to the Dig overlay. */
