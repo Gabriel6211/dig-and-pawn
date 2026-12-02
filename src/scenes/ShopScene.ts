@@ -59,6 +59,7 @@ import {
 } from '../ui/pixelFont';
 import { MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
+import { Lectern } from './Lectern';
 import { SceneKey } from './sceneKeys';
 import { togglePause } from './PauseScene';
 import { DayReportPanel } from './DayReportPanel';
@@ -86,6 +87,8 @@ function priceTolerance(): number {
 const TIP_Y = 252;
 const FEET_Y = 274;
 const BUBBLE_Y = 52;
+/** The lectern against the wall right of the door: its base's middle. */
+const LECTERN = { x: 912, y: 232 };
 /** The cases' top (brief §3: y 164 at 1600 wide). */
 const CASES_TOP = 98.4;
 /** Case centres are this far apart, centred on the screen (brief: 4 cases). */
@@ -277,8 +280,8 @@ export class ShopScene extends Phaser.Scene {
   private shownMoney: number | undefined;
   private dayText!: Phaser.GameObjects.BitmapText;
   private hudButtons: Button[] = [];
-  /** "Book (2)": set items in storage the collection misses (P6). */
-  private bookButton!: Button;
+  /** Opens the collections book (P6). */
+  private lectern!: Lectern;
   private goButton!: Button;
   private shelvesStocked!: Phaser.GameObjects.BitmapText;
   // The floor hint ribbon (brief §3).
@@ -379,6 +382,7 @@ export class ShopScene extends Phaser.Scene {
       this,
       [
         ...this.hudButtons,
+        this.lectern,
         this.sortButton,
         ...this.filterChips.map((chip) => chip.button),
         this.appraiseButton,
@@ -696,7 +700,14 @@ export class ShopScene extends Phaser.Scene {
     // walks over a text or covers it.
     this.actors = this.add.container();
     this.floorText = this.add.container();
-    this.content.add([this.actors, this.floorText]);
+    this.lectern = new Lectern(this, this.p(LECTERN.x), this.p(LECTERN.y), {
+      k: this.k,
+      body: this.body,
+      tagFont: this.floorFontPx,
+      overlay: this.floorText,
+      onOpen: () => this.leaveTo(SceneKey.Book),
+    });
+    this.content.add([this.lectern, this.actors, this.floorText]);
     // The floor hint ribbon (brief §3): what's going on, on a dark bar.
     this.ribbon = this.add.graphics();
     this.ribbonText = this.add
@@ -791,7 +802,7 @@ export class ShopScene extends Phaser.Scene {
     // The shadow is one font pixel down and right (mockup: 3px 3px 0).
     shadow.setPosition(title.x + signScale, title.y + signScale);
 
-    // Top right, from the safe area's right edge: pause, Detector, Skill tree, Book.
+    // Top right, from the safe area's right edge: pause, Detector, Skill tree.
     // Each button is as wide as its icon and label plus the padding.
     const h = this.p(HUD_BUTTON.height);
     const centreY = this.p(HUD_BUTTON.y) + Math.floor(h / 2);
@@ -830,16 +841,12 @@ export class ShopScene extends Phaser.Scene {
       SHOP_THEME.wood,
       () => this.leaveTo(SceneKey.Upgrades),
     );
-    // Made as wide as its longest label, so the count always fits.
-    this.bookButton = add('Book (99)', SHOP_ICONS.book, SHOP_THEME.wood, () =>
-      this.leaveTo(SceneKey.Book),
-    );
     let right = this.p(MIN_WIDTH - HUD_BUTTON.right);
-    for (const b of [pause, detector, skills, this.bookButton]) {
+    for (const b of [pause, detector, skills]) {
       b.x = right - Math.ceil(b.width / 2);
       right -= b.width + this.p(HUD_BUTTON.gap);
     }
-    this.hudButtons = [this.bookButton, skills, detector, pause];
+    this.hudButtons = [skills, detector, pause];
   }
 
   /** The plaque's money and day, redrawn when they change. */
@@ -852,8 +859,7 @@ export class ShopScene extends Phaser.Scene {
     const h = this.p(PLAQUE.height);
     const midY = y + h / 2;
     this.moneyText.setText(`$${state.money}`);
-    const missing = missingSetItemsInStorage(state);
-    this.bookButton.setLabel(missing > 0 ? `Book (${missing})` : 'Book');
+    this.lectern.setCount(missingSetItemsInStorage(state));
     this.dayText.setText(`Day ${state.day}`);
     // A10: "+$X" / "-$X" floats out of the plaque when the money changes.
     const change = state.money - (this.shownMoney ?? state.money);
