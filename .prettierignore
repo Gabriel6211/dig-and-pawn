@@ -3,3 +3,6 @@ package-lock.json
 public/assets
 # Third-party licence texts stay exactly as published.
 art/**/*-LICENSE.md
+
+# Design references kept exactly as the designer sent them.
+docs/design/

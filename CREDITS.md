@@ -51,4 +51,8 @@ settings in `src/data/sounds.ts`. The detector beep is a Web Audio tone (`src/au
 - Font: [m5x7](https://managore.itch.io/m5x7) by Daniel Linssen, CC0 1.0 (no credit required;
   credited anyway). Source `art/fonts/m5x7.ttf` with its licence text; the game uses the bitmap
   version in `public/assets/fonts/`, made by `scripts/build-font.mjs`.
+- Fonts for the shop screen (redesign): [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans)
+  by Stefie Justprince and [Silkscreen](https://github.com/googlefonts/silkscreen) by Jason Kottke,
+  both SIL Open Font License 1.1, from Google Fonts. Sources and licence texts in `art/fonts/`;
+  `scripts/build-font.mjs` turns them into `public/assets/fonts/`.
 - The UI frames, icons and cursor are our own (`src/art/`).

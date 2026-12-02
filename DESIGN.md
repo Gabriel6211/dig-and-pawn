@@ -448,7 +448,40 @@ They walk out of the door towards you, walk sideways to a shelf (mirrored to go 
 their back to look into the case, and walk back out the door. One look per type for now (no colour variants). Haggling
 portraits wait for E4.
 
-### Backroom and the dealer
+### Shop screen redesign
+
+**Decided (owner, December 2026).** The shop screen follows the owner's redesign, made with Claude
+Design (`docs/design/shop-redesign/`: brief, mockup HTML, target image). Its 1600x900 numbers are
+used at 0.6 (our 960x540).
+
+- **Top:** a wooden plaque with money and the day (top left; the HUD hides its own money in the
+  shop), a hanging PAWN SHOP sign (top centre), and **Skill tree** and **Detector** next to the
+  pause button. They're menus you visit sometimes, not daily actions, so they left the bottom bar.
+- **The scene** fills y 0-282: new display cases (wood cap, velvet, cushion, two drawers),
+  **stocked** (item on the cushion with a glow in its rarity colour, a paper price tag on a string,
+  its dot coloured by the customers' verdict), **empty** (dashed "+" and an EMPTY plate) or
+  **locked** (one extra case while Extra Shelf can still be bought; clicking it opens the skill
+  tree). The selected case gets a brass cap. The cash register is its own sprite, seen from the
+  back, on the counter next to you. A **hint ribbon** on the floor says what to do next or what
+  just happened (rule from the brief: text always sits on a solid plate).
+- **Font:** m5x7, like the rest of the game (the owner chose it over the mockup's Pixelify Sans
+  and Silkscreen, which looked thin and uneven when shrunk). Each mockup size becomes the nearest
+  whole-number scale, so every font pixel is the same size; bold text (titles, prices, big
+  buttons, headers, plates) uses `m5x7-bold`, each letter drawn again one pixel to the right.
+- **Close-up scale:** the room is drawn like the mockup, scaled with the screen, at its exact
+  positions: flat wall and floor with soft stripes (not 1x pixel tiles, which looked far away with
+  a high ceiling), the cases at the mockup's size, you and the customers at about 1.6x the UI
+  scale (`shopSpriteScale`, 2x on a laptop). Two lamps hang from the ceiling either side of the
+  sign with a soft warm light. Plaque, sign, Skill tree, Detector and pause share one centre
+  line; the shop draws its own pause button (UIScene hides its money and pause in the shop).
+  The A6 extras (rug, map, wall lamps, plant) are gone: the locked case shows what Extra Shelf
+  brings instead.
+- **The tray:** three framed panels. **Storage** (rarity borders and bars on slots, rarity filter
+  chips, Sort, and Sell junk as a small button in the footer), **Item** (big framed icon, name,
+  rarity chip, condition bar, estimated value with Appraise, then "Display in shop" with To shelf
+  as the gold main button and "Sell to dealer" with Sell now; a shelf item shows its price with
+  - / + and Back to storage, and Bargain / Fair / High), **Today** (shelves stocked, and two big
+    buttons: Open shop, which shows the speed and time left while open, and Go detecting).
 
 - Items from runs land in the **backroom** (`GameState.backroom`, no size limit yet).
 - **Dealer** ("skip the customers"): select a backroom item and press "Dealer: $X" to sell it on
@@ -1119,3 +1152,4 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-12-01 | **A6 (owner's preview notes):** no status text on the shop floor, an OPEN / CLOSED door sign instead; the selected case lights up instead of a focus outline; rug replaced by a treasure map; the player stands behind the counter; customers enter and leave through the door               | The owner wants the shop to tell its state through the scene itself and the customers' reactions. The thin outline and the rug looked out of place.                                                                                                                                                                                               |
 | 2026-12-01 | **A6:** customers built by a script (`scripts/build-customers.py`): hand-shaped body parts in materials, an automatic shading pass with fabric texture, faces by hand                                                                                                                        | The owner asked for the player's texture and less odd body shapes. Shading every pixel by hand for 9 variants is slow and inconsistent; a script shades them all the same way and swaps colours per material.                                                                                                                                     |
 | 2026-12-01 | **A6:** customers come from the owner's AI-made sheet, converted like the player; the script-drawn customers (`build-customers.py`) are gone                                                                                                                                                 | Next to the Meshy player, anything drawn in code looked like a different game. An image AI in the same style, converted the same way, matches him.                                                                                                                                                                                                |
+| 2026-12-01 | Shop screen redesigned from the owner's Claude Design brief: plaque HUD, Skill tree / Detector top right, new cases with states, register seen from the back, hint ribbon, three-panel tray                                                                                                  | The old screen mixed daily actions with menus in one bottom bar and drew text straight on wood. The brief groups things by what you do and puts all text on plates.                                                                                                                                                                               |

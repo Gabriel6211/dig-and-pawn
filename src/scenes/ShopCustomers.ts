@@ -26,7 +26,7 @@ import {
 import { COLORS } from '../ui/colors';
 import { Panel } from '../ui/Panel';
 import { PIXEL_FONT, PIXEL_FONT_SIZE, TEXT_HEIGHT } from '../ui/pixelFont';
-import { artScale, fontSize, MIN_WIDTH, px } from './layout';
+import { fontSize, MIN_WIDTH, px, shopSpriteScale } from './layout';
 import { addAsepriteSprite } from './sprites';
 
 /**
@@ -36,6 +36,8 @@ import { addAsepriteSprite } from './sprites';
 export interface ShopFloor {
   /** The container everything is drawn in (placed on the safe area). */
   content: Phaser.GameObjects.Container;
+  /** Above the customers: speech bubbles and money pop-ups, never covered. */
+  overlay: Phaser.GameObjects.Container;
   /** The UI scale (see uiScale in layout.ts) the shop was built at. */
   k: number;
   /** The x of shelf `slot`'s centre. */
@@ -196,14 +198,14 @@ export class ShopCustomers {
     recordVisitor(this.report, type);
     this.inside++;
 
-    // At the art's whole-number scale, like the shop's furniture.
+    // Big and close up, like you behind the counter (shop redesign).
     const customer = addAsepriteSprite(
       this.scene,
       doorX,
       doorY,
       CUSTOMER_SHEETS[type],
       'idle-down',
-    ).setScale(artScale(this.floor.k));
+    ).setScale(shopSpriteScale(this.floor.k));
     content.add(customer);
 
     // In through the door: step out of the doorway onto the floor, then
@@ -332,7 +334,7 @@ export class ShopCustomers {
       'tooltip',
       this.floor.k,
     );
-    this.floor.content.add([box, label]);
+    this.floor.overlay.add([box, label]);
     this.scene.time.delayedCall(BUBBLE_MS, () => {
       box.destroy();
       label.destroy();
@@ -351,7 +353,7 @@ export class ShopCustomers {
       )
       .setTint(tint);
     pop.x = Math.round(x - pop.width / 2);
-    this.floor.content.add(pop);
+    this.floor.overlay.add(pop);
     this.scene.tweens.add({
       targets: pop,
       y: pop.y - this.p(24),

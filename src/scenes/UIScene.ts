@@ -34,7 +34,7 @@ export class UIScene extends Phaser.Scene {
 
   create(): void {
     // The coin icon says "money", so the number goes without a $.
-    this.add
+    const coin = this.add
       .image(HUD_MARGIN, HUD_ICON_Y, ICON_MONEY)
       .setOrigin(0)
       .setScale(HUD_ICON_SCALE);
@@ -61,6 +61,17 @@ export class UIScene extends Phaser.Scene {
       width: HUD_BUTTON_SIZE,
       height: HUD_BUTTON_SIZE,
       onClick: () => togglePause(this),
+    });
+    // The shop shows money, day and pause in its own top band (shop redesign).
+    // Paused counts too: the pause menu pauses the shop, which then isn't
+    // "active", and our own pause button would appear on top of the shop's.
+    this.events.on(Phaser.Scenes.Events.UPDATE, () => {
+      const inShop =
+        this.scene.isActive(SceneKey.Shop) ||
+        this.scene.isPaused(SceneKey.Shop);
+      coin.setVisible(!inShop);
+      money.setVisible(!inShop);
+      pause.setVisible(!inShop);
     });
     this.input.keyboard?.on('keydown-P', (event: KeyboardEvent) => {
       if (!event.repeat) togglePause(this);
