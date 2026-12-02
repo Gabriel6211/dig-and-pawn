@@ -385,17 +385,17 @@ export class BookScene extends Phaser.Scene {
     );
     this.label(
       SETS.x + PAD,
-      y + 16 + 2 * LINE - 6,
+      y + 56,
       done ? `Active: ${set.rewardText}` : `Reward: ${set.rewardText}`,
       done ? COLORS.barFull : COLORS.textDim,
     );
-    const scale = Math.max(1, Math.floor(this.k));
-    const step = 36;
+    const scale = Math.max(2, Math.floor(2 * this.k));
+    const step = 44; // the art has empty edges, so 48 px icons can overlap
     items.forEach((item, i) => {
       const icon = this.add
         .image(
           px(SETS.x + SETS.width - PAD - (items.length - i) * step, this.k),
-          px(y + 12, this.k),
+          px(y + 4, this.k),
           item.sprite,
         )
         .setOrigin(0)
