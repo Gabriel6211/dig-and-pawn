@@ -99,6 +99,7 @@ export const ITEMS: readonly ItemDef[] = [
     fragility: 0.1,
     locationIds: ['beach'],
     sprite: 'item-penny',
+    setId: 'pocket-change',
   },
   {
     id: 'quarter',
@@ -111,6 +112,7 @@ export const ITEMS: readonly ItemDef[] = [
     fragility: 0.1,
     locationIds: ['beach'],
     sprite: 'item-quarter',
+    setId: 'pocket-change',
   },
   {
     id: 'house-key',
@@ -147,6 +149,7 @@ export const ITEMS: readonly ItemDef[] = [
     fragility: 0.6,
     locationIds: ['beach'],
     sprite: 'item-costume-earring',
+    setId: 'lost-jewellery',
   },
 
   // --- Beach: uncommon ---
@@ -161,6 +164,7 @@ export const ITEMS: readonly ItemDef[] = [
     fragility: 0.2,
     locationIds: ['beach'],
     sprite: 'item-wheat-penny',
+    setId: 'pocket-change',
   },
   {
     id: 'silver-ring',
@@ -173,6 +177,7 @@ export const ITEMS: readonly ItemDef[] = [
     fragility: 0.4,
     locationIds: ['beach'],
     sprite: 'item-silver-ring',
+    setId: 'lost-jewellery',
   },
   {
     id: 'sterling-charm',
@@ -185,6 +190,7 @@ export const ITEMS: readonly ItemDef[] = [
     fragility: 0.6,
     locationIds: ['beach'],
     sprite: 'item-sterling-charm',
+    setId: 'lost-jewellery',
   },
 
   // --- Beach: rare ---
@@ -199,6 +205,7 @@ export const ITEMS: readonly ItemDef[] = [
     fragility: 0.3,
     locationIds: ['beach'],
     sprite: 'item-silver-dollar',
+    setId: 'pocket-change',
   },
   {
     id: 'gold-chain',
@@ -211,6 +218,7 @@ export const ITEMS: readonly ItemDef[] = [
     fragility: 0.8,
     locationIds: ['beach'],
     sprite: 'item-gold-chain',
+    setId: 'lost-jewellery',
   },
   {
     id: 'wedding-band',
@@ -223,6 +231,7 @@ export const ITEMS: readonly ItemDef[] = [
     fragility: 0.4,
     locationIds: ['beach'],
     sprite: 'item-wedding-band',
+    setId: 'lost-jewellery',
   },
 
   // --- Beach: epic ---
@@ -237,6 +246,7 @@ export const ITEMS: readonly ItemDef[] = [
     fragility: 0.5,
     locationIds: ['beach'],
     sprite: 'item-class-ring',
+    setId: 'lost-jewellery',
   },
   {
     id: 'pocket-watch',
@@ -317,6 +327,7 @@ export const ITEMS: readonly ItemDef[] = [
     fragility: 0.1,
     locationIds: ['battlefield'],
     sprite: 'item-quarter', // placeholder icon until A9
+    setId: 'shot-and-powder',
   },
   {
     id: 'minie-ball',
@@ -329,6 +340,7 @@ export const ITEMS: readonly ItemDef[] = [
     fragility: 0.1,
     locationIds: ['battlefield'],
     sprite: 'item-quarter', // placeholder icon until A9
+    setId: 'shot-and-powder',
   },
   {
     id: 'uniform-button',
@@ -341,6 +353,7 @@ export const ITEMS: readonly ItemDef[] = [
     fragility: 0.2,
     locationIds: ['battlefield'],
     sprite: 'item-penny', // placeholder icon until A9
+    setId: 'dress-uniform',
   },
   {
     id: 'canister-shot',
@@ -353,6 +366,7 @@ export const ITEMS: readonly ItemDef[] = [
     fragility: 0.1,
     locationIds: ['battlefield'],
     sprite: 'item-quarter', // placeholder icon until A9
+    setId: 'shot-and-powder',
   },
   {
     id: 'brass-buckle',
@@ -365,6 +379,7 @@ export const ITEMS: readonly ItemDef[] = [
     fragility: 0.3,
     locationIds: ['battlefield'],
     sprite: 'item-house-key', // placeholder icon until A9
+    setId: 'dress-uniform',
   },
   {
     id: 'eagle-button',
@@ -377,6 +392,7 @@ export const ITEMS: readonly ItemDef[] = [
     fragility: 0.3,
     locationIds: ['battlefield'],
     sprite: 'item-wheat-penny', // placeholder icon until A9
+    setId: 'dress-uniform',
   },
   {
     id: 'cavalry-spur',
@@ -414,6 +430,7 @@ export const ITEMS: readonly ItemDef[] = [
     fragility: 0.3,
     locationIds: ['battlefield'],
     sprite: 'item-penny', // placeholder icon until A9
+    setId: 'dress-uniform',
   },
   {
     id: 'powder-flask',
@@ -426,6 +443,7 @@ export const ITEMS: readonly ItemDef[] = [
     fragility: 0.7,
     locationIds: ['battlefield'],
     sprite: 'item-pocket-watch', // placeholder icon until A9
+    setId: 'shot-and-powder',
   },
   {
     id: 'regimental-badge',
@@ -438,6 +456,7 @@ export const ITEMS: readonly ItemDef[] = [
     fragility: 0.5,
     locationIds: ['battlefield'],
     sprite: 'item-sterling-charm', // placeholder icon until A9
+    setId: 'dress-uniform',
   },
   {
     id: 'sword-hilt',
@@ -515,6 +534,7 @@ export const ITEMS: readonly ItemDef[] = [
     fragility: 0.2,
     locationIds: ['ruins'],
     sprite: 'item-penny', // placeholder icon until A9
+    setId: 'ancient-coins',
   },
   {
     id: 'iron-arrowhead',
@@ -551,6 +571,7 @@ export const ITEMS: readonly ItemDef[] = [
     fragility: 0.3,
     locationIds: ['ruins'],
     sprite: 'item-silver-ring', // placeholder icon until A9
+    setId: 'bronze-hoard',
   },
   {
     id: 'silver-denarius',
@@ -563,6 +584,7 @@ export const ITEMS: readonly ItemDef[] = [
     fragility: 0.3,
     locationIds: ['ruins'],
     sprite: 'item-quarter', // placeholder icon until A9
+    setId: 'ancient-coins',
   },
   {
     id: 'bronze-fibula',
@@ -575,6 +597,7 @@ export const ITEMS: readonly ItemDef[] = [
     fragility: 0.6,
     locationIds: ['ruins'],
     sprite: 'item-sterling-charm', // placeholder icon until A9
+    setId: 'bronze-hoard',
   },
   {
     id: 'bronze-figurine',
@@ -587,6 +610,7 @@ export const ITEMS: readonly ItemDef[] = [
     fragility: 0.5,
     locationIds: ['ruins'],
     sprite: 'item-toy-car', // placeholder icon until A9
+    setId: 'bronze-hoard',
   },
   {
     id: 'silver-signet-ring',
@@ -611,6 +635,7 @@ export const ITEMS: readonly ItemDef[] = [
     fragility: 0.5,
     locationIds: ['ruins'],
     sprite: 'item-fishing-lure', // placeholder icon until A9
+    setId: 'bronze-hoard',
   },
   {
     id: 'silver-tetradrachm',
@@ -623,6 +648,7 @@ export const ITEMS: readonly ItemDef[] = [
     fragility: 0.3,
     locationIds: ['ruins'],
     sprite: 'item-silver-dollar', // placeholder icon until A9
+    setId: 'ancient-coins',
   },
   {
     id: 'gold-solidus',
@@ -635,6 +661,7 @@ export const ITEMS: readonly ItemDef[] = [
     fragility: 0.3,
     locationIds: ['ruins'],
     sprite: 'item-spanish-escudo', // placeholder icon until A9
+    setId: 'ancient-coins',
   },
   {
     id: 'gold-fibula',

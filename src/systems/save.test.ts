@@ -30,6 +30,8 @@ function playedGame(): GameState {
     day: 5,
     backroom: [item],
     displaySlots: [{ item: { ...item, uid: 'i2' }, price: 40 }, null, null],
+    discovered: { 'bottle-cap': 80, penny: null },
+    collection: { penny: { ...item, uid: 'i3', defId: 'penny' } },
     bagSize: 8,
     purchasedUpgradeIds: ['bag-1'],
     ownedDetectorIds: ['rusty', 'deep'],
@@ -189,6 +191,22 @@ describe('migration', () => {
       totalEarned: 2000,
       totalTips: 0,
     });
+  });
+
+  it('v6 -> v7 (P6) works out what an old save has found', () => {
+    const v6 = { ...playedGame(), version: 6 } as Record<string, unknown>;
+    delete v6.discovered;
+    delete v6.collection;
+    v6.priceBook = { quarter: { sold: 1 }, 'bottle-cap': { lastPrice: 1 } };
+    const state = migrate(v6);
+    expect(state?.discovered).toEqual({ 'bottle-cap': 80, quarter: null });
+    expect(state?.collection).toEqual({});
+  });
+
+  it('refuses a collection entry filed under the wrong item', () => {
+    const { penny } = playedGame().collection;
+    const bad = { ...playedGame(), collection: { quarter: penny } };
+    expect(migrate(bad)).toBeNull();
   });
 
   it('drops unknown detectors and never equips one that is not owned', () => {

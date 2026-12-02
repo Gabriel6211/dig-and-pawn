@@ -1,3 +1,4 @@
+import type { CollectionSetDef } from '../types/collections';
 import { RARITIES, type ItemDef } from '../types/items';
 import type { LocationDef } from '../types/locations';
 import type { UpgradeDef } from '../types/upgrades';
@@ -6,6 +7,7 @@ export interface Content {
   items: readonly ItemDef[];
   locations: readonly LocationDef[];
   upgrades: readonly UpgradeDef[];
+  sets: readonly CollectionSetDef[];
   /** Ids of every detector model, for locations that require one (P4). */
   detectorIds: readonly string[];
 }
@@ -19,6 +21,7 @@ export function validateContent({
   items,
   locations,
   upgrades,
+  sets,
   detectorIds,
 }: Content): string[] {
   const errors: string[] = [];
@@ -26,6 +29,7 @@ export function validateContent({
   errors.push(...duplicateIds('item', items));
   errors.push(...duplicateIds('location', locations));
   errors.push(...duplicateIds('upgrade', upgrades));
+  errors.push(...duplicateIds('set', sets));
 
   const itemsById = new Map(items.map((item) => [item.id, item]));
   const locationsById = new Map(locations.map((loc) => [loc.id, loc]));
@@ -103,6 +107,29 @@ export function validateContent({
     }
     if (location.junkRatio > 0 && !dropped.some((i) => i.junk)) {
       errors.push(`${where}: has a junk ratio but no junk items`);
+    }
+  }
+
+  for (const item of items) {
+    if (item.setId === undefined) continue;
+    const where = `item "${item.id}"`;
+    const set = sets.find((s) => s.id === item.setId);
+    if (!set) errors.push(`${where}: unknown set "${item.setId}"`);
+    else if (!item.locationIds.includes(set.locationId)) {
+      errors.push(`${where}: in set "${set.id}" but not found at its location`);
+    }
+  }
+  for (const set of sets) {
+    const where = `set "${set.id}"`;
+    if (!locationsById.has(set.locationId)) {
+      errors.push(`${where}: unknown location "${set.locationId}"`);
+    }
+    if (!items.some((item) => item.setId === set.id)) {
+      errors.push(`${where}: has no items`);
+    }
+    if (set.effects.length === 0) errors.push(`${where}: has no effects`);
+    if (set.effects.some((effect) => effect.stat === 'displaySlots')) {
+      errors.push(`${where}: sets can't add shelves`);
     }
   }
 
