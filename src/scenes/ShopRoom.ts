@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { SHOP_INTERIOR } from '../art/shopInterior';
 import { drawPixelIcon } from '../ui/Button';
 import { generatePixelTexture } from '../ui/itemArt';
-import { LABEL_FONT, PIXEL_FONT_SIZE, TEXT_HEIGHT } from '../ui/pixelFont';
+import { PIXEL_FONT_BOLD, PIXEL_FONT_SIZE, TEXT_HEIGHT } from '../ui/pixelFont';
 import type { PixelIcon } from '../ui/shopTheme';
 import { px, shopSpriteScale } from './layout';
 
@@ -143,7 +143,7 @@ export class ShopRoom {
       p(CARD.height) + 2 * line,
     );
     box(CARD.x, CARD.y, CARD.width, CARD.height, 0xf1e4c8);
-    this.signText = scene.add.bitmapText(0, 0, LABEL_FONT, '', smallFont);
+    this.signText = scene.add.bitmapText(0, 0, PIXEL_FONT_BOLD, '', smallFont);
     const textH = (TEXT_HEIGHT * smallFont) / PIXEL_FONT_SIZE;
     this.signText.y = Math.round(p(CARD.y + CARD.height / 2) - textH / 2);
     content.add(this.signText);

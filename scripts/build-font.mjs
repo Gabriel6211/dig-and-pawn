@@ -8,10 +8,6 @@
 //   at 2x. It's drawn on a pixel grid (one font pixel is 64 font units), so
 //   we test the centre of every pixel: inside the outline means lit. That
 //   gives exactly the pixels the designer drew, with no blur.
-// - Pixelify Sans and Silkscreen (art/fonts, SIL Open Font License): the shop
-//   redesign's fonts (docs/design/shop-redesign). Built the same way but at a
-//   high resolution, and drawn smoothed in the game (PreloadScene), so they
-//   can be any size, like in the mockup.
 //
 // Every font uses the same size convention as m5x7: at size 8 its capitals
 // are 14 px tall (TEXT_HEIGHT), so layout code works with any of them.
@@ -57,34 +53,6 @@ const FONTS = [
     scale: 2,
     atlasWidth: 128,
     bold: true,
-  },
-  {
-    source: 'art/fonts/pixelify-sans.ttf',
-    name: 'pixelify-sans',
-    credit:
-      'Pixelify Sans by Stefie Justprince, SIL Open Font License 1.1 (art/fonts/pixelify-sans-LICENSE.txt).',
-    // Capitals (631 units) 28 px tall: fine enough to shrink smoothly.
-    unitsPerPixel: 631 / 28,
-    ascent: 36,
-    descent: 10,
-    capRows: 28,
-    lineHeight: 50,
-    scale: 1,
-    atlasWidth: 1024,
-  },
-  {
-    source: 'art/fonts/silkscreen.ttf',
-    name: 'silkscreen',
-    credit:
-      'Silkscreen by Jason Kottke, SIL Open Font License 1.1 (art/fonts/silkscreen-LICENSE.txt).',
-    // A 5 px tall pixel font (125 units a pixel), each pixel stored 4x4.
-    unitsPerPixel: 125 / 4,
-    ascent: 28,
-    descent: 8,
-    capRows: 20,
-    lineHeight: 36,
-    scale: 1,
-    atlasWidth: 1024,
   },
 ];
 

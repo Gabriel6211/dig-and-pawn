@@ -61,26 +61,4 @@ export function loadPixelFont(load: Phaser.Loader.LoaderPlugin): void {
     'assets/fonts/m5x7-bold.png',
     'assets/fonts/m5x7-bold.xml',
   );
-  for (const key of [SHOP_FONT, LABEL_FONT]) {
-    load.bitmapFont(key, `assets/fonts/${key}.png`, `assets/fonts/${key}.xml`);
-  }
-}
-
-/**
- * The shop redesign's fonts (docs/design/shop-redesign): Pixelify Sans for
- * text, Silkscreen for small capital labels. Same size convention as the
- * pixel font (size 8 = capitals TEXT_HEIGHT tall), but stored large and drawn
- * smoothed (smoothFonts), so any size works, like in the mockup.
- */
-export const SHOP_FONT = 'pixelify-sans';
-export const LABEL_FONT = 'silkscreen';
-
-/**
- * Draws the shop fonts smoothed when they're shrunk (the game draws pixel
- * art without smoothing). Call once after loading (BootScene does).
- */
-export function smoothFonts(textures: Phaser.Textures.TextureManager): void {
-  for (const key of [SHOP_FONT, LABEL_FONT]) {
-    textures.get(key).setFilter(1); // Phaser.Textures.FilterMode.LINEAR
-  }
 }

@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { gameStore } from '../systems/gameStore';
 import { applyPixelCursor } from '../ui/cursor';
 import { registerItemArt } from '../ui/itemArt';
-import { loadPixelFont, smoothFonts } from '../ui/pixelFont';
+import { loadPixelFont } from '../ui/pixelFont';
 import { registerUiKit } from '../ui/uiKit';
 import { SceneKey } from './sceneKeys';
 import { registerShopArt } from './ShopRoom';
@@ -26,7 +26,6 @@ export class BootScene extends Phaser.Scene {
   create(): void {
     const status = gameStore.load();
     console.info(`[save] ${status}`);
-    smoothFonts(this.textures);
     registerItemArt(this);
     registerUiKit(this);
     registerShopArt(this);

@@ -15,7 +15,7 @@ export interface ButtonOptions {
   height?: number;
   /** Text size: fontSize(8, k) by default (see layout.ts). */
   fontSize?: number;
-  /** Bitmap font key: the pixel font by default (e.g. SHOP_FONT). */
+  /** Bitmap font key: the pixel font by default (e.g. PIXEL_FONT_BOLD). */
   font?: string;
   /** UI scale (uiScale in scenes/layout.ts); the frame art grows with it. */
   k?: number;
