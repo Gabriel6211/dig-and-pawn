@@ -726,9 +726,9 @@ export class BookScene extends Phaser.Scene {
     const text = found
       ? item.description
       : `Not found yet. Keep digging at the ${LOCATIONS[this.tab].name}.`;
-    this.label(DETAIL_X, 144, text, 13, BOOK.ink).setMaxWidth(
-      this.p(RIGHT.right - DETAIL_X),
-    );
+    this.label(DETAIL_X, 144, text, 13, BOOK.ink)
+      .setLineSpacing(this.p(3))
+      .setMaxWidth(this.p(RIGHT.right - DETAIL_X));
 
     const best = state.discovered[item.id];
     const stored = state.backroom.filter((i) => i.defId === item.id).length;
