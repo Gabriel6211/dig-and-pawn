@@ -70,18 +70,24 @@ export const UPGRADE_ICONS: Readonly<Record<string, PixelMap>> = {
     [8, 11, 2, 2, 'k'],
     [11, 9, 2, 4, 'G'],
   ]),
-  // A magnifying glass.
-  'upgrade-appraisal': fromRects(16, [
-    [4, 2, 4, 1, '5'],
-    [4, 9, 4, 1, '5'],
-    [3, 3, 1, 6, '5'],
-    [8, 3, 1, 6, '5'],
-    [4, 3, 4, 6, 'L'],
-    [5, 4, 1, 2, 'W'],
-    [8, 9, 2, 2, '5'],
-    [10, 10, 2, 2, 'd'],
-    [11, 11, 2, 2, 'd'],
-    [12, 12, 2, 2, 'd'],
-    [13, 13, 2, 2, 'e'],
-  ]),
+  // A magnifying glass: a round lens with a glint, a steel rim lit from the
+  // top-left, and a wooden handle (redrawn after owner feedback).
+  'upgrade-appraisal': [
+    '................',
+    '....ooooo.......',
+    '...o55555o......',
+    '..o5LLLLL4o.....',
+    '.o5LWWLLLL4o....',
+    '.o5LWLLLLL4o....',
+    '.o5LLLLLLL4o....',
+    '.o5LLLLLLB4o....',
+    '.o5LLLLLBB4o....',
+    '..o4LLBBB4o.....',
+    '...o44444oo.....',
+    '....ooooodbo....',
+    '.........odbo...',
+    '..........odbo..',
+    '...........odbo.',
+    '............ooo.',
+  ],
 };

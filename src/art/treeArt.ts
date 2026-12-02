@@ -59,6 +59,18 @@ export const LOCK_BADGE: PixelMap = fromRects(10, [
   [4, 6, 2, 2, 'o'],
 ]);
 
+/** The "?" on coming-soon nodes, drawn as pixels so it centres exactly. */
+export const QUESTION_MARK: PixelMap = [
+  '.333.',
+  '3...3',
+  '....3',
+  '...3.',
+  '..3..',
+  '..3..',
+  '.....',
+  '..3..',
+];
+
 /** One background tile's size: a faint dot every 22 px, like the design. */
 export const DOT_SPACING = 22;
 

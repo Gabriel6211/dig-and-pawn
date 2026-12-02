@@ -36,8 +36,10 @@ import {
   TREE_COIN,
   TREE_DOTS,
   TREE_LOCK,
+  TREE_QUESTION,
   uiArtScale,
 } from '../ui/uiKit';
+import { Button } from '../ui/Button';
 import { fontSize, px, uiScale } from './layout';
 import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
@@ -57,6 +59,9 @@ const PIP = 6; // the branch-colour square in a node's corner
 const PRICE_GAP = 8; // between a node and its price
 /** Drag further than this (with the button down) to pan instead of click. */
 const DRAG_THRESHOLD = 4;
+/** The Back to shop button, in 960x540 design px like the other screens. */
+const BACK_W = 160;
+const BACK_H = 28;
 /** How far the tree can be dragged from the middle. */
 const PAN_LIMIT = { x: 760, y: 440 };
 
@@ -208,6 +213,7 @@ export class UpgradesScene extends Phaser.Scene {
   private edgesDrawnFor: string | null = null;
 
   private popup!: Phaser.GameObjects.Container;
+  private back!: Button;
 
   /** Camera offset in screen px; (0, 0) puts START in the middle. */
   private pan = { x: 0, y: 0 };
@@ -244,6 +250,15 @@ export class UpgradesScene extends Phaser.Scene {
       .setTileScale(this.art);
     this.buildTree();
     this.popup = this.add.container();
+    // The way back to the shop (Esc works too), bottom-left over the tree.
+    this.back = new Button(this, 0, 0, {
+      label: 'Back to shop',
+      width: px(BACK_W, this.k),
+      height: px(BACK_H, this.k),
+      fontSize: this.font,
+      k: this.k,
+      onClick: () => fadeTo(this, SceneKey.Shop),
+    });
 
     const keyboard = this.input.keyboard;
     if (keyboard) {
@@ -301,16 +316,16 @@ export class UpgradesScene extends Phaser.Scene {
 
     for (const spot of TREE_PLACEHOLDERS) {
       const item = this.makeItem('soon', spot, NODE);
+      // A pixel "?" (5x8), placed on whole pixels in the middle of the box.
+      const scale = this.artScale(24, 8);
       const q = this.add
-        .bitmapText(0, 0, PIXEL_FONT, '?', fontSize(16, this.k))
-        .setTint(C('3'));
-      // Centre the glyph itself, not the font's line box (which has room
-      // for descenders under it).
-      const glyph = q.getTextBounds(true).local;
-      q.setPosition(
-        -Math.round(glyph.x + glyph.width / 2),
-        -Math.round(glyph.y + glyph.height / 2),
-      );
+        .image(
+          -Math.round((5 * scale) / 2),
+          -Math.round((8 * scale) / 2),
+          TREE_QUESTION,
+        )
+        .setOrigin(0)
+        .setScale(scale);
       item.root.add(q);
       this.items.push(item);
     }
@@ -922,6 +937,11 @@ export class UpgradesScene extends Phaser.Scene {
     }
     this.screen = { width, height };
     this.dots.setSize(width, height);
+    // Buttons are positioned by their centre; 16 px from the corner.
+    this.back.setPosition(
+      px(16 + BACK_W / 2, this.k),
+      height - px(16 + BACK_H / 2, this.k),
+    );
     this.setPan(this.pan.x, this.pan.y);
     this.redraw();
   }
