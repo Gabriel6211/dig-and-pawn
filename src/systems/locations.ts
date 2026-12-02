@@ -92,3 +92,28 @@ export function bestUnlockedLocation(
   const open = locations.filter((l) => isLocationUnlocked(state, l));
   return open.reduce((best, l) => (l.tier > best.tier ? l : best), open[0]);
 }
+
+/** What the map's main button does for a location (P5). */
+export type LocationAction =
+  | 'go'
+  | 'unlock'
+  /** Its detector isn't owned: go and buy one. */
+  | 'buy-detector'
+  /** Nothing to press yet: too little money, or an earlier tier is locked. */
+  | 'blocked';
+
+/**
+ * A missing detector comes before everything else, even a locked earlier
+ * tier: buying it is something the player can do right now.
+ */
+export function locationAction(
+  state: Readonly<GameState>,
+  location: LocationDef,
+): LocationAction {
+  if (isLocationUnlocked(state, location)) return 'go';
+  const detector = location.requiresDetectorId;
+  if (detector && !state.ownedDetectorIds.includes(detector)) {
+    return 'buy-detector';
+  }
+  return unlockProblem(state, location.id) === null ? 'unlock' : 'blocked';
+}
