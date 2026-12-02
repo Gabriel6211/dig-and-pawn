@@ -7,7 +7,7 @@ import { paletteColor } from '../ui/colors';
 /**
  * The shop upgrades (P3) on the shop floor, so the shop visibly grows as you
  * buy them: an extra hanging lamp per Bright Lights level, red velvet on the
- * display cases, a glass cabinet left of the counter and a cleaning bucket by
+ * display cases, a glass cabinet right of the door and a cleaning bucket by
  * the counter. Placeholder rectangles until real art draws them. (Extra
  * Shelf already shows: each level adds a display case.)
  */
@@ -18,10 +18,10 @@ import { paletteColor } from '../ui/colors';
 const LAMP_XS = [250, 710, 480];
 const LAMP = { top: 6, cordBottom: 70, low: 84, width: 18, shade: 8, bulb: 3 };
 const VELVET_HEIGHT = 4;
-/** Left of the counter (starts at x 57.6), standing on the floor (y 218). */
-const CABINET = { x: 5, y: 150, width: 44, height: 68, base: 10 };
-/** Left of the counter (starts at x 57.6), on the floor. */
-const BUCKET = { x: 22, y: 226, width: 24, height: 22 };
+/** Right of the door (ends at x 860), standing on the floor (y 218). */
+const CABINET = { x: 880, y: 150, width: 44, height: 68, base: 10 };
+/** Right of the counter (ends at x 211), in front of the cases' feet. */
+const BUCKET = { x: 216, y: 244, width: 24, height: 22 };
 
 export interface DecorLayout {
   /** A design length at the shop's UI scale. */

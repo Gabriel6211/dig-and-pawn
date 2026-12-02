@@ -87,8 +87,8 @@ function priceTolerance(): number {
 const TIP_Y = 252;
 const FEET_Y = 274;
 const BUBBLE_Y = 52;
-/** The lectern against the wall right of the door: its base's middle. */
-const LECTERN = { x: 912, y: 232 };
+/** The lectern, against the wall left of the counter: its base's middle. */
+const LECTERN = { x: 31, y: 232 };
 /** The cases' top (brief §3: y 164 at 1600 wide). */
 const CASES_TOP = 98.4;
 /** Case centres are this far apart, centred on the screen (brief: 4 cases). */
@@ -707,7 +707,8 @@ export class ShopScene extends Phaser.Scene {
       overlay: this.floorText,
       onOpen: () => this.leaveTo(SceneKey.Book),
     });
-    this.content.add([this.lectern, this.actors, this.floorText]);
+    this.room.behindCounter.add(this.lectern);
+    this.content.add([this.actors, this.floorText]);
     // The floor hint ribbon (brief §3): what's going on, on a dark bar.
     this.ribbon = this.add.graphics();
     this.ribbonText = this.add

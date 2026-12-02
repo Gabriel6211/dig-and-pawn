@@ -4,7 +4,7 @@ import { drawPixelIcon } from '../ui/Button';
 import { Panel } from '../ui/Panel';
 import { PIXEL_FONT_BOLD, PIXEL_FONT_SIZE, TEXT_HEIGHT } from '../ui/pixelFont';
 import { type PixelIcon, SHOP_THEME } from '../ui/shopTheme';
-import { MIN_WIDTH, px } from './layout';
+import { px } from './layout';
 
 /** The lectern's art, in art pixels; the same pixel size as the register. */
 const WIDTH = 30;
@@ -209,10 +209,7 @@ export class Lectern extends Phaser.GameObjects.Container {
     );
     const tipW = Math.ceil(label.width) + 2 * padX;
     const tipH = body.height + px(12, this.k);
-    const tipX = Math.min(
-      x - Math.floor(tipW / 2),
-      px(MIN_WIDTH - 8, this.k) - tipW,
-    );
+    const tipX = Math.max(x - Math.floor(tipW / 2), px(8, this.k));
     this.tip = scene.add.container(tipX, y + top - tipH - px(6, this.k), [
       new Panel(scene, 0, 0, tipW, tipH, 'tooltip', this.k),
       label,

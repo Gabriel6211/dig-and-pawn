@@ -87,6 +87,8 @@ const REGISTER_BACK: PixelIcon = {
  * (the shop's safe-area container); create it before the cases.
  */
 export class ShopRoom {
+  /** Things standing against the wall that the counter overlaps. */
+  readonly behindCounter: Phaser.GameObjects.Container;
   private readonly k: number;
   private readonly back: Phaser.GameObjects.Graphics;
   private readonly signText: Phaser.GameObjects.BitmapText;
@@ -148,6 +150,9 @@ export class ShopRoom {
     this.signText.y = Math.round(p(CARD.y + CARD.height / 2) - textH / 2);
     content.add(this.signText);
     this.setOpen(false);
+
+    this.behindCounter = scene.add.container();
+    content.add(this.behindCounter);
 
     // You, behind the counter: the player's idle frame, big like the
     // customers, legs hidden by the counter.
