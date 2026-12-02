@@ -983,6 +983,11 @@ export class RunScene extends Phaser.Scene {
     );
   }
 
+  /** True until the run ends and its finds are stored (R1: quitting warns). */
+  get inProgress(): boolean {
+    return !this.ended;
+  }
+
   private endRun(): void {
     if (this.ended) return;
     this.ended = true;

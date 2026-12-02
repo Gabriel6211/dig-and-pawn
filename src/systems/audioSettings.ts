@@ -3,7 +3,7 @@
  * music, and effects (every sound effect, the detector beep included).
  * `muted` silences both without losing the chosen levels.
  *
- * Pure functions, so the Pause panel and the audio code can't disagree.
+ * Pure functions, so the Settings screen and the audio code can't disagree.
  */
 import type { Settings } from './state';
 
@@ -11,7 +11,7 @@ export type AudioChannel = 'music' | 'sfx';
 
 export const DEFAULT_MUSIC_VOLUME = 0.5;
 export const DEFAULT_SFX_VOLUME = 0.8;
-/** One press of − or + in the Pause panel. */
+/** One press of − or + in Settings. */
 export const VOLUME_STEP = 0.1;
 
 /** Keeps a volume in 0–1 and on a 0.1 step (so 0.1 + 0.2 isn't 0.30000000000000004). */
@@ -35,7 +35,7 @@ export function channelVolume(
   return channel === 'music' ? settings.musicVolume : settings.sfxVolume;
 }
 
-/** "50%", for the Pause panel. */
+/** "50%", for Settings. */
 export function volumeLabel(volume: number): string {
   return `${Math.round(clampVolume(volume) * 100)}%`;
 }

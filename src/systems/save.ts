@@ -32,6 +32,9 @@ export const SAVE_KEY = 'dig-and-pawn.save';
 /** Where an unreadable save is kept, in case it can be fixed by hand later. */
 export const BACKUP_KEY = 'dig-and-pawn.save.broken';
 
+/** The game that "New game" replaced (R1), in case it's wanted back. */
+export const PREVIOUS_KEY = 'dig-and-pawn.save.previous';
+
 /** A migration step turns a save of version N into version N + 1. */
 export type Migration = (
   save: Record<string, unknown>,

@@ -132,3 +132,28 @@ export function createNewGame(): GameState {
     },
   };
 }
+
+/**
+ * True once the player has done anything worth keeping (R1): the title screen
+ * offers Continue and asks before starting over. Settings aren't progress.
+ */
+export function hasProgress(state: Readonly<GameState>): boolean {
+  const fresh = createNewGame();
+  const progress = (game: Readonly<GameState>) =>
+    JSON.stringify([
+      game.money,
+      game.day,
+      game.backroom,
+      game.displaySlots,
+      game.priceBook,
+      game.lastShopDay,
+      game.discovered,
+      game.bagSize,
+      game.purchasedUpgradeIds,
+      game.ownedDetectorIds,
+      game.equippedDetectorId,
+      game.unlockedLocationIds,
+      game.stats,
+    ]);
+  return progress(state) !== progress(fresh);
+}

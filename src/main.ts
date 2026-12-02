@@ -5,6 +5,7 @@ import { BagScene } from './scenes/BagScene';
 import { BookScene } from './scenes/BookScene';
 import { BootScene } from './scenes/BootScene';
 import { ConfirmScene } from './scenes/ConfirmScene';
+import { CreditsScene } from './scenes/CreditsScene';
 import { DetectorsScene } from './scenes/DetectorsScene';
 import { DigScene } from './scenes/DigScene';
 import { LocationSelectScene } from './scenes/LocationSelectScene';
@@ -12,7 +13,10 @@ import { PauseScene } from './scenes/PauseScene';
 import { PreloadScene } from './scenes/PreloadScene';
 import { RunScene } from './scenes/RunScene';
 import { RunSummaryScene } from './scenes/RunSummaryScene';
+import { SceneKey } from './scenes/sceneKeys';
+import { SettingsScene } from './scenes/SettingsScene';
 import { ShopScene } from './scenes/ShopScene';
+import { TitleScene } from './scenes/TitleScene';
 import { UIScene } from './scenes/UIScene';
 import { UpgradesScene } from './scenes/UpgradesScene';
 import { MIN_HEIGHT, MIN_WIDTH } from './scenes/layout';
@@ -60,6 +64,8 @@ const game = new Phaser.Game({
   scene: [
     BootScene,
     PreloadScene,
+    TitleScene,
+    CreditsScene,
     ShopScene,
     UpgradesScene,
     DetectorsScene,
@@ -72,6 +78,8 @@ const game = new Phaser.Game({
     ConfirmScene,
     UIScene,
     PauseScene, // over everything, the HUD included
+    SettingsScene,
+    new ConfirmScene(SceneKey.MenuConfirm),
   ],
 });
 

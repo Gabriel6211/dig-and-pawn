@@ -34,8 +34,8 @@ export class ConfirmScene extends Phaser.Scene {
   private openedAt = 0;
   private closed = false;
 
-  constructor() {
-    super(SceneKey.Confirm);
+  constructor(key: SceneKey = SceneKey.Confirm) {
+    super(key);
   }
 
   /** Phaser reuses this object every time it opens, so reset here. */
@@ -48,9 +48,10 @@ export class ConfirmScene extends Phaser.Scene {
   create(): void {
     const k = uiScale(this.scale.width, this.scale.height);
     const s = (n: number) => px(n, k);
-    const { title, message, yesLabel, noLabel } = this.confirmData;
+    const { title, message, yesLabel, noLabel, destructive } = this.confirmData;
 
     const dim = this.add.rectangle(0, 0, 1, 1, COLORS.shade, 0.55).setOrigin(0);
+    dim.setInteractive(); // clicks outside the panel don't reach the HUD
     const panel = new Panel(
       this,
       0,
@@ -97,7 +98,8 @@ export class ConfirmScene extends Phaser.Scene {
       });
     const yes = button(yesLabel, true);
     const no = button(noLabel, false);
-    new Menu(this, [yes, no]);
+    const buttons = destructive ? [no, yes] : [yes, no];
+    new Menu(this, buttons);
 
     // A resize only re-centres the panel; it keeps the UI scale it opened with.
     onLayout(this, (width, height) => {
@@ -123,8 +125,8 @@ export class ConfirmScene extends Phaser.Scene {
       );
       const buttonY = y + s(PANEL_HEIGHT - PAD - BUTTON_HEIGHT / 2);
       const offset = s(BUTTON_WIDTH / 2 + BUTTON_GAP / 2);
-      yes.setPosition(centreX - offset, buttonY);
-      no.setPosition(centreX + offset, buttonY);
+      buttons[0].setPosition(centreX - offset, buttonY);
+      buttons[1].setPosition(centreX + offset, buttonY);
     });
   }
 
@@ -139,4 +141,30 @@ export class ConfirmScene extends Phaser.Scene {
     this.scene.stop();
     this.confirmData.onDone(yes);
   }
+}
+
+/**
+ * Asks a question over a menu (R1). The menu is paused while it's open, so it
+ * gets no keys, and resumes at the start of the next frame, when the key press
+ * that answered is gone; then `onYes` runs if the answer was yes.
+ */
+export function askOverMenu(
+  menu: Phaser.Scene,
+  question: Omit<ConfirmData, 'onDone'>,
+  onYes: () => void,
+): void {
+  if (menu.scene.isActive(SceneKey.MenuConfirm)) return;
+  const data: ConfirmData = {
+    ...question,
+    onDone: (yes) => {
+      if (yes) {
+        menu.events.once(Phaser.Scenes.Events.RESUME, onYes);
+      }
+      menu.game.events.once(Phaser.Core.Events.PRE_STEP, () =>
+        menu.scene.resume(),
+      );
+    },
+  };
+  menu.scene.pause();
+  menu.scene.launch(SceneKey.MenuConfirm, data);
 }

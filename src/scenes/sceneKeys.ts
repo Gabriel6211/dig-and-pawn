@@ -2,13 +2,16 @@
  * Every scene's name, in one place, so a typo is a type error instead of a
  * scene that silently never starts.
  *
- * Flow: Boot -> Preload -> Shop -> LocationSelect -> Run -> RunSummary -> Shop
+ * Flow: Boot -> Preload -> Title -> Shop -> LocationSelect -> Run -> RunSummary -> Shop
  * Upgrades (C9), Detectors (P2) and Book (P6) are opened from Shop and return to it.
  * UI is an overlay (the HUD) that runs on top of the others from Shop onward.
  * Dig is an overlay Run launches on top of itself for one dig; Bag is one for
  * looking in the bag or choosing what to drop when it's full. Confirm (C10) is
  * a yes/no question over the run: "End the run now?" and "Bag full".
  * Pause (A8) is an overlay on top of everything, opened with P from Shop on.
+ * Settings (R1) is opened from Title or Pause and goes back there; Credits from
+ * Title. MenuConfirm is a second Confirm for Title and Pause, so asking "Quit?"
+ * can't replace a question the paused run has open.
  */
 import type { Bag } from '../systems/bag';
 import type { DigResult } from '../systems/dig';
@@ -19,6 +22,8 @@ import type { Edges } from './layout';
 export const SceneKey = {
   Boot: 'Boot',
   Preload: 'Preload',
+  Title: 'Title',
+  Credits: 'Credits',
   Shop: 'Shop',
   Upgrades: 'Upgrades',
   Detectors: 'Detectors',
@@ -31,6 +36,8 @@ export const SceneKey = {
   Confirm: 'Confirm',
   UI: 'UI',
   Pause: 'Pause',
+  Settings: 'Settings',
+  MenuConfirm: 'MenuConfirm',
 } as const;
 
 export type SceneKey = (typeof SceneKey)[keyof typeof SceneKey];
@@ -105,6 +112,16 @@ export interface BagData {
   onDone: (bag: Bag) => void;
 }
 
+/** Data handed to Pause when it takes over scenes that are already paused. */
+export interface PauseData {
+  pausedKeys?: string[];
+}
+
+/** Data handed to Settings: where Back goes (with Pause's scenes, if any). */
+export interface SettingsData extends PauseData {
+  returnTo: 'Title' | 'Pause';
+}
+
 /** Data handed from Run to the Confirm overlay (C10). */
 export interface ConfirmData {
   title: string;
@@ -112,6 +129,11 @@ export interface ConfirmData {
   message?: string;
   yesLabel: string;
   noLabel: string;
+  /**
+   * Yes can't be undone: puts No first, so pressing Enter twice keeps
+   * everything as it is (R1).
+   */
+  destructive?: boolean;
   /** Called once when it closes: true for yes, false for no (or Esc). */
   onDone: (yes: boolean) => void;
 }

@@ -48,8 +48,10 @@ Hosting is Vercel's free Hobby plan (static files only, no server).
 src/
   main.ts      Phaser game config (960x540, pixel-perfect scaling)
   scenes/      Phaser scenes: draw things and handle input only
-               Boot -> Preload -> Shop -> LocationSelect -> Run -> RunSummary -> Shop,
-               plus UIScene (the HUD overlay), DigScene (the dig, over Run) and
+               Boot -> Preload -> Title -> Shop -> LocationSelect -> Run ->
+               RunSummary -> Shop,
+               plus SettingsScene (from Title or Pause), CreditsScene (from CREDITS.md),
+               UIScene (the HUD overlay), DigScene (the dig, over Run) and
                PauseScene (P, over everything), ConfirmScene (yes/no over Run);
                transition.ts fades between them
   audio/       Sound: effects made with jsfxr, music crossfades, the detector beep
