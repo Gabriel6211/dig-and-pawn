@@ -220,7 +220,7 @@ describe('buyUpgrade', () => {
 
   it('Extra Shelf adds an empty shelf and keeps the shelved items', () => {
     const state = createNewGame();
-    state.money = 1000;
+    state.money = 100_000;
     state.displaySlots[0] = { item: chain, price: 50 };
     expect(displaySlotCount(state)).toBe(3);
 

@@ -43,15 +43,31 @@ describe('location data', () => {
     }
   });
 
-  it('better tiers hold more valuable treasure', () => {
-    const best = (id: string) =>
-      Math.max(
-        ...ITEMS.filter((i) => i.locationIds.includes(id)).map(
-          (i) => i.baseValue,
-        ),
-      );
+  it('better tiers pay more: more finds, less junk, better odds, pricier items', () => {
+    const values = (id: string, rarity: string) =>
+      ITEMS.filter(
+        (i) => !i.junk && i.rarity === rarity && i.locationIds.includes(id),
+      ).map((i) => i.baseValue);
     for (let i = 1; i < LOCATIONS.length; i++) {
-      expect(best(LOCATIONS[i].id)).toBeGreaterThan(best(LOCATIONS[i - 1].id));
+      const [prev, next] = [LOCATIONS[i - 1], LOCATIONS[i]];
+      expect(next.targetCount).toBeGreaterThan(prev.targetCount);
+      expect(next.junkRatio).toBeLessThan(prev.junkRatio);
+      const { rarityWeights: w0 } = prev.lootTable;
+      const { rarityWeights: w1 } = next.lootTable;
+      expect(w1.common ?? 0).toBeLessThan(w0.common ?? 0);
+      for (const rarity of [
+        'common',
+        'uncommon',
+        'rare',
+        'epic',
+        'legendary',
+      ]) {
+        // The cheapest find of each rarity beats the tier before's dearest.
+        expect(
+          Math.min(...values(next.id, rarity)),
+          `${next.id} ${rarity}`,
+        ).toBeGreaterThan(Math.max(...values(prev.id, rarity)));
+      }
     }
   });
 });

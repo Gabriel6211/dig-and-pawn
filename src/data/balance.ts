@@ -356,7 +356,7 @@ export const EXPERT_APPRAISAL_FEE: Record<Rarity, number | null> = {
 export const TIER_UNLOCK_COSTS: Readonly<Record<number, number>> = {
   1: 0,
   2: 220,
-  3: 1600,
+  3: 7000,
 };
 
 // --- Tips (E7) --------------------------------------------------------------
