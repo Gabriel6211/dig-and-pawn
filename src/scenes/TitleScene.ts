@@ -89,7 +89,7 @@ export class TitleScene extends Phaser.Scene {
       ['Credits', () => this.leave(SceneKey.Credits)],
     ];
     if (progress) {
-      entries.unshift(['Continue', () => this.leave(SceneKey.Shop)]);
+      entries.unshift(['Continue', () => this.leave(SceneKey.Shop, {})]);
     }
     const buttons = entries.map(([label, onClick], i) => {
       const button = new Button(
@@ -152,7 +152,8 @@ export class TitleScene extends Phaser.Scene {
     if (this.leaving) return;
     this.leaving = true; // so the store's change doesn't restart this screen
     if (gameStore.newGame()) {
-      fadeTo(this, SceneKey.Shop);
+      // Empty data, or Phaser reuses the last (the old game's selection).
+      fadeTo(this, SceneKey.Shop, {});
       return;
     }
     this.leaving = false;

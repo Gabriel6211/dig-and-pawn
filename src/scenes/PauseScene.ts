@@ -235,6 +235,9 @@ export function togglePause(from: Phaser.Scene): void {
   if (from.scene.isActive(SceneKey.Pause)) {
     (from.scene.get(SceneKey.Pause) as PauseScene).close();
   } else {
-    from.scene.launch(SceneKey.Pause);
+    // Fresh data every time: launched without any, Phaser reuses the last
+    // data, so it would think an earlier screen's scenes were still paused.
+    const data: PauseData = {};
+    from.scene.launch(SceneKey.Pause, data);
   }
 }
