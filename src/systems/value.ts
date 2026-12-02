@@ -64,3 +64,20 @@ export function estimatedValue(
     (modifiers.sellPriceMultiplier ?? 1);
   return Math.max(MIN_ITEM_VALUE, Math.round(value));
 }
+
+/**
+ * What customers feel an item is worth (P3): its value, raised by the Velvet
+ * Displays upgrade (`tolerance`, the priceTolerance modifier: 0.05 = 5% more).
+ * Reactions, buy chances, tips and the price notebook all compare a price
+ * with this, so with the upgrade every reaction moves up together: a price
+ * that was "Hmm, pricey..." can become "Fair price.". The notebook stores
+ * fractions of it, so pages learned before the upgrade move up in dollars
+ * too and never contradict new reactions. Not rounded: it's only divided by.
+ */
+export function customerValue(
+  item: ItemInstance,
+  tolerance = 0,
+  items: readonly ItemDef[] = ITEMS,
+): number {
+  return estimatedValue(item, {}, items) * (1 + tolerance);
+}

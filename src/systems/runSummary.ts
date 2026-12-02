@@ -6,6 +6,7 @@ import { ITEMS } from '../data/items';
 import { RARITIES, type ItemDef, type ItemInstance } from '../types/items';
 import { formatTime } from './run';
 import type { GameState } from './state';
+import { getModifiers } from './upgrades';
 import { estimatedValue, type ValueModifiers } from './value';
 
 /** What happened during one run, shown on the summary screen. */
@@ -50,18 +51,32 @@ export function totalValue(
 }
 
 /**
- * Ends the run in the save: the bag's items go to the backroom, the day moves
- * on by one and the lifetime stats count the run. Changes `state` in place,
- * so call it inside gameStore.update().
+ * A find after the Cleaning Station (P3): `cleaning` condition points better,
+ * at most 100 (mint). A broken item (condition 0) can't be cleaned back.
+ * Returns a new item.
+ */
+export function cleanFind(item: ItemInstance, cleaning: number): ItemInstance {
+  if (cleaning <= 0 || item.condition <= 0) return item;
+  return { ...item, condition: Math.min(100, item.condition + cleaning) };
+}
+
+/**
+ * Ends the run in the save: the bag's items are cleaned (Cleaning Station,
+ * P3) and go to the backroom, the day moves on by one and the lifetime stats
+ * count the run. Changes `state` in place, so call it inside
+ * gameStore.update(). Returns the items as stored (cleaned).
  */
 export function finishRun(
   state: GameState,
   items: readonly ItemInstance[],
-): void {
-  state.backroom.push(...items);
+): ItemInstance[] {
+  const { cleaning } = getModifiers(state);
+  const stored = items.map((item) => cleanFind(item, cleaning));
+  state.backroom.push(...stored);
   state.day += 1;
   state.stats.runs += 1;
   state.stats.itemsFound += items.length;
+  return stored;
 }
 
 /**

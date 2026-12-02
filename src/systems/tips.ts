@@ -19,12 +19,17 @@ import { ITEMS } from '../data/items';
 import type { ItemDef, ItemInstance } from '../types/items';
 import type { CustomerType } from './customers';
 import type { Rng } from './rng';
-import { estimatedValue } from './value';
+import { customerValue } from './value';
 
-/** Bonuses from upgrades (none yet). Leave a field out for "no bonus". */
+/** Bonuses from upgrades. Leave a field out for "no bonus". */
 export interface TipModifiers {
-  /** Multiplies the chance of a tip (1 = unchanged). */
+  /** Multiplies the chance of a tip (1 = unchanged). No upgrade sets it yet. */
   chanceMultiplier?: number;
+  /**
+   * The Velvet Displays bonus (P3, see customerValue): tips compare the price
+   * with what the customer feels the item is worth, like their reaction.
+   */
+  priceTolerance?: number;
 }
 
 /**
@@ -67,7 +72,7 @@ export function rollTip(
   rng: Rng,
   defs: readonly ItemDef[] = ITEMS,
 ): number {
-  const ratio = price / estimatedValue(item, {}, defs);
+  const ratio = price / customerValue(item, modifiers.priceTolerance, defs);
   if (rng.float() >= tipChance(ratio, customerType, modifiers)) return 0;
   const share =
     TIP_PERCENT.min + (TIP_PERCENT.max - TIP_PERCENT.min) * rng.float();

@@ -70,6 +70,12 @@ describe('playerAnim', () => {
         facing: 'left',
         side: 'left',
       }),
-    ).toEqual({ tag: 'dig-right', flip: true });
+    ).toEqual({ tag: 'dig-loop', flip: true });
+  });
+
+  it('holds up the find when the dig reveals it', () => {
+    expect(
+      playerAnim({ ...still, facing: 'right', digging: true, revealing: true }),
+    ).toEqual({ tag: 'dig-hold', flip: false });
   });
 });

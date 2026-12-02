@@ -3,7 +3,7 @@
  * shop.test.ts. Every function that takes `state` changes it in place, so call
  * it inside gameStore.update().
  */
-import { CUSTOMER_GAP_MS, MAX_PRICE } from '../data/balance';
+import { CUSTOMER_GAP_MS, MAX_PRICE, SHOP_DAY_MS } from '../data/balance';
 import { ITEMS } from '../data/items';
 import { RARITIES, type ItemDef, type ItemInstance } from '../types/items';
 import { simulateCustomer, type CustomerType, type Reason } from './customers';
@@ -12,6 +12,7 @@ import type { Rng } from './rng';
 import { sortByRarity } from './runSummary';
 import type { DisplayedItem, GameState } from './state';
 import { rollTip } from './tips';
+import { getModifiers } from './upgrades';
 
 /** A price the shop accepts: a whole number of dollars from 1 to MAX_PRICE. */
 export function clampPrice(price: number): number {
@@ -133,7 +134,15 @@ export function customerVisit(
   const shelf = state.displaySlots[slot];
   if (!shelf || shelf.price <= 0) return null;
   const { item, price } = shelf;
-  const decision = simulateCustomer(item, price, customer, rng, defs);
+  const { priceTolerance } = getModifiers(state);
+  const decision = simulateCustomer(
+    item,
+    price,
+    customer,
+    rng,
+    priceTolerance,
+    defs,
+  );
   state.priceBook[item.defId] = recordReaction(
     state.priceBook[item.defId],
     decision.reaction,
@@ -146,8 +155,7 @@ export function customerVisit(
     const page = state.priceBook[item.defId];
     page.sold = (page.sold ?? 0) + 1;
     state.displaySlots[slot] = null;
-    // No tip upgrades yet: they'll pass their bonus here.
-    tip = rollTip(item, price, customer, {}, rng, defs);
+    tip = rollTip(item, price, customer, { priceTolerance }, rng, defs);
     state.money += price + tip;
     state.stats.totalEarned += price + tip;
     state.stats.totalTips += tip;
@@ -190,17 +198,30 @@ export function openShop(state: GameState): boolean {
   return true;
 }
 
+/** About how many customers come in a full shop day without upgrades (~13). */
+export const USUAL_CUSTOMERS_PER_DAY =
+  SHOP_DAY_MS / ((CUSTOMER_GAP_MS[0] + CUSTOMER_GAP_MS[1]) / 2);
+
 /**
  * When customers walk in during a shop day, in ms from the start: random gaps
  * of CUSTOMER_GAP_MS, the first after one gap, all before `durationMs`.
+ * `extraPerDay` (Bright Lights, P3: the customersPerDay modifier) shrinks
+ * every gap so about that many more customers come in a full day.
  */
-export function customerArrivals(rng: Rng, durationMs: number): number[] {
+export function customerArrivals(
+  rng: Rng,
+  durationMs: number,
+  extraPerDay = 0,
+): number[] {
   const [min, max] = CUSTOMER_GAP_MS;
+  const scale =
+    USUAL_CUSTOMERS_PER_DAY / (USUAL_CUSTOMERS_PER_DAY + extraPerDay);
+  const gap = () => Math.round(rng.int(min, max) * scale);
   const times: number[] = [];
-  let t = rng.int(min, max);
+  let t = gap();
   while (t < durationMs) {
     times.push(t);
-    t += rng.int(min, max);
+    t += gap();
   }
   return times;
 }

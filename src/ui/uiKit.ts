@@ -9,6 +9,13 @@ import {
   panelFrame,
   tooltipFrame,
 } from '../art/uiFrames';
+import {
+  CHECK_BADGE,
+  COIN_ICON,
+  dotTile,
+  LOCK_BADGE,
+  QUESTION_MARK,
+} from '../art/treeArt';
 import { CURSOR_MAP, UI_ICONS } from '../art/uiIcons';
 import { UPGRADE_ICONS } from '../art/upgradeIcons';
 import { fontSize } from '../scenes/layout';
@@ -41,6 +48,12 @@ export const ICON_MONEY = 'icon-money';
 export const ICON_TIME = 'icon-time';
 export const ICON_BAG = 'icon-bag';
 export const ICON_PAUSE = 'icon-pause';
+/** Upgrade tree art (A11, src/art/treeArt.ts). */
+export const TREE_COIN = 'tree-coin';
+export const TREE_CHECK = 'tree-check';
+export const TREE_LOCK = 'tree-lock';
+export const TREE_DOTS = 'tree-dots';
+export const TREE_QUESTION = 'tree-question';
 /** The mouse pointer (see cursor.ts). */
 export const CURSOR = 'ui-cursor';
 
@@ -61,7 +74,11 @@ export function iconScale(k = 1): number {
   return fontSize(8, k) / 4;
 }
 
-function generate(
+/**
+ * Turns a pixel map into a texture called `key`, once (later calls do
+ * nothing). `pixelWidth` draws each map pixel that many pixels wide.
+ */
+export function generatePixelTexture(
   scene: Phaser.Scene,
   key: string,
   map: PixelMap,
@@ -78,16 +95,21 @@ function generate(
 
 /**
  * Makes every UI kit texture: the frames, the small icons, the cursor, and
- * one 48x48 icon per upgrade track (24x24 maps drawn at 2x, the size the
- * upgrade tree expects). Call once before any menu shows (BootScene does).
+ * one 16x16 icon per upgrade track and the upgrade tree's art (A11). Call once before any menu shows (BootScene does).
  */
 export function registerUiKit(scene: Phaser.Scene): void {
   for (const [style, art] of Object.entries(FRAMES)) {
-    generate(scene, frameKey(style as PanelStyle), art.map);
+    generatePixelTexture(scene, frameKey(style as PanelStyle), art.map);
   }
-  for (const [key, map] of Object.entries(UI_ICONS)) generate(scene, key, map);
-  generate(scene, CURSOR, CURSOR_MAP);
+  for (const [key, map] of Object.entries(UI_ICONS))
+    generatePixelTexture(scene, key, map);
+  generatePixelTexture(scene, CURSOR, CURSOR_MAP);
   for (const [key, map] of Object.entries(UPGRADE_ICONS)) {
-    generate(scene, key, map, 2);
+    generatePixelTexture(scene, key, map);
   }
+  generatePixelTexture(scene, TREE_COIN, COIN_ICON);
+  generatePixelTexture(scene, TREE_CHECK, CHECK_BADGE);
+  generatePixelTexture(scene, TREE_LOCK, LOCK_BADGE);
+  generatePixelTexture(scene, TREE_DOTS, dotTile());
+  generatePixelTexture(scene, TREE_QUESTION, QUESTION_MARK);
 }

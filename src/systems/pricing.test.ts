@@ -209,3 +209,36 @@ describe('valuePercent', () => {
     expect(valuePercent(chain, 100)).toBeNull();
   });
 });
+
+describe('Velvet Displays (P3): notebook in what customers feel', () => {
+  // Fair up to 110% of what the customer feels the chain is worth.
+  const notes = { fairMin: 0.9, fairMax: 1.1, priceyMin: 1.2 };
+
+  it('moves the notebook up in dollars', () => {
+    expect(notebookLines(chain, notes)).toEqual([
+      'Fair at $90-$110',
+      'Pricey at $120',
+    ]);
+    expect(notebookLines(chain, notes, 0.1)).toEqual([
+      'Fair at $99-$121',
+      'Pricey at $132',
+    ]);
+  });
+
+  it('gives the verdict against the raised value', () => {
+    expect(notebookVerdict(chain, 120, notes)).toBe('pricey');
+    expect(notebookVerdict(chain, 120, notes, 0.1)).toBe('fair');
+  });
+
+  it('raises the quick prices', () => {
+    expect(quickPrices(chain, notes, 0.1).fair).toBe(121);
+    // A $100 item whose value you can see: Fair is 105% of $110.
+    const appraised = { ...chain, appraised: true };
+    expect(quickPrices(appraised, undefined).fair).toBe(105);
+    expect(quickPrices(appraised, undefined, 0.1).fair).toBe(116);
+  });
+
+  it('keeps the % of the real value', () => {
+    expect(valuePercent({ ...chain, appraised: true }, 116)).toBe(116);
+  });
+});

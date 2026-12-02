@@ -52,7 +52,7 @@ export const DETECTORS: readonly DetectorDef[] = [
     id: 'pro',
     name: 'Prospector Pro',
     description: 'Deep, wide, long battery. Does it all.',
-    cost: 5000,
+    cost: 4500,
     radiusPx: 224,
     maxDepthCm: 55,
     runSeconds: 90,

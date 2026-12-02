@@ -65,8 +65,8 @@ import {
   setShelfPrice,
 } from './shop';
 import { createNewGame, type GameState } from './state';
-import { buyProblem, buyUpgrade } from './upgrades';
-import { estimatedValue } from './value';
+import { buyProblem, buyUpgrade, getModifiers } from './upgrades';
+import { customerValue, estimatedValue } from './value';
 
 /** How the simulated player plays: assumptions about people, not game rules. */
 export interface PlayerModel {
@@ -290,11 +290,10 @@ export function playDig(
     const start = dig.targetStart;
     const end = start + step.targetWidth;
     const window = step.targetWidth / step.speed;
-    seconds +=
-      travelTo(dig.cursor, dig.direction, start, end) / step.speed + window / 2;
+    seconds += travelTo(dig.cursor, start, end) / step.speed + window / 2;
     const hit = rng.float() < 1 - Math.exp(-window / player.reactionSeconds);
     // Put the cursor where the press lands; press() decides hit or miss.
-    dig.cursor = hit ? (start + end) / 2 : start > 0 ? 0 : 1;
+    dig.cursor = hit ? (start + end) / 2 : start > 0 ? 0 : (end + 1) / 2;
     press(dig, rng);
   }
   return { condition: digResult(dig).condition, seconds };
@@ -313,12 +312,18 @@ export function shopDay(
   sellAllJunk(state);
   restock(state, player);
   if (pricedSlots(state).length > 0 && openShop(state)) {
-    const customers = customerArrivals(rng, SHOP_DAY_MS).length;
+    const modifiers = getModifiers(state);
+    const customers = customerArrivals(
+      rng,
+      SHOP_DAY_MS,
+      modifiers.customersPerDay,
+    ).length;
     for (let i = 0; i < customers; i++) {
       const priced = pricedSlots(state);
       if (priced.length === 0) break;
       const slot = rng.pick(priced);
-      const visit = customerVisit(state, slot, pickCustomerType(rng), rng);
+      const type = pickCustomerType(rng, modifiers);
+      const visit = customerVisit(state, slot, type, rng);
       if (visit?.buys) restock(state, player);
     }
   }
@@ -335,7 +340,9 @@ function restock(state: GameState, player: PlayerModel): void {
     if (isJunk(item)) continue;
     const slot = placeOnShelf(state, item.uid);
     if (slot !== null) {
-      setShelfPrice(state, slot, estimatedValue(item) * player.priceRatio);
+      // The Fair price, as the notebook shows it (with Velvet Displays, P3).
+      const value = customerValue(item, getModifiers(state).priceTolerance);
+      setShelfPrice(state, slot, value * player.priceRatio);
     }
   }
 }
@@ -434,7 +441,7 @@ export function summarizeGoals(results: readonly SimResult[]): GoalSummary[] {
   });
 }
 
-/** The pacing targets (DESIGN.md › Pacing targets), checked on the median game. */
+/** The pacing targets, checked on the median game. */
 export const PACING_TARGETS = {
   /** The first purchase comes after this many runs. */
   firstPurchaseRun: [1, 2],
@@ -442,6 +449,12 @@ export const PACING_TARGETS = {
   secondLocationMinutes: [15, 20],
   /** Each tier takes this many times longer to reach than the one before. */
   tierGrowth: [1.5, 2],
+  /**
+   * Each location takes this many times longer to reach than the one before.
+   * Looser than tierGrowth (owner's choice, P4): P3's shop upgrades are cheap
+   * goals bought before saving up for the Ruins, which stretches that gap.
+   */
+  locationGrowth: [1.5, 3],
 } as const satisfies Record<string, readonly [number, number]>;
 
 /** A group of goals reached together: a ring of the upgrade tree, one detector or one location. */
@@ -451,21 +464,24 @@ export interface Tier {
 }
 
 /**
- * The tiers whose spacing is checked: upgrade tier N is every track's level N
- * (a ring of the tree); detector tiers are the paid models, cheapest first;
- * location tiers (P4) are the locations you pay for, in tier order.
+ * The tiers whose spacing is checked: upgrade tier N is level N of every
+ * track that starts at the hub (a ring of the tree); side tracks that branch
+ * off another upgrade (P3's shop upgrades, `after`) aren't in a ring.
+ * Detector tiers are the paid models, cheapest first; location tiers (P4)
+ * are the locations you pay for, in tier order.
  */
 export function progressionTiers(): {
   upgrades: Tier[];
   detectors: Tier[];
   locations: Tier[];
 } {
-  const levels = Math.max(...UPGRADE_TRACKS.map((t) => t.costs.length));
+  const rings = UPGRADE_TRACKS.filter((t) => !t.after);
+  const levels = Math.max(...rings.map((t) => t.costs.length));
   const upgrades = Array.from({ length: levels }, (_, i) => ({
     name: `Upgrade level ${i + 1}`,
-    goalIds: UPGRADE_TRACKS.filter((t) => t.costs.length > i).map((t) =>
-      levelId(t.id, i + 1),
-    ),
+    goalIds: rings
+      .filter((t) => t.costs.length > i)
+      .map((t) => levelId(t.id, i + 1)),
   }));
   const detectors = DETECTORS.filter((d) => d.cost > 0).map((d) => ({
     name: d.name,
@@ -506,6 +522,7 @@ function check(
 function growthChecks(
   results: readonly SimResult[],
   tiers: readonly Tier[],
+  range: readonly [number, number] = PACING_TARGETS.tierGrowth,
 ): PacingCheck[] {
   const times = tiers.map((tier) => tierMinutes(results, tier));
   const gaps = times.map((t, i) => t - (i === 0 ? 0 : times[i - 1]));
@@ -515,7 +532,7 @@ function growthChecks(
       check(
         `${tier.name} vs ${tiers[i].name} (time to reach)`,
         gaps[i + 1] / gaps[i],
-        PACING_TARGETS.tierGrowth,
+        range,
       ),
     );
 }
@@ -540,6 +557,6 @@ export function checkPacing(results: readonly SimResult[]): PacingCheck[] {
     ),
     ...growthChecks(results, upgrades),
     ...growthChecks(results, detectors),
-    ...growthChecks(results, locations),
+    ...growthChecks(results, locations, PACING_TARGETS.locationGrowth),
   ];
 }

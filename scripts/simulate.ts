@@ -2,7 +2,7 @@
  * npm run sim: plays many fresh saves with an "average player" through the
  * real game rules (src/systems/simulation.ts) and prints how fast money comes
  * in, when each upgrade, detector and location is bought, and whether the
- * pacing targets in DESIGN.md are met.
+ * pacing targets (PACING_TARGETS in src/systems/simulation.ts) are met.
  *
  *   npm run sim                  200 games
  *   npm run sim -- --games 1000  more games, steadier numbers
@@ -129,7 +129,7 @@ for (const group of [upgrades, detectors, locations]) {
 }
 
 // --- Pacing targets ---------------------------------------------------------
-console.log('PACING TARGETS (DESIGN.md › Pacing targets)');
+console.log('PACING TARGETS');
 const checks = checkPacing(results);
 console.log(
   table(

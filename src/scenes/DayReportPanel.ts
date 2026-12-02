@@ -23,6 +23,8 @@ const PADDING = 20;
 const LINE = 22;
 const MAX_SALES = 5;
 const MAX_UNSOLD = 3;
+/** Shop upgrade effects (P3) per line: two of the longest fit in the width. */
+const UPGRADES_PER_LINE = 2;
 const BUTTON_HEIGHT = 32;
 const BUTTON_WIDTH = 120;
 /** Space between the last line and the OK button. */
@@ -191,6 +193,23 @@ function reportLines(day: number, report: DayReport): Line[] {
       }),
     ],
   });
+
+  // P3: what the shop upgrades did, two to a line so they fit.
+  if (report.upgrades.length > 0) {
+    lines.push({
+      kind: 'flow',
+      parts: [{ text: 'Shop upgrades:', tint: COLORS.text }],
+    });
+    for (let i = 0; i < report.upgrades.length; i += UPGRADES_PER_LINE) {
+      lines.push({
+        kind: 'flow',
+        indent: true,
+        parts: report.upgrades
+          .slice(i, i + UPGRADES_PER_LINE)
+          .map((text) => ({ text, tint: COLORS.gold })),
+      });
+    }
+  }
 
   const { sales } = report;
   lines.push({

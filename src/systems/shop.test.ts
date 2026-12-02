@@ -328,3 +328,23 @@ describe('backroomOrder', () => {
     ]);
   });
 });
+
+describe('shop upgrades (P3)', () => {
+  it('Bright Lights: more customers a day', () => {
+    const plain = customerArrivals(createRng(5), 60_000).length;
+    const lit = customerArrivals(createRng(5), 60_000, 6).length;
+    expect(plain).toBeGreaterThanOrEqual(11);
+    expect(lit).toBeGreaterThanOrEqual(plain + 4);
+    expect(lit).toBeLessThanOrEqual(plain + 8);
+  });
+
+  it('Velvet Displays: the notebook learns what customers feel', () => {
+    const state = createNewGame();
+    state.purchasedUpgradeIds.push('shelf-1', 'velvet-1', 'velvet-2');
+    state.displaySlots[0] = { item: item('c', 'gold-chain'), price: 115 };
+    const visit = customerVisit(state, 0, 'tourist', rngOf(0.99));
+    expect(visit?.reaction).toBe('fair');
+    // 115 / (100 × 1.1), not 1.15: a fair note can't contradict the rules.
+    expect(state.priceBook['gold-chain'].fairMax).toBeCloseTo(115 / 110);
+  });
+});

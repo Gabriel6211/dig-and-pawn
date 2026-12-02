@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { TREE_ROOT, UPGRADE_TRACKS, UPGRADES } from '../data/upgrades';
+import {
+  TREE_ROOT,
+  UPGRADE_TRACKS,
+  UPGRADES,
+  upgradeLevel,
+} from '../data/upgrades';
 import type { UpgradeDef } from '../types/upgrades';
 import { bagSize } from './bag';
 import { detectorStats } from './detector';
@@ -16,6 +21,7 @@ import {
   missingPrerequisites,
   nextNode,
   nodeState,
+  upgradeTier,
 } from './upgrades';
 import { estimatedValue } from './value';
 
@@ -35,20 +41,37 @@ const chain = {
 };
 
 describe('the C9 upgrade data', () => {
-  it('has six tracks of 3 levels with rising costs', () => {
+  it('has the C9 tracks and the P3 shop tracks, with rising costs', () => {
     expect(UPGRADE_TRACKS.map((t) => t.id)).toEqual([
       'bag',
       'battery',
       'coil',
       'shovel',
       'shelf',
+      'lights',
+      'velvet',
+      'cabinet',
+      'cleaning',
       'appraisal',
     ]);
     for (const track of UPGRADE_TRACKS) {
-      expect(track.costs).toHaveLength(3);
-      expect(track.costs[1]).toBeGreaterThan(track.costs[0]);
-      expect(track.costs[2]).toBeGreaterThan(track.costs[1]);
+      for (let i = 1; i < track.costs.length; i++) {
+        expect(track.costs[i]).toBeGreaterThan(track.costs[i - 1]);
+      }
     }
+  });
+
+  it('hangs the P3 shop upgrades off Extra Shelf, costing more than it', () => {
+    const byId = (id: string) => UPGRADES.find((u) => u.id === id)!;
+    for (const track of UPGRADE_TRACKS.filter((t) => t.after)) {
+      const first = byId(`${track.id}-1`);
+      expect(first.branch).toBe('shop');
+      expect(first.prerequisites).toEqual([track.after]);
+      // The simulation buys the cheapest thing it can: a cheaper upgrade
+      // behind a dearer one would be bought out of order.
+      expect(first.cost).toBeGreaterThan(byId(track.after!).cost);
+    }
+    expect(byId('lights-2').prerequisites).toEqual(['lights-1']);
   });
 
   it('makes each level need the one before it', () => {
@@ -59,14 +82,15 @@ describe('the C9 upgrade data', () => {
   });
 
   it('grows each track away from the hub, one cell per level', () => {
-    const byId = (id: string) => UPGRADES.find((u) => u.id === id);
-    expect(byId('battery-1')).toMatchObject({ x: 12, y: 4 }); // up-left
-    expect(byId('battery-3')).toMatchObject({ x: 6, y: 0 });
-    expect(byId('shovel-3')).toMatchObject({ x: 27, y: 9 }); // right
-    expect(byId('bag-3')).toMatchObject({ x: 8, y: 12 }); // down-left
-    expect(byId('shelf-3')).toMatchObject({ x: 3, y: 9 }); // left
+    const fromHub = (c: { x: number; y: number }) =>
+      Math.hypot(c.x - TREE_ROOT.x, c.y - TREE_ROOT.y);
     for (const track of UPGRADE_TRACKS) {
-      expect(track.cells).toHaveLength(track.costs.length);
+      expect(track.points).toHaveLength(track.costs.length);
+      for (let i = 1; i < track.points.length; i++) {
+        expect(fromHub(track.points[i])).toBeGreaterThan(
+          fromHub(track.points[i - 1]),
+        );
+      }
     }
   });
 
@@ -285,5 +309,31 @@ describe('nextNode', () => {
   it('stays put at the edge', () => {
     expect(nextNode(nodes, 0, 'left')).toBe(0);
     expect(nextNode(nodes, 4, 'down')).toBe(4);
+  });
+});
+
+describe('upgradeLevel', () => {
+  it('finds the track and level of every upgrade', () => {
+    for (const track of UPGRADE_TRACKS) {
+      track.costs.forEach((_, i) => {
+        const found = upgradeLevel(`${track.id}-${i + 1}`);
+        expect(found?.track.id).toBe(track.id);
+        expect(found?.level).toBe(i + 1);
+      });
+    }
+  });
+
+  it('is undefined for an unknown id', () => {
+    expect(upgradeLevel('nope-1')).toBeUndefined();
+    expect(upgradeLevel('bag-9')).toBeUndefined();
+  });
+});
+
+describe('upgradeTier', () => {
+  it('counts steps from START along the prerequisites', () => {
+    expect(upgradeTier('bag-1')).toBe(1);
+    expect(upgradeTier('bag-2')).toBe(2);
+    expect(upgradeTier('shelf-3')).toBe(3);
+    expect(upgradeTier('nope')).toBe(0);
   });
 });

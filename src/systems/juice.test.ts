@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { FIND_JUICE } from '../data/juice';
+import { RARITIES } from '../types/items';
+import { countedMoney, findJuice, moneyChangeText } from './juice';
+
+describe('findJuice', () => {
+  it('never gets weaker for a rarer item', () => {
+    const keys = [
+      'sparkles',
+      'shakeMs',
+      'shakeIntensity',
+      'flashMs',
+      'freezeMs',
+      'resultMs',
+    ] as const;
+    for (let i = 1; i < RARITIES.length; i++) {
+      const lower = FIND_JUICE[RARITIES[i - 1]];
+      const higher = FIND_JUICE[RARITIES[i]];
+      for (const key of keys) {
+        expect(higher[key]).toBeGreaterThanOrEqual(lower[key]);
+      }
+    }
+  });
+
+  it('makes a legendary an event: the most of everything, with a banner', () => {
+    const legendary = findJuice('legendary', false);
+    for (const rarity of RARITIES.filter((r) => r !== 'legendary')) {
+      const other = findJuice(rarity, false);
+      expect(legendary.sparkles).toBeGreaterThan(other.sparkles);
+      expect(legendary.shakeIntensity).toBeGreaterThan(other.shakeIntensity);
+      expect(legendary.resultMs).toBeGreaterThan(other.resultMs);
+    }
+    expect(legendary.flashMs).toBeGreaterThan(0);
+    expect(legendary.freezeMs).toBeGreaterThan(0);
+    expect(legendary.banner).toBe('LEGENDARY!');
+  });
+
+  it('turns off shake and flash with reduce motion, keeps the rest', () => {
+    const full = findJuice('legendary', false);
+    const calm = findJuice('legendary', true);
+    expect(calm.shakeMs).toBe(0);
+    expect(calm.shakeIntensity).toBe(0);
+    expect(calm.flashMs).toBe(0);
+    expect(calm.sparkles).toBe(full.sparkles);
+    expect(calm.banner).toBe(full.banner);
+    expect(calm.resultMs).toBe(full.resultMs);
+  });
+
+  it("doesn't change the shared table", () => {
+    findJuice('legendary', true);
+    expect(FIND_JUICE.legendary.shakeMs).toBeGreaterThan(0);
+  });
+});
+
+describe('countedMoney', () => {
+  it('counts in whole dollars and lands on the new amount', () => {
+    expect(countedMoney(100, 200, 0)).toBe(100);
+    expect(countedMoney(100, 200, 0.5)).toBe(150);
+    expect(countedMoney(100, 133, 0.5)).toBe(117);
+    expect(countedMoney(100, 200, 1)).toBe(200);
+    expect(countedMoney(200, 50, 1.2)).toBe(50);
+  });
+});
+
+describe('moneyChangeText', () => {
+  it('signs the change', () => {
+    expect(moneyChangeText(12)).toBe('+$12');
+    expect(moneyChangeText(-40)).toBe('-$40');
+    expect(moneyChangeText(0)).toBe('');
+  });
+});

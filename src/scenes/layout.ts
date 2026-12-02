@@ -72,3 +72,78 @@ export function fontSize(base: number, k: number): number {
   const step = Math.max(2, Math.round(2 * k)); // 2x, 3x, 4x... for size 8
   return (base * step) / 2;
 }
+
+/**
+ * Whole-number scale for the interior art at UI scale k: 1x below k 1.5,
+ * then 2x, 3x... Pixel art never scales by a fraction (docs/ART.md).
+ * Used by the shop interior and customers (A6).
+ */
+export function artScale(k: number): number {
+  return Math.max(1, Math.round(k));
+}
+
+/**
+ * Where a design x on the shop floor lands, in game pixels. Normally that's
+ * px(x, k) like the rest of the menu. But when the art is drawn smaller than
+ * the layout (k 1.33 draws art at 1x), stretching only the gaps would leave
+ * small furniture far apart, so the floor keeps the art's own spacing,
+ * centred on the safe area: a compact shop with wallpaper either side.
+ */
+export function floorX(x: number, k: number): number {
+  const unit = Math.min(artScale(k), k);
+  return Math.round(px(480, k) + (x - 480) * unit);
+}
+
+/**
+ * How big characters are drawn in the shop (you behind the counter and the
+ * customers): about 1.6x the UI scale, in whole steps, so they look close up
+ * like in the shop redesign (2x on a laptop window).
+ */
+export function shopSpriteScale(k: number): number {
+  return Math.max(1, Math.round(1.6 * k));
+}
+
+/** A box on screen by its edges. */
+export interface Edges {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * Where to put a `width` x `height` box next to `thing` without covering it
+ * (A12: the dig dial and the player), keeping `gap` from it and staying
+ * inside `area`. It goes to the right if it fits there, else to the left,
+ * level with the thing's middle; if neither side has room, it goes above or
+ * below (whichever has more room), centred on the thing. Returns the box's
+ * top-left corner.
+ */
+export function placeBeside(
+  width: number,
+  height: number,
+  thing: Edges,
+  area: Edges,
+  gap: number,
+): { x: number; y: number } {
+  const clamp = (v: number, min: number, max: number) =>
+    Math.round(Math.min(Math.max(v, min), max));
+  const right = area.right - (thing.right + gap);
+  const left = thing.left - gap - area.left;
+  if (right >= width || left >= width) {
+    const x = right >= width ? thing.right + gap : thing.left - gap - width;
+    const middle = (thing.top + thing.bottom) / 2;
+    return {
+      x: Math.round(x),
+      y: clamp(middle - height / 2, area.top, area.bottom - height),
+    };
+  }
+  const above = thing.top - gap - area.top;
+  const below = area.bottom - (thing.bottom + gap);
+  const y = below >= above ? thing.bottom + gap : thing.top - gap - height;
+  const centre = (thing.left + thing.right) / 2;
+  return {
+    x: clamp(centre - width / 2, area.left, area.right - width),
+    y: clamp(y, area.top, area.bottom - height),
+  };
+}

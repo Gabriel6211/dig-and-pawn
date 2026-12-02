@@ -92,3 +92,13 @@ describe('rollTip', () => {
     expect(tips.every((t) => t === 0 || (t >= 5 && t <= 18))).toBe(true);
   });
 });
+
+describe('Velvet Displays (P3)', () => {
+  it('tips on a price that is fair to the customer', () => {
+    // $115 is above a fair 110% of $100, but fair against $110.
+    expect(rollTip(chain, 115, 'tourist', {}, rngOf(0, 0))).toBe(0);
+    expect(
+      rollTip(chain, 115, 'tourist', { priceTolerance: 0.1 }, rngOf(0, 0)),
+    ).toBe(6);
+  });
+});

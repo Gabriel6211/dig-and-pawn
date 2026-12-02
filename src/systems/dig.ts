@@ -1,8 +1,8 @@
 /**
- * The dig minigame (C4): a timing bar. A cursor bounces back and forth along
- * the bar without ever stopping. Press while it's inside the target zone: a
- * hit. Pressing outside it is a miss. Letting the cursor pass through it
- * costs nothing: it bounces back for another try. Either way the next step
+ * The dig minigame (C4): a timing dial (A12). A cursor goes round and round
+ * the dial, always the same way, without ever stopping. Press while it's
+ * inside the target zone: a hit. Pressing outside it is a miss. Letting the
+ * cursor pass through it costs nothing: it comes round for another try. Either way the next step
  * starts at once: a smaller zone appears
  * ahead of the cursor and the cursor speeds up. Rarer items take more steps;
  * each miss damages the item and too many break it.
@@ -10,14 +10,15 @@
  * Pure: no Phaser, so everything here is tested in dig.test.ts. DigScene
  * calls advance() every frame and press() on Space, and draws the result.
  *
- * Positions and widths are fractions of the bar: 0 is the left end, 1 the
- * right end.
+ * Positions and widths are fractions of a lap: 0 is the top of the dial,
+ * 0.25 the right, and 1 is back at the top (the cursor wraps to 0).
  */
 import {
   DIG_CONDITION_AFTER_MISSES,
   DIG_FIRST_SPEED,
   DIG_FIRST_TARGET_WIDTH,
   DIG_MIN_REACTION_DISTANCE,
+  DIG_PRESS_GRACE_MS,
   DIG_SPEED_GROWTH,
   DIG_STEPS,
   DIG_TARGET_SHRINK,
@@ -41,7 +42,7 @@ export interface DigTools {
 /** How hard one step is. */
 export interface DigStep {
   targetWidth: number;
-  /** Cursor speed in bar widths per second. */
+  /** Cursor speed in laps per second. */
   speed: number;
 }
 
@@ -53,10 +54,10 @@ export interface Dig {
   current: number;
   /** Left edge of the current target zone. */
   targetStart: number;
-  /** Cursor position, 0–1. */
+  /** Cursor position, 0 (inclusive) to 1 (exclusive). */
   cursor: number;
-  /** 1 = moving right, -1 = moving left. */
-  direction: 1 | -1;
+  /** How long the current step has run, in ms (the grace window never reaches past it). */
+  stepMs: number;
   misses: number;
   /** 100 = mint. Drops with each miss; 0 = broken. */
   condition: number;
@@ -92,7 +93,7 @@ export function digTools(
   };
 }
 
-/** A fresh dig: the cursor starts at the left end moving right. */
+/** A fresh dig: the cursor starts at the top. */
 export function createDig(rarity: Rarity, tools: DigTools, rng: Rng): Dig {
   const steps: DigStep[] = [];
   for (let i = 0; i < DIG_STEPS[rarity]; i++) {
@@ -111,7 +112,7 @@ export function createDig(rarity: Rarity, tools: DigTools, rng: Rng): Dig {
     current: 0,
     targetStart: 0,
     cursor: 0,
-    direction: 1,
+    stepMs: 0,
     misses: 0,
     condition: 100,
     status: 'digging',
@@ -136,20 +137,30 @@ export function isOnTarget(dig: Dig): boolean {
 }
 
 /**
- * How far the cursor still travels (in bar widths, bouncing off the ends)
- * before it enters the zone [start, end]. 0 when it's already inside.
+ * True when the cursor was inside the current target zone at any moment in
+ * the last `ms` (never further back than the start of the step): the stretch
+ * of dial it swept in that time, wrapping back past the top, overlaps it.
  */
-export function travelTo(
-  cursor: number,
-  direction: 1 | -1,
-  start: number,
-  end: number,
-): number {
+export function wasOnTarget(dig: Dig, ms: number): boolean {
+  const step = currentStep(dig);
+  if (!step) return false;
+  const start = dig.targetStart;
+  const end = start + step.targetWidth;
+  const swept = step.speed * (Math.min(ms, dig.stepMs) / 1000);
+  if (swept >= 1) return true;
+  const overlaps = (from: number, to: number) => from <= end && to >= start;
+  const from = dig.cursor - swept;
+  if (from >= 0) return overlaps(from, dig.cursor);
+  return overlaps(from + 1, 1) || overlaps(0, dig.cursor);
+}
+
+/**
+ * How far the cursor still travels (in laps) before it enters the zone
+ * [start, end]. 0 when it's already inside.
+ */
+export function travelTo(cursor: number, start: number, end: number): number {
   if (cursor >= start && cursor <= end) return 0;
-  if (direction === 1) {
-    return cursor < start ? start - cursor : 1 - cursor + (1 - end);
-  }
-  return cursor > end ? cursor - end : cursor + start;
+  return (start - cursor + 1) % 1;
 }
 
 /**
@@ -161,7 +172,7 @@ function placeTarget(dig: Dig, rng: Rng): void {
   let start = 0;
   for (let attempt = 0; attempt < 50; attempt++) {
     start = rng.float() * (1 - width);
-    const travel = travelTo(dig.cursor, dig.direction, start, start + width);
+    const travel = travelTo(dig.cursor, start, start + width);
     if (travel >= DIG_MIN_REACTION_DISTANCE) break;
   }
   dig.targetStart = start;
@@ -179,6 +190,7 @@ function endStep(dig: Dig, outcome: StepOutcome, rng: Rng): void {
     dig.condition = DIG_CONDITION_AFTER_MISSES[dig.misses];
   }
   dig.current++;
+  dig.stepMs = 0;
   if (dig.current >= dig.steps.length) {
     dig.status = 'found';
     return;
@@ -187,28 +199,25 @@ function endStep(dig: Dig, outcome: StepOutcome, rng: Rng): void {
 }
 
 /**
- * Moves the cursor by `ms` of time, bouncing off the ends of the bar.
- * Only a press ends a step: a cursor passing through the target just
- * bounces back for another try.
+ * Moves the cursor by `ms` of time, round the dial and past the top back to
+ * 0. Only a press ends a step: a cursor passing through the target just
+ * comes round for another try.
  */
 export function advance(dig: Dig, ms: number): void {
-  let left = (currentStep(dig)?.speed ?? 0) * (ms / 1000);
-  while (left > 0) {
-    const room = dig.direction === 1 ? 1 - dig.cursor : dig.cursor;
-    if (left <= room) {
-      dig.cursor += left * dig.direction;
-      return;
-    }
-    left -= room;
-    dig.cursor = dig.direction === 1 ? 1 : 0;
-    dig.direction = dig.direction === 1 ? -1 : 1;
-  }
+  dig.stepMs += ms;
+  const travel = (currentStep(dig)?.speed ?? 0) * (ms / 1000);
+  dig.cursor = (dig.cursor + travel) % 1;
 }
 
-/** Space or click: a hit if the cursor is inside the target. The next step starts at once. */
+/**
+ * Space or click: a hit if the cursor is inside the target, or was within the
+ * last DIG_PRESS_GRACE_MS (see balance.ts). The next step starts at once.
+ */
 export function press(dig: Dig, rng: Rng): StepOutcome | null {
   if (dig.status !== 'digging') return null;
-  const outcome: StepOutcome = isOnTarget(dig) ? 'hit' : 'miss';
+  const outcome: StepOutcome = wasOnTarget(dig, DIG_PRESS_GRACE_MS)
+    ? 'hit'
+    : 'miss';
   endStep(dig, outcome, rng);
   return outcome;
 }

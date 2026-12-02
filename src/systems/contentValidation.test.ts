@@ -220,17 +220,17 @@ describe('validateContent', () => {
     ]);
   });
 
-  it('catches upgrades on the same or a negative tree position', () => {
+  it('catches upgrades on the same or a fractional tree position', () => {
     const errors = check({
       upgrades: [
         upgrade(),
         upgrade({ id: 'bag-2' }),
-        upgrade({ id: 'x', x: -1 }),
+        upgrade({ id: 'x', x: -1.5 }),
       ],
     });
     expect(errors).toEqual([
       'upgrade "bag-2": same tree position (0,0) as "bag-1"',
-      'upgrade "x": tree position (-1, 0) must be whole numbers >= 0',
+      'upgrade "x": tree position (-1.5, 0) must be whole numbers',
     ]);
   });
 
