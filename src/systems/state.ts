@@ -73,7 +73,7 @@ export interface Settings {
   musicVolume: number;
   /** 0–1, in steps of 0.1. Every sound effect, the detector beep included. */
   sfxVolume: number;
-  /** Turns off screen shake and flashes (see DESIGN.md, A10). */
+  /** Turns off screen shake and flashes (A10). */
   reduceMotion: boolean;
 }
 

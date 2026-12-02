@@ -3,7 +3,7 @@ import type { Rarity } from '../types/items';
 // Every balance number lives here, so tuning the game means editing this file.
 // All values are starting points, not final. Content costs (upgrades, detectors,
 // locations) live with their data in src/data. After changing anything here,
-// run `npm run sim` to check the pacing targets (E6, DESIGN.md › Pacing targets).
+// run `npm run sim` to check the pacing targets (E6, PACING_TARGETS in src/systems/simulation.ts).
 
 // --- A new game (F5) ---------------------------------------------------------
 
