@@ -287,7 +287,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [0, 25],
     fragility: 0.1,
     locationIds: ['battlefield'],
-    sprite: 'item-rusty-nail', // placeholder icon until A9
+    sprite: 'item-shrapnel',
     junk: true,
   },
   {
@@ -300,7 +300,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [0, 20],
     fragility: 0.1,
     locationIds: ['battlefield'],
-    sprite: 'item-rusty-nail', // placeholder icon until A9
+    sprite: 'item-horseshoe-nail',
     junk: true,
   },
   {
@@ -313,7 +313,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [0, 15],
     fragility: 0.2,
     locationIds: ['battlefield'],
-    sprite: 'item-bobby-pin', // placeholder icon until A9
+    sprite: 'item-barbed-wire',
     junk: true,
   },
   {
@@ -326,7 +326,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [5, 25],
     fragility: 0.1,
     locationIds: ['battlefield'],
-    sprite: 'item-quarter', // placeholder icon until A9
+    sprite: 'item-musket-ball',
     setId: 'shot-and-powder',
   },
   {
@@ -339,7 +339,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [5, 30],
     fragility: 0.1,
     locationIds: ['battlefield'],
-    sprite: 'item-quarter', // placeholder icon until A9
+    sprite: 'item-minie-ball',
     setId: 'shot-and-powder',
   },
   {
@@ -352,7 +352,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [0, 25],
     fragility: 0.2,
     locationIds: ['battlefield'],
-    sprite: 'item-penny', // placeholder icon until A9
+    sprite: 'item-uniform-button',
     setId: 'dress-uniform',
   },
   {
@@ -365,7 +365,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [10, 30],
     fragility: 0.1,
     locationIds: ['battlefield'],
-    sprite: 'item-quarter', // placeholder icon until A9
+    sprite: 'item-canister-shot',
     setId: 'shot-and-powder',
   },
   {
@@ -378,7 +378,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [10, 30],
     fragility: 0.3,
     locationIds: ['battlefield'],
-    sprite: 'item-house-key', // placeholder icon until A9
+    sprite: 'item-brass-buckle',
     setId: 'dress-uniform',
   },
   {
@@ -391,7 +391,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [10, 30],
     fragility: 0.3,
     locationIds: ['battlefield'],
-    sprite: 'item-wheat-penny', // placeholder icon until A9
+    sprite: 'item-eagle-button',
     setId: 'dress-uniform',
   },
   {
@@ -404,7 +404,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [10, 35],
     fragility: 0.4,
     locationIds: ['battlefield'],
-    sprite: 'item-fishing-lure', // placeholder icon until A9
+    sprite: 'item-cavalry-spur',
   },
   {
     id: 'large-cent',
@@ -417,7 +417,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [15, 40],
     fragility: 0.2,
     locationIds: ['battlefield'],
-    sprite: 'item-wheat-penny', // placeholder icon until A9
+    sprite: 'item-large-cent',
   },
   {
     id: 'officers-button',
@@ -429,7 +429,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [15, 40],
     fragility: 0.3,
     locationIds: ['battlefield'],
-    sprite: 'item-penny', // placeholder icon until A9
+    sprite: 'item-officers-button',
     setId: 'dress-uniform',
   },
   {
@@ -442,7 +442,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [20, 45],
     fragility: 0.7,
     locationIds: ['battlefield'],
-    sprite: 'item-pocket-watch', // placeholder icon until A9
+    sprite: 'item-powder-flask',
     setId: 'shot-and-powder',
   },
   {
@@ -455,7 +455,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [25, 50],
     fragility: 0.5,
     locationIds: ['battlefield'],
-    sprite: 'item-sterling-charm', // placeholder icon until A9
+    sprite: 'item-regimental-badge',
     setId: 'dress-uniform',
   },
   {
@@ -468,7 +468,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [25, 55],
     fragility: 0.4,
     locationIds: ['battlefield'],
-    sprite: 'item-fishing-lure', // placeholder icon until A9
+    sprite: 'item-sword-hilt',
   },
   {
     id: 'campaign-medal',
@@ -480,7 +480,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [35, 60],
     fragility: 0.5,
     locationIds: ['battlefield'],
-    sprite: 'item-spanish-escudo', // placeholder icon until A9
+    sprite: 'item-campaign-medal',
   },
 
   // --- Ancient Ruins ---
@@ -494,7 +494,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [0, 30],
     fragility: 0.1,
     locationIds: ['ruins'],
-    sprite: 'item-rusty-nail', // placeholder icon until A9
+    sprite: 'item-iron-slag',
     junk: true,
   },
   {
@@ -507,7 +507,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [0, 20],
     fragility: 0.2,
     locationIds: ['ruins'],
-    sprite: 'item-foil-scrap', // placeholder icon until A9
+    sprite: 'item-lead-scrap',
     junk: true,
   },
   {
@@ -520,7 +520,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [5, 30],
     fragility: 0.2,
     locationIds: ['ruins'],
-    sprite: 'item-foil-scrap', // placeholder icon until A9
+    sprite: 'item-bronze-scrap',
     junk: true,
   },
   {
@@ -533,7 +533,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [5, 30],
     fragility: 0.2,
     locationIds: ['ruins'],
-    sprite: 'item-penny', // placeholder icon until A9
+    sprite: 'item-bronze-nummus',
     setId: 'ancient-coins',
   },
   {
@@ -546,7 +546,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [5, 30],
     fragility: 0.2,
     locationIds: ['ruins'],
-    sprite: 'item-rusty-nail', // placeholder icon until A9
+    sprite: 'item-iron-arrowhead',
   },
   {
     id: 'sling-bullet',
@@ -558,7 +558,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [5, 25],
     fragility: 0.1,
     locationIds: ['ruins'],
-    sprite: 'item-quarter', // placeholder icon until A9
+    sprite: 'item-sling-bullet',
   },
   {
     id: 'bronze-ring',
@@ -570,7 +570,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [10, 30],
     fragility: 0.3,
     locationIds: ['ruins'],
-    sprite: 'item-silver-ring', // placeholder icon until A9
+    sprite: 'item-bronze-ring',
     setId: 'bronze-hoard',
   },
   {
@@ -583,7 +583,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [15, 40],
     fragility: 0.3,
     locationIds: ['ruins'],
-    sprite: 'item-quarter', // placeholder icon until A9
+    sprite: 'item-silver-denarius',
     setId: 'ancient-coins',
   },
   {
@@ -596,7 +596,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [15, 40],
     fragility: 0.6,
     locationIds: ['ruins'],
-    sprite: 'item-sterling-charm', // placeholder icon until A9
+    sprite: 'item-bronze-fibula',
     setId: 'bronze-hoard',
   },
   {
@@ -609,7 +609,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [20, 45],
     fragility: 0.5,
     locationIds: ['ruins'],
-    sprite: 'item-toy-car', // placeholder icon until A9
+    sprite: 'item-bronze-figurine',
     setId: 'bronze-hoard',
   },
   {
@@ -622,7 +622,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [20, 45],
     fragility: 0.4,
     locationIds: ['ruins'],
-    sprite: 'item-silver-ring', // placeholder icon until A9
+    sprite: 'item-silver-signet-ring',
   },
   {
     id: 'bronze-dagger',
@@ -634,7 +634,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [25, 50],
     fragility: 0.5,
     locationIds: ['ruins'],
-    sprite: 'item-fishing-lure', // placeholder icon until A9
+    sprite: 'item-bronze-dagger',
     setId: 'bronze-hoard',
   },
   {
@@ -647,7 +647,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [25, 50],
     fragility: 0.3,
     locationIds: ['ruins'],
-    sprite: 'item-silver-dollar', // placeholder icon until A9
+    sprite: 'item-silver-tetradrachm',
     setId: 'ancient-coins',
   },
   {
@@ -660,7 +660,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [30, 55],
     fragility: 0.3,
     locationIds: ['ruins'],
-    sprite: 'item-spanish-escudo', // placeholder icon until A9
+    sprite: 'item-gold-solidus',
     setId: 'ancient-coins',
   },
   {
@@ -673,7 +673,7 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [30, 55],
     fragility: 0.7,
     locationIds: ['ruins'],
-    sprite: 'item-gold-chain', // placeholder icon until A9
+    sprite: 'item-gold-fibula',
   },
   {
     id: 'gold-torc',
@@ -685,6 +685,6 @@ export const ITEMS: readonly ItemDef[] = [
     depthRange: [40, 60],
     fragility: 0.6,
     locationIds: ['ruins'],
-    sprite: 'item-wedding-band', // placeholder icon until A9
+    sprite: 'item-gold-torc',
   },
 ];
