@@ -1,6 +1,7 @@
 import { ITEMS } from '../data/items';
 import { LOCATIONS } from '../data/locations';
 import { createItemInstance } from '../systems/bag';
+import { recordFinds } from '../systems/collection';
 import { gameStore } from '../systems/gameStore';
 import { rollTarget } from '../systems/loot';
 import { createRng } from '../systems/rng';
@@ -72,9 +73,15 @@ export function installDebugPanel(): void {
       for (const def of pick()) {
         const uid = `debug-${Date.now()}-${count++}`;
         const condition = rng.int(60, 100);
-        state.backroom.push(
-          createItemInstance(def, condition, LOCATIONS[0].id, state.day, uid),
+        const item = createItemInstance(
+          def,
+          condition,
+          LOCATIONS[0].id,
+          state.day,
+          uid,
         );
+        state.backroom.push(item);
+        recordFinds(state.discovered, [item]);
       }
     });
     gameStore.save();

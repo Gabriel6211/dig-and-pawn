@@ -30,7 +30,7 @@ export interface ItemDef {
   sprite: string;
   /** Low-value trash (bottle caps, pull tabs). Rolled by the location's junk ratio. Always common. */
   junk?: boolean;
-  /** Collection set this item belongs to (P6). */
+  /** Collection set this item belongs to (P6, src/data/collections.ts). */
   setId?: string;
 }
 

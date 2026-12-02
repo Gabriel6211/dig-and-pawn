@@ -3,7 +3,7 @@
  * scene that silently never starts.
  *
  * Flow: Boot -> Preload -> Shop -> LocationSelect -> Run -> RunSummary -> Shop
- * Upgrades (C9) and Detectors (P2) are opened from Shop and return to it.
+ * Upgrades (C9), Detectors (P2) and Book (P6) are opened from Shop and return to it.
  * UI is an overlay (the HUD) that runs on top of the others from Shop onward.
  * Dig is an overlay Run launches on top of itself for one dig; Bag is one for
  * looking in the bag or choosing what to drop when it's full. Confirm (C10) is
@@ -22,6 +22,7 @@ export const SceneKey = {
   Shop: 'Shop',
   Upgrades: 'Upgrades',
   Detectors: 'Detectors',
+  Book: 'Book',
   LocationSelect: 'LocationSelect',
   Run: 'Run',
   RunSummary: 'RunSummary',

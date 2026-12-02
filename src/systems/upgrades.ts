@@ -7,11 +7,12 @@
  * how upgrades combine.
  */
 import { UPGRADE_TRACKS, UPGRADES, levelId } from '../data/upgrades';
-import type { ModifierStat, UpgradeDef } from '../types/upgrades';
+import type { Modifier, ModifierStat, UpgradeDef } from '../types/upgrades';
+import { completedSetEffects } from './collection';
 import { STARTING_DISPLAY_SLOTS } from '../data/balance';
 import type { GameState } from './state';
 
-/** The total bonus for every stat, from everything the player has bought. */
+/** The total bonus for every stat, from upgrades and completed sets (P6). */
 export type Modifiers = Record<ModifierStat, number>;
 
 /** No upgrades: nothing added (0), nothing multiplied (1). */
@@ -31,7 +32,8 @@ export const NO_MODIFIERS: Readonly<Modifiers> = {
 };
 
 /**
- * Adds up the effects of every upgrade the player owns. `{ add }` effects are
+ * Adds up the effects of every upgrade the player owns and every collection
+ * set they completed (P6). `{ add }` effects are
  * summed and `{ multiply }` effects multiplied, e.g. two "+2 bag slots" give
  * bagSlots 4. `upgrades` is only there so tests can pass their own list.
  */
@@ -43,12 +45,17 @@ export function getModifiers(
   for (const id of state.purchasedUpgradeIds) {
     const upgrade = upgrades.find((u) => u.id === id);
     if (!upgrade) continue; // an upgrade removed from the game: ignore it
-    for (const effect of upgrade.effects) {
-      if ('add' in effect) total[effect.stat] += effect.add;
-      else total[effect.stat] *= effect.multiply;
-    }
+    applyEffects(total, upgrade.effects);
   }
+  applyEffects(total, completedSetEffects(state));
   return total;
+}
+
+function applyEffects(total: Modifiers, effects: readonly Modifier[]): void {
+  for (const effect of effects) {
+    if ('add' in effect) total[effect.stat] += effect.add;
+    else total[effect.stat] *= effect.multiply;
+  }
 }
 
 /** How many levels of a track the player owns (0 = none). */

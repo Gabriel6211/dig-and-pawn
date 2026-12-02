@@ -9,6 +9,7 @@ import {
   sellAllJunk,
   sellToDealer,
 } from '../systems/dealer';
+import { missingSetItemsInStorage } from '../systems/collection';
 import { gameStore } from '../systems/gameStore';
 import { moneyChangeText } from '../systems/juice';
 import type { DisplayedItem } from '../systems/state';
@@ -276,6 +277,8 @@ export class ShopScene extends Phaser.Scene {
   private shownMoney: number | undefined;
   private dayText!: Phaser.GameObjects.BitmapText;
   private hudButtons: Button[] = [];
+  /** "Book (2)": set items in storage the collection misses (P6). */
+  private bookButton!: Button;
   private goButton!: Button;
   private shelvesStocked!: Phaser.GameObjects.BitmapText;
   // The floor hint ribbon (brief §3).
@@ -788,7 +791,7 @@ export class ShopScene extends Phaser.Scene {
     // The shadow is one font pixel down and right (mockup: 3px 3px 0).
     shadow.setPosition(title.x + signScale, title.y + signScale);
 
-    // Top right, from the safe area's right edge: pause, Detector, Skill tree.
+    // Top right, from the safe area's right edge: pause, Detector, Skill tree, Book.
     // Each button is as wide as its icon and label plus the padding.
     const h = this.p(HUD_BUTTON.height);
     const centreY = this.p(HUD_BUTTON.y) + Math.floor(h / 2);
@@ -827,12 +830,16 @@ export class ShopScene extends Phaser.Scene {
       SHOP_THEME.wood,
       () => this.leaveTo(SceneKey.Upgrades),
     );
+    // Made as wide as its longest label, so the count always fits.
+    this.bookButton = add('Book (99)', SHOP_ICONS.book, SHOP_THEME.wood, () =>
+      this.leaveTo(SceneKey.Book),
+    );
     let right = this.p(MIN_WIDTH - HUD_BUTTON.right);
-    for (const b of [pause, detector, skills]) {
+    for (const b of [pause, detector, skills, this.bookButton]) {
       b.x = right - Math.ceil(b.width / 2);
       right -= b.width + this.p(HUD_BUTTON.gap);
     }
-    this.hudButtons = [skills, detector, pause];
+    this.hudButtons = [this.bookButton, skills, detector, pause];
   }
 
   /** The plaque's money and day, redrawn when they change. */
@@ -845,6 +852,8 @@ export class ShopScene extends Phaser.Scene {
     const h = this.p(PLAQUE.height);
     const midY = y + h / 2;
     this.moneyText.setText(`$${state.money}`);
+    const missing = missingSetItemsInStorage(state);
+    this.bookButton.setLabel(missing > 0 ? `Book (${missing})` : 'Book');
     this.dayText.setText(`Day ${state.day}`);
     // A10: "+$X" / "-$X" floats out of the plaque when the money changes.
     const change = state.money - (this.shownMoney ?? state.money);

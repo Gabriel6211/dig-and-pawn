@@ -110,8 +110,8 @@ describe('shop upgrades in the report (P3)', () => {
       }),
     ).toEqual([
       'Lights +4 customers',
-      'Cabinet x2 collectors',
-      'Velvet +10% prices',
+      'Collectors x2',
+      'Prices +10%',
       'Cleaning +15 condition',
     ]);
   });

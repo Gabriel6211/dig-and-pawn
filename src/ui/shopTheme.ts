@@ -116,6 +116,16 @@ export const SHOP_ICONS = {
       [1, 6, 2, 1, T.wood],
     ],
   },
+  book: {
+    size: 8,
+    rects: [
+      [0, 1, 8, 6, T.gold],
+      [0, 0, 3, 6, T.text],
+      [5, 0, 3, 6, T.text],
+      [3, 1, 2, 5, T.text],
+      [4, 1, 1, 5, T.ink],
+    ],
+  },
   door: {
     size: 8,
     rects: [

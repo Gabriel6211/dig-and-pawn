@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { COLLECTION_SETS } from '../data/collections';
 import { DETECTORS } from '../data/detectors';
 import { ITEMS } from '../data/items';
 import { LOCATIONS } from '../data/locations';
@@ -15,6 +16,7 @@ describe('game content', () => {
         items: ITEMS,
         locations: LOCATIONS,
         upgrades: UPGRADES,
+        sets: COLLECTION_SETS,
         detectorIds: DETECTORS.map((d) => d.id),
       }),
     ).toEqual([]);
@@ -83,6 +85,7 @@ function check(content: Partial<Content>): string[] {
     items: [item()],
     locations: [location()],
     upgrades: [upgrade()],
+    sets: [],
     detectorIds: ['rusty'],
     ...content,
   });
@@ -103,6 +106,33 @@ describe('validateContent', () => {
     expect(check({ locations: [location(), location()] })).toContain(
       'duplicate location id "park"',
     );
+  });
+
+  it('catches set mistakes', () => {
+    const set = {
+      id: 'coins',
+      name: 'Coins',
+      locationId: 'park',
+      rewardText: '',
+      effects: [{ stat: 'displaySlots' as const, add: 1 }],
+    };
+    expect(check({ items: [item({ setId: 'gone' })] })).toContain(
+      'item "coin": unknown set "gone"',
+    );
+    expect(check({ sets: [set] })).toEqual([
+      'set "coins": has no items',
+      'set "coins": sets can\'t add shelves',
+    ]);
+    expect(
+      check({
+        items: [item({ setId: 'coins' })],
+        sets: [{ ...set, locationId: 'moon', effects: [] }],
+      }),
+    ).toEqual([
+      'item "coin": in set "coins" but not found at its location',
+      'set "coins": unknown location "moon"',
+      'set "coins": has no effects',
+    ]);
   });
 
   it('catches an item pointing at a missing location', () => {
