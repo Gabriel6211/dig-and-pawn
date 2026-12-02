@@ -33,6 +33,7 @@ import type { DigResult } from '../systems/dig';
 import {
   clipSpawnArea,
   feetRange,
+  PLAYER_SCALE,
   PLAYER_SHAPE,
   walkBounds,
 } from '../systems/walkArea';
@@ -100,14 +101,9 @@ import { fadeIn, fadeTo } from './transition';
  */
 const PLAYER_SPEED = 240;
 /**
- * The player sprite is shown at 2x (about 130 px tall): each of its pixels
- * is a 2x2 block of game pixels (owner's call, A3).
- */
-const PLAYER_SCALE = 2;
-/**
  * The player's collision box: just the feet, in the sprite's own pixels
  * (a 72x72 frame, docs/ART.md). PLAYER_SHAPE (systems/walkArea.ts) holds
- * its on-screen size, 36x12, so the head can overlap a rock you're standing
+ * its on-screen size, so the head can overlap a rock you're standing
  * below, like in most top-down games. The sprite's origin is its feet, so
  * player.x/y is where you stand.
  */

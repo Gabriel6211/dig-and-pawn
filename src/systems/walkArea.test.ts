@@ -33,7 +33,7 @@ describe('walkBounds', () => {
   const bounds = walkBounds(1000, 800, 64, 8);
 
   it('keeps the whole character below the top band', () => {
-    // The highest the feet can stand, then the head is 132 px above that.
+    // The highest the feet can stand, then the head is above that.
     const range = feetRange(bounds);
     expect(range.y - PLAYER_SHAPE.height).toBe(64 + 8);
   });
