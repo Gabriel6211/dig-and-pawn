@@ -14,6 +14,7 @@ import type { Bag } from '../systems/bag';
 import type { DigResult } from '../systems/dig';
 import type { RunStats } from '../systems/runSummary';
 import type { ItemDef, ItemInstance } from '../types/items';
+import type { Edges } from './layout';
 
 export const SceneKey = {
   Boot: 'Boot',
@@ -62,6 +63,10 @@ export interface DigData {
   item: ItemDef;
   /** The run's time left, in ms; the run clock keeps ticking during a dig. */
   remainingMs: () => number;
+  /** Where the player is drawn on screen (A12: the dial keeps clear of him). */
+  playerOnScreen: () => Edges;
+  /** The item is coming out of the ground: the player holds it up. */
+  onReveal: () => void;
   /** Called once when the dig closes by itself or is abandoned. */
   onDone: (result: DigResult) => void;
 }

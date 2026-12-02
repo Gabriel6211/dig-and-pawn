@@ -3,6 +3,7 @@ import {
   DIG_FIRST_SPEED,
   DIG_FIRST_TARGET_WIDTH,
   DIG_MIN_REACTION_DISTANCE,
+  DIG_PRESS_GRACE_MS,
 } from '../data/balance';
 import { RARITIES, type Rarity } from '../types/items';
 import {
@@ -16,6 +17,7 @@ import {
   MISSES_TO_BREAK,
   press,
   travelTo,
+  wasOnTarget,
   type Dig,
 } from './dig';
 import { createRng } from './rng';
@@ -70,23 +72,19 @@ describe('steps', () => {
 });
 
 describe('cursor', () => {
-  it('moves at the step speed and bounces off the ends', () => {
+  it('moves at the step speed, always the same way round', () => {
     const dig = newDig();
     advance(dig, 1000);
     expect(dig.cursor).toBeCloseTo(DIG_FIRST_SPEED);
-    expect(dig.direction).toBe(1);
     dig.cursor = 0.9;
-    advance(dig, (0.2 / DIG_FIRST_SPEED) * 1000); // 0.2 of travel: to the end and 0.1 back
-    expect(dig.cursor).toBeCloseTo(0.9);
-    expect(dig.direction).toBe(-1);
+    advance(dig, (0.2 / DIG_FIRST_SPEED) * 1000); // 0.2 of travel: past the top to 0.1
+    expect(dig.cursor).toBeCloseTo(0.1);
   });
 
-  it('measures travel to a zone, bouncing off the ends', () => {
-    expect(travelTo(0.2, 1, 0.5, 0.6)).toBeCloseTo(0.3);
-    expect(travelTo(0.7, 1, 0.5, 0.6)).toBeCloseTo(0.3 + 0.4); // bounce, back to 0.6
-    expect(travelTo(0.7, -1, 0.2, 0.3)).toBeCloseTo(0.4);
-    expect(travelTo(0.1, -1, 0.2, 0.3)).toBeCloseTo(0.1 + 0.2);
-    expect(travelTo(0.55, 1, 0.5, 0.6)).toBe(0);
+  it('measures travel to a zone, round past the top', () => {
+    expect(travelTo(0.2, 0.5, 0.6)).toBeCloseTo(0.3);
+    expect(travelTo(0.7, 0.5, 0.6)).toBeCloseTo(0.3 + 0.5); // round the top to 0.5
+    expect(travelTo(0.55, 0.5, 0.6)).toBe(0);
   });
 
   it('always places a new target far enough ahead to react', () => {
@@ -97,7 +95,6 @@ describe('cursor', () => {
         const width = currentStep(dig)!.targetWidth;
         const travel = travelTo(
           dig.cursor,
-          dig.direction,
           dig.targetStart,
           dig.targetStart + width,
         );
@@ -165,6 +162,59 @@ describe('hits and misses', () => {
     expect(dig.status).toBe('broken');
     expect(digResult(dig)).toEqual({ condition: 0, abandoned: false });
     expect(press(dig, rng)).toBeNull();
+  });
+});
+
+describe('grace window', () => {
+  /** A common dig with its zone at 0.4–0.6 and the cursor at `cursor`. */
+  function digAt(cursor: number, stepMs = 1000): Dig {
+    const dig = newDig();
+    dig.targetStart = 0.4;
+    dig.cursor = cursor;
+    dig.stepMs = stepMs;
+    return dig;
+  }
+  // The first step moves DIG_FIRST_SPEED bar widths per second.
+  const graceDistance = DIG_FIRST_SPEED * (DIG_PRESS_GRACE_MS / 1000);
+
+  it('counts a press just after the cursor left the zone as a hit', () => {
+    const dig = digAt(0.6 + graceDistance * 0.9);
+    expect(isOnTarget(dig)).toBe(false);
+    expect(press(dig, createRng(1))).toBe('hit');
+  });
+
+  it('still misses once the cursor is further past the zone', () => {
+    const dig = digAt(0.6 + graceDistance * 1.1);
+    expect(press(dig, createRng(1))).toBe('miss');
+  });
+
+  it('only looks back, never ahead: a press just before the zone misses', () => {
+    const dig = digAt(0.4 - graceDistance * 0.5);
+    expect(press(dig, createRng(1))).toBe('miss');
+  });
+
+  it('follows the cursor back past the top of the dial', () => {
+    // The zone ends at the top; the cursor has just wrapped round to 0.01.
+    const dig = digAt(0.01);
+    dig.targetStart = 1 - DIG_FIRST_TARGET_WIDTH;
+    expect(wasOnTarget(dig, DIG_PRESS_GRACE_MS)).toBe(true);
+    // A zone further back than the grace window reaches is a miss.
+    dig.targetStart = 0.5;
+    expect(wasOnTarget(dig, DIG_PRESS_GRACE_MS)).toBe(false);
+  });
+
+  it('never reaches back into the previous step', () => {
+    const dig = digAt(0.6 + graceDistance * 0.5, 0);
+    expect(press(dig, createRng(1))).toBe('miss');
+  });
+
+  it('restarts the step clock on every new step', () => {
+    const rng = createRng(3);
+    const dig = createDig('common', tools, rng);
+    advance(dig, 300);
+    expect(dig.stepMs).toBe(300);
+    press(dig, rng);
+    expect(dig.stepMs).toBe(0);
   });
 });
 

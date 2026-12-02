@@ -12,6 +12,8 @@ export const HUD_MARGIN = 16;
 /** The run's dark band behind the top row. */
 export const HUD_BAND_HEIGHT = 64;
 export const HUD_CENTRE_Y = HUD_BAND_HEIGHT / 2;
+/** The run's bottom row: the signal meter and the detector's name. */
+export const HUD_BOTTOM_HEIGHT = 40;
 export const HUD_TEXT_SIZE = 2 * PIXEL_FONT_SIZE;
 export const HUD_ICON_SCALE = 4;
 /** Space between an icon and its number. */

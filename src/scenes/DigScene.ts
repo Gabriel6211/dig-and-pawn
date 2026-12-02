@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { playSfx } from '../audio/audio';
-import { RARITY_RAMP } from '../art/rarityFrames';
-import { DIG_CONDITION_AFTER_MISSES } from '../data/balance';
+import { CRACKS, MYSTERY_KEY, MYSTERY_MAP } from '../art/digArt';
+import type { PaletteKey } from '../art/palette';
+import { FRAME_BORDER, RARITY_RAMP } from '../art/rarityFrames';
 import { DIG_HIT_DIRT } from '../data/juice';
 import { REVEAL_SOUNDS } from '../data/sounds';
 import {
@@ -11,6 +12,7 @@ import {
   currentStep,
   digResult,
   digTools,
+  MISSES_TO_BREAK,
   press,
   type Dig,
   type StepOutcome,
@@ -18,81 +20,79 @@ import {
 import { gameStore } from '../systems/gameStore';
 import { findJuice } from '../systems/juice';
 import { createRng, type Rng } from '../systems/rng';
-import { formatTime } from '../systems/run';
-import { COLORS, paletteColor, RARITY_COLORS } from '../ui/colors';
-import { ITEM_SLOT_SIZE, ItemSlot, itemSlotScale } from '../ui/itemArt';
-import { Panel } from '../ui/Panel';
+import { paletteColor as color, RARITY_COLORS } from '../ui/colors';
+import { HUD_BAND_HEIGHT, HUD_BOTTOM_HEIGHT } from '../ui/hud';
+import {
+  frameKey,
+  ITEM_SLOT_SIZE,
+  ItemSlot,
+  itemSlotScale,
+} from '../ui/itemArt';
 import { PIXEL_FONT } from '../ui/pixelFont';
-import { uiArtScale } from '../ui/uiKit';
-import { burst, flash, popIn, shake } from './effects';
-import { fontSize, px, safeArea, uiScale } from './layout';
+import { generatePixelTexture, uiArtScale } from '../ui/uiKit';
+import { burst, flash, shake } from './effects';
+import { fontSize, placeBeside, px, uiScale } from './layout';
 import { onLayout } from './resize';
 import { SceneKey, type DigData } from './sceneKeys';
 
 /**
- * Layout in 960x540 design pixels. The overlay multiplies them by its UI
- * scale (see uiScale in layout.ts) when it opens, to fill bigger windows.
+ * The dial, in 960x540 design pixels (multiplied by the UI scale k). From
+ * the outside in: the step ring (one piece per step), a thin copper rim,
+ * the dark track with the gold target arc, and the item in the middle. The
+ * needle sweeps over the track.
  */
-const PANEL_WIDTH = 600;
-const PANEL_HEIGHT = 276;
-const PAD = 24;
-const BAR_HEIGHT = 28;
-const CURSOR_WIDTH = 4;
-const CURSOR_OVERHANG = 6;
-const CONDITION_HEIGHT = 12;
-const DOT = 16;
-const DOT_GAP = 8;
-/** The step row: "Step 2/5" text, then the dots after it. */
-const STEP_ROW = PAD + 36;
-const DOTS_OFFSET = 120;
+const DIAL_RADIUS = 74;
+const STEP_RADIUS = 70;
+const STEP_WIDTH = 5;
+/** Gap between two step pieces, in degrees. */
+const STEP_GAP_DEG = 6;
+const RIM_RADIUS = 63;
+const RIM_WIDTH = 2;
+const TRACK_RADIUS = 52;
+const TRACK_WIDTH = 14;
+/** The ink outline around the track. */
+const TRACK_EDGE = 3;
+const NEEDLE_IN = 40;
+const NEEDLE_OUT = 66;
+const NEEDLE_WIDTH = 4;
+/** Room kept between the dial and the player or the HUD bands. */
+const CLEAR_GAP = 12;
 /**
  * How long "Broken!" shows before the dig closes. A find's time depends on
  * its rarity (FIND_JUICE in data/juice.ts).
  */
 const BROKEN_MS = 1200;
-/** The run clock turns red in its last seconds, here too. */
-const WARNING_MS = 10_000;
+/** A hit lights the target white, a miss turns the track red, this long. */
+const FLASH_MS = 140;
+/** A popped word ("Nice!") stays, then fades over the rest of POP_MS. */
+const POP_HOLD_MS = 250;
+const POP_MS = 700;
+/** How long the found item takes to rise out of the hole. */
+const RISE_MS = 500;
 
-/** The bar's cursor: white, the palette's brightest colour. */
-const CURSOR = paletteColor('W');
-const HIT = COLORS.barFull;
-/** The sunken wells around the bars reach this many frame pixels out. */
-const WELL_RIM = 2;
+const TAU = Math.PI * 2;
+/** The angle of cursor position `at` (0–1): 0 and 1 are both at the top. */
+const angleOf = (at: number) => -Math.PI / 2 + at * TAU;
 
-/** The design sizes above, scaled by UI scale `k` to whole pixels. */
-function scaledSizes(k: number) {
-  const panelWidth = px(PANEL_WIDTH, k);
-  const pad = px(PAD, k);
-  return {
-    panelWidth,
-    panelHeight: px(PANEL_HEIGHT, k),
-    pad,
-    barWidth: panelWidth - 2 * pad,
-    barHeight: px(BAR_HEIGHT, k),
-    cursorWidth: px(CURSOR_WIDTH, k),
-    cursorOverhang: px(CURSOR_OVERHANG, k),
-    conditionHeight: px(CONDITION_HEIGHT, k),
-    dot: px(DOT, k),
-    dotGap: px(DOT_GAP, k),
-    /** Space between the found item's icon and the message. */
-    foundGap: px(12, k),
-  };
-}
-
-/** Each step's outcome, for the row of dots: null = not played yet. */
-type Outcome = StepOutcome | null;
+/** A short flash after a press, see FLASH_MS. */
+type Flash =
+  { kind: 'hit'; start: number; width: number } | { kind: 'miss' } | null;
 
 /**
- * The dig minigame overlay (C4), launched by RunScene on top of itself: a
- * timing bar whose cursor bounces back and forth without stopping. This
- * scene moves the cursor each frame, draws it and reports presses; the rules
- * live in systems/dig.ts. The run's clock keeps ticking underneath.
+ * The dig minigame overlay (C4, art and layout A12), launched by RunScene on
+ * top of itself: a round dial beside the player. The needle goes round and
+ * round the track, always clockwise (the rules in systems/dig.ts). Press
+ * while the needle is on the gold arc.
+ * Each miss cracks the item in the middle; there is no permanent text, only
+ * a word that pops up and fades. The run's clock keeps ticking (the HUD
+ * shows it), and the player's dig animation stays in view.
  */
 export class DigScene extends Phaser.Scene {
   private digData!: DigData;
   private dig!: Dig;
   private rng!: Rng;
-  private outcomes: Outcome[] = [];
+  private outcomes: (StepOutcome | null)[] = [];
+  private flash: Flash = null;
   /** True once the dig has ended (showing the result) or is closing. */
   private done = false;
   /**
@@ -100,29 +100,23 @@ export class DigScene extends Phaser.Scene {
    * like the Space that opened the dig, are ignored.
    */
   private openedAt = 0;
-  private barX = 0;
-  private barY = 0;
-  /**
-   * Sizes for the UI scale this dig opened with. A resize only re-centres
-   * the panel; the next dig picks up the new scale (restarting would lose
-   * the dig).
-   */
-  private size = scaledSizes(1);
-  /** UI scale this dig opened with (see uiScale in layout.ts). */
   private k = 1;
+  /** Game pixels per art pixel: outlines are whole art pixels. */
+  private a = 1;
+  /** The dial's resting centre; a miss shakes it around this. */
+  private centre = { x: 0, y: 0 };
 
-  private timeText!: Phaser.GameObjects.BitmapText;
-  private stepText!: Phaser.GameObjects.BitmapText;
-  private target!: Phaser.GameObjects.Rectangle;
-  private cursor!: Phaser.GameObjects.Rectangle;
-  private dots!: Phaser.GameObjects.Graphics;
-  private conditionText!: Phaser.GameObjects.BitmapText;
-  private conditionFill!: Phaser.GameObjects.Rectangle;
-  private message!: Phaser.GameObjects.BitmapText;
-  /** The item's icon, shown next to "Found!". */
+  /** Everything on the dial moves together (a miss shakes it). */
+  private dial!: Phaser.GameObjects.Container;
+  private rings!: Phaser.GameObjects.Graphics;
+  private needle!: Phaser.GameObjects.Graphics;
+  /** The unknown item: the frame, the "?" and the cracks. */
+  private slot!: Phaser.GameObjects.Container;
+  private warn!: Phaser.GameObjects.Graphics;
+  private cracks!: Phaser.GameObjects.Graphics;
+  private glow!: Phaser.GameObjects.Graphics;
   private found!: ItemSlot;
-  /** "Rare!", "EPIC!", "LEGENDARY!": scales in above the panel (A10). */
-  private banner!: Phaser.GameObjects.BitmapText;
+  private word!: Phaser.GameObjects.BitmapText;
 
   constructor() {
     super(SceneKey.Dig);
@@ -136,113 +130,69 @@ export class DigScene extends Phaser.Scene {
     this.rng = createRng(seed);
     this.dig = createDig(data.item.rarity, digTools(gameStore.get()), this.rng);
     this.outcomes = this.dig.steps.map(() => null);
+    this.flash = null;
     this.done = false;
     this.openedAt = performance.now();
   }
 
   create(): void {
+    generatePixelTexture(this, MYSTERY_KEY, MYSTERY_MAP);
     const k = uiScale(this.scale.width, this.scale.height);
-    const size = scaledSizes(k);
-    this.size = size;
     this.k = k;
-    const { panelWidth, panelHeight, pad, barWidth, barHeight } = size;
-    // Dim the beach behind the panel; the run's HUD still shows through.
-    const dim = this.add.rectangle(0, 0, 1, 1, COLORS.shade, 0.55).setOrigin(0);
-    const panel = new Panel(this, 0, 0, panelWidth, panelHeight, 'panel', k);
-    // Sunken wells around the timing bar and the condition bar.
-    const rim = WELL_RIM * uiArtScale(k);
-    const well = (w: number, h: number) =>
-      new Panel(this, 0, 0, w + 2 * rim, h + 2 * rim, 'inset', k);
-    const text = (value = '', tint: number = COLORS.text) =>
-      this.add
-        .bitmapText(0, 0, PIXEL_FONT, value, fontSize(8, k))
-        .setTint(tint);
+    this.a = uiArtScale(k);
 
-    const title = text(`Dig: ${this.digData.depthCm} cm down`);
-    this.timeText = text().setOrigin(1, 0);
-    this.stepText = text('', COLORS.textDim);
-    this.dots = this.add.graphics();
-    const barBack = well(barWidth, barHeight);
-    // The target zone shows the item's rarity colour: a rarer item means
-    // more steps anyway, so the colour just makes that readable.
-    this.target = this.add
-      .rectangle(0, 0, 1, barHeight, RARITY_COLORS[this.digData.item.rarity])
-      .setOrigin(0);
-    this.cursor = this.add
-      .rectangle(
-        0,
-        0,
-        size.cursorWidth,
-        barHeight + 2 * size.cursorOverhang,
-        CURSOR,
-      )
-      .setOrigin(0);
-    this.message = text().setOrigin(0.5, 0);
+    this.rings = this.add.graphics();
+    this.needle = this.add.graphics();
+    this.drawNeedle();
+    this.createSlot();
+    this.glow = this.add.graphics().setVisible(false);
     this.found = new ItemSlot(this, 0, 0).setScale(itemSlotScale(k));
-    this.banner = this.add
-      .bitmapText(0, 0, PIXEL_FONT, '', fontSize(24, k))
-      .setOrigin(0.5)
-      .setTint(RARITY_COLORS[this.digData.item.rarity])
-      .setVisible(false);
-    const conditionLabel = text('CONDITION', COLORS.textDim);
-    this.conditionText = text().setOrigin(1, 0);
-    const conditionBack = well(barWidth, size.conditionHeight);
-    this.conditionFill = this.add
-      .rectangle(0, 0, barWidth, size.conditionHeight, COLORS.barFull)
-      .setOrigin(0);
+    this.dial = this.add.container(0, 0, [
+      this.rings,
+      this.glow,
+      this.slot,
+      this.found,
+      this.needle,
+    ]);
+    this.word = this.add
+      .bitmapText(0, 0, PIXEL_FONT, '', fontSize(16, k))
+      .setOrigin(0.5, 1)
+      .setAlpha(0);
 
-    // The dots follow the step text. Text grows in whole steps (fontSize),
-    // not by exactly k, so make room for the widest "Step n/n" too.
-    const steps = this.dig.steps.length;
-    this.stepText.setText(`Step ${steps}/${steps}`);
-    const dotsOffset = Math.max(
-      px(DOTS_OFFSET, k),
-      Math.ceil(this.stepText.width) + px(16, k),
-    );
-
-    // The panel sits in the centred safe area (see layout.ts).
+    // Beside the player (right if it fits, else left, else above or below),
+    // between the run's HUD bands.
     onLayout(this, (width, height) => {
-      dim.setSize(width, height);
-      const safe = safeArea(width, height, k);
-      const x = safe.x + Math.floor((safe.width - panelWidth) / 2);
-      const y = safe.y + Math.floor((safe.height - panelHeight) / 2);
-      const stepRow = y + px(STEP_ROW, k);
-      panel.setPosition(x, y);
-      title.setPosition(x + pad, y + pad);
-      this.banner.setPosition(x + Math.floor(panelWidth / 2), y - px(40, k));
-      this.timeText.setPosition(x + panelWidth - pad, y + pad);
-      this.stepText.setPosition(x + pad, stepRow);
-      this.dots.setPosition(x + pad + dotsOffset, stepRow);
-      this.barX = x + pad;
-      this.barY = y + pad + px(80, k);
-      barBack.setPosition(this.barX - rim, this.barY - rim);
-      this.message.setPosition(
-        x + Math.floor(panelWidth / 2),
-        this.barY + px(52, k),
+      const size = 2 * px(DIAL_RADIUS, k);
+      const area = {
+        left: CLEAR_GAP,
+        top: HUD_BAND_HEIGHT + CLEAR_GAP,
+        right: width - CLEAR_GAP,
+        bottom: height - HUD_BOTTOM_HEIGHT - CLEAR_GAP,
+      };
+      const box = placeBeside(
+        size,
+        size,
+        this.digData.playerOnScreen(),
+        area,
+        px(CLEAR_GAP, k),
       );
-      this.placeFound();
-      conditionLabel.setPosition(x + pad, y + px(208, k));
-      this.conditionText.setPosition(x + panelWidth - pad, y + px(208, k));
-      conditionBack.setPosition(x + pad - rim, y + px(230, k) - rim);
-      this.conditionFill.setPosition(x + pad, y + px(230, k));
-      this.showStep();
-      this.placeCursor();
+      this.centre = { x: box.x + size / 2, y: box.y + size / 2 };
+      this.tweens.killTweensOf(this.dial);
+      this.dial.setPosition(this.centre.x, this.centre.y);
+      this.word.setPosition(this.centre.x, box.y - px(2, k));
     });
 
-    this.showCondition();
+    this.drawRings();
+    this.drawCracks();
+    this.placeNeedle();
     this.createControls();
   }
 
   update(_time: number, delta: number): void {
-    const remaining = this.digData.remainingMs();
-    this.timeText
-      .setText(`Time ${formatTime(remaining)}`)
-      .setTint(remaining <= WARNING_MS ? COLORS.danger : COLORS.text);
-
     if (this.done) return;
-    // The cursor never stops; only a press ends a step.
+    // The needle never stops; only a press ends a step.
     advance(this.dig, delta);
-    this.placeCursor();
+    this.placeNeedle();
   }
 
   private createControls(): void {
@@ -270,98 +220,228 @@ export class DigScene extends Phaser.Scene {
    */
   private press(at: number): void {
     if (this.done || at < this.openedAt) return;
+    const step = currentStep(this.dig);
+    if (!step) return;
+    const target = { start: this.dig.targetStart, width: step.targetWidth };
     const index = this.dig.current;
     const outcome = press(this.dig, this.rng);
-    if (outcome) this.showOutcome(index, outcome);
+    if (outcome) this.showOutcome(index, outcome, target);
   }
 
   /** Shows how step `index` ended. The next step is already running. */
-  private showOutcome(index: number, outcome: StepOutcome): void {
+  private showOutcome(
+    index: number,
+    outcome: StepOutcome,
+    target: { start: number; width: number },
+  ): void {
     this.outcomes[index] = outcome;
-    this.showStep();
-    this.showCondition();
 
     // The last step's sound is the result (reveal or break), not hit/miss.
     const last = this.dig.status !== 'digging';
     if (outcome === 'hit') {
       if (!last) playSfx('digHit');
-      this.message.setText('Hit!').setTint(HIT);
+      this.showFlash({ kind: 'hit', ...target });
+      this.pop('Nice!', 'y');
       this.puffSand();
     } else {
       if (!last) playSfx('digMiss');
-      // Condition before this miss, minus condition now.
-      const before = DIG_CONDITION_AFTER_MISSES[this.dig.misses - 1];
-      this.message
-        .setText(`Miss! -${before - this.dig.condition}`)
-        .setTint(COLORS.danger);
-      shake(this.cameras.main, 120, 0.004);
+      this.showFlash({ kind: 'miss' });
+      this.pop('Crack!', 'k');
+      this.drawCracks();
+      if (!gameStore.get().settings.reduceMotion) this.shake();
     }
 
-    if (this.dig.status === 'found' || this.dig.status === 'broken') {
-      this.showResult();
-    }
+    if (last) this.showResult();
   }
 
-  /** Draws the current step's target zone and the step counter. */
-  private showStep(): void {
-    const step = currentStep(this.dig);
-    if (step) {
-      this.target
-        .setPosition(
-          this.barX + Math.round(this.dig.targetStart * this.size.barWidth),
-          this.barY,
-        )
-        .setSize(
-          Math.max(1, Math.round(step.targetWidth * this.size.barWidth)),
-          this.size.barHeight,
-        );
-    }
-    const shown = Math.min(this.dig.current + 1, this.dig.steps.length);
-    this.stepText.setText(`Step ${shown}/${this.dig.steps.length}`);
-    this.drawDots();
-  }
-
-  /** One dot per step: green hit, red miss, gold for the current one. */
-  private drawDots(): void {
-    const g = this.dots.clear();
-    const { dot, dotGap } = this.size;
-    this.outcomes.forEach((outcome, i) => {
-      const x = i * (dot + dotGap);
-      const current = i === this.dig.current && this.dig.status === 'digging';
-      const colour =
-        outcome === 'hit'
-          ? HIT
-          : outcome === 'miss'
-            ? COLORS.danger
-            : current
-              ? COLORS.gold
-              : COLORS.barEmpty;
-      g.fillStyle(colour).fillRect(x, 0, dot, dot);
+  /** Lights the dial for FLASH_MS after a press. */
+  private showFlash(flash: Flash): void {
+    this.flash = flash;
+    this.drawRings();
+    this.time.delayedCall(FLASH_MS, () => {
+      if (this.flash !== flash) return;
+      this.flash = null;
+      this.drawRings();
     });
   }
 
-  /** Whole pixels only, so the moving cursor doesn't shimmer. */
-  private placeCursor(): void {
-    const { barWidth, cursorWidth, cursorOverhang } = this.size;
-    const x = this.barX + Math.round(this.dig.cursor * barWidth);
-    this.cursor.setPosition(
-      x - Math.floor(cursorWidth / 2),
-      this.barY - cursorOverhang,
-    );
+  /** An arc on the dial, stroked `width` wide along `radius`. */
+  private arc(
+    radius: number,
+    width: number,
+    key: PaletteKey,
+    from: number,
+    to: number,
+  ): void {
+    this.rings
+      .lineStyle(width, color(key))
+      .beginPath()
+      .arc(0, 0, radius, from, to, false)
+      .strokePath();
   }
 
-  private showCondition(): void {
-    const { condition } = this.dig;
-    const low = condition < DIG_CONDITION_AFTER_MISSES[1];
-    this.conditionText
-      .setText(`${condition}`)
-      .setTint(low ? COLORS.danger : COLORS.text);
-    this.conditionFill
-      .setSize(
-        Math.round((condition / 100) * this.size.barWidth),
-        this.size.conditionHeight,
-      )
-      .setFillStyle(low ? COLORS.danger : COLORS.barFull);
+  /** Redraws the step ring, the rim, the track and the target arc. */
+  private drawRings(): void {
+    const { k, a } = this;
+    this.rings.clear();
+
+    // One piece per step: gold when hit, red when missed, lighter for the
+    // step being played.
+    const steps = this.dig.steps.length;
+    const gap = (STEP_GAP_DEG / 360) * TAU;
+    const piece = TAU / steps;
+    const stepRadius = px(STEP_RADIUS, k);
+    const stepWidth = px(STEP_WIDTH, k);
+    this.outcomes.forEach((outcome, i) => {
+      const playing = i === this.dig.current && this.dig.status === 'digging';
+      const key: PaletteKey =
+        outcome === 'hit'
+          ? 'Y'
+          : outcome === 'miss'
+            ? 'E'
+            : playing
+              ? '4'
+              : '2';
+      const from = angleOf(0) + i * piece + gap / 2;
+      const to = from + piece - gap;
+      this.arc(stepRadius, stepWidth + 2 * a, 'o', from, to);
+      this.arc(stepRadius, stepWidth, key, from, to);
+    });
+
+    this.rings
+      .lineStyle(px(RIM_WIDTH, k), color('b'))
+      .strokeCircle(0, 0, px(RIM_RADIUS, k));
+
+    const trackRadius = px(TRACK_RADIUS, k);
+    const trackWidth = px(TRACK_WIDTH, k);
+    const edge = px(TRACK_EDGE, k);
+    this.rings
+      .lineStyle(trackWidth + 2 * edge, color('o'))
+      .strokeCircle(0, 0, trackRadius)
+      .lineStyle(trackWidth, color(this.flash?.kind === 'miss' ? 'R' : '1'))
+      .strokeCircle(0, 0, trackRadius);
+
+    // The target: gold, lit on its outer edge and shaded on its inner one.
+    const step = currentStep(this.dig);
+    if (step) {
+      const from = angleOf(this.dig.targetStart);
+      const to = angleOf(this.dig.targetStart + step.targetWidth);
+      const band = 2 * a;
+      const shift = (trackWidth - band) / 2;
+      this.arc(trackRadius, trackWidth, 'Y', from, to);
+      this.arc(trackRadius + shift, band, 'y', from, to);
+      this.arc(trackRadius - shift, band, 'O', from, to);
+    }
+    // A hit lights the target that was just struck.
+    if (this.flash?.kind === 'hit') {
+      const { start, width } = this.flash;
+      const from = angleOf(start);
+      this.arc(trackRadius, trackWidth, 'W', from, angleOf(start + width));
+    }
+  }
+
+  /** The needle points up from the centre; placeNeedle() turns it. */
+  private drawNeedle(): void {
+    const { k, a } = this;
+    const w = px(NEEDLE_WIDTH, k);
+    const top = -px(NEEDLE_OUT, k);
+    const h = px(NEEDLE_OUT - NEEDLE_IN, k);
+    this.needle
+      .fillStyle(color('o'))
+      .fillRect(-w / 2 - a, top - a, w + 2 * a, h + 2 * a)
+      .fillStyle(color('s'))
+      .fillRect(-w / 2, top, w, h);
+  }
+
+  private placeNeedle(): void {
+    this.needle.setRotation(this.dig.cursor * TAU);
+  }
+
+  /** The unknown item in its rarity frame, centred on the dial. */
+  private createSlot(): void {
+    const s = itemSlotScale(this.k);
+    const size = ITEM_SLOT_SIZE * s;
+    const back = this.add
+      .rectangle(s, s, size - 2 * s, size - 2 * s, color('1'))
+      .setOrigin(0);
+    const frame = this.add
+      .image(0, 0, frameKey(this.digData.item.rarity))
+      .setOrigin(0)
+      .setScale(s);
+    const mystery = this.add
+      .image(size / 2, size / 2, MYSTERY_KEY)
+      .setScale(2 * s);
+    this.cracks = this.add.graphics();
+    this.warn = this.add.graphics();
+    this.slot = this.add.container(-size / 2, -size / 2, [
+      back,
+      mystery,
+      this.cracks,
+      frame,
+      this.warn,
+    ]);
+  }
+
+  /**
+   * One crack per miss so far, and an orange frame when one more miss
+   * would break the item.
+   */
+  private drawCracks(): void {
+    const s = itemSlotScale(this.k);
+    this.cracks.clear();
+    for (const crack of CRACKS.slice(0, this.dig.misses)) {
+      for (const [x, y] of crack) {
+        const cx = (FRAME_BORDER + x) * s;
+        const cy = (FRAME_BORDER + y) * s;
+        this.cracks
+          .fillStyle(color('o'))
+          .fillRect(cx + s, cy, s, s)
+          .fillStyle(color('s'))
+          .fillRect(cx, cy, s, s);
+      }
+    }
+    this.warn.clear();
+    if (this.dig.misses === MISSES_TO_BREAK - 1) {
+      const size = ITEM_SLOT_SIZE * s;
+      this.warn
+        .lineStyle(FRAME_BORDER * s, color('O'))
+        .strokeRect(s, s, size - 2 * s, size - 2 * s);
+    }
+  }
+
+  /** A word pops up above the dial and fades. Reduce motion: it only fades. */
+  private pop(text: string, key: PaletteKey): void {
+    const y = this.centre.y - px(DIAL_RADIUS + 2, this.k);
+    this.tweens.killTweensOf(this.word);
+    this.word.setText(text).setTint(color(key)).setAlpha(1).setY(y);
+    const still = gameStore.get().settings.reduceMotion;
+    this.tweens.add({
+      targets: this.word,
+      y: still ? y : y - px(10, this.k),
+      duration: POP_MS,
+      ease: 'Quad.easeOut',
+      onUpdate: () => this.word.setY(Math.round(this.word.y)),
+    });
+    this.tweens.add({
+      targets: this.word,
+      alpha: 0,
+      delay: POP_HOLD_MS,
+      duration: POP_MS - POP_HOLD_MS,
+    });
+  }
+
+  /** A miss (or a break) jolts the dial sideways a few pixels. */
+  private shake(): void {
+    this.tweens.killTweensOf(this.dial);
+    this.dial.setX(this.centre.x);
+    this.tweens.add({
+      targets: this.dial,
+      x: this.centre.x + 2 * this.a,
+      duration: 35,
+      yoyo: true,
+      repeat: 2,
+      onComplete: () => this.dial.setX(this.centre.x),
+    });
   }
 
   /** A pixel in this dig's UI scale, at least 2 so particles read as dirt. */
@@ -369,32 +449,44 @@ export class DigScene extends Phaser.Scene {
     return Math.max(2, Math.round(2 * this.k));
   }
 
-  /** Each hit throws a little sand up from where the cursor is (A10). */
+  /** Each hit throws a little sand up from the needle's tip (A10). */
   private puffSand(): void {
-    burst(this, this.cursor.x, this.barY, {
-      count: DIG_HIT_DIRT,
-      colors: ['t', 'b', 's', 'd'],
-      size: this.particleSize(),
-      speed: [px(80, this.k), px(200, this.k)],
-      angle: [200, 340],
-      gravity: px(600, this.k),
-      lifespanMs: 500,
-    });
+    const angle = angleOf(this.dig.cursor);
+    const r = px(TRACK_RADIUS, this.k);
+    burst(
+      this,
+      this.centre.x + Math.cos(angle) * r,
+      this.centre.y + Math.sin(angle) * r,
+      {
+        count: DIG_HIT_DIRT,
+        colors: ['t', 'b', 's', 'd'],
+        size: this.particleSize(),
+        speed: [px(80, this.k), px(200, this.k)],
+        angle: [200, 340],
+        gravity: px(600, this.k),
+        lifespanMs: 500,
+      },
+    );
   }
 
   /**
-   * The dig ended: "Broken!", or the reward moment. A find celebrates by
-   * rarity (data/juice.ts): sparkles in its colour, and from rare up a
-   * banner, shake and flash. A legendary first freezes for a beat ("hit-stop")
-   * so the reveal lands like an event.
+   * "Broken!": the item's frame splits in two. A find: the item rises out
+   * of the middle of the dial in its rarity frame, glowing, while the player
+   * holds up the find, and it celebrates by rarity (A10, data/juice.ts):
+   * sparkles in its colour, and from rare up a banner word, shake and flash.
+   * Epic and legendary first freeze for a beat ("hit-stop").
    */
   private showResult(): void {
     this.done = true;
-    this.target.setVisible(false);
+    this.needle.setVisible(false);
+    this.drawRings();
+    const reduceMotion = gameStore.get().settings.reduceMotion;
     if (this.dig.status === 'broken') {
       playSfx('itemBreak');
-      this.message.setText('Broken! The item is lost').setTint(COLORS.danger);
-      burst(this, this.message.x, this.message.y, {
+      this.pop('Broken!', 'E');
+      this.breakSlot(reduceMotion);
+      if (!reduceMotion) this.shake();
+      burst(this, this.centre.x, this.centre.y, {
         count: 12,
         colors: ['3', '2', 'd'],
         size: this.particleSize(),
@@ -406,18 +498,15 @@ export class DigScene extends Phaser.Scene {
       return;
     }
     const { rarity } = this.digData.item;
-    const juice = findJuice(rarity, gameStore.get().settings.reduceMotion);
+    const juice = findJuice(rarity, reduceMotion);
     // Hit-stop: everything holds still, then the reveal.
-    this.message.setText('').setTint(COLORS.gold);
     this.time.delayedCall(juice.freezeMs, () => {
       playSfx(REVEAL_SOUNDS[rarity]);
-      this.message.setText(`Found! ${this.dig.condition}%`);
-      this.found.setItem(this.digData.item);
-      this.placeFound();
-      popIn(this, this.found, ITEM_SLOT_SIZE);
-      const slot = ITEM_SLOT_SIZE * itemSlotScale(this.k);
+      this.pop(juice.banner || 'Got it!', RARITY_RAMP[rarity].light);
+      this.reveal(reduceMotion);
+      this.digData.onReveal();
       const ramp = RARITY_RAMP[rarity];
-      burst(this, this.found.x + slot / 2, this.found.y + slot / 2, {
+      burst(this, this.centre.x, this.centre.y, {
         count: juice.sparkles,
         colors: [ramp.base, ramp.light, 'W'],
         size: this.particleSize(),
@@ -432,43 +521,72 @@ export class DigScene extends Phaser.Scene {
         juice.shakeMs,
         juice.shakeIntensity,
       );
-      if (juice.banner) this.showBanner(juice.banner);
       this.time.delayedCall(juice.resultMs, () => this.close());
     });
   }
 
-  /**
-   * The rarity banner scales in with an overshoot, then rests at exactly 1x
-   * so its pixels stay crisp, with a second sparkle burst as it lands.
-   */
-  private showBanner(text: string): void {
-    this.banner.setText(text).setVisible(true).setScale(0);
+  private reveal(reduceMotion: boolean): void {
+    const s = itemSlotScale(this.k);
+    const size = ITEM_SLOT_SIZE * s;
     const ramp = RARITY_RAMP[this.digData.item.rarity];
+    this.slot.setVisible(false);
+    this.glow
+      .clear()
+      .fillStyle(color(ramp.base), 0.35)
+      .fillCircle(0, 0, size * 0.7)
+      .fillStyle(color(ramp.light), 0.35)
+      .fillCircle(0, 0, size * 0.55)
+      .setVisible(true);
+    this.found.setItem(this.digData.item).setPosition(-size / 2, -size / 2);
+    if (reduceMotion) return;
+    this.glow.setAlpha(0);
+    this.found.setY(-size / 2 + px(16, this.k)).setAlpha(0);
     this.tweens.add({
-      targets: this.banner,
-      scale: 1,
-      duration: 400,
-      ease: 'Back.Out',
-      onComplete: () =>
-        burst(this, this.banner.x, this.banner.y, {
-          count: Math.round(this.banner.width / 8),
-          colors: [ramp.light, 'W'],
-          size: this.particleSize(),
-          speed: [px(20, this.k), px(120, this.k)],
-          lifespanMs: 700,
-        }),
+      targets: this.found,
+      y: -size / 2,
+      alpha: 1,
+      duration: RISE_MS,
+      ease: 'Back.easeOut',
+      onUpdate: () => this.found.setY(Math.round(this.found.y)),
     });
+    this.tweens.add({ targets: this.glow, alpha: 1, duration: RISE_MS });
   }
 
-  /** Puts the found item's icon just left of the (centred) message. */
-  private placeFound(): void {
-    const gap = this.size.foundGap;
-    const slot = ITEM_SLOT_SIZE * this.found.scale;
-    this.found.setPosition(
-      Math.round(this.message.x - this.message.width / 2 - gap - slot),
-      // Centred on the message line, clear of the bar's cursor above.
-      Math.round(this.message.y + this.message.height / 2 - slot / 2),
-    );
+  /** The item's frame splits into a left and a right half that tip apart. */
+  private breakSlot(reduceMotion: boolean): void {
+    const s = itemSlotScale(this.k);
+    const size = ITEM_SLOT_SIZE * s;
+    const half = ITEM_SLOT_SIZE / 2;
+    this.slot.setVisible(false);
+    const turn = 0.17;
+    for (const side of [0, 1]) {
+      const back = this.add
+        .rectangle(side ? 0 : s, s, half * s - s, size - 2 * s, color('1'))
+        .setOrigin(0);
+      const frame = this.add
+        .image(-side * half * s, 0, frameKey(this.digData.item.rarity))
+        .setOrigin(0)
+        .setScale(s)
+        .setCrop(side * half, 0, half, ITEM_SLOT_SIZE);
+      const piece = this.add.container(-size / 2 + side * half * s, -size / 2, [
+        back,
+        frame,
+      ]);
+      this.dial.add(piece);
+      const dir = side ? 1 : -1;
+      const x = piece.x + dir * 3 * this.a;
+      if (reduceMotion) {
+        piece.setX(x).setRotation(dir * turn);
+        continue;
+      }
+      this.tweens.add({
+        targets: piece,
+        x,
+        rotation: dir * turn,
+        duration: 220,
+        ease: 'Quad.easeOut',
+      });
+    }
   }
 
   /** Hands the result to the run and removes the overlay. */

@@ -62,9 +62,16 @@ import { CARD_HEIGHT, CARD_WIDTH, createItemCard } from '../ui/itemCard';
 import type { ItemInstance } from '../types/items';
 import { Panel } from '../ui/Panel';
 import { PIXEL_FONT, TEXT_HEIGHT } from '../ui/pixelFont';
-import { type Facing, facingFor, playerAnim } from '../systems/playerAnim';
+import {
+  DIG_LOOP_FRAMES,
+  DIG_TAG,
+  type Facing,
+  facingFor,
+  playerAnim,
+} from '../systems/playerAnim';
 import {
   HUD_BAND_HEIGHT,
+  HUD_BOTTOM_HEIGHT,
   HUD_BUTTON_SIZE,
   HUD_CENTRE_Y,
   HUD_ICON_GAP,
@@ -117,7 +124,6 @@ const WARNING_MS = 10_000;
 /** Room the signal meter takes at the bottom (no strip behind it). */
 /** The "End run" button (C10): in the top band, left of the bag count. */
 const END_BUTTON_WIDTH = 128;
-const HUD_BOTTOM_HEIGHT = 40;
 const HUD_STRIP = COLORS.shade;
 const HUD_STRIP_ALPHA = 0.6;
 /** The signal bar's sunken well reaches this far around it. */
@@ -181,6 +187,8 @@ export class RunScene extends Phaser.Scene {
   private stats: RunStats = { targetsDug: 0, itemsBroken: 0 };
   /** True while the dig overlay is open: no walking, but the clock runs. */
   private digging = false;
+  /** The dig found its item and he's holding it up (A12). */
+  private revealing = false;
   /** True while the bag overlay is open: no walking, but the clock runs. */
   private bagOpen = false;
   /** True while a yes/no question is open (C10): no walking, the clock runs. */
@@ -332,6 +340,7 @@ export class RunScene extends Phaser.Scene {
       side: this.side,
       moving: dir.x !== 0 || dir.y !== 0,
       digging: this.digging,
+      revealing: this.revealing,
       signal: this.reading.strength,
     });
     this.player.setFlipX(anim.flip);
@@ -413,6 +422,20 @@ export class RunScene extends Phaser.Scene {
       .setScale(PLAYER_SCALE);
     // One animation per tag in the sheet, on this sprite only.
     player.anims.createFromAseprite(PLAYER_KEY);
+    // The dig tag split in two (A12, see playerAnim): dig while the dig is
+    // open, then hold up the find on its last frame.
+    const dig = player.anims.get(DIG_TAG);
+    const frames = dig.frames.map((f) => ({
+      key: PLAYER_KEY,
+      frame: f.textureFrame,
+    }));
+    player.anims.create({
+      key: 'dig-loop',
+      frames: frames.slice(0, DIG_LOOP_FRAMES),
+      frameRate: dig.frameRate,
+      repeat: -1,
+    });
+    player.anims.create({ key: 'dig-hold', frames: frames.slice(-1) });
     player.play({ key: 'idle-down', repeat: -1 });
     this.player = player;
     this.playerBody = player.body as Phaser.Physics.Arcade.Body;
@@ -596,10 +619,27 @@ export class RunScene extends Phaser.Scene {
     this.stopForOverlay();
 
     this.digging = true;
+    this.revealing = false;
     const data: DigData = {
       depthCm: target.depthCm,
       item: target.item,
       remainingMs: () => this.remainingMs,
+      playerOnScreen: () => {
+        // The sprite's origin is its feet; the camera's view is in world px.
+        const view = this.cameras.main.worldView;
+        const bottom = Math.round(this.player.y - view.y);
+        const x = Math.round(this.player.x - view.x);
+        const half = PLAYER_SHAPE.halfWidth;
+        return {
+          left: x - half,
+          top: bottom - PLAYER_HEIGHT,
+          right: x + half,
+          bottom,
+        };
+      },
+      onReveal: () => {
+        this.revealing = true;
+      },
       onDone: (result) => this.finishDig(target, result),
     };
     this.scene.launch(SceneKey.Dig, data);
@@ -608,6 +648,7 @@ export class RunScene extends Phaser.Scene {
   /** The dig closed: show what came out of the ground. */
   private finishDig(target: Target, result: DigResult): void {
     this.digging = false;
+    this.revealing = false;
     this.overlayClosedAt = performance.now();
     if (this.ended) return;
     // Walking resumes from a whole pixel (see update()).

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { artScale, floorX, fontSize, px, safeArea, uiScale } from './layout';
+import {
+  artScale,
+  floorX,
+  fontSize,
+  placeBeside,
+  px,
+  safeArea,
+  uiScale,
+} from './layout';
 
 describe('uiScale', () => {
   it('is 1 at the design size and never below', () => {
@@ -62,5 +70,55 @@ describe('artScale and floorX (A6 shop floor)', () => {
     const k = 1.33;
     expect(floorX(480, k)).toBe(px(480, k));
     expect(floorX(624, k) - floorX(496, k)).toBe(128);
+  });
+});
+
+describe('placeBeside', () => {
+  // A 960x540 screen with HUD bands: boxes stay within 72..492 high.
+  const area = { left: 8, top: 72, right: 952, bottom: 492 };
+  const player = (x: number, feet: number) => ({
+    left: x - 32,
+    top: feet - 132,
+    right: x + 32,
+    bottom: feet,
+  });
+  const overlaps = (
+    box: { x: number; y: number },
+    size: number,
+    p: ReturnType<typeof player>,
+  ) =>
+    box.x < p.right &&
+    box.x + size > p.left &&
+    box.y < p.bottom &&
+    box.y + size > p.top;
+
+  it('goes to the right of the player, level with his middle', () => {
+    const p = player(480, 336);
+    const box = placeBeside(148, 148, p, area, 12);
+    expect(box.x).toBe(p.right + 12);
+    expect(box.y + 74).toBe(270);
+  });
+
+  it('goes to the left when he stands near the right edge', () => {
+    const p = player(860, 336);
+    const box = placeBeside(148, 148, p, area, 12);
+    expect(box.x + 148).toBe(p.left - 12);
+    expect(overlaps(box, 148, p)).toBe(false);
+  });
+
+  it('stays between the HUD bands when he stands low on the screen', () => {
+    const p = player(480, 480);
+    const box = placeBeside(148, 148, p, area, 12);
+    expect(box.y + 148).toBeLessThanOrEqual(492);
+    expect(overlaps(box, 148, p)).toBe(false);
+  });
+
+  it('goes above or below when neither side has room', () => {
+    const narrow = { left: 300, top: 72, right: 660, bottom: 492 };
+    const p = player(480, 300);
+    const box = placeBeside(148, 148, p, narrow, 12);
+    expect(box.y).toBe(312);
+    expect(box.x).toBe(406);
+    expect(overlaps(box, 148, p)).toBe(false);
   });
 });
