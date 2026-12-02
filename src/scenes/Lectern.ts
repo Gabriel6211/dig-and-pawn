@@ -31,8 +31,8 @@ const WRITING = 0xa98c64;
 const RIBBON = 0xe43b44;
 const RIBBON_DARK = 0xa22633;
 
-/** The lectern, back to front; `lit` turns the ledge brass (hover, focus). */
-function lecternRects(lit: boolean): Rect[] {
+/** The lectern, back to front. */
+function lecternRects(): Rect[] {
   const rects: Rect[] = [];
   const add = (...more: Rect[]) => rects.push(...more);
   // Stepped base.
@@ -118,13 +118,40 @@ function lecternRects(lit: boolean): Rect[] {
   // The ledge that holds the book, and the ribbon hanging over it.
   add(
     [0, 13, 30, 4, OUTLINE],
-    [1, 14, 28, 2, lit ? BRASS : CAP],
-    [1, 14, 28, 1, lit ? BRASS_LIGHT : CAP_LIGHT],
+    [1, 14, 28, 2, CAP],
+    [1, 14, 28, 1, CAP_LIGHT],
     [15, 10, 2, 9, RIBBON_DARK],
     [15, 10, 1, 9, RIBBON],
     [15, 19, 1, 1, RIBBON_DARK],
   );
   return rects;
+}
+
+/**
+ * The whole lectern lit up (hover, focus): every colour lighter, and a gold
+ * line around it, made of its outline drawn one art pixel bigger underneath.
+ */
+function litRects(): Rect[] {
+  const rects = lecternRects();
+  const isOutline = ([, , , , color]: Rect) => color === OUTLINE;
+  const glow = rects
+    .filter(isOutline)
+    .map(([x, y, w, h]): Rect => [x - 1, y - 1, w + 2, h + 2, BRASS_LIGHT]);
+  const lit = rects.map((rect): Rect => {
+    if (isOutline(rect)) return rect;
+    const [x, y, w, h, color] = rect;
+    return [x, y, w, h, lighter(color)];
+  });
+  return [...glow, ...lit];
+}
+
+/** The colour mixed with a quarter of warm white. */
+function lighter(color: number): number {
+  const mix = (shift: number, to: number) => {
+    const from = (color >> shift) & 0xff;
+    return Math.round(from + (to - from) * 0.25) << shift;
+  };
+  return mix(16, 0xff) | mix(8, 0xf1) | mix(0, 0xc8);
 }
 
 export interface LecternOptions {
@@ -141,7 +168,7 @@ export interface LecternOptions {
 
 /**
  * The lectern with the collections book (P6): click it, or Tab to it and
- * press Enter, to open the book. The ledge turns brass and a tooltip shows
+ * press Enter, to open the book. All of it lights up and a tooltip shows
  * while it's pointed at. A paper tag like the price tags counts the set
  * items in storage the collection still misses.
  *
@@ -174,19 +201,13 @@ export class Lectern extends Phaser.GameObjects.Container {
     const s = Math.max(1, Math.round(px(38, this.k) / 16));
     const left = -(WIDTH / 2) * s;
     const top = -HEIGHT * s;
-    const draw = (lit: boolean) => {
+    const draw = (rects: Rect[]) => {
       const g = scene.make.graphics({}, false);
       g.fillStyle(0x000000, 0.35).fillRect(left + 2 * s, -s, 26 * s, 2 * s);
-      return drawPixelIcon(
-        g,
-        { size: HEIGHT, rects: lecternRects(lit) },
-        left,
-        top,
-        s,
-      );
+      return drawPixelIcon(g, { size: HEIGHT, rects }, left, top, s);
     };
-    this.normal = draw(false);
-    this.lit = draw(true);
+    this.normal = draw(lecternRects());
+    this.lit = draw(litRects());
 
     this.tagBack = scene.make.graphics({}, false);
     this.tagText = scene.make

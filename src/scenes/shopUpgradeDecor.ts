@@ -20,8 +20,8 @@ const LAMP = { top: 6, cordBottom: 70, low: 84, width: 18, shade: 8, bulb: 3 };
 const VELVET_HEIGHT = 4;
 /** Right of the door (ends at x 860), standing on the floor (y 218). */
 const CABINET = { x: 880, y: 150, width: 44, height: 68, base: 10 };
-/** Right of the counter (ends at x 211), in front of the cases' feet. */
-const BUCKET = { x: 216, y: 244, width: 24, height: 22 };
+/** In front of the counter (its front ends at y 245), at its left end. */
+const BUCKET = { x: 66, y: 234, width: 24, height: 22 };
 
 export interface DecorLayout {
   /** A design length at the shop's UI scale. */
