@@ -57,9 +57,8 @@ const PIP = 6; // the branch-colour square in a node's corner
 const PRICE_GAP = 8; // between a node and its price
 /** Drag further than this (with the button down) to pan instead of click. */
 const DRAG_THRESHOLD = 4;
-const WHEEL_STEP = 32;
 /** How far the tree can be dragged from the middle. */
-const PAN_LIMIT = { x: 520, y: 330 };
+const PAN_LIMIT = { x: 760, y: 440 };
 
 /** The design's colours, snapped to the palette (src/art/palette.ts). */
 const C = (key: PaletteKey) => paletteColor(key);
@@ -194,7 +193,8 @@ interface TreeEdge {
  * in the middle and six arms go out like a star, one node per upgrade level.
  * Each node shows its icon, its branch colour and its price; lines join it to
  * the nodes it needs. Hover a node for its details; click it to buy it; drag
- * anywhere (or use the wheel) to move around; Esc goes back to the shop.
+ * anywhere (or scroll) to move around; Esc goes back to the shop. The money
+ * shows in the game's HUD (UIScene), so the tree has no panel of its own.
  *
  * Rules live in systems/upgrades.ts; this scene only draws and handles input.
  */
@@ -206,13 +206,6 @@ export class UpgradesScene extends Phaser.Scene {
   private items: TreeItem[] = [];
   private edges: TreeEdge[] = [];
   private edgesDrawnFor: string | null = null;
-
-  private hud!: Phaser.GameObjects.Container;
-  private hudBg!: Phaser.GameObjects.Graphics;
-  private hudTitle!: Phaser.GameObjects.BitmapText;
-  private hudCoin!: Phaser.GameObjects.Image;
-  private hudMoney!: Phaser.GameObjects.BitmapText;
-  private hudHint!: Phaser.GameObjects.BitmapText;
 
   private popup!: Phaser.GameObjects.Container;
 
@@ -250,7 +243,6 @@ export class UpgradesScene extends Phaser.Scene {
       .setOrigin(0)
       .setTileScale(this.art);
     this.buildTree();
-    this.buildHud();
     this.popup = this.add.container();
 
     const keyboard = this.input.keyboard;
@@ -311,8 +303,14 @@ export class UpgradesScene extends Phaser.Scene {
       const item = this.makeItem('soon', spot, NODE);
       const q = this.add
         .bitmapText(0, 0, PIXEL_FONT, '?', fontSize(16, this.k))
-        .setOrigin(0.5)
         .setTint(C('3'));
+      // Centre the glyph itself, not the font's line box (which has room
+      // for descenders under it).
+      const glyph = q.getTextBounds(true).local;
+      q.setPosition(
+        -Math.round(glyph.x + glyph.width / 2),
+        -Math.round(glyph.y + glyph.height / 2),
+      );
       item.root.add(q);
       this.items.push(item);
     }
@@ -336,7 +334,9 @@ export class UpgradesScene extends Phaser.Scene {
       const zone = this.add
         .zone(this.s(item.x), this.s(item.y), size, size)
         .setInteractive();
-      zone.on('pointerover', () => this.setHover(i));
+      zone.on('pointerover', () => {
+        if (!this.drag?.moved) this.setHover(i);
+      });
       zone.on('pointerout', () => {
         if (this.hovered === i) this.setHover(-1);
       });
@@ -393,35 +393,6 @@ export class UpgradesScene extends Phaser.Scene {
     this.tree.add([box, text]);
   }
 
-  /** The top HUD: SKILL TREE, the money and a hint line. */
-  private buildHud(): void {
-    this.hud = this.add.container();
-    this.hudBg = this.add.graphics();
-    this.hudTitle = this.add
-      .bitmapText(0, 0, PIXEL_FONT, 'SKILL TREE', this.font)
-      .setTint(TEXT);
-    this.hudCoin = this.add.image(0, 0, TREE_COIN).setOrigin(0);
-    this.hudMoney = this.add
-      .bitmapText(0, 0, PIXEL_FONT, '', this.font)
-      .setTint(GOLD);
-    this.hudHint = this.add
-      .bitmapText(
-        0,
-        0,
-        PIXEL_FONT,
-        'Drag to move  -  Hover for details  -  Click to buy',
-        this.font,
-      )
-      .setTint(MUTED);
-    this.hud.add([
-      this.hudBg,
-      this.hudTitle,
-      this.hudCoin,
-      this.hudMoney,
-      this.hudHint,
-    ]);
-  }
-
   // ----------------------------------------------------------------- drawing
 
   private redraw(): void {
@@ -430,7 +401,6 @@ export class UpgradesScene extends Phaser.Scene {
     this.items.forEach((item, i) =>
       this.drawItem(state, item, i === this.hovered),
     );
-    this.drawHud(state);
     this.drawPopup(state);
   }
 
@@ -517,49 +487,6 @@ export class UpgradesScene extends Phaser.Scene {
     item.price
       ?.setText(status === 'owned' ? 'OWNED' : `$${item.def.cost}`)
       .setTint(look.price);
-  }
-
-  private drawHud(state: Readonly<GameState>): void {
-    const compact = window.innerWidth < 900;
-    const padX = this.s(compact ? 12 : 18);
-    const padY = this.s(compact ? 10 : 14);
-    const gap = this.s(compact ? 8 : 12);
-    this.hudMoney.setText(`$${state.money}`);
-    this.hudHint.setVisible(!compact);
-    const coinScale = this.artScale(24, 16);
-    this.hudCoin.setScale(coinScale);
-    const coin = 16 * coinScale;
-    const moneyWidth = coin + this.s(10) + this.hudMoney.width;
-    const width =
-      Math.max(
-        this.hudTitle.width,
-        moneyWidth,
-        compact ? 0 : this.hudHint.width,
-      ) +
-      2 * padX;
-    const centre = Math.round(width / 2);
-    let y = padY;
-    this.hudTitle.setPosition(Math.round(centre - this.hudTitle.width / 2), y);
-    y += this.hudTitle.height + gap;
-    const moneyLeft = Math.round(centre - moneyWidth / 2);
-    const rowHeight = Math.max(coin, this.hudMoney.height);
-    this.hudCoin.setPosition(moneyLeft, y + Math.round((rowHeight - coin) / 2));
-    this.hudMoney.setPosition(
-      moneyLeft + coin + this.s(10),
-      y + Math.round((rowHeight - this.hudMoney.height) / 2),
-    );
-    y += rowHeight;
-    if (!compact) {
-      y += gap;
-      this.hudHint.setPosition(Math.round(centre - this.hudHint.width / 2), y);
-      y += this.hudHint.height;
-    }
-    const height = y + padY;
-    this.panelBox(this.hudBg.clear(), 0, 0, width, height, PANEL, PANEL_BORDER);
-    this.hud.setPosition(
-      Math.round(this.screen.width / 2 - width / 2),
-      this.s(16),
-    );
   }
 
   /** A filled box with a notched 4 px border. */
@@ -938,18 +865,18 @@ export class UpgradesScene extends Phaser.Scene {
         this.drag.moved = true;
       }
       if (this.drag.moved) {
+        if (this.hovered >= 0) this.setHover(-1); // no popup while dragging
         this.setPan(this.drag.pan.x + dx, this.drag.pan.y + dy);
       }
     });
     // Nodes hear pointerup before the scene, so they still see the drag.
     this.input.on('pointerup', () => (this.drag = null));
+    // Scrolling moves the view by as much as the wheel or trackpad moved,
+    // so a trackpad glides and a mouse wheel steps.
     this.input.on(
       'wheel',
       (_p: unknown, _o: unknown, dx: number, dy: number) => {
-        this.setPan(
-          this.pan.x - Math.sign(dx) * this.s(WHEEL_STEP),
-          this.pan.y - Math.sign(dy) * this.s(WHEEL_STEP),
-        );
+        this.setPan(this.pan.x - dx, this.pan.y - dy);
       },
     );
   }
@@ -964,10 +891,12 @@ export class UpgradesScene extends Phaser.Scene {
     };
     const ox = Math.round(this.screen.width / 2) + this.pan.x;
     const oy = Math.round(this.screen.height / 2) + this.pan.y;
+    const dx = ox - this.tree.x;
+    const dy = oy - this.tree.y;
     this.tree.setPosition(ox, oy);
-    // The dots move with the tree.
+    // The dots and an open popup move with the tree; nothing is redrawn.
     this.dots.setTilePosition(-ox / this.art, -oy / this.art);
-    this.redraw();
+    this.popup.setPosition(this.popup.x + dx, this.popup.y + dy);
   }
 
   /** Pans so a keyboard-selected node is on screen. */
@@ -994,6 +923,7 @@ export class UpgradesScene extends Phaser.Scene {
     this.screen = { width, height };
     this.dots.setSize(width, height);
     this.setPan(this.pan.x, this.pan.y);
+    this.redraw();
   }
 
   // ----------------------------------------------------------------- helpers
