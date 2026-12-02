@@ -50,6 +50,7 @@ import { claimKey, Menu } from '../ui/Menu';
 import { Panel } from '../ui/Panel';
 import {
   mockupFontScale,
+  bodyFontFor,
   PIXEL_FONT_BOLD,
   PIXEL_FONT_SIZE,
   pixelFontSize,
@@ -610,6 +611,22 @@ export class ShopScene extends Phaser.Scene {
     return (TEXT_HEIGHT * this.smallFont) / PIXEL_FONT_SIZE;
   }
 
+  /**
+   * Sentences and button text in the tray and on the floor ribbon. The owner
+   * found m5x7 at 1x too small at 1440x778 (k 1.44) and 2x too big, so this
+   * also uses the in-between m5x7-mid there. Short labels, chips and the
+   * floor plates keep the smaller sizes.
+   */
+  private get body(): { font: string; size: number; height: number } {
+    return bodyFontFor(7 * this.k);
+  }
+
+  /** The y for body text beside a label, so their capitals end on one line. */
+  private bodyBeside(y: number, labelSize: number): number {
+    const labelHeight = (TEXT_HEIGHT * labelSize) / PIXEL_FONT_SIZE;
+    return this.p(y) + labelHeight - this.body.height;
+  }
+
   private createFloor(): void {
     const shelves = gameStore.get().displaySlots.length;
     // The wall, floor and furniture (A6); onLayout stretches the wall and floor.
@@ -683,14 +700,14 @@ export class ShopScene extends Phaser.Scene {
     // The floor hint ribbon (brief §3): what's going on, on a dark bar.
     this.ribbon = this.add.graphics();
     this.ribbonText = this.add
-      .bitmapText(0, 0, PIXEL_FONT, '', this.smallFont)
+      .bitmapText(0, 0, this.body.font, '', this.body.size)
       .setTint(SHOP_THEME.text);
     // The looks/passes tooltip (E3) uses the ribbon's row, below the cases,
     // and hides the ribbon while it's up.
     this.shelfTipBox = new Panel(this, 0, 0, 1, 1, 'tooltip', this.k);
     this.shelfTipBox.setVisible(false);
     this.shelfTip = this.add
-      .bitmapText(0, this.p(TIP_Y), PIXEL_FONT, '', this.smallFont)
+      .bitmapText(0, this.p(TIP_Y), this.body.font, '', this.body.size)
       .setVisible(false);
     this.floorText.add([
       this.ribbon,
@@ -902,10 +919,11 @@ export class ShopScene extends Phaser.Scene {
     );
     this.shelvesStocked = this.text(
       0,
-      this.p(HEADER_Y + 4),
+      this.bodyBeside(HEADER_Y, this.headerFont),
       '',
       SHOP_THEME.label,
-      this.smallFont,
+      this.body.size,
+      this.body.font,
     );
     const big = (
       y: number,
@@ -932,7 +950,8 @@ export class ShopScene extends Phaser.Scene {
           iconPixel: this.p(4),
           subtitle,
           subtitleColor,
-          subtitleSize: this.smallFont,
+          subtitleSize: this.body.size,
+          subtitleFont: this.body.font,
         },
       });
       this.content.add(b);
@@ -1009,10 +1028,11 @@ export class ShopScene extends Phaser.Scene {
     );
     this.storageCount = this.text(
       title.x + title.width + this.p(8),
-      this.p(HEADER_Y + 4),
+      this.bodyBeside(HEADER_Y, this.headerFont),
       '',
       SHOP_THEME.label,
-      this.smallFont,
+      this.body.size,
+      this.body.font,
     );
     const chip = (
       x: number,
@@ -1023,14 +1043,15 @@ export class ShopScene extends Phaser.Scene {
       fill: number = SHOP_THEME.chip,
       text: number = SHOP_THEME.text,
       pixelIcon?: PixelIcon,
+      style: { font: string; size: number } = this.body,
     ) => {
       const b = new Button(this, x + Math.floor(width / 2), y, {
         label,
         width,
         height: this.p(18),
-        fontSize: this.smallFont,
+        fontSize: style.size,
         k: this.k,
-        font: PIXEL_FONT,
+        font: style.font,
         onClick,
         flat: { fill, text, pixelIcon, iconPixel: this.p(6) },
       });
@@ -1063,6 +1084,8 @@ export class ShopScene extends Phaser.Scene {
         rarity === null
           ? undefined
           : { size: 1, rects: [[0, 0, 1, 1, RARITY_COLORS[rarity]]] },
+        // The chips are too narrow for body text: 5 of them share the row.
+        { font: PIXEL_FONT, size: this.smallFont },
       );
       this.filterChips.push({ rarity, button });
       cx += width + this.p(5);
@@ -1126,15 +1149,17 @@ export class ShopScene extends Phaser.Scene {
     const footerMid = this.p(FOOTER_Y + 9);
     this.text(
       this.p(GRID_X),
-      Math.round(footerMid - this.smallTextHeight / 2),
-      'Drag an item onto a shelf, or select it',
+      Math.round(footerMid - this.body.height / 2),
+      // Short, so it fits beside Sell junk at body size.
+      'Drag an item onto a shelf',
       SHOP_THEME.label,
-      this.smallFont,
+      this.body.size,
+      this.body.font,
     );
     this.junkButton = chip(
-      right - this.p(124),
+      right - this.p(120),
       footerMid,
-      this.p(124),
+      this.p(120),
       '',
       () => this.sellJunk(),
       SHOP_THEME.panel,
@@ -1157,6 +1182,7 @@ export class ShopScene extends Phaser.Scene {
     this.inspectImage = this.add.image(0, 0, '__DEFAULT').setVisible(false);
     this.content.add(this.inspectImage);
     const small = this.smallFont;
+    const body = this.body;
     this.nameText = this.text(
       this.p(I.infoX),
       this.p(I.frame.y),
@@ -1184,10 +1210,11 @@ export class ShopScene extends Phaser.Scene {
     ];
     this.conditionText = this.text(
       0,
-      this.p(I.frame.y + 42),
+      this.bodyBeside(I.frame.y + 42, this.labelFont),
       '',
       SHOP_THEME.text,
-      small,
+      body.size,
+      body.font,
     );
     this.valueText = this.text(
       this.p(I.infoX + 6),
@@ -1217,7 +1244,8 @@ export class ShopScene extends Phaser.Scene {
       this.p(I.boxY + 50),
       '',
       SHOP_THEME.gold,
-      small,
+      body.size,
+      body.font,
     ).setMaxWidth(this.p(I.boxWidth - 12));
     this.dealerText = this.text(
       boxX[1] + this.p(6),
@@ -1230,22 +1258,18 @@ export class ShopScene extends Phaser.Scene {
       this.p(I.boxY + 28),
       'instant cash',
       SHOP_THEME.label,
-      small,
+      body.size,
+      body.font,
     );
     this.nothingText = this.text(
       0,
       0,
-      'Select an item in storage or on a shelf',
+      '',
       SHOP_THEME.label,
-      small,
+      body.size,
+      body.font,
     );
-    this.nothingText.setPosition(
-      Math.round(
-        this.p(ITEM_PANEL.x + ITEM_PANEL.width / 2) -
-          this.nothingText.width / 2,
-      ),
-      this.p(ITEM_PANEL.y + ITEM_PANEL.height / 2),
-    );
+    this.nothingText.y = this.p(ITEM_PANEL.y + ITEM_PANEL.height / 2);
 
     const flat = (
       x: number,
@@ -1256,15 +1280,15 @@ export class ShopScene extends Phaser.Scene {
       fill: number,
       text: number,
       onClick: () => void,
-      opts: { size?: number; icon?: PixelIcon } = {},
+      opts: { style?: { font: string; size: number }; icon?: PixelIcon } = {},
     ) => {
       const b = new Button(this, x, y, {
         label,
         width,
         height,
-        fontSize: opts.size ?? this.fontPx,
+        fontSize: opts.style?.size ?? this.fontPx,
         k: this.k,
-        font: this.fontFor(opts.size ?? this.fontPx),
+        font: opts.style?.font ?? this.fontFor(this.fontPx),
         onClick,
         flat: { fill, text, pixelIcon: opts.icon, iconPixel: this.p(2) },
       });
@@ -1286,7 +1310,7 @@ export class ShopScene extends Phaser.Scene {
       SHOP_THEME.primary,
       SHOP_THEME.primaryText,
       () => this.toShelf(),
-      { size: small },
+      { style: body },
     );
     this.dealerButton = flat(
       centre(1),
@@ -1297,7 +1321,7 @@ export class ShopScene extends Phaser.Scene {
       SHOP_THEME.wood,
       SHOP_THEME.text,
       () => this.sellToDealer(),
-      { size: small },
+      { style: body },
     );
     this.backroomButtons = [this.toShelfButton, this.dealerButton];
     this.appraiseButton = flat(
@@ -1309,7 +1333,7 @@ export class ShopScene extends Phaser.Scene {
       SHOP_THEME.chip,
       SHOP_THEME.text,
       () => this.appraise(),
-      { size: small },
+      { style: body },
     );
 
     // A shelf item: - [price] + (typing works too), and back to storage.
@@ -1344,7 +1368,7 @@ export class ShopScene extends Phaser.Scene {
         SHOP_THEME.chip,
         SHOP_THEME.text,
         () => this.nudgePrice(-5),
-        { size: small },
+        { style: body },
       ),
       flat(
         priceLeft + priceWidth + Math.floor(step / 2) + 1,
@@ -1355,7 +1379,7 @@ export class ShopScene extends Phaser.Scene {
         SHOP_THEME.chip,
         SHOP_THEME.text,
         () => this.nudgePrice(5),
-        { size: small },
+        { style: body },
       ),
       flat(
         centre(0),
@@ -1366,7 +1390,7 @@ export class ShopScene extends Phaser.Scene {
         SHOP_THEME.wood,
         SHOP_THEME.text,
         () => this.toBackroom(),
-        { size: small },
+        { style: body },
       ),
     ];
     // Bargain / Fair / High: one click sets a ready-made price.
@@ -1380,7 +1404,7 @@ export class ShopScene extends Phaser.Scene {
         SHOP_THEME.chip,
         SHOP_THEME.text,
         () => this.setQuickPrice(kind),
-        { size: small },
+        { style: body },
       );
     this.quickButtons = {
       bargain: quick(0, 'bargain'),
@@ -1784,15 +1808,13 @@ export class ShopScene extends Phaser.Scene {
       }
     }
     const g = this.ribbon.clear();
-    this.ribbonText.setVisible(text !== '');
+    // The shelf tooltip hides the ribbon (drawShelfTip); its text goes too.
+    this.ribbonText.setVisible(text !== '' && this.ribbon.visible);
     if (!text) return;
     this.ribbonText.setText(text);
     const pad = this.p(10);
     const dotSize = this.p(6);
-    const h = Math.max(
-      this.p(RIBBON.height),
-      this.smallTextHeight + this.p(10),
-    );
+    const h = Math.max(this.p(RIBBON.height), this.body.height + this.p(10));
     const w = pad * 2 + dotSize + this.p(6) + this.ribbonText.width;
     const x = Math.round(this.p(MIN_WIDTH / 2) - w / 2);
     const y = this.p(RIBBON.y);
@@ -1806,7 +1828,7 @@ export class ShopScene extends Phaser.Scene {
     );
     this.ribbonText.setPosition(
       x + pad + dotSize + this.p(6),
-      Math.round(y + (h - this.smallTextHeight) / 2),
+      Math.round(y + (h - this.body.height) / 2),
     );
   }
 
@@ -1906,11 +1928,11 @@ export class ShopScene extends Phaser.Scene {
       this.p(MIN_WIDTH) - margin - tip.width,
     );
     const padX = this.p(6);
-    const height = Math.max(this.p(24), this.textHeight + 8);
+    const height = Math.max(this.p(24), this.body.height + 8);
     this.shelfTipBox
       .setPosition(
         tip.x - padX,
-        tip.y - Math.floor((height - this.textHeight) / 2),
+        tip.y - Math.floor((height - this.body.height) / 2),
       )
       .resize(tip.width + 2 * padX, height);
   }
@@ -2048,16 +2070,17 @@ export class ShopScene extends Phaser.Scene {
     this.junkButton.setLabel(`Sell junk (${junk.count})`);
     this.junkButton.setEnabled(junk.count > 0);
     if (!item) {
-      if (this.selection.kind === 'shelf') {
-        this.nothingText.setText('Empty shelf - drag an item here');
-        this.nothingText.x = Math.round(
-          this.p(ITEM_PANEL.x + ITEM_PANEL.width / 2) -
-            this.nothingText.width / 2,
-        );
-      }
+      this.nothingText.setText(
+        this.selection.kind === 'shelf'
+          ? 'Empty shelf - drag an item here'
+          : 'Select an item in storage or on a shelf',
+      );
+      this.nothingText.x = Math.round(
+        this.p(ITEM_PANEL.x + ITEM_PANEL.width / 2) -
+          this.nothingText.width / 2,
+      );
       return;
     }
-    this.nothingText.setText('Select an item in storage or on a shelf');
 
     const def = itemDefOf(item);
     const color = RARITY_COLORS[def.rarity];
@@ -2147,8 +2170,10 @@ export class ShopScene extends Phaser.Scene {
     );
     // Just the amount: the label above already says "VALUE".
     const estimate = estimateFor(state, item);
-    this.valueText.setFontSize(
-      estimate.kind === 'range' ? this.smallFont : this.fontPx,
+    const range = estimate.kind === 'range';
+    this.valueText.setFont(
+      range ? this.body.font : this.fontFor(this.fontPx),
+      range ? this.body.size : this.fontPx,
     );
     this.valueText.setText(
       estimate.kind === 'exact'
@@ -2228,7 +2253,7 @@ export class ShopScene extends Phaser.Scene {
       this.toShelfButton.setLabel(room ? 'To shelf' : 'Shelves full');
       this.toShelfButton.setEnabled(room);
     }
-    if (onShelf) this.noteText.y = this.p(I.boxY + 48);
+    if (onShelf) this.noteText.y = this.p(I.boxY + 44);
   }
 
   private drawQuickButtons(

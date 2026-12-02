@@ -37,6 +37,32 @@ export const TEXT_HEIGHT = 7 * FONT_SCALE;
 export const PIXEL_FONT_BOLD = 'm5x7-bold';
 
 /**
+ * m5x7 redrawn with 10 px capitals at 1x: the crisp step between m5x7 at 1x
+ * (7 px) and 2x (14 px). Made by scripts/build-font.mjs.
+ */
+export const PIXEL_FONT_MID = 'm5x7-mid';
+/** Its 1x size: like every font here, size 8 would be 14 px capitals. */
+const PIXEL_FONT_MID_SIZE = (PIXEL_FONT_SIZE * 10) / TEXT_HEIGHT;
+
+/**
+ * The font and whole-number scale whose capitals are closest to `cap` game
+ * pixels: 7, 10, 14, 20, 21...
+ */
+export function bodyFontFor(cap: number): {
+  font: string;
+  size: number;
+  height: number;
+} {
+  const steps = [1, 2, 3, 4, 5, 6].flatMap((n) => [
+    { font: PIXEL_FONT, size: pixelFontSize(n), height: 7 * n },
+    { font: PIXEL_FONT_MID, size: PIXEL_FONT_MID_SIZE * n, height: 10 * n },
+  ]);
+  return steps.reduce((best, step) =>
+    Math.abs(step.height - cap) < Math.abs(best.height - cap) ? step : best,
+  );
+}
+
+/**
  * The bitmapText size that draws every font pixel as `scale` game pixels
  * (1x, 2x, 3x...), so the letters stay crisp and evenly thick. Capitals are
  * then 7 * scale game pixels tall.
@@ -55,6 +81,16 @@ export function mockupFontScale(mockupPx: number, k: number): number {
 
 /** Queues the font files. Call from a scene's preload() (BootScene does). */
 export function loadPixelFont(load: Phaser.Loader.LoaderPlugin): void {
+  load.bitmapFont(
+    PIXEL_FONT_MID,
+    'assets/fonts/m5x7-mid.png',
+    'assets/fonts/m5x7-mid.xml',
+  );
+  // Phaser rounds the XML's size (5.71) down; the exact one keeps 1x at 1x.
+  load.once('complete', () => {
+    load.scene.cache.bitmapFont.get(PIXEL_FONT_MID).data.size =
+      PIXEL_FONT_MID_SIZE;
+  });
   load.bitmapFont(PIXEL_FONT, 'assets/fonts/m5x7.png', 'assets/fonts/m5x7.xml');
   load.bitmapFont(
     PIXEL_FONT_BOLD,
