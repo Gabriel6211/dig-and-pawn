@@ -66,9 +66,18 @@ These are the ramps to reach for first (numbers are the `.gpl` swatch numbers).
   `ffffff`) right next to a dark one, as a 1–2 px highlight on the top-left of the object.
 - **`ff0044` (27)** is a hot pink-red. Keep it for rare alerts (time running out, a breaking
   item), not for ordinary art, or it stops standing out.
-- **Location moods (A9):** each location leans on two or three ramps (beach: sand + water;
-  battlefield: earth + foliage + steel; ruins: steel + earth + foliage) so places feel different within the
-  same palette.
+- **Location moods (A9):** each location leans on two or three ramps, in its tiles and its
+  finds, so places feel different within the same palette. No tint is drawn over the map (it
+  would take the tiles off the palette).
+
+  | Location    | Ground                                   | Finds                                          |
+  | ----------- | ---------------------------------------- | ---------------------------------------------- |
+  | Beach       | warm sand, bright blue water             | modern silver, copper and gold                 |
+  | Battlefield | dark green (15), mud brown (06), steel   | pale lead, rusty iron, brass (`d` `b` `Y` `s`) |
+  | Ruins       | mid green (14), earth (05), bluish stone | brown bronze with green patches, silver, gold  |
+
+  Brass has brown shadows so it doesn't read as gold (`r` `O` `Y` `y`). Old bronze is mostly
+  brown: all-green bronze looked like leaves.
 
 ## Sizes
 
@@ -229,7 +238,7 @@ keys a PNG would have (`item-<id>`, `frame-<rarity>`), so a PNG can replace any 
 without touching the scenes.
 
 ```ts
-// src/art/itemIcons.ts, the top of 'item-penny'
+// src/art/itemIcons.ts (beach; itemIconsBattlefield.ts and itemIconsRuins.ts for the rest), the top of 'item-penny'
 '..........oooo..........',
 '........oottttoo........',
 '.......otttttttto.......',

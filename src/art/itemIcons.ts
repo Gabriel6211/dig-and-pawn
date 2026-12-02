@@ -1,7 +1,10 @@
+import { BATTLEFIELD_ICONS } from './itemIconsBattlefield';
+import { RUINS_ICONS } from './itemIconsRuins';
 import type { PixelMap } from './palette';
 
 /**
- * Item icons (A5): one 24x24 pixel map per item, keyed by the item's texture
+ * Item icons (A5): the beach's are here, the other locations' in their own
+ * files, merged at the end (A9). One 24x24 pixel map per item, keyed by the item's texture
  * key (the `sprite` field in src/data/items.ts). Letters are palette colours
  * (src/art/palette.ts), '.' is transparent. Light comes from the top-left and
  * every icon has a 1 px `o` (#181425) outline, as docs/ART.md asks.
@@ -551,4 +554,6 @@ export const ITEM_ICONS: Readonly<Record<string, PixelMap>> = {
     '........................',
     '........................',
   ],
+  ...BATTLEFIELD_ICONS,
+  ...RUINS_ICONS,
 };

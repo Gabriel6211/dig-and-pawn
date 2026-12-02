@@ -1,8 +1,15 @@
 import Phaser from 'phaser';
-import type { Button } from './Button';
 import { moveFocus } from './focusOrder';
 
 const KeyCodes = Phaser.Input.Keyboard.KeyCodes;
+
+/** What a Menu can focus and press: a Button, or the shop's lectern. */
+export interface MenuItem {
+  visible: boolean;
+  setFocused(focused: boolean): unknown;
+  press(): void;
+  on(event: 'hover' | 'unhover', listener: () => void): unknown;
+}
 
 /** Key events already acted on. A WeakSet forgets them once they're unused. */
 const handledEvents = new WeakSet<KeyboardEvent>();
@@ -28,7 +35,7 @@ export function claimKey(event: KeyboardEvent): void {
  * key press or when the mouse hovers a button.
  */
 export class Menu {
-  private readonly buttons: Button[];
+  private readonly buttons: MenuItem[];
   private focusIndex = -1;
   private readonly arrowKeys: boolean;
 
@@ -38,7 +45,7 @@ export class Menu {
    */
   constructor(
     scene: Phaser.Scene,
-    buttons: Button[],
+    buttons: MenuItem[],
     options: { arrowKeys?: boolean } = {},
   ) {
     this.buttons = buttons;

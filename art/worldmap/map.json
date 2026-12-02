@@ -1,0 +1,172 @@
+{
+  "image": "map-bg.png",
+  "width": 1920,
+  "height": 1080,
+  "scale": "1:1 only (integer scales)",
+  "edge_colour": "#124e89",
+  "play_zone": {
+    "x": 650,
+    "y": 320,
+    "w": 620,
+    "h": 440
+  },
+  "pin": {
+    "normal": "pin.png",
+    "selected": "pin-selected.png",
+    "locked": "pin-locked.png",
+    "w": 24,
+    "h": 32,
+    "tip_in_image": [12, 31]
+  },
+  "places": [
+    {
+      "id": "beach",
+      "order": 1,
+      "name": "Beach",
+      "future": false,
+      "image": "place-beach.png",
+      "image_locked": "place-beach-locked.png",
+      "landmark": {
+        "x": 686,
+        "y": 622,
+        "w": 112,
+        "h": 92
+      },
+      "centre": [742, 668],
+      "pin_tip": [742, 630],
+      "label_centre": [742, 734]
+    },
+    {
+      "id": "battlefield",
+      "order": 2,
+      "name": "Old Battlefield",
+      "future": false,
+      "image": "place-battlefield.png",
+      "image_locked": "place-battlefield-locked.png",
+      "landmark": {
+        "x": 872,
+        "y": 516,
+        "w": 116,
+        "h": 88
+      },
+      "centre": [930, 560],
+      "pin_tip": [930, 524],
+      "label_centre": [930, 624]
+    },
+    {
+      "id": "ruins",
+      "order": 3,
+      "name": "Ancient Ruins",
+      "future": false,
+      "image": "place-ruins.png",
+      "image_locked": "place-ruins-locked.png",
+      "landmark": {
+        "x": 1074,
+        "y": 380,
+        "w": 112,
+        "h": 100
+      },
+      "centre": [1130, 430],
+      "pin_tip": [1130, 388],
+      "label_centre": [1130, 500]
+    }
+  ],
+  "path": [
+    {
+      "from": "beach",
+      "to": "battlefield",
+      "points": [
+        [782, 668],
+        [785, 666],
+        [788, 664],
+        [792, 661],
+        [797, 658],
+        [801, 654],
+        [806, 650],
+        [809, 647],
+        [812, 643],
+        [815, 640],
+        [818, 635],
+        [821, 631],
+        [824, 627],
+        [827, 623],
+        [830, 619],
+        [833, 615],
+        [836, 611],
+        [840, 607],
+        [843, 603],
+        [847, 600],
+        [850, 596],
+        [853, 593],
+        [856, 590],
+        [860, 586],
+        [864, 582],
+        [869, 578],
+        [872, 575],
+        [875, 573],
+        [876, 572]
+      ]
+    },
+    {
+      "from": "battlefield",
+      "to": "ruins",
+      "points": [
+        [986, 552],
+        [988, 550],
+        [991, 547],
+        [995, 543],
+        [999, 539],
+        [1003, 535],
+        [1007, 531],
+        [1010, 527],
+        [1014, 524],
+        [1017, 520],
+        [1020, 516],
+        [1023, 512],
+        [1026, 508],
+        [1029, 504],
+        [1032, 500],
+        [1035, 496],
+        [1038, 492],
+        [1041, 488],
+        [1044, 484],
+        [1047, 480],
+        [1050, 477],
+        [1053, 473],
+        [1057, 469],
+        [1061, 466],
+        [1065, 462],
+        [1070, 458],
+        [1073, 456],
+        [1077, 453],
+        [1078, 452]
+      ]
+    }
+  ],
+  "animations": [
+    {
+      "file": "anim-ruins-door.png",
+      "place": "ruins",
+      "frame_w": 20,
+      "frame_h": 22,
+      "frames": 4,
+      "fps": 5,
+      "x": 1120,
+      "y": 402,
+      "layer": "above-landmark",
+      "note": "Play only while the ruins are unlocked; frame 0 equals the static sprite."
+    },
+    {
+      "file": "anim-beach-foam.png",
+      "place": "beach",
+      "frame_w": 96,
+      "frame_h": 28,
+      "frames": 4,
+      "fps": 4,
+      "x": 596,
+      "y": 724,
+      "layer": "background",
+      "note": "Opaque crop of map-bg; frame 0 equals the background. Draw before landmarks."
+    }
+  ]
+}

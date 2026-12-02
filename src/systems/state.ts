@@ -20,7 +20,7 @@ import { STARTING_DETECTOR_ID } from '../data/detectors';
 import { DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME } from './audioSettings';
 
 /** The save format version. Bump it whenever GameState's shape changes. */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 /** An item on a shop shelf, with the price the player chose. */
 export interface DisplayedItem {
@@ -89,6 +89,11 @@ export interface GameState {
   priceBook: Record<string, PriceNotes>;
   /** The last day the shop was opened. It opens once per day. */
   lastShopDay: number;
+  /**
+   * Every kind of item ever brought home (ItemDef ids, P6) and its best
+   * condition; null = found before the book existed, condition unknown.
+   */
+  discovered: Record<string, number | null>;
   bagSize: number;
   purchasedUpgradeIds: string[];
   /** Detector models the player owns (DetectorDef ids, P2). Always has the starter. */
@@ -112,6 +117,7 @@ export function createNewGame(): GameState {
     displaySlots: Array.from({ length: STARTING_DISPLAY_SLOTS }, () => null),
     priceBook: {},
     lastShopDay: 0,
+    discovered: {},
     bagSize: STARTING_BAG_SIZE,
     purchasedUpgradeIds: [],
     ownedDetectorIds: [STARTING_DETECTOR_ID],
@@ -141,6 +147,7 @@ export function hasProgress(state: Readonly<GameState>): boolean {
       game.displaySlots,
       game.priceBook,
       game.lastShopDay,
+      game.discovered,
       game.bagSize,
       game.purchasedUpgradeIds,
       game.ownedDetectorIds,

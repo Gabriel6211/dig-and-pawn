@@ -49,7 +49,7 @@ export function createDayReport(
 }
 
 /**
- * What the shop upgrades (P3) do, one short phrase each, for the end-of-day
+ * What the shop's bonuses do (upgrades P3, collection sets P6), one short phrase each, for the end-of-day
  * report. Empty without any. Extra shelves show on the shop floor instead.
  */
 export function shopUpgradeEffects(modifiers: Readonly<Modifiers>): string[] {
@@ -58,12 +58,10 @@ export function shopUpgradeEffects(modifiers: Readonly<Modifiers>): string[] {
     effects.push(`Lights +${modifiers.customersPerDay} customers`);
   }
   if (modifiers.collectorWeight !== 1) {
-    effects.push(`Cabinet x${modifiers.collectorWeight} collectors`);
+    effects.push(`Collectors x${modifiers.collectorWeight}`);
   }
   if (modifiers.priceTolerance > 0) {
-    effects.push(
-      `Velvet +${Math.round(modifiers.priceTolerance * 100)}% prices`,
-    );
+    effects.push(`Prices +${Math.round(modifiers.priceTolerance * 100)}%`);
   }
   if (modifiers.cleaning > 0) {
     effects.push(`Cleaning +${modifiers.cleaning} condition`);

@@ -3,7 +3,7 @@
  * scene that silently never starts.
  *
  * Flow: Boot -> Preload -> Title -> Shop -> LocationSelect -> Run -> RunSummary -> Shop
- * Upgrades (C9) and Detectors (P2) are opened from Shop and return to it.
+ * Upgrades (C9), Detectors (P2) and Book (P6) are opened from Shop and return to it.
  * UI is an overlay (the HUD) that runs on top of the others from Shop onward.
  * Dig is an overlay Run launches on top of itself for one dig; Bag is one for
  * looking in the bag or choosing what to drop when it's full. Confirm (C10) is
@@ -27,6 +27,7 @@ export const SceneKey = {
   Shop: 'Shop',
   Upgrades: 'Upgrades',
   Detectors: 'Detectors',
+  Book: 'Book',
   LocationSelect: 'LocationSelect',
   Run: 'Run',
   RunSummary: 'RunSummary',
@@ -40,6 +41,15 @@ export const SceneKey = {
 } as const;
 
 export type SceneKey = (typeof SceneKey)[keyof typeof SceneKey];
+
+/**
+ * Data handed to LocationSelect and Detectors (P5). The map opens Detectors
+ * with the place that needs one, and gets it back to select it again.
+ */
+export interface MapData {
+  /** The selected location on the map. */
+  mapLocationId?: string;
+}
 
 /** Data handed from LocationSelect to Run. */
 export interface RunData {
@@ -58,8 +68,16 @@ export interface RunSummaryData {
   /** What was in the bag at the end, in the order found. */
   items: ItemInstance[];
   stats: RunStats;
+  /** Names of the collection sets these finds completed (P6). */
+  completedSets: string[];
   /** Time left on the clock when the run ended, in ms; 0 when it ran out (C10). */
   remainingMs: number;
+}
+
+/** What the book hands back to the shop, so it looks the way it was left. */
+export interface FromBook {
+  /** The shop appears under the closing book, so it doesn't fade in. */
+  fromBook: true;
 }
 
 /** Data handed from Run to the Dig overlay. */

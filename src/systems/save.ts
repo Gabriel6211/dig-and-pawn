@@ -24,6 +24,7 @@ import {
   DEFAULT_SFX_VOLUME,
 } from './audioSettings';
 import { cleanNotes } from './pricing';
+import { discoveredFrom } from './collection';
 import { readDetectors } from './detectors';
 import type { StorageAdapter } from './storage';
 
@@ -68,6 +69,9 @@ export const MIGRATIONS: Record<number, Migration> = {
   // v6 (E7): stats.totalTips. Nothing to change: readState() gives a save
   // without it 0 tips.
   5: (save) => save,
+  // v7 (P6): discovered. Nothing to change: readState() works
+  // out what a save without it must have found.
+  6: (save) => save,
 };
 
 /** The text we store: plain JSON. */
@@ -253,6 +257,13 @@ function isPriceBook(value: unknown): value is Record<string, PriceNotes> {
   return isRecord(value) && Object.values(value).every(isPriceNotes);
 }
 
+function isDiscovered(value: unknown): value is Record<string, number | null> {
+  return (
+    isRecord(value) &&
+    Object.values(value).every((best) => best === null || isNumber(best))
+  );
+}
+
 function read<T>(
   source: Record<string, unknown>,
   key: string,
@@ -269,22 +280,34 @@ function readState(raw: Record<string, unknown>): GameState {
   const fresh = createNewGame();
   const stats = read(raw, 'stats', isRecord, {});
   const settings = read(raw, 'settings', isRecord, {});
+  const backroom = read(
+    raw,
+    'backroom',
+    arrayOf(isItemInstance),
+    fresh.backroom,
+  );
+  const displaySlots = read(
+    raw,
+    'displaySlots',
+    arrayOf(isDisplaySlot),
+    fresh.displaySlots,
+  );
+  const priceBook = read(raw, 'priceBook', isPriceBook, fresh.priceBook);
   return {
     version: SAVE_VERSION,
     money: read(raw, 'money', isNumber, fresh.money),
     day: read(raw, 'day', isNumber, fresh.day),
-    backroom: read(raw, 'backroom', arrayOf(isItemInstance), fresh.backroom),
-    displaySlots: read(
-      raw,
-      'displaySlots',
-      arrayOf(isDisplaySlot),
-      fresh.displaySlots,
-    ),
+    backroom,
+    displaySlots,
     // Old notes that disagree with today's reaction rules are dropped.
     priceBook: Object.fromEntries(
-      Object.entries(read(raw, 'priceBook', isPriceBook, fresh.priceBook)).map(
-        ([id, notes]) => [id, cleanNotes(notes)],
-      ),
+      Object.entries(priceBook).map(([id, notes]) => [id, cleanNotes(notes)]),
+    ),
+    discovered: read(
+      raw,
+      'discovered',
+      isDiscovered,
+      discoveredFrom({ backroom, displaySlots, priceBook }),
     ),
     lastShopDay: read(raw, 'lastShopDay', isNumber, fresh.lastShopDay),
     bagSize: read(raw, 'bagSize', isNumber, fresh.bagSize),

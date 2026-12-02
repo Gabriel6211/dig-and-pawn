@@ -1,5 +1,13 @@
 import Phaser from 'phaser';
 import { initAudio } from '../audio/audio';
+import { LOCATIONS } from '../data/locations';
+import {
+  MAP_ANIMATIONS,
+  MAP_BACKGROUND,
+  MAP_PATH,
+  MAP_PINS,
+  placeArt,
+} from '../data/locationMap';
 import { MAPS } from '../data/maps';
 import { MUSIC } from '../data/sounds';
 import { SPRITE_PATH, SPRITE_SHEETS } from '../data/spriteSheets';
@@ -76,6 +84,25 @@ export class PreloadScene extends Phaser.Scene {
     for (const map of Object.values(MAPS)) {
       this.load.tilemapTiledJSON(map.key, map.file);
       this.load.image(map.tilesetKey, map.image);
+    }
+
+    // The location select map (P5).
+    const mapImages = [
+      MAP_BACKGROUND,
+      ...Object.values(MAP_PINS),
+      ...LOCATIONS.flatMap((l) => [
+        placeArt(l.id, false),
+        placeArt(l.id, true),
+      ]),
+    ];
+    for (const { key, file } of mapImages) {
+      this.load.image(key, MAP_PATH + file);
+    }
+    for (const anim of MAP_ANIMATIONS) {
+      this.load.spritesheet(anim.key, MAP_PATH + anim.file, {
+        frameWidth: anim.frameWidth,
+        frameHeight: anim.frameHeight,
+      });
     }
 
     // Each sheet is a PNG plus Aseprite's JSON (frames and animation tags).

@@ -94,5 +94,7 @@ describe('hasProgress', () => {
     const game = createNewGame();
     game.stats.runs = 1;
     expect(hasProgress(game)).toBe(true);
+    const book = { ...createNewGame(), discovered: { anything: null } };
+    expect(hasProgress(book)).toBe(true);
   });
 });
