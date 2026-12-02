@@ -25,9 +25,9 @@ export interface FrameArt {
 }
 
 /** A ring's colour on the lit top/left sides and the shaded bottom/right. */
-export type Ring = readonly [lit: PaletteKey, shade: PaletteKey];
+type Ring = readonly [lit: PaletteKey, shade: PaletteKey];
 
-export interface FrameSpec {
+interface FrameSpec {
   size: number;
   corner: number;
   /** Outside in. Ring 0 is the outline. */
@@ -38,7 +38,7 @@ export interface FrameSpec {
 }
 
 /** Builds a bevelled square: rings, a chamfer on each corner, then the fill. */
-export function bevel(spec: FrameSpec): string[][] {
+function bevel(spec: FrameSpec): string[][] {
   const { size, rings, fill, cut } = spec;
   const last = size - 1;
   const grid: string[][] = [];
@@ -158,8 +158,7 @@ function addBrackets(grid: string[][]): void {
   }
 }
 
-export const toMap = (grid: string[][]): PixelMap =>
-  grid.map((row) => row.join(''));
+const toMap = (grid: string[][]): PixelMap => grid.map((row) => row.join(''));
 
 /**
  * A window: a dark wooden frame (three bevel steps), a groove, a thin brass

@@ -21,6 +21,7 @@ import {
   missingPrerequisites,
   nextNode,
   nodeState,
+  upgradeTier,
 } from './upgrades';
 import { estimatedValue } from './value';
 
@@ -67,10 +68,10 @@ describe('the C9 upgrade data', () => {
     const fromHub = (c: { x: number; y: number }) =>
       Math.hypot(c.x - TREE_ROOT.x, c.y - TREE_ROOT.y);
     for (const track of UPGRADE_TRACKS) {
-      expect(track.cells).toHaveLength(track.costs.length);
-      for (let i = 1; i < track.cells.length; i++) {
-        expect(fromHub(track.cells[i])).toBeGreaterThan(
-          fromHub(track.cells[i - 1]),
+      expect(track.points).toHaveLength(track.costs.length);
+      for (let i = 1; i < track.points.length; i++) {
+        expect(fromHub(track.points[i])).toBeGreaterThan(
+          fromHub(track.points[i - 1]),
         );
       }
     }
@@ -308,5 +309,14 @@ describe('upgradeLevel', () => {
   it('is undefined for an unknown id', () => {
     expect(upgradeLevel('nope-1')).toBeUndefined();
     expect(upgradeLevel('bag-9')).toBeUndefined();
+  });
+});
+
+describe('upgradeTier', () => {
+  it('counts steps from START along the prerequisites', () => {
+    expect(upgradeTier('bag-1')).toBe(1);
+    expect(upgradeTier('bag-2')).toBe(2);
+    expect(upgradeTier('shelf-3')).toBe(3);
+    expect(upgradeTier('nope')).toBe(0);
   });
 });

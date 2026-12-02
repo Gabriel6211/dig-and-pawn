@@ -205,3 +205,14 @@ export function nextNode(
   });
   return best;
 }
+
+/**
+ * A node's tier (A11): how many steps it is from START along its
+ * prerequisites. Level 1 nodes are tier 1; each node is one more than the
+ * highest tier among the nodes it needs. Shown in the tree's popup.
+ */
+export function upgradeTier(id: string): number {
+  const def = UPGRADES.find((u) => u.id === id);
+  if (!def || def.prerequisites.length === 0) return def ? 1 : 0;
+  return 1 + Math.max(...def.prerequisites.map(upgradeTier));
+}

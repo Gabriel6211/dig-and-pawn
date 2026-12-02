@@ -94,15 +94,13 @@ export function validateContent({
     }
   }
 
-  // Tree cells (P1) already taken, so two nodes can't be drawn on top of each other.
+  // Tree positions already taken, so two nodes can't be drawn on top of each other.
   const cells = new Map<string, string>();
   for (const upgrade of upgrades) {
     const where = `upgrade "${upgrade.id}"`;
     const { x, y } = upgrade;
-    if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0) {
-      errors.push(
-        `${where}: tree position (${x}, ${y}) must be whole numbers >= 0`,
-      );
+    if (!Number.isInteger(x) || !Number.isInteger(y)) {
+      errors.push(`${where}: tree position (${x}, ${y}) must be whole numbers`);
     }
     const cell = `${x},${y}`;
     const other = cells.get(cell);

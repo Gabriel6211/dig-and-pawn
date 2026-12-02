@@ -10,12 +10,11 @@ import {
   tooltipFrame,
 } from './uiFrames';
 import {
-  HUB_SIZE,
-  hubMedallion,
+  CHECK_BADGE,
+  COIN_ICON,
+  dotTile,
+  fromRects,
   LOCK_BADGE,
-  mapTile,
-  nodeFrame,
-  TREE_NODE_STATES,
 } from './treeArt';
 import { CURSOR_MAP, UI_ICONS } from './uiIcons';
 import { UPGRADE_ICONS } from './upgradeIcons';
@@ -63,10 +62,6 @@ const FRAMES: [string, FrameArt][] = [
   ...BUTTON_STATES.map((s): [string, FrameArt] => [
     `button-${s}`,
     buttonFrame(s),
-  ]),
-  ...TREE_NODE_STATES.map((s): [string, FrameArt] => [
-    `node-${s}`,
-    nodeFrame(s),
   ]),
 ];
 
@@ -127,38 +122,31 @@ describe('upgrade icons', () => {
   });
 
   it.each(Object.entries(UPGRADE_ICONS))(
-    '%s is 24x24 in palette colours with a closed outline',
+    '%s is 16x16 in palette colours',
     (_, map) => {
-      expectSize(map, 24);
+      expectSize(map, 16);
       expectPaletteOnly(map);
-      expectClosedOutline(map);
     },
   );
 });
 
 describe('upgrade tree art', () => {
-  it('gives every node state its own frame', () => {
-    const looks = TREE_NODE_STATES.map((s) => nodeFrame(s).map.join('|'));
-    expect(new Set(looks).size).toBe(TREE_NODE_STATES.length);
+  it('paints rectangles in order, later ones on top', () => {
+    expect(
+      fromRects(3, [
+        [0, 0, 3, 1, 'o'],
+        [1, 0, 1, 2, 'Y'],
+      ]),
+    ).toEqual(['oYo', '.Y.', '...']);
   });
 
-  it('the START medallion is round, palette-only and outlined', () => {
-    const map = hubMedallion();
-    expectSize(map, HUB_SIZE);
+  it.each([
+    ['coin', COIN_ICON, 16],
+    ['check', CHECK_BADGE, 10],
+    ['lock', LOCK_BADGE, 10],
+    ['dots', dotTile(), 22],
+  ] as const)('%s is %#x%# in palette colours', (_, map, size) => {
+    expectSize(map, size);
     expectPaletteOnly(map);
-    expectClosedOutline(map);
-  });
-
-  it('the padlock is palette-only and outlined', () => {
-    expectSize(LOCK_BADGE, 12);
-    expectPaletteOnly(LOCK_BADGE);
-    expectClosedOutline(LOCK_BADGE);
-  });
-
-  it('the map tile is a 32x32 opaque tile', () => {
-    const map = mapTile();
-    expectSize(map, 32);
-    expectPaletteOnly(map);
-    expect(map.join('')).not.toContain(CLEAR);
   });
 });
