@@ -72,3 +72,33 @@ export function fontSize(base: number, k: number): number {
   const step = Math.max(2, Math.round(2 * k)); // 2x, 3x, 4x... for size 8
   return (base * step) / 2;
 }
+
+/**
+ * Whole-number scale for the interior art at UI scale k: 1x below k 1.5,
+ * then 2x, 3x... Pixel art never scales by a fraction (docs/ART.md).
+ * Used by the shop interior and customers (A6).
+ */
+export function artScale(k: number): number {
+  return Math.max(1, Math.round(k));
+}
+
+/**
+ * Where a design x on the shop floor lands, in game pixels. Normally that's
+ * px(x, k) like the rest of the menu. But when the art is drawn smaller than
+ * the layout (k 1.33 draws art at 1x), stretching only the gaps would leave
+ * small furniture far apart, so the floor keeps the art's own spacing,
+ * centred on the safe area: a compact shop with wallpaper either side.
+ */
+export function floorX(x: number, k: number): number {
+  const unit = Math.min(artScale(k), k);
+  return Math.round(px(480, k) + (x - 480) * unit);
+}
+
+/**
+ * How big characters are drawn in the shop (you behind the counter and the
+ * customers): about 1.6x the UI scale, in whole steps, so they look close up
+ * like in the shop redesign (2x on a laptop window).
+ */
+export function shopSpriteScale(k: number): number {
+  return Math.max(1, Math.round(1.6 * k));
+}

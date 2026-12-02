@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pawn Shop – redesigned</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&amp;family=Silkscreen:wght@400;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#f5c542}a:hover{color:#ffe08a}
+img{image-rendering:pixelated}
+button{font-family:inherit;cursor:pointer}
+.px{box-shadow:0 0 0 3px #0a0d18, inset 0 3px 0 rgba(255,255,255,.14), inset 0 -4px 0 rgba(0,0,0,.35)}
+.px-soft{box-shadow:0 0 0 3px #0a0d18, inset 0 -3px 0 rgba(0,0,0,.3)}
+.lbl{font-family:'Silkscreen',monospace;letter-spacing:.06em}
+</style>
+</helmet>
+<div style="width: 1600px; height: 900px; position: relative; overflow: hidden; background: #10142a; font-family: 'Pixelify Sans', monospace; color: #f3e6c8">
+
+<!-- ================= SCENE ================= -->
+<div style="position: absolute; left: 0; top: 0; width: 1600px; height: 470px; overflow: hidden">
+  <!-- wallpaper -->
+  <div style="position: absolute; left: 0; top: 0; width: 1600px; height: 300px; background-color: #1c3832; background-image: repeating-linear-gradient(90deg, #234339 0 3px, transparent 3px 14px)"></div>
+  <div style="position: absolute; left: 0; top: 0; width: 1600px; height: 10px; background: #13251f"></div>
+  <!-- wainscot -->
+  <div style="position: absolute; left: 0; top: 296px; width: 1600px; height: 8px; background: #8a4a36"></div>
+  <div style="position: absolute; left: 0; top: 304px; width: 1600px; height: 60px; background-color: #57291f; background-image: repeating-linear-gradient(90deg, transparent 0 6px, #6a3528 6px 46px, transparent 46px 52px)"></div>
+  <div style="position: absolute; left: 0; top: 358px; width: 1600px; height: 6px; background: #3a1912"></div>
+  <!-- floor -->
+  <div style="position: absolute; left: 0; top: 364px; width: 1600px; height: 106px; background-color: #6b3527; background-image: repeating-linear-gradient(0deg, #5a2a1f 0 3px, transparent 3px 22px), repeating-linear-gradient(90deg, #5a2a1f 0 3px, transparent 3px 80px)"></div>
+  <div style="position: absolute; left: 0; top: 364px; width: 1600px; height: 106px; background: linear-gradient(180deg, rgba(0,0,0,.28), rgba(0,0,0,0) 40%, rgba(0,0,0,.35))"></div>
+
+  <!-- hanging shop sign -->
+  <div style="position: absolute; left: 650px; top: 10px; width: 300px; height: 88px">
+    <div style="position: absolute; left: 60px; top: 0; width: 4px; height: 22px; background: #c9a24a"></div>
+    <div style="position: absolute; left: 236px; top: 0; width: 4px; height: 22px; background: #c9a24a"></div>
+    <div class="px" style="position: absolute; left: 0; top: 22px; width: 300px; height: 60px; background: #6e3b2e; display: flex; align-items: center; justify-content: center">
+      <span style="font-size: 34px; font-weight: 700; color: #f5c542; letter-spacing: 3px; text-shadow: 3px 3px 0 #2a120c">PAWN SHOP</span>
+    </div>
+  </div>
+
+  <!-- clock -->
+  <img src="/_blob/4b8ab2d7ac1f1b9a45b90361f4dc4cc1" alt="" style="position: absolute; left: 236px; top: 140px; width: 48px; height: 46px">
+
+  <!-- counter + keeper -->
+  <img src="/_blob/9add49098a5e3418bcc987be219a728d" alt="Shopkeeper behind the counter" style="position: absolute; left: 112px; top: 246px; width: 113px; height: 104px">
+  <div class="px-soft" style="position: absolute; left: 96px; top: 346px; width: 248px; height: 62px; background: #3c2230; background-image: repeating-linear-gradient(90deg, transparent 0 8px, #4a2a3a 8px 116px, transparent 116px 124px)"></div>
+  <div style="position: absolute; left: 88px; top: 340px; width: 264px; height: 10px; background: #2a1520"></div>
+  <!-- register, seen from the back (keys face the shopkeeper); pop-up display faces customers -->
+  <svg role="img" aria-label="Cash register, seen from behind" width="64" height="60" viewBox="0 0 16 15" shape-rendering="crispEdges" style="position: absolute; left: 248px; top: 284px">
+    <rect x="3" y="0" width="10" height="4" fill="#1a0f0a"/>
+    <rect x="4" y="1" width="8" height="2" fill="#1f3a22"/>
+    <rect x="5" y="1" width="1" height="1" fill="#7cf07a"/><rect x="7" y="1" width="1" height="1" fill="#7cf07a"/><rect x="8" y="2" width="1" height="1" fill="#7cf07a"/><rect x="10" y="1" width="1" height="1" fill="#7cf07a"/>
+    <rect x="7" y="4" width="2" height="2" fill="#5a3418"/>
+    <rect x="1" y="5" width="14" height="6" fill="#1a0f0a"/>
+    <rect x="2" y="6" width="12" height="4" fill="#e89a30"/>
+    <rect x="2" y="6" width="12" height="1" fill="#f7bd57"/>
+    <rect x="4" y="8" width="8" height="1" fill="#b8681f"/>
+    <rect x="0" y="10" width="16" height="5" fill="#1a0f0a"/>
+    <rect x="1" y="11" width="14" height="3" fill="#d98a2b"/>
+    <rect x="1" y="11" width="14" height="1" fill="#f0a63a"/>
+  </svg>
+
+  <!-- DISPLAY CASES -->
+  <div style="position: absolute; left: 440px; top: 164px; width: 150px; height: 236px">
+    <div style="position: absolute; left: 6px; top: 222px; width: 138px; height: 10px; background: rgba(0,0,0,.35)"></div>
+    <div style="position: absolute; left: 0; top: 0; width: 150px; height: 12px; background: #8a4a36; box-shadow: 0 0 0 3px #0a0d18, inset 0 3px 0 #b0654a"></div>
+    <div style="position: absolute; left: 6px; top: 12px; width: 138px; height: 112px; background: #6b3527; box-shadow: 0 0 0 3px #0a0d18"></div>
+    <div style="position: absolute; left: 14px; top: 18px; width: 122px; height: 100px; background: #4a2a5e; box-shadow: inset 0 -18px 0 rgba(0,0,0,.25)"></div>
+    <div style="position: absolute; left: 14px; top: 18px; width: 122px; height: 100px; background: linear-gradient(125deg, transparent 0 18%, rgba(255,255,255,.13) 18% 24%, transparent 24% 30%, rgba(255,255,255,.08) 30% 33%, transparent 33%)"></div>
+    <div style="position: absolute; left: 47px; top: 38px; width: 56px; height: 52px; border: 3px dashed #9b7bb6; box-sizing: border-box; display: flex; align-items: center; justify-content: center">
+      <span style="font-size: 30px; color: #c7aee0; line-height: 1">+</span>
+    </div>
+    <div style="position: absolute; left: 38px; top: 96px; width: 74px; height: 14px; background: #8a4a9a; box-shadow: 0 0 0 3px #1c1024, inset 0 3px 0 #a866b8"></div>
+    <div style="position: absolute; left: 0; top: 124px; width: 150px; height: 8px; background: #8a4a36; box-shadow: 0 0 0 3px #0a0d18"></div>
+    <div style="position: absolute; left: 4px; top: 132px; width: 142px; height: 78px; background: #5a2c22; box-shadow: 0 0 0 3px #0a0d18, inset 0 -5px 0 rgba(0,0,0,.3)"></div>
+    <div style="position: absolute; left: 14px; top: 142px; width: 122px; height: 26px; box-shadow: inset 0 0 0 3px #43201a"></div>
+    <div style="position: absolute; left: 14px; top: 174px; width: 122px; height: 26px; box-shadow: inset 0 0 0 3px #43201a"></div>
+    <div style="position: absolute; left: 70px; top: 152px; width: 10px; height: 6px; background: #d9a441"></div>
+    <div style="position: absolute; left: 70px; top: 184px; width: 10px; height: 6px; background: #d9a441"></div>
+    <div style="position: absolute; left: 10px; top: 210px; width: 12px; height: 14px; background: #3a1912"></div>
+    <div style="position: absolute; left: 128px; top: 210px; width: 12px; height: 14px; background: #3a1912"></div>
+    <div style="position: absolute; left: 30px; top: 145px; width: 90px; height: 28px; background: #1a0f0a; box-shadow: 0 0 0 3px #d9a441, 0 0 0 6px #0a0d18; display: flex; align-items: center; justify-content: center">
+      <span class="lbl" style="font-size: 13px; font-weight: 700; color: #f3e6c8">Empty</span>
+    </div>
+  </div>
+  <div style="position: absolute; left: 630px; top: 164px; width: 150px; height: 236px">
+    <div style="position: absolute; left: 6px; top: 222px; width: 138px; height: 10px; background: rgba(0,0,0,.35)"></div>
+    <div style="position: absolute; left: 0; top: 0; width: 150px; height: 12px; background: #8a4a36; box-shadow: 0 0 0 3px #0a0d18, inset 0 3px 0 #b0654a"></div>
+    <div style="position: absolute; left: 6px; top: 12px; width: 138px; height: 112px; background: #6b3527; box-shadow: 0 0 0 3px #0a0d18"></div>
+    <div style="position: absolute; left: 14px; top: 18px; width: 122px; height: 100px; background: #4a2a5e; box-shadow: inset 0 -18px 0 rgba(0,0,0,.25)"></div>
+    <div style="position: absolute; left: 14px; top: 18px; width: 122px; height: 100px; background: linear-gradient(125deg, transparent 0 18%, rgba(255,255,255,.13) 18% 24%, transparent 24% 30%, rgba(255,255,255,.08) 30% 33%, transparent 33%)"></div>
+    <div style="position: absolute; left: 39px; top: 22px; width: 72px; height: 72px; background: radial-gradient(circle, rgba(63,169,245,.32), rgba(63,169,245,0) 70%)"></div>
+    <img src="/_blob/da1e2d8c90bc38e3f7c8a07f29d3e298" alt="Silver coin on display" style="position: absolute; left: 45px; top: 30px; width: 60px; height: 60px">
+    <div style="position: absolute; left: 38px; top: 96px; width: 74px; height: 14px; background: #8a4a9a; box-shadow: 0 0 0 3px #1c1024, inset 0 3px 0 #a866b8"></div>
+    <div style="position: absolute; left: 0; top: 124px; width: 150px; height: 8px; background: #8a4a36; box-shadow: 0 0 0 3px #0a0d18"></div>
+    <div style="position: absolute; left: 4px; top: 132px; width: 142px; height: 78px; background: #5a2c22; box-shadow: 0 0 0 3px #0a0d18, inset 0 -5px 0 rgba(0,0,0,.3)"></div>
+    <div style="position: absolute; left: 14px; top: 142px; width: 122px; height: 26px; box-shadow: inset 0 0 0 3px #43201a"></div>
+    <div style="position: absolute; left: 14px; top: 174px; width: 122px; height: 26px; box-shadow: inset 0 0 0 3px #43201a"></div>
+    <div style="position: absolute; left: 70px; top: 152px; width: 10px; height: 6px; background: #d9a441"></div>
+    <div style="position: absolute; left: 70px; top: 184px; width: 10px; height: 6px; background: #d9a441"></div>
+    <div style="position: absolute; left: 10px; top: 210px; width: 12px; height: 14px; background: #3a1912"></div>
+    <div style="position: absolute; left: 128px; top: 210px; width: 12px; height: 14px; background: #3a1912"></div>
+    <div style="position: absolute; left: 118px; top: 118px; width: 2px; height: 22px; background: #e8dcc0"></div>
+    <div class="px-soft" style="position: absolute; left: 92px; top: 136px; width: 66px; height: 34px; background: #f1e4c8; transform: rotate(-6deg); display: flex; align-items: center; justify-content: center; gap: 4px">
+      <span style="width: 5px; height: 5px; background: #5a2c22; border-radius: 0"></span>
+      <span style="font-size: 22px; font-weight: 700; color: #3a1a10; line-height: 1">$75</span>
+    </div>
+  </div>
+  <div style="position: absolute; left: 820px; top: 164px; width: 150px; height: 236px">
+    <div style="position: absolute; left: 6px; top: 222px; width: 138px; height: 10px; background: rgba(0,0,0,.35)"></div>
+    <div style="position: absolute; left: 0; top: 0; width: 150px; height: 12px; background: #8a4a36; box-shadow: 0 0 0 3px #0a0d18, inset 0 3px 0 #b0654a"></div>
+    <div style="position: absolute; left: 6px; top: 12px; width: 138px; height: 112px; background: #6b3527; box-shadow: 0 0 0 3px #0a0d18"></div>
+    <div style="position: absolute; left: 14px; top: 18px; width: 122px; height: 100px; background: #4a2a5e; box-shadow: inset 0 -18px 0 rgba(0,0,0,.25)"></div>
+    <div style="position: absolute; left: 14px; top: 18px; width: 122px; height: 100px; background: linear-gradient(125deg, transparent 0 18%, rgba(255,255,255,.13) 18% 24%, transparent 24% 30%, rgba(255,255,255,.08) 30% 33%, transparent 33%)"></div>
+    <div style="position: absolute; left: 47px; top: 38px; width: 56px; height: 52px; border: 3px dashed #9b7bb6; box-sizing: border-box; display: flex; align-items: center; justify-content: center">
+      <span style="font-size: 30px; color: #c7aee0; line-height: 1">+</span>
+    </div>
+    <div style="position: absolute; left: 38px; top: 96px; width: 74px; height: 14px; background: #8a4a9a; box-shadow: 0 0 0 3px #1c1024, inset 0 3px 0 #a866b8"></div>
+    <div style="position: absolute; left: 0; top: 124px; width: 150px; height: 8px; background: #8a4a36; box-shadow: 0 0 0 3px #0a0d18"></div>
+    <div style="position: absolute; left: 4px; top: 132px; width: 142px; height: 78px; background: #5a2c22; box-shadow: 0 0 0 3px #0a0d18, inset 0 -5px 0 rgba(0,0,0,.3)"></div>
+    <div style="position: absolute; left: 14px; top: 142px; width: 122px; height: 26px; box-shadow: inset 0 0 0 3px #43201a"></div>
+    <div style="position: absolute; left: 14px; top: 174px; width: 122px; height: 26px; box-shadow: inset 0 0 0 3px #43201a"></div>
+    <div style="position: absolute; left: 70px; top: 152px; width: 10px; height: 6px; background: #d9a441"></div>
+    <div style="position: absolute; left: 70px; top: 184px; width: 10px; height: 6px; background: #d9a441"></div>
+    <div style="position: absolute; left: 10px; top: 210px; width: 12px; height: 14px; background: #3a1912"></div>
+    <div style="position: absolute; left: 128px; top: 210px; width: 12px; height: 14px; background: #3a1912"></div>
+    <div style="position: absolute; left: 30px; top: 145px; width: 90px; height: 28px; background: #1a0f0a; box-shadow: 0 0 0 3px #d9a441, 0 0 0 6px #0a0d18; display: flex; align-items: center; justify-content: center">
+      <span class="lbl" style="font-size: 13px; font-weight: 700; color: #f3e6c8">Empty</span>
+    </div>
+  </div>
+  <!-- locked slot (progression hook) -->
+  <div style="position: absolute; left: 1010px; top: 164px; width: 150px; height: 236px">
+    <div style="position: absolute; left: 6px; top: 222px; width: 138px; height: 10px; background: rgba(0,0,0,.35)"></div>
+    <div style="position: absolute; left: 0; top: 0; width: 150px; height: 12px; background: #8a4a36; box-shadow: 0 0 0 3px #0a0d18, inset 0 3px 0 #b0654a"></div>
+    <div style="position: absolute; left: 6px; top: 12px; width: 138px; height: 112px; background: #6b3527; box-shadow: 0 0 0 3px #0a0d18"></div>
+    <div style="position: absolute; left: 14px; top: 18px; width: 122px; height: 100px; background: #2a2236; box-shadow: inset 0 -18px 0 rgba(0,0,0,.25)"></div>
+    <div style="position: absolute; left: 14px; top: 18px; width: 122px; height: 100px; background: linear-gradient(125deg, transparent 0 18%, rgba(255,255,255,.13) 18% 24%, transparent 24% 30%, rgba(255,255,255,.08) 30% 33%, transparent 33%)"></div>
+    <svg aria-hidden="true" width="36" height="40" viewBox="0 0 9 10" shape-rendering="crispEdges" style="position: absolute; left: 57px; top: 42px"><rect x="2" y="0" width="5" height="1" fill="#c9b9a0"/><rect x="1" y="1" width="1" height="4" fill="#c9b9a0"/><rect x="7" y="1" width="1" height="4" fill="#c9b9a0"/><rect x="0" y="4" width="9" height="6" fill="#c9b9a0"/><rect x="4" y="6" width="1" height="2" fill="#2a2236"/></svg>
+    <div style="position: absolute; left: 0; top: 124px; width: 150px; height: 8px; background: #8a4a36; box-shadow: 0 0 0 3px #0a0d18"></div>
+    <div style="position: absolute; left: 4px; top: 132px; width: 142px; height: 78px; background: #5a2c22; box-shadow: 0 0 0 3px #0a0d18, inset 0 -5px 0 rgba(0,0,0,.3)"></div>
+    <div style="position: absolute; left: 14px; top: 142px; width: 122px; height: 26px; box-shadow: inset 0 0 0 3px #43201a"></div>
+    <div style="position: absolute; left: 14px; top: 174px; width: 122px; height: 26px; box-shadow: inset 0 0 0 3px #43201a"></div>
+    <div style="position: absolute; left: 70px; top: 152px; width: 10px; height: 6px; background: #d9a441"></div>
+    <div style="position: absolute; left: 70px; top: 184px; width: 10px; height: 6px; background: #d9a441"></div>
+    <div style="position: absolute; left: 10px; top: 210px; width: 12px; height: 14px; background: #3a1912"></div>
+    <div style="position: absolute; left: 128px; top: 210px; width: 12px; height: 14px; background: #3a1912"></div>
+    <div style="position: absolute; left: -4px; top: 0; width: 158px; height: 226px; background: rgba(16,20,42,.5)"></div>
+    <div style="position: absolute; left: 18px; top: 143px; width: 114px; height: 50px; background: #1a0f0a; box-shadow: 0 0 0 3px #d9a441, 0 0 0 6px #0a0d18; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+      <span class="lbl" style="font-size: 12px; color: #c9bfa8">Unlock in</span>
+      <span class="lbl" style="font-size: 13px; font-weight: 700; color: #f5c542">Skill tree</span>
+    </div>
+  </div>
+
+  <!-- door -->
+  <div style="position: absolute; left: 1330px; top: 168px; width: 104px; height: 196px; background: #2d1712"></div>
+  <div class="px-soft" style="position: absolute; left: 1338px; top: 176px; width: 88px; height: 188px; background: #6b3a2c"></div>
+  <div style="position: absolute; left: 1350px; top: 188px; width: 64px; height: 60px; background: #2b4f78; box-shadow: inset 0 0 0 4px #4a2a20"></div>
+  <div style="position: absolute; left: 1350px; top: 262px; width: 64px; height: 40px; box-shadow: inset 0 0 0 4px #4a2a20"></div>
+  <div style="position: absolute; left: 1350px; top: 312px; width: 64px; height: 40px; box-shadow: inset 0 0 0 4px #4a2a20"></div>
+  <div style="position: absolute; left: 1412px; top: 280px; width: 8px; height: 8px; background: #f5c542"></div>
+  <!-- door sign -->
+  <div style="position: absolute; left: 1380px; top: 186px; width: 2px; height: 14px; background: #c9a24a; transform: rotate(-30deg); transform-origin: top"></div>
+  <div class="px" style="position: absolute; left: 1344px; top: 210px; width: 76px; height: 26px; background: #f1e4c8; display: flex; align-items: center; justify-content: center">
+    <span class="lbl" style="font-size: 13px; font-weight: 700; color: #b3261e">CLOSED</span>
+  </div>
+  <div style="position: absolute; left: 1325px; top: 362px; width: 114px; height: 8px; background: #2a130e"></div>
+
+  <!-- floor hint ribbon -->
+  <div class="px-soft" style="position: absolute; left: 520px; top: 414px; width: 560px; height: 38px; background: rgba(12,15,30,.82); display: flex; align-items: center; justify-content: center; gap: 10px">
+    <div style="width: 10px; height: 10px; background: #e5484d"></div>
+    <span style="font-size: 18px; color: #f3e6c8">Shop is closed — stock your shelves, then open up</span>
+  </div>
+
+  <!-- ===== HUD ===== -->
+  <div class="px" style="position: absolute; left: 20px; top: 18px; height: 60px; background: #6e3b2e; display: flex; align-items: stretch">
+    <div style="display: flex; align-items: center; gap: 12px; padding: 0 18px 0 14px">
+      <svg aria-hidden="true" width="36" height="36" viewBox="0 0 9 9" shape-rendering="crispEdges">
+        <rect x="1" y="6" width="7" height="3" fill="#1a0f0a"/><rect x="2" y="6" width="5" height="2" fill="#d98a2b"/><rect x="2" y="6" width="5" height="1" fill="#f5c542"/>
+        <rect x="1" y="3" width="7" height="3" fill="#1a0f0a"/><rect x="2" y="3" width="5" height="2" fill="#d98a2b"/><rect x="2" y="3" width="5" height="1" fill="#f5c542"/>
+        <rect x="1" y="0" width="7" height="3" fill="#1a0f0a"/><rect x="2" y="0" width="5" height="2" fill="#f5c542"/><rect x="3" y="1" width="3" height="1" fill="#fff1a8"/>
+      </svg>
+      <div style="height: 40px; padding: 0 12px; background: #1a0f0a; box-shadow: inset 0 3px 0 rgba(0,0,0,.5); display: flex; align-items: center">
+        <span style="font-size: 32px; font-weight: 700; color: #f5c542; line-height: 1; letter-spacing: 1px; text-shadow: 0 0 8px rgba(245,197,66,.35)">$270</span>
+      </div>
+    </div>
+    <div style="width: 3px; background: #3a1912"></div>
+    <div style="display: flex; align-items: center; gap: 10px; padding: 0 18px">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 8 8" shape-rendering="crispEdges"><rect x="2" y="2" width="4" height="4" fill="#f5c542"/><rect x="3" y="0" width="2" height="1" fill="#f5c542"/><rect x="3" y="7" width="2" height="1" fill="#f5c542"/><rect x="0" y="3" width="1" height="2" fill="#f5c542"/><rect x="7" y="3" width="1" height="2" fill="#f5c542"/></svg>
+      <span style="font-size: 24px; font-weight: 700; color: #f3e6c8; line-height: 1">Day 2</span>
+    </div>
+  </div>
+  <div style="position: absolute; right: 20px; top: 20px; display: flex; gap: 14px; align-items: center">
+    <button class="px" style="height: 52px; padding: 0 16px; background: #6e3b2e; border: 0; color: #f3e6c8; display: flex; align-items: center; gap: 10px; font-size: 20px">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 8 8" shape-rendering="crispEdges"><rect x="3" y="0" width="2" height="2" fill="#f5c542"/><rect x="0" y="5" width="2" height="2" fill="#f5c542"/><rect x="6" y="5" width="2" height="2" fill="#f5c542"/><rect x="3.5" y="2" width="1" height="2" fill="#f3e6c8"/><rect x="1" y="4" width="6" height="1" fill="#f3e6c8"/><rect x="1" y="4" width="1" height="1" fill="#f3e6c8"/></svg>
+      Skill tree
+    </button>
+    <button class="px" style="height: 52px; padding: 0 16px; background: #6e3b2e; border: 0; color: #f3e6c8; display: flex; align-items: center; gap: 10px; font-size: 20px">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 8 8" shape-rendering="crispEdges"><rect x="6" y="0" width="1" height="5" fill="#f3e6c8"/><rect x="5" y="0" width="2" height="1" fill="#f3e6c8"/><rect x="3" y="5" width="4" height="1" fill="#f3e6c8"/><rect x="0" y="5" width="4" height="3" fill="#f5c542"/><rect x="1" y="6" width="2" height="1" fill="#6e3b2e"/></svg>
+      Detector
+    </button>
+    <button class="px" aria-label="Pause" style="width: 52px; height: 52px; background: #1a2038; border: 0; display: flex; align-items: center; justify-content: center; gap: 6px">
+      <span style="width: 7px; height: 22px; background: #f3e6c8"></span><span style="width: 7px; height: 22px; background: #f3e6c8"></span>
+    </button>
+  </div>
+</div>
+
+<!-- top edge of UI tray -->
+<div style="position: absolute; left: 0; top: 470px; width: 1600px; height: 6px; background: #0a0d18"></div>
+<div style="position: absolute; left: 0; top: 476px; width: 1600px; height: 4px; background: #c98a4a"></div>
+
+<!-- ================= BOTTOM TRAY ================= -->
+<div style="position: absolute; left: 20px; top: 496px; width: 1560px; height: 384px; display: flex; gap: 20px">
+
+  <!-- STORAGE -->
+  <section class="px" style="width: 560px; height: 384px; box-sizing: border-box; padding: 18px 18px 16px; background: #1d2440; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <div style="display: flex; align-items: baseline; gap: 12px">
+        <h2 class="lbl" style="margin: 0; font-size: 20px; color: #f3e6c8">Storage</h2>
+        <span style="font-size: 18px; color: #9fa8c8">6 / 21</span>
+      </div>
+      <button class="px-soft" style="height: 34px; padding: 0 12px; background: #2b3458; border: 0; color: #f3e6c8; font-size: 16px; display: flex; align-items: center; gap: 8px">
+        Sort: Newest
+        <svg aria-hidden="true" width="12" height="8" viewBox="0 0 3 2" shape-rendering="crispEdges"><rect x="0" y="0" width="3" height="1" fill="#f3e6c8"/><rect x="1" y="1" width="1" height="1" fill="#f3e6c8"/></svg>
+      </button>
+    </div>
+    <!-- rarity filter -->
+    <div style="display: flex; gap: 8px">
+      <button style="height: 30px; padding: 0 12px; background: #f3e6c8; border: 0; color: #1d2440; font-size: 15px; font-weight: 600">All 6</button>
+      <button aria-label="Legendary, 1 item" style="height: 30px; padding: 0 10px; background: #2b3458; border: 0; color: #f3e6c8; font-size: 15px; display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; background: #f7a531"></span>1</button>
+      <button aria-label="Epic, 2 items" style="height: 30px; padding: 0 10px; background: #2b3458; border: 0; color: #f3e6c8; font-size: 15px; display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; background: #e0559a"></span>2</button>
+      <button aria-label="Rare, 1 item" style="height: 30px; padding: 0 10px; background: #2b3458; border: 0; color: #f3e6c8; font-size: 15px; display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; background: #3fa9f5"></span>1</button>
+      <button aria-label="Uncommon, 1 item" style="height: 30px; padding: 0 10px; background: #2b3458; border: 0; color: #f3e6c8; font-size: 15px; display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; background: #59c135"></span>1</button>
+      <button aria-label="Common, 1 item" style="height: 30px; padding: 0 10px; background: #2b3458; border: 0; color: #f3e6c8; font-size: 15px; display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; background: #9aa3b8"></span>1</button>
+    </div>
+    <!-- grid -->
+    <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px">
+      <sc-for list="{{ items }}" as="it" hint-placeholder-count="21">
+        <div style="{{ it.slotStyle }}">
+          <sc-if value="{{ it.img }}" hint-placeholder-val="{{ true }}">
+            <img src="{{ it.img }}" alt="{{ it.name }}" style="max-width: 54px; max-height: 54px">
+            <div style="{{ it.barStyle }}"></div>
+          </sc-if>
+        </div>
+      </sc-for>
+    </div>
+    <div style="margin-top: auto; display: flex; align-items: center; justify-content: space-between">
+      <span style="font-size: 15px; color: #9fa8c8">Drag an item onto a shelf, or select it</span>
+      <button disabled style="height: 30px; padding: 0 12px; background: transparent; border: 2px solid #3a4468; color: #8790b3; font-size: 15px">Sell junk (0)</button>
+    </div>
+  </section>
+
+  <!-- INSPECTOR -->
+  <section class="px" style="width: 560px; height: 384px; box-sizing: border-box; padding: 18px; background: #1d2440; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; gap: 20px">
+      <div style="width: 160px; height: 160px; flex: none; position: relative; background: #0f1324; box-shadow: inset 0 0 0 4px #f7a531, 0 0 0 3px #0a0d18; display: flex; align-items: center; justify-content: center">
+        <div style="position: absolute; inset: 16px; background: radial-gradient(circle, rgba(247,165,49,.35), rgba(247,165,49,0) 70%)"></div>
+        <img src="/_blob/42e46b85bad0842a9f0c33c7591d8912" alt="Spanish Escudo" style="position: relative; width: 122px; height: 116px">
+      </div>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0">
+        <h3 style="margin: 0; font-size: 32px; font-weight: 700; color: #fff1d6; line-height: 1.05">Spanish Escudo</h3>
+        <div style="display: flex; gap: 8px">
+          <span class="lbl" style="height: 26px; padding: 0 10px; background: #f7a531; color: #23140a; font-size: 13px; font-weight: 700; display: flex; align-items: center">Legendary</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; justify-content: space-between">
+            <span class="lbl" style="font-size: 12px; color: #9fa8c8">Condition</span>
+            <span style="font-size: 16px; color: #f3e6c8">Good · 90%</span>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; height: 12px">
+            <div style="background: #8bd450"></div><div style="background: #8bd450"></div><div style="background: #8bd450"></div><div style="background: #8bd450"></div><div style="background: #8bd450"></div><div style="background: #8bd450"></div><div style="background: #8bd450"></div><div style="background: #8bd450"></div><div style="background: #8bd450"></div><div style="background: #2b3458"></div>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; background: #141a30">
+          <div style="display: flex; flex-direction: column; gap: 2px">
+            <span class="lbl" style="font-size: 12px; color: #9fa8c8">Est. value</span>
+            <span style="font-size: 26px; font-weight: 700; color: #f5c542; line-height: 1">? ? ?</span>
+          </div>
+          <button class="px-soft" style="height: 36px; padding: 0 12px; background: #2b3458; border: 0; color: #f3e6c8; font-size: 16px; display: flex; align-items: center; gap: 8px">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 6 6" shape-rendering="crispEdges"><rect x="1" y="0" width="2" height="1" fill="#f3e6c8"/><rect x="0" y="1" width="1" height="2" fill="#f3e6c8"/><rect x="3" y="1" width="1" height="2" fill="#f3e6c8"/><rect x="1" y="3" width="2" height="1" fill="#f3e6c8"/><rect x="4" y="4" width="2" height="2" fill="#f5c542"/></svg>
+            Appraise · $150
+          </button>
+        </div>
+      </div>
+    </div>
+    <!-- sell options -->
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; flex: 1">
+      <div style="background: #141a30; padding: 12px; display: flex; flex-direction: column; gap: 10px">
+        <span class="lbl" style="font-size: 12px; color: #9fa8c8">Display in shop</span>
+        <div style="display: flex; align-items: center; gap: 6px">
+          <button aria-label="Lower price" style="width: 32px; height: 34px; background: #2b3458; border: 0; color: #f3e6c8; font-size: 20px">−</button>
+          <label style="flex: 1; height: 34px; background: #0b0f1e; display: flex; align-items: center; padding: 0 8px; gap: 4px">
+            <span style="font-size: 20px; color: #f5c542">$</span>
+            <input aria-label="Asking price" placeholder="Set price" style="width: 100%; background: transparent; border: 0; outline: 0; font-family: 'Pixelify Sans', monospace; font-size: 20px; color: #f5c542">
+          </label>
+          <button aria-label="Raise price" style="width: 32px; height: 34px; background: #2b3458; border: 0; color: #f3e6c8; font-size: 20px">+</button>
+        </div>
+        <button class="px" style="margin-top: auto; height: 42px; background: #f5b53a; border: 0; color: #2a160a; font-size: 19px; font-weight: 700">To shelf</button>
+      </div>
+      <div style="background: #141a30; padding: 12px; display: flex; flex-direction: column; gap: 10px">
+        <span class="lbl" style="font-size: 12px; color: #9fa8c8">Sell to dealer</span>
+        <div style="display: flex; align-items: baseline; gap: 8px">
+          <span style="font-size: 30px; font-weight: 700; color: #f3e6c8; line-height: 1">$514</span>
+          <span style="font-size: 15px; color: #9fa8c8">instant cash</span>
+        </div>
+        <button class="px" style="margin-top: auto; height: 42px; background: #6e3b2e; border: 0; color: #f3e6c8; font-size: 19px">Sell now</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- DAY ACTIONS -->
+  <section class="px" style="width: 400px; height: 384px; box-sizing: border-box; padding: 18px; background: #1d2440; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; align-items: baseline; justify-content: space-between">
+      <h2 class="lbl" style="margin: 0; font-size: 20px; color: #f3e6c8">Today</h2>
+      <span style="font-size: 16px; color: #9fa8c8">Shelves 1 / 3 stocked</span>
+    </div>
+    <button class="px" style="height: 136px; background: #f5b53a; border: 0; color: #2a160a; padding: 0 20px; display: flex; align-items: center; gap: 18px; text-align: left">
+      <svg aria-hidden="true" width="56" height="56" viewBox="0 0 8 8" shape-rendering="crispEdges"><rect x="1" y="0" width="6" height="8" fill="#6e3b2e"/><rect x="2" y="1" width="4" height="3" fill="#2b4f78"/><rect x="5" y="5" width="1" height="1" fill="#fff1d6"/><rect x="0" y="2" width="1" height="1" fill="#2a160a"/></svg>
+      <span style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 32px; font-weight: 700; line-height: 1">Open shop</span>
+        <span style="font-size: 17px; color: #5a3410">Let customers in</span>
+      </span>
+    </button>
+    <button class="px" style="height: 136px; background: #2f6fae; border: 0; color: #f3f7ff; padding: 0 20px; display: flex; align-items: center; gap: 18px; text-align: left">
+      <svg aria-hidden="true" width="56" height="56" viewBox="0 0 8 8" shape-rendering="crispEdges"><rect x="5" y="0" width="1" height="5" fill="#f3f7ff"/><rect x="4" y="0" width="3" height="1" fill="#f3f7ff"/><rect x="3" y="4" width="3" height="1" fill="#f3f7ff"/><rect x="0" y="5" width="4" height="2" fill="#f5c542"/><rect x="0" y="7" width="8" height="1" fill="#1d4a78"/></svg>
+      <span style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 32px; font-weight: 700; line-height: 1">Go detecting</span>
+        <span style="font-size: 17px; color: #cfe2f7">Start a new run</span>
+      </span>
+    </button>
+  </section>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var R = { legendary: '#f7a531', epic: '#e0559a', rare: '#3fa9f5', uncommon: '#59c135', common: '#9aa3b8' };
+    var src = [
+      { name: 'Spanish Escudo', img: '/_blob/42e46b85bad0842a9f0c33c7591d8912', r: 'legendary', sel: true },
+      { name: 'Pocket watch', img: '/_blob/5fdd580cfc304e4587eb50e47d010972', r: 'epic' },
+      { name: 'Ring', img: '/_blob/a75b0b9241d3228d6aebaa0f39f26db2', r: 'epic' },
+      { name: 'Chain', img: '/_blob/682a51239360cb6660c82477ffaae9a1', r: 'rare' },
+      { name: 'Copper coin', img: '/_blob/529ae98c806ede33b2b8b209f64ed20b', r: 'uncommon' },
+      { name: 'Fishing lure', img: '/_blob/f9081093a5c8179bdaab08717ad46e0d', r: 'common' }
+    ];
+    var items = [];
+    for (var i = 0; i < 21; i++) {
+      var s = src[i];
+      var base = 'height: 68px; position: relative; display: flex; align-items: center; justify-content: center; box-sizing: border-box; ';
+      if (!s) {
+        items.push({ img: '', slotStyle: base + 'background: #151a30; box-shadow: inset 0 0 0 2px #262e4e' });
+        continue;
+      }
+      var c = R[s.r];
+      var slot = s.sel
+        ? base + 'background: #3a3248; box-shadow: inset 0 0 0 3px #fff1d6, 0 0 0 3px ' + c + ', 0 0 14px ' + c
+        : base + 'background: #121729; box-shadow: inset 0 0 0 3px ' + c;
+      items.push({
+        name: s.name,
+        img: s.img,
+        slotStyle: slot,
+        barStyle: 'position: absolute; left: 3px; right: 3px; bottom: 3px; height: 5px; background: ' + c
+      });
+    }
+    return { items: items };
+  }
+}
+</script>
+</body>
+</html>

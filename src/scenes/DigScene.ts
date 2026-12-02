@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { playSfx } from '../audio/audio';
+import { RARITY_RAMP } from '../art/rarityFrames';
 import { DIG_CONDITION_AFTER_MISSES } from '../data/balance';
+import { DIG_HIT_DIRT } from '../data/juice';
 import { REVEAL_SOUNDS } from '../data/sounds';
 import {
   abandon,
@@ -14,6 +16,7 @@ import {
   type StepOutcome,
 } from '../systems/dig';
 import { gameStore } from '../systems/gameStore';
+import { findJuice } from '../systems/juice';
 import { createRng, type Rng } from '../systems/rng';
 import { formatTime } from '../systems/run';
 import { COLORS, paletteColor, RARITY_COLORS } from '../ui/colors';
@@ -21,6 +24,7 @@ import { ITEM_SLOT_SIZE, ItemSlot, itemSlotScale } from '../ui/itemArt';
 import { Panel } from '../ui/Panel';
 import { PIXEL_FONT } from '../ui/pixelFont';
 import { uiArtScale } from '../ui/uiKit';
+import { burst, flash, popIn, shake } from './effects';
 import { fontSize, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
 import { SceneKey, type DigData } from './sceneKeys';
@@ -41,8 +45,11 @@ const DOT_GAP = 8;
 /** The step row: "Step 2/5" text, then the dots after it. */
 const STEP_ROW = PAD + 36;
 const DOTS_OFFSET = 120;
-/** How long "Found!" / "Broken!" shows before the dig closes. */
-const RESULT_MS = 1200;
+/**
+ * How long "Broken!" shows before the dig closes. A find's time depends on
+ * its rarity (FIND_JUICE in data/juice.ts).
+ */
+const BROKEN_MS = 1200;
 /** The run clock turns red in its last seconds, here too. */
 const WARNING_MS = 10_000;
 
@@ -101,6 +108,8 @@ export class DigScene extends Phaser.Scene {
    * the dig).
    */
   private size = scaledSizes(1);
+  /** UI scale this dig opened with (see uiScale in layout.ts). */
+  private k = 1;
 
   private timeText!: Phaser.GameObjects.BitmapText;
   private stepText!: Phaser.GameObjects.BitmapText;
@@ -112,6 +121,8 @@ export class DigScene extends Phaser.Scene {
   private message!: Phaser.GameObjects.BitmapText;
   /** The item's icon, shown next to "Found!". */
   private found!: ItemSlot;
+  /** "Rare!", "EPIC!", "LEGENDARY!": scales in above the panel (A10). */
+  private banner!: Phaser.GameObjects.BitmapText;
 
   constructor() {
     super(SceneKey.Dig);
@@ -133,6 +144,7 @@ export class DigScene extends Phaser.Scene {
     const k = uiScale(this.scale.width, this.scale.height);
     const size = scaledSizes(k);
     this.size = size;
+    this.k = k;
     const { panelWidth, panelHeight, pad, barWidth, barHeight } = size;
     // Dim the beach behind the panel; the run's HUD still shows through.
     const dim = this.add.rectangle(0, 0, 1, 1, COLORS.shade, 0.55).setOrigin(0);
@@ -167,6 +179,11 @@ export class DigScene extends Phaser.Scene {
       .setOrigin(0);
     this.message = text().setOrigin(0.5, 0);
     this.found = new ItemSlot(this, 0, 0).setScale(itemSlotScale(k));
+    this.banner = this.add
+      .bitmapText(0, 0, PIXEL_FONT, '', fontSize(24, k))
+      .setOrigin(0.5)
+      .setTint(RARITY_COLORS[this.digData.item.rarity])
+      .setVisible(false);
     const conditionLabel = text('CONDITION', COLORS.textDim);
     this.conditionText = text().setOrigin(1, 0);
     const conditionBack = well(barWidth, size.conditionHeight);
@@ -192,6 +209,7 @@ export class DigScene extends Phaser.Scene {
       const stepRow = y + px(STEP_ROW, k);
       panel.setPosition(x, y);
       title.setPosition(x + pad, y + pad);
+      this.banner.setPosition(x + Math.floor(panelWidth / 2), y - px(40, k));
       this.timeText.setPosition(x + panelWidth - pad, y + pad);
       this.stepText.setPosition(x + pad, stepRow);
       this.dots.setPosition(x + pad + dotsOffset, stepRow);
@@ -268,6 +286,7 @@ export class DigScene extends Phaser.Scene {
     if (outcome === 'hit') {
       if (!last) playSfx('digHit');
       this.message.setText('Hit!').setTint(HIT);
+      this.puffSand();
     } else {
       if (!last) playSfx('digMiss');
       // Condition before this miss, minus condition now.
@@ -275,9 +294,7 @@ export class DigScene extends Phaser.Scene {
       this.message
         .setText(`Miss! -${before - this.dig.condition}`)
         .setTint(COLORS.danger);
-      if (!gameStore.get().settings.reduceMotion) {
-        this.cameras.main.shake(120, 0.004);
-      }
+      shake(this.cameras.main, 120, 0.004);
     }
 
     if (this.dig.status === 'found' || this.dig.status === 'broken') {
@@ -347,21 +364,100 @@ export class DigScene extends Phaser.Scene {
       .setFillStyle(low ? COLORS.danger : COLORS.barFull);
   }
 
-  /** Shows "Found!" or "Broken!" in the message line, then closes. */
+  /** A pixel in this dig's UI scale, at least 2 so particles read as dirt. */
+  private particleSize(): number {
+    return Math.max(2, Math.round(2 * this.k));
+  }
+
+  /** Each hit throws a little sand up from where the cursor is (A10). */
+  private puffSand(): void {
+    burst(this, this.cursor.x, this.barY, {
+      count: DIG_HIT_DIRT,
+      colors: ['t', 'b', 's', 'd'],
+      size: this.particleSize(),
+      speed: [px(80, this.k), px(200, this.k)],
+      angle: [200, 340],
+      gravity: px(600, this.k),
+      lifespanMs: 500,
+    });
+  }
+
+  /**
+   * The dig ended: "Broken!", or the reward moment. A find celebrates by
+   * rarity (data/juice.ts): sparkles in its colour, and from rare up a
+   * banner, shake and flash. A legendary first freezes for a beat ("hit-stop")
+   * so the reveal lands like an event.
+   */
   private showResult(): void {
     this.done = true;
     this.target.setVisible(false);
-    const broken = this.dig.status === 'broken';
-    playSfx(broken ? 'itemBreak' : REVEAL_SOUNDS[this.digData.item.rarity]);
-    this.message
-      .setText(
-        broken ? 'Broken! The item is lost' : `Found! ${this.dig.condition}%`,
-      )
-      .setTint(broken ? COLORS.danger : COLORS.gold);
-    // The reward moment: the item appears in its rarity frame.
-    if (!broken) this.found.setItem(this.digData.item);
-    this.placeFound();
-    this.time.delayedCall(RESULT_MS, () => this.close());
+    if (this.dig.status === 'broken') {
+      playSfx('itemBreak');
+      this.message.setText('Broken! The item is lost').setTint(COLORS.danger);
+      burst(this, this.message.x, this.message.y, {
+        count: 12,
+        colors: ['3', '2', 'd'],
+        size: this.particleSize(),
+        speed: [px(40, this.k), px(140, this.k)],
+        angle: [180, 360],
+        gravity: px(500, this.k),
+      });
+      this.time.delayedCall(BROKEN_MS, () => this.close());
+      return;
+    }
+    const { rarity } = this.digData.item;
+    const juice = findJuice(rarity, gameStore.get().settings.reduceMotion);
+    // Hit-stop: everything holds still, then the reveal.
+    this.message.setText('').setTint(COLORS.gold);
+    this.time.delayedCall(juice.freezeMs, () => {
+      playSfx(REVEAL_SOUNDS[rarity]);
+      this.message.setText(`Found! ${this.dig.condition}%`);
+      this.found.setItem(this.digData.item);
+      this.placeFound();
+      popIn(this, this.found, ITEM_SLOT_SIZE);
+      const slot = ITEM_SLOT_SIZE * itemSlotScale(this.k);
+      const ramp = RARITY_RAMP[rarity];
+      burst(this, this.found.x + slot / 2, this.found.y + slot / 2, {
+        count: juice.sparkles,
+        colors: [ramp.base, ramp.light, 'W'],
+        size: this.particleSize(),
+        speed: [px(60, this.k), px(60 + 4 * juice.sparkles, this.k)],
+        lifespanMs: 500 + 10 * juice.sparkles,
+      });
+      flash(this.cameras.main, juice.flashMs, RARITY_COLORS[rarity]);
+      shake(this.cameras.main, juice.shakeMs, juice.shakeIntensity);
+      // The beach behind the overlay shakes too, so the whole world reacts.
+      shake(
+        this.scene.get(SceneKey.Run).cameras.main,
+        juice.shakeMs,
+        juice.shakeIntensity,
+      );
+      if (juice.banner) this.showBanner(juice.banner);
+      this.time.delayedCall(juice.resultMs, () => this.close());
+    });
+  }
+
+  /**
+   * The rarity banner scales in with an overshoot, then rests at exactly 1x
+   * so its pixels stay crisp, with a second sparkle burst as it lands.
+   */
+  private showBanner(text: string): void {
+    this.banner.setText(text).setVisible(true).setScale(0);
+    const ramp = RARITY_RAMP[this.digData.item.rarity];
+    this.tweens.add({
+      targets: this.banner,
+      scale: 1,
+      duration: 400,
+      ease: 'Back.Out',
+      onComplete: () =>
+        burst(this, this.banner.x, this.banner.y, {
+          count: Math.round(this.banner.width / 8),
+          colors: [ramp.light, 'W'],
+          size: this.particleSize(),
+          speed: [px(20, this.k), px(120, this.k)],
+          lifespanMs: 700,
+        }),
+    });
   }
 
   /** Puts the found item's icon just left of the (centred) message. */

@@ -1,7 +1,9 @@
 # Dig & Pawn: notes for Claude
 
 A pixel-art incremental browser game (Phaser 3 + TypeScript + Vite). Read [README.md](README.md)
-and [DESIGN.md](DESIGN.md) before changing anything.
+before changing anything. There is no design doc: game rules live in the code (tunable
+numbers in `src/data/balance.ts` and `src/data/`), and a task's design decisions go in its PR
+description, plus a short code comment where a later change could undo them by accident.
 
 - **Roadmap:** https://claude.ai/artifact/FLvS2VMBbaX5MWgbtYVM7i lists every task (F1, F2, C4…) with
   its goal, steps and "done when" checklist. Read it with the Artifact tool when you need a task's detail.

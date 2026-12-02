@@ -43,7 +43,14 @@ export class Menu {
   ) {
     this.buttons = buttons;
     this.arrowKeys = options.arrowKeys ?? true;
-    buttons.forEach((button, i) => button.on('hover', () => this.focus(i)));
+    buttons.forEach((button, i) => {
+      button.on('hover', () => this.focus(i));
+      // The mouse gave it the focus, so leaving takes it away again;
+      // otherwise the button keeps its hover look after the mouse is gone.
+      button.on('unhover', () => {
+        if (this.focusIndex === i) this.focus(-1);
+      });
+    });
 
     const keyboard = scene.input.keyboard;
     if (!keyboard) return; // the game was configured without a keyboard

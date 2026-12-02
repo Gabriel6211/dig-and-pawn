@@ -9,6 +9,13 @@ import {
   panelFrame,
   tooltipFrame,
 } from './uiFrames';
+import {
+  CHECK_BADGE,
+  COIN_ICON,
+  dotTile,
+  fromRects,
+  LOCK_BADGE,
+} from './treeArt';
 import { CURSOR_MAP, UI_ICONS } from './uiIcons';
 import { UPGRADE_ICONS } from './upgradeIcons';
 
@@ -115,11 +122,31 @@ describe('upgrade icons', () => {
   });
 
   it.each(Object.entries(UPGRADE_ICONS))(
-    '%s is 24x24 in palette colours with a closed outline',
+    '%s is 16x16 in palette colours',
     (_, map) => {
-      expectSize(map, 24);
+      expectSize(map, 16);
       expectPaletteOnly(map);
-      expectClosedOutline(map);
     },
   );
+});
+
+describe('upgrade tree art', () => {
+  it('paints rectangles in order, later ones on top', () => {
+    expect(
+      fromRects(3, [
+        [0, 0, 3, 1, 'o'],
+        [1, 0, 1, 2, 'Y'],
+      ]),
+    ).toEqual(['oYo', '.Y.', '...']);
+  });
+
+  it.each([
+    ['coin', COIN_ICON, 16],
+    ['check', CHECK_BADGE, 10],
+    ['lock', LOCK_BADGE, 10],
+    ['dots', dotTile(), 22],
+  ] as const)('%s is %#x%# in palette colours', (_, map, size) => {
+    expectSize(map, size);
+    expectPaletteOnly(map);
+  });
 });

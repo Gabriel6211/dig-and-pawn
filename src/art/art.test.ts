@@ -11,6 +11,7 @@ import {
   RARITY_RAMP,
   rarityFrame,
 } from './rarityFrames';
+import { SHOP_INTERIOR } from './shopInterior';
 
 const ICON_SIZE = 24;
 const RARITIES: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
@@ -122,4 +123,15 @@ describe('rarity frames', () => {
         expect(touched.has(`${x},${y}`)).toBe(true);
     }
   });
+});
+
+describe('shop interior (A6)', () => {
+  it.each(Object.entries(SHOP_INTERIOR))(
+    '%s is a rectangle in palette colours',
+    (_, map) => {
+      expect(map.length).toBeGreaterThan(0);
+      for (const row of map) expect(row).toHaveLength(map[0].length);
+      expectPaletteOnly(map);
+    },
+  );
 });

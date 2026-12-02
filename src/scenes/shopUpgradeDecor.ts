@@ -6,28 +6,31 @@ import { paletteColor } from '../ui/colors';
 
 /**
  * The shop upgrades (P3) on the shop floor, so the shop visibly grows as you
- * buy them: a lamp per Bright Lights level, red velvet on the tables, a glass
- * cabinet by the door and a cleaning bucket in the corner. Placeholder
- * rectangles until A6's interior art draws them properly. (Extra Shelf
- * already shows: each level adds a table.)
+ * buy them: an extra hanging lamp per Bright Lights level, red velvet on the
+ * display cases, a glass cabinet right of the door and a cleaning bucket by
+ * the counter. Placeholder rectangles until real art draws them. (Extra
+ * Shelf already shows: each level adds a display case.)
  */
 
-// Design pixels of the 960x540 safe area, scaled with `p` like the shop.
-const LAMP_XS = [160, 440, 720];
-const LAMP = { top: 40, cord: 12, width: 16, shade: 8, bulb: 4 };
+// Design pixels of the 960x540 safe area (ShopRoom.ts's numbers), scaled
+// with `p` like the rest of the shop.
+/** Outside the room's own two lamps (x 362, 598); the third hangs low under the sign. */
+const LAMP_XS = [250, 710, 480];
+const LAMP = { top: 6, cordBottom: 70, low: 84, width: 18, shade: 8, bulb: 3 };
 const VELVET_HEIGHT = 4;
-/** Between the last of 6 tables (ends at x 848) and the door (x 904). */
-const CABINET = { x: 856, y: 96, width: 40, height: 48, base: 8 };
-const BUCKET = { x: 24, y: 208, width: 24, height: 22 };
+/** Right of the door (ends at x 860), standing on the floor (y 218). */
+const CABINET = { x: 880, y: 150, width: 44, height: 68, base: 10 };
+/** Left of the counter (starts at x 57.6), on the floor. */
+const BUCKET = { x: 22, y: 226, width: 24, height: 22 };
 
 export interface DecorLayout {
   /** A design length at the shop's UI scale. */
   p: (length: number) => number;
-  /** Each shelf's centre, in game pixels. */
+  /** Each owned shelf's case centre, in game pixels. */
   shelfXs: readonly number[];
-  /** The tables' top edge and width, in design pixels. */
-  tableY: number;
-  tableWidth: number;
+  /** The cases' top edge and width, in design pixels. */
+  caseTop: number;
+  caseWidth: number;
 }
 
 /** Draws every owned shop upgrade into `g` (cleared first). */
@@ -42,21 +45,21 @@ export function drawShopUpgrades(
     g.fillStyle(paletteColor(color)).fillRect(p(x), p(y), p(w), p(h));
   g.clear();
 
-  // Bright Lights: one hanging lamp per level.
-  for (const x of LAMP_XS.slice(0, trackLevel(state, 'lights'))) {
-    const shadeTop = LAMP.top + LAMP.cord;
-    box('2', x - 1, LAMP.top, 2, LAMP.cord);
-    box('O', x - LAMP.width / 2, shadeTop, LAMP.width, LAMP.shade);
-    box('Y', x - LAMP.width / 2 + 2, shadeTop, LAMP.width - 4, LAMP.shade - 2);
+  // Bright Lights: one more hanging lamp per level.
+  LAMP_XS.slice(0, trackLevel(state, 'lights')).forEach((x, i) => {
+    const shadeTop = i === 2 ? LAMP.low : LAMP.cordBottom;
+    box('o', x - 1, LAMP.top, 2, shadeTop - LAMP.top);
+    box('t', x - LAMP.width / 2, shadeTop, LAMP.width, LAMP.shade);
+    box('O', x - LAMP.width / 2, shadeTop, LAMP.width, 2);
     box('y', x - 4, shadeTop + LAMP.shade, 8, LAMP.bulb);
-  }
+  });
 
-  // Velvet Displays: a strip of red velvet along each table's top.
+  // Velvet Displays: red velvet along each owned case's top.
   if (trackLevel(state, 'velvet') > 0) {
     for (const centre of layout.shelfXs) {
-      const left = centre - p(layout.tableWidth / 2);
-      const top = p(layout.tableY);
-      const width = p(layout.tableWidth);
+      const left = centre - p(layout.caseWidth / 2);
+      const top = p(layout.caseTop);
+      const width = p(layout.caseWidth);
       g.fillStyle(paletteColor('R')).fillRect(
         left,
         top,
@@ -73,8 +76,8 @@ export function drawShopUpgrades(
     const glass = height - base;
     box('C', x, y, width, glass);
     box('L', x + 2, y + 2, width - 4, glass - 4);
-    box('W', x + 5, y + 5, 2, 12);
-    box('Y', x + width / 2 - 4, y + glass - 14, 8, 8);
+    box('W', x + 5, y + 5, 2, 14);
+    box('Y', x + width / 2 - 5, y + glass / 2 - 5, 10, 10);
     box('t', x - 2, y + glass, width + 4, base);
   }
 

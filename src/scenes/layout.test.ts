@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fontSize, px, safeArea, uiScale } from './layout';
+import { artScale, floorX, fontSize, px, safeArea, uiScale } from './layout';
 
 describe('uiScale', () => {
   it('is 1 at the design size and never below', () => {
@@ -42,5 +42,25 @@ describe('safeArea', () => {
     const box = safeArea(1440, 778, k);
     expect(box.height).toBe(778);
     expect(box.x).toBe(Math.floor((1440 - box.width) / 2));
+  });
+});
+
+describe('artScale and floorX (A6 shop floor)', () => {
+  it('draws art at whole-number scales', () => {
+    expect([1, 1.33, 1.5, 2, 2.6].map(artScale)).toEqual([1, 1, 2, 2, 3]);
+  });
+
+  it('follows px() when the art keeps up with the layout', () => {
+    for (const k of [1, 1.6, 2]) {
+      for (const x of [16, 496, 896]) {
+        expect(Math.abs(floorX(x, k) - px(x, k))).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  it('keeps the art spacing, centred, when the art is smaller (k 1.33)', () => {
+    const k = 1.33;
+    expect(floorX(480, k)).toBe(px(480, k));
+    expect(floorX(624, k) - floorX(496, k)).toBe(128);
   });
 });

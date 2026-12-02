@@ -5,11 +5,12 @@ import { registerItemArt } from '../ui/itemArt';
 import { loadPixelFont } from '../ui/pixelFont';
 import { registerUiKit } from '../ui/uiKit';
 import { SceneKey } from './sceneKeys';
+import { registerShopArt } from './ShopRoom';
 
 /**
  * First scene to run. Loads the save (or starts a new game) and the pixel
  * font (the loading screen needs it to show text), makes the item icon,
- * rarity frame and UI kit textures (drawn in code, src/art), then hands over
+ * rarity frame, UI kit and shop interior textures (drawn in code, src/art), then hands over
  * to Preload.
  */
 export class BootScene extends Phaser.Scene {
@@ -27,6 +28,7 @@ export class BootScene extends Phaser.Scene {
     console.info(`[save] ${status}`);
     registerItemArt(this);
     registerUiKit(this);
+    registerShopArt(this);
     applyPixelCursor(this.game);
     this.scene.start(SceneKey.Preload);
   }

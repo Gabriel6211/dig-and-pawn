@@ -1,42 +1,60 @@
-// Turns the m5x7 pixel font (art/fonts/m5x7.ttf, CC0, by Daniel Linssen) into
-// a BMFont, drawn at 2x: one PNG with every letter on it, plus an XML file saying where each
-// letter is. Phaser loads that pair with this.load.bitmapFont().
+// Turns the game's fonts into BMFonts: one PNG with every letter on it, plus
+// an XML file saying where each letter is. Phaser loads that pair with
+// this.load.bitmapFont(). Run it only when a font changes:
 //
-// Run it only when the font changes:  node scripts/build-font.mjs
+//   node scripts/build-font.mjs
 //
-// m5x7 is drawn on a pixel grid: one font pixel is 64 font units (16 px per
-// em). So instead of "drawing" the outlines with smoothing, we test the centre
-// of every pixel: inside the outline means lit, outside means empty. That gives
-// exactly the pixels the designer drew, with no blur.
+// - m5x7 (art/fonts/m5x7.ttf, CC0, by Daniel Linssen): the game's font, drawn
+//   at 2x. It's drawn on a pixel grid (one font pixel is 64 font units), so
+//   we test the centre of every pixel: inside the outline means lit. That
+//   gives exactly the pixels the designer drew, with no blur.
+//
+// Every font uses the same size convention as m5x7: at size 8 its capitals
+// are 14 px tall (TEXT_HEIGHT), so layout code works with any of them.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import opentype from 'opentype.js';
 import { encodePng } from './png.mjs';
 
-const SOURCE = 'art/fonts/m5x7.ttf';
 const OUT_DIR = 'public/assets/fonts';
-const NAME = 'm5x7';
-const UNITS_PER_PIXEL = 64;
-/** Rows above the baseline (capital letters are 7 tall) and below it. */
-const ASCENT = 7;
-const DESCENT = 2;
-const CELL_HEIGHT = ASCENT + DESCENT;
-/** Top of one line to the top of the next: a 2 px gap under descenders. */
-const LINE_HEIGHT = 11;
-/**
- * The "size" Phaser treats as 1x. We keep 8 (like the old font) so existing
- * code still works: bitmapText(..., 8) is native, 16 is exactly 2x.
- */
-const NOMINAL_SIZE = 8;
-/**
- * Every font pixel is stored as a SCALE x SCALE block (F8: the game is
- * 960x540 but text keeps its old on-screen size), so size 8 draws 2x text
- * without stretching anything. Metrics in the XML are in atlas pixels.
- */
-const SCALE = 2;
-const ATLAS_WIDTH = 128;
 const CHARS = Array.from({ length: 126 - 32 + 1 }, (_, i) =>
   String.fromCharCode(32 + i),
 );
+/** Capitals are this tall (px) at size 8, for every font. */
+const CAP_AT_SIZE_8 = 14;
+
+const FONTS = [
+  {
+    source: 'art/fonts/m5x7.ttf',
+    name: 'm5x7',
+    credit: 'm5x7 by Daniel Linssen (https://managore.itch.io/m5x7), CC0 1.0.',
+    unitsPerPixel: 64,
+    /** Rows above the baseline (capitals are 7 tall) and below it. */
+    ascent: 7,
+    descent: 2,
+    capRows: 7,
+    /** Top of one line to the top of the next: a 2 px gap under descenders. */
+    lineHeight: 11,
+    /** Each font pixel is a 2x2 block (F8), so size 8 draws 2x text. */
+    scale: 2,
+    atlasWidth: 128,
+  },
+  {
+    // m5x7 bold, for the shop's titles (the mockup's font-weight 700): every
+    // letter drawn again one font pixel to the right, and 1 px wider apart.
+    source: 'art/fonts/m5x7.ttf',
+    name: 'm5x7-bold',
+    credit:
+      'm5x7 by Daniel Linssen (https://managore.itch.io/m5x7), CC0 1.0, thickened.',
+    unitsPerPixel: 64,
+    ascent: 7,
+    descent: 2,
+    capRows: 7,
+    lineHeight: 11,
+    scale: 2,
+    atlasWidth: 128,
+    bold: true,
+  },
+];
 
 /** Splits a glyph path into closed polygons (m5x7 only uses straight lines). */
 function polygons(path) {
@@ -74,76 +92,90 @@ function inside(polys, x, y) {
   return winding !== 0;
 }
 
-const font = opentype.loadSync(SOURCE);
-const glyphs = CHARS.map((char) => {
-  const glyph = font.charToGlyph(char);
-  if (glyph.index === 0) throw new Error(`m5x7 has no "${char}"`);
-  const advance = Math.round(glyph.advanceWidth / UNITS_PER_PIXEL);
-  const polys = polygons(glyph.path);
-  // Lit pixels as [column, row], row 0 = top of the capitals.
-  const pixels = [];
-  for (let row = 0; row < CELL_HEIGHT; row++) {
-    for (let col = 0; col < advance + 2; col++) {
-      const x = (col + 0.5) * UNITS_PER_PIXEL;
-      const y = (ASCENT - row - 0.5) * UNITS_PER_PIXEL;
-      if (inside(polys, x, y)) pixels.push([col, row]);
+function buildFont(cfg) {
+  const font = opentype.loadSync(cfg.source);
+  const cellHeight = cfg.ascent + cfg.descent;
+  const glyphs = CHARS.map((char) => {
+    const glyph = font.charToGlyph(char);
+    if (glyph.index === 0) throw new Error(`${cfg.name} has no "${char}"`);
+    let advance = Math.round(glyph.advanceWidth / cfg.unitsPerPixel);
+    const polys = polygons(glyph.path);
+    // Lit pixels as [column, row], row 0 = top of the cell.
+    let pixels = [];
+    for (let row = 0; row < cellHeight; row++) {
+      for (let col = 0; col < advance + 2; col++) {
+        const x = (col + 0.5) * cfg.unitsPerPixel;
+        const y = (cfg.ascent - row - 0.5) * cfg.unitsPerPixel;
+        if (inside(polys, x, y)) pixels.push([col, row]);
+      }
     }
-  }
-  // Trim to the lit area so the atlas only stores what's drawn.
-  const cols = pixels.map(([c]) => c);
-  const rows = pixels.map(([, r]) => r);
-  const left = pixels.length ? Math.min(...cols) : 0;
-  const top = pixels.length ? Math.min(...rows) : 0;
-  const width = pixels.length ? Math.max(...cols) - left + 1 : 0;
-  const height = pixels.length ? Math.max(...rows) - top + 1 : 0;
-  return { char, advance, pixels, left, top, width, height, x: 0, y: 0 };
-});
+    if (cfg.bold && pixels.length) {
+      // Each lit pixel also lights the one to its right.
+      const lit = new Set(pixels.map(([c, r]) => `${c},${r}`));
+      for (const [c, r] of pixels) lit.add(`${c + 1},${r}`);
+      pixels = [...lit].map((key) => key.split(',').map(Number));
+      advance += 1;
+    }
+    // Trim to the lit area so the atlas only stores what's drawn.
+    const cols = pixels.map(([c]) => c);
+    const rows = pixels.map(([, r]) => r);
+    const left = pixels.length ? Math.min(...cols) : 0;
+    const top = pixels.length ? Math.min(...rows) : 0;
+    const width = pixels.length ? Math.max(...cols) - left + 1 : 0;
+    const height = pixels.length ? Math.max(...rows) - top + 1 : 0;
+    return { char, advance, pixels, left, top, width, height, x: 0, y: 0 };
+  });
 
-// Pack the letters left to right in rows, 1 px apart so they never bleed.
-let packX = 0;
-let packY = 0;
-for (const g of glyphs) {
-  if (packX + g.width > ATLAS_WIDTH) {
-    packX = 0;
-    packY += CELL_HEIGHT + 1;
+  // Pack the letters left to right in rows, 1 px apart so they never bleed.
+  let packX = 0;
+  let packY = 0;
+  for (const g of glyphs) {
+    if (packX + g.width > cfg.atlasWidth) {
+      packX = 0;
+      packY += cellHeight + 1;
+    }
+    g.x = packX;
+    g.y = packY + g.top;
+    packX += g.width + 1;
   }
-  g.x = packX;
-  g.y = packY + g.top;
-  packX += g.width + 1;
-}
-const atlasHeight = packY + CELL_HEIGHT;
+  const atlasHeight = packY + cellHeight;
 
-// White pixels, so setTint() can colour the text in the game.
-const W = ATLAS_WIDTH * SCALE;
-const H = atlasHeight * SCALE;
-const rgba = new Uint8Array(W * H * 4);
-for (const g of glyphs) {
-  for (const [c, r] of g.pixels) {
-    const x0 = (g.x + c - g.left) * SCALE;
-    const y0 = (g.y + r - g.top) * SCALE;
-    for (let dy = 0; dy < SCALE; dy++) {
-      for (let dx = 0; dx < SCALE; dx++) {
-        rgba.set([255, 255, 255, 255], ((y0 + dy) * W + x0 + dx) * 4);
+  // White pixels, so setTint() can colour the text in the game.
+  const SCALE = cfg.scale;
+  const W = cfg.atlasWidth * SCALE;
+  const H = atlasHeight * SCALE;
+  const rgba = new Uint8Array(W * H * 4);
+  for (const g of glyphs) {
+    for (const [c, r] of g.pixels) {
+      const x0 = (g.x + c - g.left) * SCALE;
+      const y0 = (g.y + r - g.top) * SCALE;
+      for (let dy = 0; dy < SCALE; dy++) {
+        for (let dx = 0; dx < SCALE; dx++) {
+          rgba.set([255, 255, 255, 255], ((y0 + dy) * W + x0 + dx) * 4);
+        }
       }
     }
   }
-}
-const S = (n) => n * SCALE;
+  const S = (n) => n * SCALE;
+  // Text's y is the top of the capitals: shift rows so the cap top is 0.
+  const capTop = cfg.ascent - cfg.capRows;
+  // The size whose capitals are CAP_AT_SIZE_8 * size / 8 tall.
+  const size = (8 * S(cfg.capRows)) / CAP_AT_SIZE_8;
 
-const charLines = glyphs.map(
-  (g) =>
-    `    <char id="${g.char.charCodeAt(0)}" x="${S(g.x)}" y="${S(g.y)}" ` +
-    `width="${S(g.width)}" height="${S(g.height)}" xoffset="${S(g.left)}" ` +
-    `yoffset="${S(g.top)}" xadvance="${S(g.advance)}" page="0" chnl="15"/>`,
-);
-const xml = `<?xml version="1.0"?>
-<!-- Generated by scripts/build-font.mjs from art/fonts/m5x7.ttf. Don't edit by hand. -->
-<!-- m5x7 by Daniel Linssen (https://managore.itch.io/m5x7), CC0 1.0. -->
+  const charLines = glyphs.map(
+    (g) =>
+      `    <char id="${g.char.charCodeAt(0)}" x="${S(g.x)}" y="${S(g.y)}" ` +
+      `width="${S(g.width)}" height="${S(g.height)}" xoffset="${S(g.left)}" ` +
+      `yoffset="${S(g.top - capTop)}" xadvance="${S(g.advance)}" page="0" chnl="15"/>`,
+  );
+  const xml = `<?xml version="1.0"?>
+<!-- Generated by scripts/build-font.mjs from ${cfg.source}. Don't edit by hand. -->
+<!-- ${cfg.credit} -->
 <font>
-  <info face="${NAME}" size="${NOMINAL_SIZE}" bold="0" italic="0" smooth="0"/>
-  <common lineHeight="${S(LINE_HEIGHT)}" base="${S(ASCENT)}" scaleW="${W}" scaleH="${H}" pages="1"/>
+  <info face="${cfg.name}" size="${size}" bold="0" italic="0" smooth="0"/>
+  <common lineHeight="${S(cfg.lineHeight)}" base="${S(cfg.capRows)}" scaleW="${W}" scaleH="${H}" pages="1"/>
   <pages>
-    <page id="0" file="${NAME}.png"/>
+    <page id="0" file="${cfg.name}.png"/>
   </pages>
   <chars count="${glyphs.length}">
 ${charLines.join('\n')}
@@ -151,7 +183,12 @@ ${charLines.join('\n')}
 </font>
 `;
 
-mkdirSync(OUT_DIR, { recursive: true });
-writeFileSync(`${OUT_DIR}/${NAME}.png`, encodePng(W, H, rgba));
-writeFileSync(`${OUT_DIR}/${NAME}.xml`, xml);
-console.log(`Wrote ${OUT_DIR}/${NAME}.png and .xml (${glyphs.length} glyphs)`);
+  mkdirSync(OUT_DIR, { recursive: true });
+  writeFileSync(`${OUT_DIR}/${cfg.name}.png`, encodePng(W, H, rgba));
+  writeFileSync(`${OUT_DIR}/${cfg.name}.xml`, xml);
+  console.log(
+    `Wrote ${OUT_DIR}/${cfg.name}.png and .xml (${glyphs.length} glyphs)`,
+  );
+}
+
+for (const cfg of FONTS) buildFont(cfg);
