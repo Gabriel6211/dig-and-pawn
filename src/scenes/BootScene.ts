@@ -3,7 +3,6 @@ import { gameStore } from '../systems/gameStore';
 import { applyPixelCursor } from '../ui/cursor';
 import { registerItemArt } from '../ui/itemArt';
 import { loadPixelFont, smoothFonts } from '../ui/pixelFont';
-import { loadShopFonts } from '../ui/shopText';
 import { registerUiKit } from '../ui/uiKit';
 import { SceneKey } from './sceneKeys';
 import { registerShopArt } from './ShopRoom';
@@ -22,7 +21,6 @@ export class BootScene extends Phaser.Scene {
   /** The font is a file, so it loads before the loading screen needs it. */
   preload(): void {
     loadPixelFont(this.load);
-    loadShopFonts(this.load);
   }
 
   create(): void {

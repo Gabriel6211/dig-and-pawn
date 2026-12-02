@@ -30,9 +30,37 @@ export const FONT_SCALE = 2;
  */
 export const TEXT_HEIGHT = 7 * FONT_SCALE;
 
+/**
+ * m5x7 bold: each letter drawn again one font pixel to the right (made by
+ * scripts/build-font.mjs). The shop uses it where the mockup's text is bold.
+ */
+export const PIXEL_FONT_BOLD = 'm5x7-bold';
+
+/**
+ * The bitmapText size that draws every font pixel as `scale` game pixels
+ * (1x, 2x, 3x...), so the letters stay crisp and evenly thick. Capitals are
+ * then 7 * scale game pixels tall.
+ */
+export function pixelFontSize(scale: number): number {
+  return (PIXEL_FONT_SIZE * scale) / FONT_SCALE;
+}
+
+/**
+ * The whole-number font scale closest to a mockup text size (its CSS px at
+ * 1600x900, whose capitals are 0.63 of the size), at 0.6 and UI scale k.
+ */
+export function mockupFontScale(mockupPx: number, k: number): number {
+  return Math.max(1, Math.round((mockupPx * 0.6 * 0.63 * k) / 7));
+}
+
 /** Queues the font files. Call from a scene's preload() (BootScene does). */
 export function loadPixelFont(load: Phaser.Loader.LoaderPlugin): void {
   load.bitmapFont(PIXEL_FONT, 'assets/fonts/m5x7.png', 'assets/fonts/m5x7.xml');
+  load.bitmapFont(
+    PIXEL_FONT_BOLD,
+    'assets/fonts/m5x7-bold.png',
+    'assets/fonts/m5x7-bold.xml',
+  );
   for (const key of [SHOP_FONT, LABEL_FONT]) {
     load.bitmapFont(key, `assets/fonts/${key}.png`, `assets/fonts/${key}.xml`);
   }

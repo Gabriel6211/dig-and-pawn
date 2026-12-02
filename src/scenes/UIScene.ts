@@ -63,8 +63,12 @@ export class UIScene extends Phaser.Scene {
       onClick: () => togglePause(this),
     });
     // The shop shows money, day and pause in its own top band (shop redesign).
+    // Paused counts too: the pause menu pauses the shop, which then isn't
+    // "active", and our own pause button would appear on top of the shop's.
     this.events.on(Phaser.Scenes.Events.UPDATE, () => {
-      const inShop = this.scene.isActive(SceneKey.Shop);
+      const inShop =
+        this.scene.isActive(SceneKey.Shop) ||
+        this.scene.isPaused(SceneKey.Shop);
       coin.setVisible(!inShop);
       money.setVisible(!inShop);
       pause.setVisible(!inShop);

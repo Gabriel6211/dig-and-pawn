@@ -5,7 +5,6 @@ import { COLORS } from './colors';
 import { Panel } from './Panel';
 import { PIXEL_FONT, PIXEL_FONT_SIZE, TEXT_HEIGHT } from './pixelFont';
 import { type PixelIcon, pixelFrame, SHOP_THEME } from './shopTheme';
-import { capCentredY, hex, shopText, type ShopTextStyle } from './shopText';
 import { iconScale, type PanelStyle, uiArtScale } from './uiKit';
 
 export interface ButtonOptions {
@@ -18,11 +17,6 @@ export interface ButtonOptions {
   fontSize?: number;
   /** Bitmap font key: the pixel font by default (e.g. SHOP_FONT). */
   font?: string;
-  /**
-   * Draw the label in the shop redesign's font (shopText.ts) instead of a
-   * bitmap font; its size and weight replace fontSize and font.
-   */
-  textStyle?: Omit<ShopTextStyle, 'color'>;
   /** UI scale (uiScale in scenes/layout.ts); the frame art grows with it. */
   k?: number;
   /** A UI kit icon (uiKit.ts) shown instead of the label, at the font's pixel size. */
@@ -80,7 +74,7 @@ export class Button extends Phaser.GameObjects.Container {
   /** Label x when it's left-aligned after a pixel icon, else null (centred). */
   private labelX: number | null = null;
   private readonly icon: Phaser.GameObjects.Image | null = null;
-  private readonly label: Phaser.GameObjects.BitmapText | Phaser.GameObjects.Text;
+  private readonly label: Phaser.GameObjects.BitmapText;
   private readonly onClick: () => void;
   private readonly boxWidth: number;
   private readonly boxHeight: number;
@@ -103,19 +97,14 @@ export class Button extends Phaser.GameObjects.Container {
     const k = options.k ?? 1;
     this.flat = options.flat ? { ...options.flat } : undefined;
     const size = options.fontSize ?? fontSize(PIXEL_FONT_SIZE, k);
-    this.label = options.textStyle
-      ? shopText(scene, 0, 0, options.label, {
-          ...options.textStyle,
-          color: this.flat?.text ?? COLORS.text,
-        })
-      : new Phaser.GameObjects.BitmapText(
-          scene,
-          0,
-          0,
-          options.font ?? PIXEL_FONT,
-          options.label,
-          size,
-        );
+    this.label = new Phaser.GameObjects.BitmapText(
+      scene,
+      0,
+      0,
+      options.font ?? PIXEL_FONT,
+      options.label,
+      size,
+    );
     const flatIcon = this.flat?.pixelIcon;
     const iconUnit = this.flat?.iconPixel ?? px(3, k);
     const iconSize = flatIcon ? flatIcon.size * iconUnit : 0;
@@ -153,10 +142,7 @@ export class Button extends Phaser.GameObjects.Container {
       back = this.box;
     }
     // Centre the label on whole pixels (origin 0.5 could land on half pixels).
-    this.labelY =
-      this.label instanceof Phaser.GameObjects.Text
-        ? capCentredY(this.label, 0)
-        : -Math.floor((TEXT_HEIGHT * size) / PIXEL_FONT_SIZE / 2);
+    this.labelY = -Math.floor((TEXT_HEIGHT * size) / PIXEL_FONT_SIZE / 2);
     this.label.setPosition(-Math.floor(this.label.width / 2), this.labelY);
     this.add([back, this.label]);
     if (flatIcon) {
@@ -325,22 +311,13 @@ export class Button extends Phaser.GameObjects.Container {
           ? 'button-hover'
           : 'button-normal';
     this.box?.setStyle(look);
-    this.colourLabel(this.enabled ? this.labelTint : COLORS.textDim);
+    this.label.setTint(this.enabled ? this.labelTint : COLORS.textDim);
     // Pushed in: the label (or icon) drops by one frame pixel while pressed.
     const drop = this.pressed ? this.unit : 0;
     this.label.y = this.labelY + drop;
     if (this.icon) {
       this.icon.y = -Math.floor(this.icon.displayHeight / 2) + drop;
       this.icon.setAlpha(this.enabled ? 1 : 0.5);
-    }
-  }
-
-  /** Colours the label: a tint for bitmap text, the fill colour for Text. */
-  private colourLabel(color: number): void {
-    if (this.label instanceof Phaser.GameObjects.Text) {
-      this.label.setColor(hex(color));
-    } else {
-      this.label.setTint(color);
     }
   }
 
@@ -385,7 +362,7 @@ export class Button extends Phaser.GameObjects.Container {
       g.fillRect(left + this.boxWidth, top, this.line, this.boxHeight);
     }
     this.setAlpha(this.enabled ? 1 : 0.45);
-    this.colourLabel(this.labelTint);
+    this.label.setTint(this.labelTint);
     this.label.y = this.labelY + drop;
   }
 }

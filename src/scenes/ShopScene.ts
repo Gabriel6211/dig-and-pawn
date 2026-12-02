@@ -45,10 +45,12 @@ import { ITEM_SLOT_SIZE, ItemSlot, itemSlotScale } from '../ui/itemArt';
 import { itemDefOf } from '../ui/itemCard';
 import { claimKey, Menu } from '../ui/Menu';
 import { Panel } from '../ui/Panel';
-import { capCentredY, shopText } from '../ui/shopText';
 import {
   LABEL_FONT,
+  mockupFontScale,
+  PIXEL_FONT_BOLD,
   PIXEL_FONT_SIZE,
+  pixelFontSize,
   SHOP_FONT,
   TEXT_HEIGHT,
 } from '../ui/pixelFont';
@@ -83,7 +85,7 @@ const CASES_RIGHT = 790;
 const RIBBON = { y: 248, height: 23 };
 // HUD (brief §2), the mockup's numbers x 0.6: money/day plaque top left,
 // PAWN SHOP sign top centre, Skill tree / Detector / pause top right.
-/** Plaque: left 20, top 18, height 60; money box 40 tall; text 32 and 24 bold. */
+/** Plaque: left 20, top 18, height 60; money box 40 tall. Sizes (…Size) are the mockup's CSS px. */
 const PLAQUE = {
   x: 12,
   y: 10.8,
@@ -93,12 +95,11 @@ const PLAQUE = {
   coinGap: 7.2,
   moneyBoxHeight: 24,
   moneyPadX: 7.2,
-  moneySize: 19.2,
-  moneySpacing: 0.6,
+  moneySize: 32,
   padRight: 10.8,
   sunPixel: 1.8,
   sunGap: 6,
-  daySize: 14.4,
+  daySize: 24,
 };
 /** Sign: 300x60 at left 650 top 32, chains from top 10; text 34 bold, 3 spacing. */
 const SIGN = {
@@ -107,9 +108,8 @@ const SIGN = {
   width: 180,
   height: 36,
   chainTop: 6,
-  size: 20.4,
+  size: 34,
   spacing: 1.8,
-  shadow: 1.8,
 };
 /** Buttons: 52 tall at top 20, 14 apart, 20 from the right; padding 16, icon 24 + 10, text 20. */
 const HUD_BUTTON = {
@@ -120,7 +120,7 @@ const HUD_BUTTON = {
   padX: 9.6,
   iconPixel: 1.8,
   iconGap: 6,
-  size: 12,
+  size: 20,
 };
 /** Extra Shelf can take the shop to this many shelves (3 + 3 levels). */
 const MAX_SHELVES = 6;
@@ -256,8 +256,8 @@ export class ShopScene extends Phaser.Scene {
   private filterChips: { rarity: Rarity | null; button: Button }[] = [];
   // HUD (brief §2).
   private hud!: Phaser.GameObjects.Graphics;
-  private moneyText!: Phaser.GameObjects.Text;
-  private dayText!: Phaser.GameObjects.Text;
+  private moneyText!: Phaser.GameObjects.BitmapText;
+  private dayText!: Phaser.GameObjects.BitmapText;
   private hudButtons: Button[] = [];
   private goButton!: Button;
   private shelvesStocked!: Phaser.GameObjects.BitmapText;
@@ -663,29 +663,29 @@ export class ShopScene extends Phaser.Scene {
   /**
    * The HUD in the shop (brief §2): a wooden plaque with money and the day
    * (top left), the hanging PAWN SHOP sign (top centre), and Skill tree,
-   * Detector and pause (top right), at the mockup's positions. Its text is
-   * drawn by the browser (shopText.ts) at the mockup's sizes and weights.
+   * Detector and pause (top right), at the mockup's positions. Text is m5x7
+   * at the whole-number scale nearest the mockup's size, bold where it's bold.
    * UIScene hides its own money and pause while the shop is up.
    */
   private createHud(): void {
     this.hud = this.add.graphics();
     this.content.add(this.hud);
-    // The money glows: text-shadow 0 0 8px rgba(245, 197, 66, 0.35).
-    const glow = this.p(4.8);
-    this.moneyText = shopText(this, 0, 0, '', {
-      size: this.p(PLAQUE.moneySize),
-      color: SHOP_THEME.gold,
-      bold: true,
-      spacing: this.p(PLAQUE.moneySpacing),
-    })
-      .setPadding(glow)
-      .setShadow(0, 0, 'rgba(245, 197, 66, 0.35)', glow, false, true);
-    this.dayText = shopText(this, 0, 0, '', {
-      size: this.p(PLAQUE.daySize),
-      color: SHOP_THEME.text,
-      bold: true,
-    });
-    this.content.add([this.moneyText, this.dayText]);
+    this.moneyText = this.text(
+      0,
+      0,
+      '',
+      SHOP_THEME.gold,
+      pixelFontSize(mockupFontScale(PLAQUE.moneySize, this.k)),
+      PIXEL_FONT_BOLD,
+    );
+    this.dayText = this.text(
+      0,
+      0,
+      '',
+      SHOP_THEME.text,
+      pixelFontSize(mockupFontScale(PLAQUE.daySize, this.k)),
+      PIXEL_FONT_BOLD,
+    );
 
     // The sign: wood on two gold chains from near the top of the screen,
     // gold letters with a dark shadow (text-shadow 3px 3px 0 #2a120c).
@@ -708,27 +708,31 @@ export class ShopScene extends Phaser.Scene {
       line,
     );
     this.content.add(g);
-    const signStyle = {
-      size: this.p(SIGN.size),
-      bold: true,
-      spacing: this.p(SIGN.spacing),
-    };
-    const shadow = shopText(this, 0, 0, 'PAWN SHOP', {
-      ...signStyle,
-      color: 0x2a120c,
-    });
-    const title = shopText(this, 0, 0, 'PAWN SHOP', {
-      ...signStyle,
-      color: SHOP_THEME.gold,
-    });
-    // Letter spacing adds space after the last letter too; CSS centres that.
+    const signScale = mockupFontScale(SIGN.size, this.k);
+    const signSize = pixelFontSize(signScale);
+    const spacing = Math.round(this.p(SIGN.spacing));
+    const shadow = this.text(
+      0,
+      0,
+      'PAWN SHOP',
+      0x2a120c,
+      signSize,
+      PIXEL_FONT_BOLD,
+    ).setLetterSpacing(spacing);
+    const title = this.text(
+      0,
+      0,
+      'PAWN SHOP',
+      SHOP_THEME.gold,
+      signSize,
+      PIXEL_FONT_BOLD,
+    ).setLetterSpacing(spacing);
     title.setPosition(
       Math.round(this.p(SIGN.x + SIGN.width / 2) - title.width / 2),
-      capCentredY(title, signTop + signH / 2),
+      capCentred(signTop + signH / 2, signScale),
     );
-    const drop = Math.max(1, this.p(SIGN.shadow));
-    shadow.setPosition(title.x + drop, title.y + drop);
-    this.content.add([shadow, title]);
+    // The shadow is one font pixel down and right (mockup: 3px 3px 0).
+    shadow.setPosition(title.x + signScale, title.y + signScale);
 
     // Top right, from the safe area's right edge: pause, Detector, Skill tree.
     // Each button is as wide as its icon and label plus the padding.
@@ -745,7 +749,7 @@ export class ShopScene extends Phaser.Scene {
         width: label ? undefined : h,
         height: h,
         k: this.k,
-        textStyle: { size: this.p(HUD_BUTTON.size) },
+        fontSize: pixelFontSize(mockupFontScale(HUD_BUTTON.size, this.k)),
         onClick,
         flat: {
           fill,
@@ -790,9 +794,7 @@ export class ShopScene extends Phaser.Scene {
     this.dayText.setText(`Day ${state.day}`);
     const coinUnit = Math.max(1, this.p(PLAQUE.coinPixel));
     const coins = SHOP_ICONS.coins.size * coinUnit;
-    const glow = this.moneyText.padding.left ?? 0;
-    // Letter spacing adds space after the last digit; CSS keeps it, so do we.
-    const moneyW = Math.ceil(this.moneyText.width - 2 * glow);
+    const moneyW = this.moneyText.width;
     const inset = {
       x: x + this.p(PLAQUE.padLeft) + coins + this.p(PLAQUE.coinGap),
       w: moneyW + 2 * this.p(PLAQUE.moneyPadX),
@@ -818,18 +820,15 @@ export class ShopScene extends Phaser.Scene {
     // box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.5)
     g.fillStyle(0x000000, 0.5).fillRect(inset.x, insetY, inset.w, line);
     g.fillStyle(SHOP_THEME.woodDark).fillRect(divider, y, line, h);
-    drawPixelIcon(
-      g,
-      SHOP_ICONS.sun,
-      sunX,
-      Math.round(midY - sun / 2),
-      sunUnit,
-    );
+    drawPixelIcon(g, SHOP_ICONS.sun, sunX, Math.round(midY - sun / 2), sunUnit);
     this.moneyText.setPosition(
-      inset.x + this.p(PLAQUE.moneyPadX) - glow,
-      capCentredY(this.moneyText, midY),
+      inset.x + this.p(PLAQUE.moneyPadX),
+      capCentred(midY, mockupFontScale(PLAQUE.moneySize, this.k)),
     );
-    this.dayText.setPosition(dayX, capCentredY(this.dayText, midY));
+    this.dayText.setPosition(
+      dayX,
+      capCentred(midY, mockupFontScale(PLAQUE.daySize, this.k)),
+    );
   }
 
   /** The Today panel (brief §4c): header, shelves stocked, two big buttons. */
@@ -2191,4 +2190,12 @@ export class ShopScene extends Phaser.Scene {
       );
     }
   }
+}
+
+/**
+ * The y that centres m5x7 capitals drawn at `scale` (7 * scale tall) on
+ * centreY, on a whole pixel (the mockup's align-items: center).
+ */
+function capCentred(centreY: number, scale: number): number {
+  return Math.round(centreY - (7 * scale) / 2);
 }

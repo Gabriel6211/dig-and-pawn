@@ -43,6 +43,22 @@ const FONTS = [
     atlasWidth: 128,
   },
   {
+    // m5x7 bold, for the shop's titles (the mockup's font-weight 700): every
+    // letter drawn again one font pixel to the right, and 1 px wider apart.
+    source: 'art/fonts/m5x7.ttf',
+    name: 'm5x7-bold',
+    credit:
+      'm5x7 by Daniel Linssen (https://managore.itch.io/m5x7), CC0 1.0, thickened.',
+    unitsPerPixel: 64,
+    ascent: 7,
+    descent: 2,
+    capRows: 7,
+    lineHeight: 11,
+    scale: 2,
+    atlasWidth: 128,
+    bold: true,
+  },
+  {
     source: 'art/fonts/pixelify-sans.ttf',
     name: 'pixelify-sans',
     credit:
@@ -114,16 +130,23 @@ function buildFont(cfg) {
   const glyphs = CHARS.map((char) => {
     const glyph = font.charToGlyph(char);
     if (glyph.index === 0) throw new Error(`${cfg.name} has no "${char}"`);
-    const advance = Math.round(glyph.advanceWidth / cfg.unitsPerPixel);
+    let advance = Math.round(glyph.advanceWidth / cfg.unitsPerPixel);
     const polys = polygons(glyph.path);
     // Lit pixels as [column, row], row 0 = top of the cell.
-    const pixels = [];
+    let pixels = [];
     for (let row = 0; row < cellHeight; row++) {
       for (let col = 0; col < advance + 2; col++) {
         const x = (col + 0.5) * cfg.unitsPerPixel;
         const y = (cfg.ascent - row - 0.5) * cfg.unitsPerPixel;
         if (inside(polys, x, y)) pixels.push([col, row]);
       }
+    }
+    if (cfg.bold && pixels.length) {
+      // Each lit pixel also lights the one to its right.
+      const lit = new Set(pixels.map(([c, r]) => `${c},${r}`));
+      for (const [c, r] of pixels) lit.add(`${c + 1},${r}`);
+      pixels = [...lit].map((key) => key.split(',').map(Number));
+      advance += 1;
     }
     // Trim to the lit area so the atlas only stores what's drawn.
     const cols = pixels.map(([c]) => c);
