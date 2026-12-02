@@ -1,6 +1,6 @@
 import type { Modifier, UpgradeBranch, UpgradeDef } from '../types/upgrades';
 
-/** A spot on the upgrade tree's grid, in cells (see UpgradeDef.x/y). */
+/** A spot on the upgrade tree, in design px from START (see UpgradeDef.x/y). */
 export interface TreeCell {
   x: number;
   y: number;
@@ -11,19 +11,21 @@ export interface TreeCell {
  * upgrade (nothing to buy or save); every node with no prerequisites hangs
  * off it, and the branches grow outwards from it.
  */
-export const TREE_ROOT: TreeCell = { x: 15, y: 6 };
+export const TREE_ROOT: TreeCell = { x: 0, y: 0 };
 
 /**
  * A line of upgrades bought one level at a time (C9). Each level is its own
- * UpgradeDef that needs the level before it. On the tree (P1) a track is an
- * arm growing away from the hub, one cell per level.
+ * UpgradeDef that needs the level before it. On the tree a track is an arm
+ * growing away from the hub, one node per level.
  */
 export interface UpgradeTrack {
   id: string;
   name: string;
   branch: UpgradeBranch;
-  /** Where each level sits on the tree, level 1 first (one cell per cost). */
-  cells: readonly TreeCell[];
+  /** Where each level sits on the tree, level 1 first (one point per cost). */
+  points: readonly TreeCell[];
+  /** The stat it changes, shown in the popup ("Bag slots: 6 -> 8"). */
+  statName: string;
   /** What ONE level does, shown on the tree. */
   perLevel: string;
   /** What level 1 does, when it differs from the others (e.g. unlocks something). */
@@ -34,20 +36,22 @@ export interface UpgradeTrack {
   costs: readonly number[];
 }
 
-// Starting values for the C9 playtest; tune freely. On the tree, Detector
-// fans out from the hub: Batteries up-left, Coil up-right, Digging right,
-// Shop left and Gear down-left. Cells are 32 px on screen, so arms can
-// run at any angle; nodes need about 3 cells between them.
+// Starting values for the C9 playtest; tune freely. On the tree (A11, the
+// owner's design) six arms fan out from START like a star: Batteries
+// up-left, Coil up-right, Digging left, Shop right, Gear down-left and
+// Appraisal down-right. Positions are design px from START, spaced so
+// arms and levels never crowd (A11 owner feedback).
 export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
   {
     id: 'bag',
     name: 'Bigger Bag',
     branch: 'gear',
-    cells: [
-      { x: 14, y: 9 },
-      { x: 11, y: 11 },
-      { x: 8, y: 12 },
+    points: [
+      { x: -150, y: 130 },
+      { x: -300, y: 260 },
+      { x: -450, y: 390 },
     ],
+    statName: 'Bag slots',
     perLevel: '+2 bag slots',
     effects: [{ stat: 'bagSlots', add: 2 }],
     costs: [40, 160, 460],
@@ -56,11 +60,12 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     id: 'battery',
     name: 'Fresh Batteries',
     branch: 'detector',
-    cells: [
-      { x: 12, y: 4 },
-      { x: 9, y: 2 },
-      { x: 6, y: 0 },
+    points: [
+      { x: -150, y: -130 },
+      { x: -300, y: -260 },
+      { x: -450, y: -390 },
     ],
+    statName: 'Run length',
     perLevel: '+15 s per run',
     effects: [{ stat: 'runSeconds', add: 15 }],
     costs: [50, 200, 520],
@@ -69,11 +74,12 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     id: 'coil',
     name: 'Deeper Coil',
     branch: 'detector',
-    cells: [
-      { x: 18, y: 4 },
-      { x: 21, y: 2 },
-      { x: 24, y: 0 },
+    points: [
+      { x: 150, y: -130 },
+      { x: 300, y: -260 },
+      { x: 450, y: -390 },
     ],
+    statName: 'Detect depth',
     perLevel: '+10 cm detector depth',
     effects: [{ stat: 'detectorDepthCm', add: 10 }],
     costs: [60, 230, 560],
@@ -82,11 +88,12 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     id: 'shovel',
     name: 'Better Shovel',
     branch: 'digging',
-    cells: [
-      { x: 19, y: 7 },
-      { x: 23, y: 8 },
-      { x: 27, y: 9 },
+    points: [
+      { x: -220, y: 0 },
+      { x: -440, y: 0 },
+      { x: -660, y: 0 },
     ],
+    statName: 'Dig zone width',
     perLevel: 'Dig zones 15% wider',
     effects: [{ stat: 'shovelAccuracy', add: 0.15 }],
     costs: [40, 160, 460],
@@ -95,11 +102,12 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     id: 'shelf',
     name: 'Extra Shelf',
     branch: 'shop',
-    cells: [
-      { x: 11, y: 7 },
-      { x: 7, y: 8 },
-      { x: 3, y: 9 },
+    points: [
+      { x: 220, y: 0 },
+      { x: 440, y: 0 },
+      { x: 660, y: 0 },
     ],
+    statName: 'Shop shelves',
     perLevel: '+1 shelf in the shop',
     effects: [{ stat: 'displaySlots', add: 1 }],
     costs: [80, 260, 660],
@@ -108,11 +116,12 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     id: 'appraisal',
     name: 'Appraisal',
     branch: 'knowledge',
-    cells: [
-      { x: 18, y: 10 },
-      { x: 21, y: 11 },
-      { x: 24, y: 12 },
+    points: [
+      { x: 150, y: 130 },
+      { x: 300, y: 260 },
+      { x: 450, y: 390 },
     ],
+    statName: 'Value ranges',
     firstLevel: 'See value ranges for rare and better items',
     perLevel: 'Value ranges 30% narrower',
     effects: [{ stat: 'appraisal', add: 1 }],
@@ -123,6 +132,21 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
 /** The id of a track's level (1-based), e.g. levelId('bag', 2) = 'bag-2'. */
 export function levelId(trackId: string, level: number): string {
   return `${trackId}-${level}`;
+}
+
+/**
+ * Which track an upgrade belongs to and which level of it it is, e.g.
+ * 'bag-2' is level 2 of Bigger Bag. Undefined for an unknown id.
+ */
+export function upgradeLevel(
+  id: string,
+): { track: UpgradeTrack; level: number } | undefined {
+  for (const track of UPGRADE_TRACKS) {
+    for (let level = 1; level <= track.costs.length; level++) {
+      if (levelId(track.id, level) === id) return { track, level };
+    }
+  }
+  return undefined;
 }
 
 /** Turns each track into one UpgradeDef per level. */
@@ -136,8 +160,8 @@ function trackLevels(track: UpgradeTrack): UpgradeDef[] {
     prerequisites: i === 0 ? [] : [levelId(track.id, i)],
     effects: track.effects,
     icon: `upgrade-${track.id}`, // every level of a track shares its icon
-    x: track.cells[i].x,
-    y: track.cells[i].y,
+    x: track.points[i].x,
+    y: track.points[i].y,
   }));
 }
 
@@ -154,15 +178,21 @@ export const BRANCH_NAMES: Record<UpgradeBranch, string> = {
   knowledge: 'KNOWLEDGE',
 };
 
-/** A branch's name, placed on the tree at the end of its arm. */
+/** Branch names at the outer end of each arm; `anchor` is the side of the text at (x, y). */
 export const TREE_LABELS: readonly (TreeCell & {
   branch: UpgradeBranch;
-  /** Shown dimmed, e.g. a branch with no upgrades yet. */
-  soon?: boolean;
+  anchor: 'left' | 'right';
 })[] = [
-  { branch: 'detector', x: 15, y: 1 },
-  { branch: 'digging', x: 25, y: 6 },
-  { branch: 'gear', x: 5, y: 12 },
-  { branch: 'shop', x: 3, y: 7 },
-  { branch: 'knowledge', x: 27, y: 12 },
+  { branch: 'detector', x: -496, y: -390, anchor: 'right' },
+  { branch: 'detector', x: 496, y: -390, anchor: 'left' },
+  { branch: 'digging', x: -706, y: 0, anchor: 'right' },
+  { branch: 'shop', x: 706, y: 0, anchor: 'left' },
+  { branch: 'gear', x: -496, y: 390, anchor: 'right' },
+  { branch: 'knowledge', x: 496, y: 390, anchor: 'left' },
+];
+
+/** Free spots for future branches, shown as dashed "?" nodes hanging off START. */
+export const TREE_PLACEHOLDERS: readonly TreeCell[] = [
+  { x: 0, y: -150 },
+  { x: 0, y: 150 },
 ];

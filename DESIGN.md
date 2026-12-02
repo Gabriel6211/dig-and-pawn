@@ -704,19 +704,36 @@ shop expansions and new locations.
   the hover popup is a UI kit window. Node states come from `nodeState()`
   (`src/systems/upgrades.ts`, built on `buyProblem`):
 
-  | State      | Meaning                                   | Look                  |
-  | ---------- | ----------------------------------------- | --------------------- |
-  | owned      | bought                                    | gold border           |
-  | affordable | prerequisites owned and enough money      | green border          |
-  | available  | prerequisites owned, not enough money yet | dark border, red cost |
-  | locked     | a prerequisite is missing                 | dark slot, faded icon |
+  | State      | Meaning                                   | Look (A11)                           |
+  | ---------- | ----------------------------------------- | ------------------------------------ |
+  | owned      | bought                                    | gold border, brown fill, check badge |
+  | affordable | prerequisites owned and enough money      | cream border ("available")           |
+  | available  | prerequisites owned, not enough money yet | grey border, red price ("poor")      |
+  | locked     | a prerequisite is missing                 | dark border, faded icon, padlock     |
 
-  Hovering a slot (or moving to it with the arrow keys / WASD) opens a **popup beside it**:
-  name, what it does, "Now: ...", and the cost (green if you can afford it, red with how much
-  more you need) or what it needs first. Clicking it (or Enter) turns the popup into **"Buy for
-  $Y?"** with Buy / Cancel buttons; Enter confirms, Esc or a click on empty space cancels, Esc
-  again goes back to the shop. Drag or the mouse wheel pans the tree when it is bigger than its
-  window.
+  Hovering a slot (or moving to it with the arrow keys / WASD) opens a **popup beside it**.
+  **(A11)** Clicking an affordable node (or Enter) buys it at once; Esc goes back to the shop.
+
+- **Decided (A11) tree redesign:** the owner designed the tree themselves (a spec and an HTML
+  reference, rebuilt in Phaser). START is a 72 px coin node in the middle; six arms go out
+  like a star (Batteries up-left, Coil up-right, Digging left, Shop right, Gear down-left,
+  Appraisal down-right) and two dashed **"?" nodes** above and below START keep room for new
+  branches. Positions are pixels of a **1280x720 window** measured from START (`x`, `y` on each
+  upgrade; the scene multiplies by 0.75 for the 960x540 design), so the whole tree fits at
+  1280x720 and bigger windows scale it up. After owner feedback the arms are spaced wider
+  (220 px steps sideways, 150x130 px diagonally), so the tree is bigger than the screen; you
+  **drag** or **scroll** (by the trackpad's real movement) to move around.
+  Each node is a 56 px square with a notched 4 px border, its 16x16 icon, a branch-colour
+  square in the corner and its price ("OWNED" once bought); owned nodes get a gold check,
+  locked ones a padlock. Lines are gold when both ends are owned, lighter for the next step,
+  dim otherwise. Branch names sit at the arm ends in **branch colours** (Detector cyan,
+  Digging tan, Gear green, Shop purple, Knowledge blue). No panel of its own: the money shows
+  in the game's HUD; a Back to shop button sits bottom-left (Esc works too). **One click buys**
+  an available node (no confirm step). Hover lifts a node and opens a popup: branch, **tier**
+  (steps from START, `upgradeTier`), level, effect, the stat before -> after (worked out from
+  the real systems, so it follows the equipped detector), what's missing, cost and status.
+  The design's colours are snapped to the palette. Buying pops the node and runs a spark to
+  the next level (off with reduce motion).
 
 - **Proposed (P3) shop upgrades:** more display slots, lighting and signage (more customers),
   glass cabinet (attracts collectors), advertising, haggling patience, cleaning station (raises
@@ -1153,3 +1170,4 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-12-01 | **A6:** customers built by a script (`scripts/build-customers.py`): hand-shaped body parts in materials, an automatic shading pass with fabric texture, faces by hand                                                                                                                        | The owner asked for the player's texture and less odd body shapes. Shading every pixel by hand for 9 variants is slow and inconsistent; a script shades them all the same way and swaps colours per material.                                                                                                                                     |
 | 2026-12-01 | **A6:** customers come from the owner's AI-made sheet, converted like the player; the script-drawn customers (`build-customers.py`) are gone                                                                                                                                                 | Next to the Meshy player, anything drawn in code looked like a different game. An image AI in the same style, converted the same way, matches him.                                                                                                                                                                                                |
 | 2026-12-01 | Shop screen redesigned from the owner's Claude Design brief: plaque HUD, Skill tree / Detector top right, new cases with states, register seen from the back, hint ribbon, three-panel tray                                                                                                  | The old screen mixed daily actions with menus in one bottom bar and drew text straight on wood. The brief groups things by what you do and puts all text on plates.                                                                                                                                                                               |
+| 2026-12-01 | **A11:** the upgrade tree follows the owner's own design (star layout, 56 px notched nodes, branch colours, price under each node, '?' spots, drag or scroll to move); one click buys; colours snapped to the palette                                                                        |
