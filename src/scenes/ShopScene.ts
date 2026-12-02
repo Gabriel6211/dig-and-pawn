@@ -149,8 +149,11 @@ const GRID_X = STORAGE_PANEL.x + PANEL_PAD;
 const GRID_Y = TRAY_Y + 64;
 /** The rarity filter chips' row, above the grid. */
 const CHIPS_Y = TRAY_Y + 36;
-/** The footer under the grid: hint and Sell junk. */
-const FOOTER_Y = TRAY_Y + 209;
+/**
+ * The footer under the grid: hint and Sell junk. Its 18 px row ends ~10 px
+ * above the panel's bottom (the mockup's 16 px padding x 0.6).
+ */
+const FOOTER_Y = TRAY_Y + 202;
 /** The row of text at the top of each panel ("STORAGE", the item's name). */
 const HEADER_Y = TRAY_Y + 10;
 
