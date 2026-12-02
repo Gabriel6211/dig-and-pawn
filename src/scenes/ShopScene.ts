@@ -443,6 +443,11 @@ export class ShopScene extends Phaser.Scene {
     }
   }
 
+  /** True while customers are in (R1: quitting warns). */
+  get isOpen(): boolean {
+    return this.customers.isOpen;
+  }
+
   /**
    * Restarts the scene at the window's new UI scale, keeping the selection
    * and status, unless the shop day is on (customers still in) or its report

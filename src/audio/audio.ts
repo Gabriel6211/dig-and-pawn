@@ -6,7 +6,7 @@
  * - Effects are rendered once by initAudio() (see synth.ts) into Phaser's
  *   audio cache, so they play like any loaded sound.
  * - Music crossfades: the old track fades out while the new one fades in.
- *   Volume changes (Pause panel, M) apply to the playing track at once.
+ *   Volume changes (Settings, M) apply to the playing track at once.
  * - Browser autoplay rule: a page may not make sound until the player clicks
  *   or presses a key. Phaser "unlocks" audio on that first input. Until then
  *   effects are skipped (not queued, so they don't all burst out at once) and

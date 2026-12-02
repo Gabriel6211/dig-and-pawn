@@ -90,6 +90,6 @@ export class PreloadScene extends Phaser.Scene {
 
   create(): void {
     initAudio(this.game);
-    fadeTo(this, SceneKey.Shop);
+    fadeTo(this, SceneKey.Title);
   }
 }

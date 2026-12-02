@@ -9,8 +9,14 @@
  *   focus and when the page is closed or reloaded (see main.ts and
  *   scenes/transition.ts), so scenes don't need to call save() themselves.
  */
-import { loadGame, saveGame, type LoadStatus } from './save';
-import { createNewGame, type GameState } from './state';
+import {
+  loadGame,
+  PREVIOUS_KEY,
+  saveGame,
+  serialize,
+  type LoadStatus,
+} from './save';
+import { createNewGame, hasProgress, type GameState } from './state';
 import { LocalStorageAdapter, type StorageAdapter } from './storage';
 
 type Listener = (state: Readonly<GameState>) => void;
@@ -19,6 +25,7 @@ export class GameStore {
   private state: GameState = createNewGame();
   private readonly listeners = new Set<Listener>();
   private readonly storage: StorageAdapter;
+  private status: LoadStatus | null = null;
 
   constructor(storage: StorageAdapter) {
     this.storage = storage;
@@ -27,12 +34,23 @@ export class GameStore {
   /** Read the saved game (or start a new one). Call once, at boot. */
   load(): LoadStatus {
     const { state, status } = loadGame(this.storage);
+    this.status = status;
     this.replace(state);
     return status;
   }
 
-  /** Write the current state to storage. Returns false if that failed. */
+  /** How load() went, or null before it ran. */
+  get loadStatus(): LoadStatus | null {
+    return this.status;
+  }
+
+  /**
+   * Write the current state to storage. Returns false if that failed.
+   * Does nothing before load(): until then the state is an empty new game, and
+   * leaving the page while it loads must not write that over the real save (R1).
+   */
   save(): boolean {
+    if (this.status === null) return false;
     return saveGame(this.storage, this.state);
   }
 
@@ -50,6 +68,21 @@ export class GameStore {
   replace(state: GameState): void {
     this.state = state;
     this.notify();
+  }
+
+  /**
+   * The title screen's New game (R1): starts over but keeps the settings. The
+   * old game is copied to PREVIOUS_KEY first; if that fails, nothing changes
+   * and this returns false.
+   */
+  newGame(): boolean {
+    const old = this.state;
+    if (hasProgress(old) && !this.storage.save(PREVIOUS_KEY, serialize(old))) {
+      return false;
+    }
+    this.replace({ ...createNewGame(), settings: { ...old.settings } });
+    this.save();
+    return true;
   }
 
   /** Throw away all progress and start a new game, saved straight away. */
