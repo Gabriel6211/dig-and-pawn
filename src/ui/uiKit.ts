@@ -74,7 +74,11 @@ export function iconScale(k = 1): number {
   return fontSize(8, k) / 4;
 }
 
-function generate(
+/**
+ * Turns a pixel map into a texture called `key`, once (later calls do
+ * nothing). `pixelWidth` draws each map pixel that many pixels wide.
+ */
+export function generatePixelTexture(
   scene: Phaser.Scene,
   key: string,
   map: PixelMap,
@@ -95,16 +99,17 @@ function generate(
  */
 export function registerUiKit(scene: Phaser.Scene): void {
   for (const [style, art] of Object.entries(FRAMES)) {
-    generate(scene, frameKey(style as PanelStyle), art.map);
+    generatePixelTexture(scene, frameKey(style as PanelStyle), art.map);
   }
-  for (const [key, map] of Object.entries(UI_ICONS)) generate(scene, key, map);
-  generate(scene, CURSOR, CURSOR_MAP);
+  for (const [key, map] of Object.entries(UI_ICONS))
+    generatePixelTexture(scene, key, map);
+  generatePixelTexture(scene, CURSOR, CURSOR_MAP);
   for (const [key, map] of Object.entries(UPGRADE_ICONS)) {
-    generate(scene, key, map);
+    generatePixelTexture(scene, key, map);
   }
-  generate(scene, TREE_COIN, COIN_ICON);
-  generate(scene, TREE_CHECK, CHECK_BADGE);
-  generate(scene, TREE_LOCK, LOCK_BADGE);
-  generate(scene, TREE_DOTS, dotTile());
-  generate(scene, TREE_QUESTION, QUESTION_MARK);
+  generatePixelTexture(scene, TREE_COIN, COIN_ICON);
+  generatePixelTexture(scene, TREE_CHECK, CHECK_BADGE);
+  generatePixelTexture(scene, TREE_LOCK, LOCK_BADGE);
+  generatePixelTexture(scene, TREE_DOTS, dotTile());
+  generatePixelTexture(scene, TREE_QUESTION, QUESTION_MARK);
 }

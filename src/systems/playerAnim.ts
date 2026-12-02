@@ -30,9 +30,19 @@ export interface PlayerAnimState {
   moving: boolean;
   /** The dig minigame is open. */
   digging: boolean;
+  /** The dig just found its item: he holds it up (A12). */
+  revealing?: boolean;
   /** Detector signal strength, 0..1. */
   signal: number;
 }
+
+/**
+ * The sheet's dig-right tag is kneel, dig, throw sand, hold up the find.
+ * RunScene splits it in two (A12): 'dig-loop' repeats the first three while
+ * digging, and 'dig-hold' is the last frame, shown as the item comes out.
+ */
+export const DIG_TAG = 'dig-right';
+export const DIG_LOOP_FRAMES = 3;
 
 /** An animation tag from the player sheet, and whether to mirror it. */
 export interface PlayerAnim {
@@ -42,7 +52,8 @@ export interface PlayerAnim {
 }
 
 /**
- * The animation to play (tags in public/assets/sprites/char-player.json):
+ * The animation to play (tags in public/assets/sprites/char-player.json,
+ * plus the two dig parts above):
  * digging beats walking, walking beats standing; standing still over a
  * signal sweeps the detector to pinpoint it, otherwise the player idles.
  * Walking, sweeping and digging are only drawn side-on, so facing up or
@@ -51,7 +62,9 @@ export interface PlayerAnim {
  */
 export function playerAnim(state: PlayerAnimState): PlayerAnim {
   const flip = state.side === 'left';
-  if (state.digging) return { tag: 'dig-right', flip };
+  if (state.digging) {
+    return { tag: state.revealing ? 'dig-hold' : 'dig-loop', flip };
+  }
   if (state.moving) return { tag: 'walk-right', flip };
   if (state.signal > 0) return { tag: 'sweep-right', flip };
   if (state.facing === 'up' || state.facing === 'down') {

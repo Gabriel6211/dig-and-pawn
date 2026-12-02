@@ -285,11 +285,10 @@ export function playDig(
     const start = dig.targetStart;
     const end = start + step.targetWidth;
     const window = step.targetWidth / step.speed;
-    seconds +=
-      travelTo(dig.cursor, dig.direction, start, end) / step.speed + window / 2;
+    seconds += travelTo(dig.cursor, start, end) / step.speed + window / 2;
     const hit = rng.float() < 1 - Math.exp(-window / player.reactionSeconds);
     // Put the cursor where the press lands; press() decides hit or miss.
-    dig.cursor = hit ? (start + end) / 2 : start > 0 ? 0 : 1;
+    dig.cursor = hit ? (start + end) / 2 : start > 0 ? 0 : (end + 1) / 2;
     press(dig, rng);
   }
   return { condition: digResult(dig).condition, seconds };

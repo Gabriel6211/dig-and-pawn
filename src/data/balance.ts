@@ -101,23 +101,31 @@ export const DIG_STEPS: Record<Rarity, number> = {
   legendary: 7,
 };
 
-/** The first step's target zone, as a fraction of the bar (0.2 = a fifth of it). */
+/** The first step's target zone, as a fraction of the dial (0.2 = a fifth of it). */
 export const DIG_FIRST_TARGET_WIDTH = 0.2;
 
 /** Each step's target is this times the last one: 0.85 makes it 15% smaller. */
 export const DIG_TARGET_SHRINK = 0.85;
 
-/** The first step's cursor speed, in bar widths per second (0.7 crosses in 1.4 s). */
+/** The first step's cursor speed, in laps of the dial per second (0.7 goes round in 1.4 s). */
 export const DIG_FIRST_SPEED = 0.7;
 
 /** Each step's cursor is this times faster than the last: 1.15 = 15% faster. */
 export const DIG_SPEED_GROWTH = 1.15;
 
 /**
- * A new target appears at least this far ahead of the cursor (in bar widths of travel,
- * counting bounces), so there's always time to react.
+ * A new target appears at least this far ahead of the cursor (in laps of travel), so there's
+ * always time to react.
  */
-export const DIG_MIN_REACTION_DISTANCE = 0.25;
+export const DIG_MIN_REACTION_DISTANCE = 0.5;
+
+/**
+ * Grace window for a press, in ms: it's a hit if the cursor was inside the zone at any
+ * moment this long before the press was handled (within the current step). The game reads a
+ * key a frame after it's pressed and the screen shows each frame a little late, so without
+ * it a press that looked on target could land just past the zone's edge.
+ */
+export const DIG_PRESS_GRACE_MS = 50;
 
 /**
  * The item's condition after this many misses: 0 misses = 100, 1 = 65, 2 = 30. One more miss
