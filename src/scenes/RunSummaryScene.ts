@@ -47,6 +47,7 @@ export class RunSummaryScene extends Phaser.Scene {
     day: 1,
     items: [],
     stats: { targetsDug: 0, itemsBroken: 0 },
+    completedSets: [],
     remainingMs: 0,
   };
   /** UI scale (see uiScale in layout.ts); the layout is rebuilt when it changes. */
@@ -62,6 +63,7 @@ export class RunSummaryScene extends Phaser.Scene {
       day: data.day ?? 1,
       items: data.items ?? [],
       stats: data.stats ?? { targetsDug: 0, itemsBroken: 0 },
+      completedSets: data.completedSets ?? [],
       remainingMs: data.remainingMs ?? 0,
     };
   }
@@ -177,6 +179,11 @@ export class RunSummaryScene extends Phaser.Scene {
       `Targets dug: ${stats.targetsDug}   Broken: ${stats.itemsBroken}`,
       COLORS.textDim,
     );
+
+    const { completedSets } = this.summary;
+    if (completedSets.length > 0) {
+      centred(424, `Set complete: ${completedSets.join(', ')}!`, COLORS.gold);
+    }
 
     const back = new Button(this, s(MIN_WIDTH / 2), s(468), {
       label: 'Back to shop',

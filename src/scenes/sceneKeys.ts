@@ -52,6 +52,8 @@ export interface RunSummaryData {
   /** What was in the bag at the end, in the order found. */
   items: ItemInstance[];
   stats: RunStats;
+  /** Names of the collection sets these finds completed (P6). */
+  completedSets: string[];
   /** Time left on the clock when the run ended, in ms; 0 when it ran out (C10). */
   remainingMs: number;
 }

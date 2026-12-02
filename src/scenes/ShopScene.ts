@@ -9,7 +9,6 @@ import {
   sellAllJunk,
   sellToDealer,
 } from '../systems/dealer';
-import { missingSetItemsInStorage } from '../systems/collection';
 import { gameStore } from '../systems/gameStore';
 import { moneyChangeText } from '../systems/juice';
 import type { DisplayedItem } from '../systems/state';
@@ -59,6 +58,7 @@ import {
 } from '../ui/pixelFont';
 import { MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
+import { setBookBackdrop } from './bookParts';
 import { Lectern } from './Lectern';
 import { SceneKey } from './sceneKeys';
 import { togglePause } from './PauseScene';
@@ -703,9 +703,8 @@ export class ShopScene extends Phaser.Scene {
     this.lectern = new Lectern(this, this.p(LECTERN.x), this.p(LECTERN.y), {
       k: this.k,
       body: this.body,
-      tagFont: this.floorFontPx,
       overlay: this.floorText,
-      onOpen: () => this.leaveTo(SceneKey.Book),
+      onOpen: () => this.openBook(),
     });
     this.room.behindCounter.add(this.lectern);
     this.content.add([this.actors, this.floorText]);
@@ -860,7 +859,6 @@ export class ShopScene extends Phaser.Scene {
     const h = this.p(PLAQUE.height);
     const midY = y + h / 2;
     this.moneyText.setText(`$${state.money}`);
-    this.lectern.setCount(missingSetItemsInStorage(state));
     this.dayText.setText(`Day ${state.day}`);
     // A10: "+$X" / "-$X" floats out of the plaque when the money changes.
     const change = state.money - (this.shownMoney ?? state.money);
@@ -1761,6 +1759,20 @@ export class ShopScene extends Phaser.Scene {
       return;
     }
     fadeTo(this, scene);
+  }
+
+  /** The book opens over a blurred picture of the shop, without a fade. */
+  private openBook(): void {
+    if (this.customers.isOpen) {
+      this.leaveTo(SceneKey.Book); // says to wait
+      return;
+    }
+    gameStore.save();
+    this.game.renderer.snapshot((picture) => {
+      if (!this.scene.isActive()) return;
+      if (picture instanceof HTMLImageElement) setBookBackdrop(this, picture);
+      this.scene.start(SceneKey.Book);
+    });
   }
 
   private onVisit(visit: Visit | null): void {

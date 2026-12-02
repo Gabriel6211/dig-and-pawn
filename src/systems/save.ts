@@ -66,8 +66,8 @@ export const MIGRATIONS: Record<number, Migration> = {
   // v6 (E7): stats.totalTips. Nothing to change: readState() gives a save
   // without it 0 tips.
   5: (save) => save,
-  // v7 (P6): discovered and collection. Nothing to change: readState() works
-  // out what a save without them must have found.
+  // v7 (P6): discovered. Nothing to change: readState() works
+  // out what a save without it must have found.
   6: (save) => save,
 };
 
@@ -261,15 +261,6 @@ function isDiscovered(value: unknown): value is Record<string, number | null> {
   );
 }
 
-function isCollection(value: unknown): value is Record<string, ItemInstance> {
-  return (
-    isRecord(value) &&
-    Object.entries(value).every(
-      ([defId, item]) => isItemInstance(item) && item.defId === defId,
-    )
-  );
-}
-
 function read<T>(
   source: Record<string, unknown>,
   key: string,
@@ -315,7 +306,6 @@ function readState(raw: Record<string, unknown>): GameState {
       isDiscovered,
       discoveredFrom({ backroom, displaySlots, priceBook }),
     ),
-    collection: read(raw, 'collection', isCollection, fresh.collection),
     lastShopDay: read(raw, 'lastShopDay', isNumber, fresh.lastShopDay),
     bagSize: read(raw, 'bagSize', isNumber, fresh.bagSize),
     purchasedUpgradeIds: read(

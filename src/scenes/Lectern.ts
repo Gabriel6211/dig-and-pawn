@@ -2,7 +2,6 @@ import Phaser from 'phaser';
 import { playSfx } from '../audio/audio';
 import { drawPixelIcon } from '../ui/Button';
 import { Panel } from '../ui/Panel';
-import { PIXEL_FONT_BOLD, PIXEL_FONT_SIZE, TEXT_HEIGHT } from '../ui/pixelFont';
 import { type PixelIcon, SHOP_THEME } from '../ui/shopTheme';
 import { px } from './layout';
 
@@ -159,8 +158,6 @@ export interface LecternOptions {
   k: number;
   /** The shop's body text, for the tooltip. */
   body: { font: string; size: number; height: number };
-  /** The size of the number on the paper tag (bold). */
-  tagFont: number;
   /** The tooltip goes here, above the customers. */
   overlay: Phaser.GameObjects.Container;
   onOpen: () => void;
@@ -169,18 +166,13 @@ export interface LecternOptions {
 /**
  * The lectern with the collections book (P6): click it, or Tab to it and
  * press Enter, to open the book. All of it lights up and a tooltip shows
- * while it's pointed at. A paper tag like the price tags counts the set
- * items in storage the collection still misses.
+ * while it's pointed at.
  *
  * x/y is the middle of its base. The shop's Menu treats it like a Button.
  */
 export class Lectern extends Phaser.GameObjects.Container {
   private readonly normal: Phaser.GameObjects.Graphics;
   private readonly lit: Phaser.GameObjects.Graphics;
-  private readonly tag: Phaser.GameObjects.Container;
-  private readonly tagBack: Phaser.GameObjects.Graphics;
-  private readonly tagText: Phaser.GameObjects.BitmapText;
-  private readonly tagFont: number;
   private readonly tip: Phaser.GameObjects.Container;
   private readonly k: number;
   private readonly onOpen: () => void;
@@ -196,7 +188,6 @@ export class Lectern extends Phaser.GameObjects.Container {
   ) {
     super(scene, x, y);
     this.k = options.k;
-    this.tagFont = options.tagFont;
     this.onOpen = options.onOpen;
     const s = Math.max(1, Math.round(px(38, this.k) / 16));
     const left = -(WIDTH / 2) * s;
@@ -209,15 +200,7 @@ export class Lectern extends Phaser.GameObjects.Container {
     this.normal = draw(lecternRects());
     this.lit = draw(litRects());
 
-    this.tagBack = scene.make.graphics({}, false);
-    this.tagText = scene.make
-      .bitmapText({ font: PIXEL_FONT_BOLD, size: this.tagFont }, false)
-      .setTint(0x3a1a10);
-    this.tag = scene.make
-      .container({ x: left + s, y: top + 16 * s }, false)
-      .setRotation(Phaser.Math.DegToRad(-6));
-    this.tag.add([this.tagBack, this.tagText]);
-    this.add([this.normal, this.lit, this.tag]);
+    this.add([this.normal, this.lit]);
 
     const { body, overlay } = options;
     const padX = px(8, this.k);
@@ -260,7 +243,6 @@ export class Lectern extends Phaser.GameObjects.Container {
       if (this.pressed) this.press();
       this.pressed = false;
     });
-    this.setCount(0);
     this.draw();
     scene.add.existing(this);
   }
@@ -274,27 +256,6 @@ export class Lectern extends Phaser.GameObjects.Container {
   press(): void {
     playSfx('uiClick');
     this.onOpen();
-  }
-
-  /** The number on the paper tag; no tag for 0. */
-  setCount(count: number): this {
-    this.tag.setVisible(count > 0);
-    this.tagText.setText(`${count}`);
-    const line = Math.max(1, px(1.8, this.k));
-    const padX = px(5, this.k);
-    const padY = px(4, this.k);
-    const w = Math.ceil(this.tagText.width) + 2 * padX;
-    const h = (TEXT_HEIGHT * this.tagFont) / PIXEL_FONT_SIZE + 2 * padY;
-    this.tagBack
-      .clear()
-      .fillStyle(OUTLINE)
-      .fillRect(-line, -line, w + 2 * line, h + 2 * line)
-      .fillStyle(PAGE)
-      .fillRect(0, 0, w, h)
-      .fillStyle(0x000000, 0.3)
-      .fillRect(0, h - line, w, line);
-    this.tagText.setPosition(padX, padY);
-    return this;
   }
 
   private draw(): void {
