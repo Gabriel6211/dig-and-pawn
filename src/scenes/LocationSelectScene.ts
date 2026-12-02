@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import type { PaletteKey } from '../art/palette';
 import { playSfx } from '../audio/audio';
 import { LOCATIONS } from '../data/locations';
 import {
@@ -52,7 +53,13 @@ const PLATE = { x: 8, y: 6, gap: 6 };
 
 /** How thick a landmark's outline is, in map pixels. */
 const OUTLINE = 2;
-/** The selected place's outline fades from gold to yellow and back in this time. */
+/**
+ * The selected place's outline is twice as thick and two-tone. Each ring fades
+ * between its two colours; they're far apart, or the fade can't be seen.
+ */
+const INNER_GLOW = ['Y', 'W'] as const;
+const OUTER_GLOW = ['O', 'y'] as const;
+/** How long a fade there and back takes. */
 const PULSE_MS = 1_800;
 /** The selected pin's height above its spot, one step at a time. */
 const BOB = [0, 1, 2, 3, 4, 3, 2, 1];
@@ -64,6 +71,8 @@ interface Place {
   landmark: Phaser.GameObjects.Image;
   /** Copies of the landmark in one colour, shifted to peek out all round it. */
   outline: Phaser.GameObjects.Image[];
+  /** The same, further out: only the selected place shows it. */
+  glow: Phaser.GameObjects.Image[];
   pin: Phaser.GameObjects.Image;
   plate: Phaser.GameObjects.Graphics;
   name: Phaser.GameObjects.BitmapText;
@@ -230,19 +239,26 @@ export class LocationSelectScene extends Phaser.Scene {
     const landmarks = LOCATIONS.map((location) => {
       const { landmark } = MAP_PLACES[location.id];
       const { key } = placeArt(location.id, false);
-      const outline = [-1, 0, 1].flatMap((dx) =>
-        [-1, 0, 1]
-          .filter((dy) => dx !== 0 || dy !== 0)
-          .map((dy) =>
-            this.add
-              .image(landmark.x + dx * OUTLINE, landmark.y + dy * OUTLINE, key)
-              .setOrigin(0),
-          ),
-      );
+      const ring = (distance: number) =>
+        [-1, 0, 1].flatMap((dx) =>
+          [-1, 0, 1]
+            .filter((dy) => dx !== 0 || dy !== 0)
+            .map((dy) =>
+              this.add
+                .image(
+                  landmark.x + dx * distance,
+                  landmark.y + dy * distance,
+                  key,
+                )
+                .setOrigin(0),
+            ),
+        );
+      const glow = ring(2 * OUTLINE);
+      const outline = ring(OUTLINE);
       const image = this.add.image(landmark.x, landmark.y, key).setOrigin(0);
-      this.map.add([...outline, image]);
+      this.map.add([...glow, ...outline, image]);
       this.clickable(image, location);
-      return { image, outline };
+      return { image, outline, glow };
     });
     this.addAnimations((locationId) => locationId !== undefined);
 
@@ -259,11 +275,12 @@ export class LocationSelectScene extends Phaser.Scene {
       this.map.add([pin, plate, name, cost, zone]);
       this.clickable(pin, location);
       this.clickable(zone, location);
-      const { image: landmark, outline } = landmarks[i];
+      const { image: landmark, outline, glow } = landmarks[i];
       this.places.push({
         location,
         landmark,
         outline,
+        glow,
         pin,
         plate,
         name,
@@ -308,7 +325,8 @@ export class LocationSelectScene extends Phaser.Scene {
   }
 
   private drawPlace(place: Place): void {
-    const { location, landmark, outline, pin, plate, name, cost, zone } = place;
+    const { location, landmark, outline, glow, pin, plate, name, cost, zone } =
+      place;
     const open = isLocationUnlocked(gameStore.get(), location);
     const selected = location === this.selected;
     const hovered = location === this.hovered && !selected;
@@ -317,8 +335,14 @@ export class LocationSelectScene extends Phaser.Scene {
     for (const copy of outline) {
       copy
         .setTexture(key)
-        .setTintFill(paletteColor(selected ? 'Y' : 'W'))
+        .setTintFill(paletteColor(selected ? INNER_GLOW[0] : 'W'))
         .setVisible(selected || hovered);
+    }
+    for (const copy of glow) {
+      copy
+        .setTexture(key)
+        .setTintFill(paletteColor(OUTER_GLOW[0]))
+        .setVisible(selected);
     }
     const look = selected ? 'selected' : open ? 'open' : 'locked';
     pin.setTexture(MAP_PINS[look].key).setY(MAP_PLACES[location.id].pin.y);
@@ -334,23 +358,29 @@ export class LocationSelectScene extends Phaser.Scene {
       lineHeight + 2 * padY + (open ? 0 : lineHeight + this.p(PLATE.gap));
     const x = spot.x - Math.floor(width / 2);
     const y = spot.y - Math.floor(lineHeight / 2) - padY;
-    const fill = open ? SHOP_THEME.wood : SHOP_THEME.chip;
+    const fill = selected
+      ? SHOP_THEME.primary
+      : open
+        ? SHOP_THEME.wood
+        : SHOP_THEME.chip;
+    const nameColor = open ? SHOP_THEME.text : SHOP_THEME.label;
     plate.clear();
     if (selected || hovered) {
       const ring = 2 * this.line;
       plate
-        .fillStyle(selected ? SHOP_THEME.gold : paletteColor('W'))
+        .fillStyle(paletteColor('W'))
         .fillRect(x - ring, y - ring, width + 2 * ring, height + 2 * ring);
     }
     pixelFrame(plate, x, y, width, height, fill, this.line);
     name
       .setPosition(spot.x - Math.floor(name.width / 2), y + padY)
-      .setTint(open ? SHOP_THEME.text : SHOP_THEME.label);
+      .setTint(selected ? SHOP_THEME.primaryText : nameColor);
     cost
       .setPosition(
         spot.x - Math.floor(cost.width / 2),
         y + padY + lineHeight + this.p(PLATE.gap),
       )
+      .setTint(selected ? SHOP_THEME.primaryText : SHOP_THEME.gold)
       .setVisible(!open);
     zone.setPosition(x, y).setSize(width, height);
     // setSize leaves the clickable area as it was, so size that too.
@@ -362,16 +392,12 @@ export class LocationSelectScene extends Phaser.Scene {
     if (gameStore.get().settings.reduceMotion) return;
     const place = this.places.find((p) => p.location === this.selected);
     if (!place) return;
-    // A sine wave from 0 (gold) to 1 (yellow): slows down at both ends.
+    // A sine wave from 0 to 1 and back: slows down at both ends.
     const t = (1 - Math.cos((time / PULSE_MS) * 2 * Math.PI)) / 2;
-    const { r, g, b } = Phaser.Display.Color.Interpolate.ColorWithColor(
-      Phaser.Display.Color.IntegerToColor(paletteColor('Y')),
-      Phaser.Display.Color.IntegerToColor(paletteColor('y')),
-      1,
-      t,
-    );
-    const color = Phaser.Display.Color.GetColor(r, g, b);
-    for (const copy of place.outline) copy.setTintFill(color);
+    const inner = fade(INNER_GLOW, t);
+    const outer = fade(OUTER_GLOW, t);
+    for (const copy of place.outline) copy.setTintFill(inner);
+    for (const copy of place.glow) copy.setTintFill(outer);
     const step = Math.floor(time / BOB_STEP_MS) % BOB.length;
     place.pin.y = MAP_PLACES[place.location.id].pin.y - BOB[step];
   }
@@ -637,6 +663,20 @@ export class LocationSelectScene extends Phaser.Scene {
     const { font, size } = this.body;
     return this.add.bitmapText(x, y, font, text, size).setTint(tint);
   }
+}
+
+/** The colour `t` (0 to 1) of the way between two palette colours. */
+function fade(
+  [from, to]: readonly [PaletteKey, PaletteKey],
+  t: number,
+): number {
+  const { r, g, b } = Phaser.Display.Color.Interpolate.ColorWithColor(
+    Phaser.Display.Color.IntegerToColor(paletteColor(from)),
+    Phaser.Display.Color.IntegerToColor(paletteColor(to)),
+    1,
+    t,
+  );
+  return Phaser.Display.Color.GetColor(r, g, b);
 }
 
 /** A locked place's second line, e.g. "$220  Wide Sweep". */
