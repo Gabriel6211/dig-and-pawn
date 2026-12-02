@@ -54,7 +54,45 @@ const FONTS = [
     atlasWidth: 128,
     bold: true,
   },
+  {
+    // Between m5x7 at 1x and 2x: redrawn on a 1.5x grid (capitals 10 px) with
+    // every stroke 2 px wide and 1 px high. Plain 1.5x scaling would make some
+    // strokes thicker than others.
+    source: 'art/fonts/m5x7.ttf',
+    name: 'm5x7-mid',
+    credit:
+      'm5x7 by Daniel Linssen (https://managore.itch.io/m5x7), CC0 1.0, redrawn larger.',
+    unitsPerPixel: 64,
+    ascent: 7,
+    descent: 2,
+    capRows: 7,
+    lineHeight: 15,
+    scale: 1,
+    atlasWidth: 128,
+    mid: true,
+  },
 ];
+
+/** Redraws lit m5x7 pixels 1.5x apart, joining neighbours with even strokes. */
+function midPixels(pixels) {
+  const lit = new Set(pixels.map(([c, r]) => `${c},${r}`));
+  const at = (c, r) => lit.has(`${c},${r}`);
+  const m = (v) => Math.round(v * 1.5);
+  const out = new Set();
+  // Each dot is 2 px wide.
+  const put = (x, y) => out.add(`${x},${y}`).add(`${x + 1},${y}`);
+  for (const [c, r] of pixels) {
+    put(m(c), m(r));
+    if (at(c + 1, r)) for (let x = m(c); x <= m(c + 1); x++) put(x, m(r));
+    if (at(c, r + 1)) for (let y = m(r); y <= m(r + 1); y++) put(m(c), y);
+    for (const d of [-1, 1]) {
+      if (!at(c + d, r + 1) || at(c + d, r) || at(c, r + 1)) continue;
+      if (m(r + 1) - m(r) === 2) put(m(c), m(r) + 1);
+      if (Math.abs(m(c + d) - m(c)) === 2) put(m(c) + d, m(r + 1));
+    }
+  }
+  return [...out].map((key) => key.split(',').map(Number));
+}
 
 /** Splits a glyph path into closed polygons (m5x7 only uses straight lines). */
 function polygons(path) {
@@ -94,7 +132,9 @@ function inside(polys, x, y) {
 
 function buildFont(cfg) {
   const font = opentype.loadSync(cfg.source);
-  const cellHeight = cfg.ascent + cfg.descent;
+  const sourceRows = cfg.ascent + cfg.descent;
+  const cellHeight = cfg.mid ? Math.ceil(sourceRows * 1.5) : sourceRows;
+  const capRows = cfg.mid ? 10 : cfg.capRows;
   const glyphs = CHARS.map((char) => {
     const glyph = font.charToGlyph(char);
     if (glyph.index === 0) throw new Error(`${cfg.name} has no "${char}"`);
@@ -102,7 +142,7 @@ function buildFont(cfg) {
     const polys = polygons(glyph.path);
     // Lit pixels as [column, row], row 0 = top of the cell.
     let pixels = [];
-    for (let row = 0; row < cellHeight; row++) {
+    for (let row = 0; row < sourceRows; row++) {
       for (let col = 0; col < advance + 2; col++) {
         const x = (col + 0.5) * cfg.unitsPerPixel;
         const y = (cfg.ascent - row - 0.5) * cfg.unitsPerPixel;
@@ -115,6 +155,10 @@ function buildFont(cfg) {
       for (const [c, r] of pixels) lit.add(`${c + 1},${r}`);
       pixels = [...lit].map((key) => key.split(',').map(Number));
       advance += 1;
+    }
+    if (cfg.mid) {
+      pixels = midPixels(pixels);
+      advance = Math.round(advance * 1.5);
     }
     // Trim to the lit area so the atlas only stores what's drawn.
     const cols = pixels.map(([c]) => c);
@@ -160,7 +204,8 @@ function buildFont(cfg) {
   // Text's y is the top of the capitals: shift rows so the cap top is 0.
   const capTop = cfg.ascent - cfg.capRows;
   // The size whose capitals are CAP_AT_SIZE_8 * size / 8 tall.
-  const size = (8 * S(cfg.capRows)) / CAP_AT_SIZE_8;
+  // Phaser only reads whole numbers here; pixelFont.ts sets m5x7-mid's 40/7.
+  const size = (8 * S(capRows)) / CAP_AT_SIZE_8;
 
   const charLines = glyphs.map(
     (g) =>
@@ -173,7 +218,7 @@ function buildFont(cfg) {
 <!-- ${cfg.credit} -->
 <font>
   <info face="${cfg.name}" size="${size}" bold="0" italic="0" smooth="0"/>
-  <common lineHeight="${S(cfg.lineHeight)}" base="${S(cfg.capRows)}" scaleW="${W}" scaleH="${H}" pages="1"/>
+  <common lineHeight="${S(cfg.lineHeight)}" base="${S(capRows)}" scaleW="${W}" scaleH="${H}" pages="1"/>
   <pages>
     <page id="0" file="${cfg.name}.png"/>
   </pages>

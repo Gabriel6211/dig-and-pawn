@@ -38,6 +38,7 @@ export interface ButtonOptions {
     subtitle?: string;
     subtitleColor?: number;
     subtitleSize?: number;
+    subtitleFont?: string;
     /**
      * Space left and right of the icon and label. With it and no width the
      * button is as wide as its contents, like the mockup's padding: 0 16px.
@@ -173,7 +174,7 @@ export class Button extends Phaser.GameObjects.Container {
         scene,
         this.labelX ?? 0,
         0,
-        options.font ?? PIXEL_FONT,
+        this.flat.subtitleFont ?? options.font ?? PIXEL_FONT,
         this.flat.subtitle,
         subSize,
       ).setTint(this.flat.subtitleColor ?? this.flat.text);
