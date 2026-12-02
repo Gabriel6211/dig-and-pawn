@@ -1071,17 +1071,19 @@ export class ShopScene extends Phaser.Scene {
     }
     this.content.bringToTop(this.emptyText);
 
-    // Footer (brief §4a): a hint, and Sell junk as a small outlined button.
+    // Footer (brief §4a): a hint, and Sell junk as a small outlined button,
+    // both centred on one line (the mockup's align-items: center).
+    const footerMid = this.p(FOOTER_Y + 9);
     this.text(
       this.p(GRID_X),
-      this.p(FOOTER_Y + 4),
+      Math.round(footerMid - this.smallTextHeight / 2),
       'Drag an item onto a shelf, or select it',
       SHOP_THEME.label,
       this.smallFont,
     );
     this.junkButton = chip(
       right - this.p(124),
-      this.p(FOOTER_Y + 9),
+      footerMid,
       this.p(124),
       '',
       () => this.sellJunk(),

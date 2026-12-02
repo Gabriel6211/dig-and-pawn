@@ -216,6 +216,7 @@ export class Button extends Phaser.GameObjects.Container {
       this.hovered = false;
       this.pressed = false;
       this.draw();
+      this.emit('unhover');
     });
     this.on('pointerdown', () => {
       if (!this.enabled) return;
