@@ -30,6 +30,7 @@ import {
   swapOntoShelf,
   type Visit,
 } from '../systems/shop';
+import { getModifiers } from '../systems/upgrades';
 import { conditionLabel } from '../systems/value';
 import { RARITIES, type ItemInstance, type Rarity } from '../types/items';
 import { formatTime } from '../systems/run';
@@ -62,7 +63,16 @@ import { DayReportPanel } from './DayReportPanel';
 import { floatAway } from './effects';
 import { REACTION_COLORS, ShopCustomers } from './ShopCustomers';
 import { ShopRoom } from './ShopRoom';
+import { drawShopUpgrades } from './shopUpgradeDecor';
 import { fadeIn, fadeTo } from './transition';
+
+/**
+ * The Velvet Displays bonus (P3): the price notebook's dollars, its verdicts
+ * and the quick prices all follow what customers feel an item is worth.
+ */
+function priceTolerance(): number {
+  return getModifiers(gameStore.get()).priceTolerance;
+}
 
 // Everything is in design pixels of the 960x540 safe area. The scene scales
 // them by its UI scale k with this.p() (see uiScale in layout.ts), so the shop
@@ -650,6 +660,17 @@ export class ShopScene extends Phaser.Scene {
       });
       this.content.add(zone);
     }
+
+    // Shop upgrades (P3) over the cases and under the customers. Drawn once:
+    // upgrades are bought on another screen, which rebuilds this one.
+    const decor = this.add.graphics();
+    this.content.add(decor);
+    drawShopUpgrades(decor, gameStore.get(), {
+      p: (length) => this.p(length),
+      shelfXs: Array.from({ length: shelves }, (_, slot) => this.shelfX(slot)),
+      caseTop: CASES_TOP,
+      caseWidth: CASE_W * 0.6,
+    });
 
     // Layers above the cases: customers, then the floor's texts, so nothing
     // walks over a text or covers it.
@@ -1636,6 +1657,7 @@ export class ShopScene extends Phaser.Scene {
     const price = quickPrices(
       shelf.item,
       gameStore.get().priceBook[shelf.item.defId],
+      priceTolerance(),
     )[kind];
     this.draft = null;
     if (price === null) {
@@ -1894,6 +1916,7 @@ export class ShopScene extends Phaser.Scene {
       shelf.item,
       shelf.price,
       gameStore.get().priceBook[shelf.item.defId],
+      priceTolerance(),
     );
     return verdict ? REACTION_COLORS[verdict] : COLORS.textDim;
   }
@@ -2168,7 +2191,12 @@ export class ShopScene extends Phaser.Scene {
       let note = '';
       let tint: number = SHOP_THEME.label;
       if (shelf.price > 0) {
-        const verdict = notebookVerdict(item, shelf.price, notes);
+        const verdict = notebookVerdict(
+          item,
+          shelf.price,
+          notes,
+          priceTolerance(),
+        );
         if (verdict) {
           note = VERDICT_TEXT[verdict];
           tint = REACTION_COLORS[verdict];
@@ -2181,7 +2209,7 @@ export class ShopScene extends Phaser.Scene {
       this.displayLabel.setText('DISPLAY IN SHOP');
       this.sellLabel.setText('SELL TO DEALER');
       this.noteText
-        .setText(notebookLines(item, notes)[0] ?? '')
+        .setText(notebookLines(item, notes, priceTolerance())[0] ?? '')
         .setTint(SHOP_THEME.gold);
       this.noteText.y = this.p(I.boxY + 22);
       this.dealerText.setText(`$${dealerPrice(item)}`);
@@ -2199,7 +2227,11 @@ export class ShopScene extends Phaser.Scene {
   ): void {
     if (!this.quickButtons) return;
     const prices = shelf
-      ? quickPrices(shelf.item, gameStore.get().priceBook[shelf.item.defId])
+      ? quickPrices(
+          shelf.item,
+          gameStore.get().priceBook[shelf.item.defId],
+          priceTolerance(),
+        )
       : null;
     for (const [kind, button] of Object.entries(this.quickButtons) as [
       QuickPrice,

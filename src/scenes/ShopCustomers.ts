@@ -24,6 +24,7 @@ import {
   pricedSlots,
   type Visit,
 } from '../systems/shop';
+import { getModifiers, type Modifiers } from '../systems/upgrades';
 import { COLORS } from '../ui/colors';
 import { Panel } from '../ui/Panel';
 import { PIXEL_FONT, PIXEL_FONT_SIZE, TEXT_HEIGHT } from '../ui/pixelFont';
@@ -106,6 +107,8 @@ export class ShopCustomers {
   private readonly floor: ShopFloor;
   private readonly onVisit: (visit: Visit | null) => void;
   private rng: Rng = createRng(1);
+  /** The upgrades' bonuses, read when the shop opens. */
+  private modifiers: Modifiers = getModifiers(gameStore.get());
   private arrivals: number[] = [];
   private elapsed = 0;
   private speed = 1;
@@ -155,10 +158,16 @@ export class ShopCustomers {
     });
     if (!opened) return false;
     this.rng = createRng(Date.now() >>> 0);
-    this.arrivals = customerArrivals(this.rng, SHOP_DAY_MS);
+    // Bright Lights (P3) bring more customers; the Glass Cabinet more collectors.
+    this.modifiers = getModifiers(gameStore.get());
+    this.arrivals = customerArrivals(
+      this.rng,
+      SHOP_DAY_MS,
+      this.modifiers.customersPerDay,
+    );
     this.elapsed = 0;
     this.inside = 0;
-    this.report = createDayReport();
+    this.report = createDayReport(this.modifiers);
     this.state = 'open';
     return true;
   }
@@ -196,7 +205,7 @@ export class ShopCustomers {
     const slot = priced.length > 0 ? this.rng.pick(priced) : null;
     const targetX =
       this.floor.shelfX(slot ?? 0) + this.rng.int(-this.p(12), this.p(12));
-    const type = pickCustomerType(this.rng);
+    const type = pickCustomerType(this.rng, this.modifiers);
     recordVisitor(this.report, type);
     this.inside++;
 

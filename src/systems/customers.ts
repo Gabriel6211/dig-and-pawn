@@ -17,7 +17,7 @@ import { ITEMS } from '../data/items';
 import type { ItemDef, ItemInstance, Rarity } from '../types/items';
 import { reactionFor, REACTION_TEXT, type Reaction } from './pricing';
 import type { Rng } from './rng';
-import { estimatedValue } from './value';
+import { customerValue } from './value';
 
 export type CustomerType = keyof typeof CUSTOMER_TYPES;
 
@@ -55,14 +55,41 @@ export interface Decision {
   chance: number;
 }
 
-/** Picks who walks in next, by CUSTOMER_TYPES weights. */
-export function pickCustomerType(rng: Rng): CustomerType {
+/** Upgrade bonuses that change who walks in (P3). Leave a field out for none. */
+export interface VisitorModifiers {
+  /** Multiplies the collectors' weight (Glass Cabinet; 2 = twice as likely). */
+  collectorWeight?: number;
+}
+
+/**
+ * Picks who walks in next, by CUSTOMER_TYPES weights; the Glass Cabinet (P3)
+ * multiplies the collectors' weight.
+ */
+export function pickCustomerType(
+  rng: Rng,
+  modifiers: VisitorModifiers = {},
+): CustomerType {
   return rng.weighted(
     CUSTOMER_TYPE_IDS.map((value) => ({
       value,
-      weight: CUSTOMER_TYPES[value].weight,
+      weight: customerShare(value, modifiers),
     })),
   );
+}
+
+/**
+ * The share (0 to 1) of customers who are of `type`, e.g. collectors are 0.2
+ * without upgrades and 1/3 with one Glass Cabinet.
+ */
+export function customerShare(
+  type: CustomerType,
+  modifiers: VisitorModifiers = {},
+): number {
+  const weight = (t: CustomerType) =>
+    CUSTOMER_TYPES[t].weight *
+    (t === 'collector' ? (modifiers.collectorWeight ?? 1) : 1);
+  const total = CUSTOMER_TYPE_IDS.reduce((sum, t) => sum + weight(t), 0);
+  return weight(type) / total;
 }
 
 /**
@@ -82,20 +109,22 @@ export function buyChance(
 
 /**
  * One customer of `type` looks at `item` priced at `price` dollars and
- * decides: buy or pass, and why. Uses one rng roll.
+ * decides: buy or pass, and why. Uses one rng roll. `tolerance` is the
+ * Velvet Displays bonus (P3, see customerValue).
  */
 export function simulateCustomer(
   item: ItemInstance,
   price: number,
   type: CustomerType,
   rng: Rng,
+  tolerance = 0,
   defs: readonly ItemDef[] = ITEMS,
 ): Decision {
   const def = defs.find((d) => d.id === item.defId);
   if (!def) {
     throw new Error(`simulateCustomer: unknown item id "${item.defId}"`);
   }
-  const ratio = price / estimatedValue(item, {}, defs);
+  const ratio = price / customerValue(item, tolerance, defs);
   const reaction = reactionFor(ratio);
   const chance = buyChance(ratio, type, def.rarity);
   const buys = rng.float() < chance;

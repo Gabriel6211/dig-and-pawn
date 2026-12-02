@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemInstance } from '../types/items';
+import { NO_MODIFIERS } from './upgrades';
 import {
   commonestReaction,
   createDayReport,
   lookedButUnsold,
   recordLook,
   recordVisitor,
+  shopUpgradeEffects,
   totalVisitors,
 } from './dayReport';
 import type { Reaction } from './pricing';
@@ -92,5 +94,25 @@ describe('day report', () => {
     recordLook(report, visit(chain, 'fair'));
     recordLook(report, visit(chain, 'pricey'));
     expect(commonestReaction(report.looks.chain)).toBe('pricey');
+  });
+});
+
+describe('shop upgrades in the report (P3)', () => {
+  it('lists what each owned upgrade does', () => {
+    expect(createDayReport().upgrades).toEqual([]);
+    expect(
+      shopUpgradeEffects({
+        ...NO_MODIFIERS,
+        customersPerDay: 4,
+        collectorWeight: 2,
+        priceTolerance: 0.1,
+        cleaning: 15,
+      }),
+    ).toEqual([
+      'Lights +4 customers',
+      'Cabinet x2 collectors',
+      'Velvet +10% prices',
+      'Cleaning +15 condition',
+    ]);
   });
 });

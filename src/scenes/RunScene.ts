@@ -978,8 +978,10 @@ export class RunScene extends Phaser.Scene {
     // The finds go into the save now, before the summary shows: the scene
     // change below autosaves, so a reload on the summary can't lose them.
     const day = gameStore.get().day;
-    const items = [...this.bag.items];
-    gameStore.update((state) => finishRun(state, items));
+    let items = [...this.bag.items];
+    gameStore.update((state) => {
+      items = finishRun(state, items); // cleaned (P3), as stored
+    });
     const result: RunSummaryData = {
       locationName: this.location.name,
       day,

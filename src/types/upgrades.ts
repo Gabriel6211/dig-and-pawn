@@ -21,6 +21,9 @@ export type ModifierStat =
   | 'shovelAccuracy'
   | 'displaySlots'
   | 'customersPerDay'
+  | 'collectorWeight'
+  | 'priceTolerance'
+  | 'cleaning'
   | 'sellPriceMultiplier'
   | 'appraisal';
 

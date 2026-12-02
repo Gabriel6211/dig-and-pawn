@@ -90,4 +90,51 @@ export const UPGRADE_ICONS: Readonly<Record<string, PixelMap>> = {
     '...........odbo.',
     '............ooo.',
   ],
+  // A hanging lamp: cord, brass shade, warm bulb and its glow (P3).
+  'upgrade-lights': fromRects(16, [
+    [7, 0, 2, 4, '2'],
+    [5, 4, 6, 2, 't'],
+    [3, 6, 10, 3, 'O'],
+    [4, 6, 8, 1, 'Y'],
+    [6, 9, 4, 2, 'y'],
+    [7, 9, 1, 1, 'W'],
+    [2, 12, 1, 1, 'y'],
+    [13, 12, 1, 1, 'y'],
+    [5, 13, 1, 1, 'y'],
+    [10, 13, 1, 1, 'y'],
+    [7, 14, 2, 1, 'y'],
+  ]),
+  // A red velvet cushion with a gold ring on it (P3).
+  'upgrade-velvet': fromRects(16, [
+    [2, 9, 12, 5, 'R'],
+    [1, 10, 14, 3, 'R'],
+    [2, 9, 12, 1, 'E'],
+    [3, 13, 10, 1, 'e'],
+    [5, 4, 6, 6, 'Y'],
+    [6, 5, 4, 4, 'R'],
+    [5, 4, 2, 1, 'y'],
+    [7, 2, 2, 2, 'C'],
+    [7, 2, 1, 1, 'W'],
+  ]),
+  // A glass display cabinet on a wooden base, a gold coin inside (P3).
+  'upgrade-cabinet': fromRects(16, [
+    [2, 1, 12, 11, 'C'],
+    [3, 2, 10, 9, 'L'],
+    [4, 3, 1, 4, 'W'],
+    [6, 5, 4, 4, 'Y'],
+    [7, 6, 2, 2, 'O'],
+    [1, 12, 14, 3, 't'],
+    [1, 12, 14, 1, 'd'],
+  ]),
+  // A bucket of soapy water with a brush in it (P3).
+  'upgrade-cleaning': fromRects(16, [
+    [11, 1, 1, 6, 'b'],
+    [10, 0, 3, 1, 'b'],
+    [3, 6, 10, 9, '3'],
+    [4, 7, 8, 8, '4'],
+    [4, 7, 8, 2, 'L'],
+    [4, 4, 2, 2, 'W'],
+    [7, 3, 2, 2, 'C'],
+    [3, 5, 1, 1, 'W'],
+  ]),
 };

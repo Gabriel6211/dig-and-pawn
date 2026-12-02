@@ -16,7 +16,7 @@ import {
 import { ITEMS } from '../data/items';
 import type { ItemDef, ItemInstance } from '../types/items';
 import type { PriceNotes } from './state';
-import { estimatedValue } from './value';
+import { customerValue, estimatedValue } from './value';
 
 export type Reaction = 'steal' | 'fair' | 'pricey' | 'tooPricey';
 
@@ -103,23 +103,32 @@ export function recordReaction(
   return next;
 }
 
-/** A notebook fraction turned into dollars for this particular item. */
+/**
+ * A notebook fraction turned into dollars for this particular item. Notebook
+ * fractions are of what customers feel it's worth (customerValue), so
+ * `tolerance` is the Velvet Displays bonus (P3).
+ */
 function dollars(
   item: ItemInstance,
   ratio: number,
+  tolerance: number,
   defs: readonly ItemDef[],
 ): number {
-  return Math.max(1, Math.round(ratio * estimatedValue(item, {}, defs)));
+  return Math.max(1, Math.round(ratio * customerValue(item, tolerance, defs)));
 }
 
-/** The full notebook page for an item, one line per thing learned, in dollars. */
+/**
+ * The full notebook page for an item, one line per thing learned, in dollars.
+ * `tolerance`: the Velvet Displays bonus (P3, see customerValue).
+ */
 export function notebookLines(
   item: ItemInstance,
   notes: PriceNotes | undefined,
+  tolerance = 0,
   defs: readonly ItemDef[] = ITEMS,
 ): string[] {
   if (!notes) return [];
-  const $ = (ratio: number) => dollars(item, ratio, defs);
+  const $ = (ratio: number) => dollars(item, ratio, tolerance, defs);
   const lines: string[] = [];
   if (notes.stealMax !== undefined) {
     lines.push(`Steal at $${$(notes.stealMax)}`);
@@ -144,7 +153,8 @@ export type QuickPrice = keyof typeof QUICK_PRICE_RATIO;
  * The prices behind the Bargain / Fair / High buttons (E1), in dollars for
  * this item, or null for a button that can't be used yet.
  *
- * - Common, uncommon and appraised (value shown): QUICK_PRICE_RATIO of the value.
+ * - Common, uncommon and appraised (value shown): QUICK_PRICE_RATIO of what
+ *   customers feel it's worth: its value, more with Velvet Displays (P3).
  * - Rare and better (value hidden): what the price notebook knows, so the
  *   buttons never give the value away. Bargain is the highest price called a
  *   steal, Fair the highest called fair, High the lowest called pricey. Each
@@ -153,10 +163,11 @@ export type QuickPrice = keyof typeof QUICK_PRICE_RATIO;
 export function quickPrices(
   item: ItemInstance,
   notes: PriceNotes | undefined,
+  tolerance = 0,
   defs: readonly ItemDef[] = ITEMS,
 ): Record<QuickPrice, number | null> {
   const $ = (ratio: number | undefined) =>
-    ratio === undefined ? null : dollars(item, ratio, defs);
+    ratio === undefined ? null : dollars(item, ratio, tolerance, defs);
   if (isValueKnown(item, defs)) {
     return {
       bargain: $(QUICK_PRICE_RATIO.bargain),
@@ -202,10 +213,11 @@ export function notebookVerdict(
   item: ItemInstance,
   price: number,
   notes: PriceNotes | undefined,
+  tolerance = 0,
   defs: readonly ItemDef[] = ITEMS,
 ): Reaction | null {
   if (!notes || price <= 0) return null;
-  const ratio = price / estimatedValue(item, {}, defs);
+  const ratio = price / customerValue(item, tolerance, defs);
   if (notes.tooPriceyMin !== undefined && ratio >= notes.tooPriceyMin) {
     return 'tooPricey';
   }

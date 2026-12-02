@@ -15,11 +15,14 @@ import { bagSize } from '../systems/bag';
 import { detectorStats } from '../systems/detector';
 import { digTools } from '../systems/dig';
 import { gameStore } from '../systems/gameStore';
+import { customerShare } from '../systems/customers';
 import { runDurationMs } from '../systems/run';
+import { USUAL_CUSTOMERS_PER_DAY } from '../systems/shop';
 import type { GameState } from '../systems/state';
 import {
   buyUpgrade,
   displaySlotCount,
+  getModifiers,
   missingPrerequisites,
   nextNode,
   nodeState,
@@ -149,6 +152,16 @@ function statText(trackId: string, s: Readonly<GameState>): string {
       return `x${digTools(s).targetWidthMultiplier.toFixed(2)}`;
     case 'shelf':
       return `${displaySlotCount(s)}`;
+    // P3 shop upgrades
+    // P3: short values like the others; the row doesn't wrap.
+    case 'lights':
+      return `${Math.round(USUAL_CUSTOMERS_PER_DAY + getModifiers(s).customersPerDay)}`;
+    case 'velvet':
+      return `+${Math.round(getModifiers(s).priceTolerance * 100)}%`;
+    case 'cabinet':
+      return `${Math.round(customerShare('collector', getModifiers(s)) * 100)}%`;
+    case 'cleaning':
+      return `+${getModifiers(s).cleaning}`;
     default:
       return APPRAISAL_WORDS[trackLevel(s, trackId)] ?? '';
   }

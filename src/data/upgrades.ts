@@ -30,6 +30,11 @@ export interface UpgradeTrack {
   perLevel: string;
   /** What level 1 does, when it differs from the others (e.g. unlocks something). */
   firstLevel?: string;
+  /**
+   * The upgrade level 1 needs (P3), e.g. 'shelf-1'. Without it, level 1
+   * hangs off the tree's hub.
+   */
+  after?: string;
   /** Each level's effects. */
   effects: readonly Modifier[];
   /** One cost per level, rising. */
@@ -112,6 +117,60 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     effects: [{ stat: 'displaySlots', add: 1 }],
     costs: [80, 260, 660],
   },
+  // Shop upgrades (P3) branch off Extra Shelf: Lights in the gap above the
+  // Shop arm, Velvet mirrored below, Cabinet and Cleaning off Extra Shelf 2.
+  {
+    id: 'lights',
+    name: 'Bright Lights',
+    branch: 'shop',
+    after: 'shelf-1',
+    points: [
+      { x: 330, y: -130 },
+      { x: 480, y: -200 },
+      { x: 630, y: -270 },
+    ],
+    statName: 'Customers/day',
+    perLevel: '+2 customers a day',
+    effects: [{ stat: 'customersPerDay', add: 2 }],
+    costs: [240, 560, 950],
+  },
+  {
+    id: 'velvet',
+    name: 'Velvet Displays',
+    branch: 'shop',
+    after: 'shelf-1',
+    points: [
+      { x: 330, y: 130 },
+      { x: 480, y: 200 },
+      { x: 630, y: 270 },
+    ],
+    statName: 'Price bonus',
+    perLevel: 'Customers happy to pay 5% more',
+    effects: [{ stat: 'priceTolerance', add: 0.05 }],
+    costs: [280, 620, 1150],
+  },
+  {
+    id: 'cabinet',
+    name: 'Glass Cabinet',
+    branch: 'shop',
+    after: 'shelf-2',
+    points: [{ x: 570, y: -90 }],
+    statName: 'Collector share',
+    perLevel: 'Twice as many collectors',
+    effects: [{ stat: 'collectorWeight', multiply: 2 }],
+    costs: [760],
+  },
+  {
+    id: 'cleaning',
+    name: 'Cleaning Station',
+    branch: 'shop',
+    after: 'shelf-2',
+    points: [{ x: 570, y: 90 }],
+    statName: 'Find condition',
+    perLevel: 'New finds +15 condition (not broken ones)',
+    effects: [{ stat: 'cleaning', add: 15 }],
+    costs: [300],
+  },
   {
     id: 'appraisal',
     name: 'Appraisal',
@@ -157,7 +216,8 @@ function trackLevels(track: UpgradeTrack): UpgradeDef[] {
     name: `${track.name} ${i + 1}`,
     description: `${(i === 0 && track.firstLevel) || track.perLevel}.`,
     cost,
-    prerequisites: i === 0 ? [] : [levelId(track.id, i)],
+    prerequisites:
+      i > 0 ? [levelId(track.id, i)] : track.after ? [track.after] : [],
     effects: track.effects,
     icon: `upgrade-${track.id}`, // every level of a track shares its icon
     x: track.points[i].x,
