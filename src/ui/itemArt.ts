@@ -34,7 +34,12 @@ export function frameKey(rarity: Rarity): string {
   return `frame-${rarity}`;
 }
 
-function generate(scene: Phaser.Scene, key: string, map: PixelMap): void {
+/** Makes texture `key` from a pixel map (src/art), once. */
+export function generatePixelTexture(
+  scene: Phaser.Scene,
+  key: string,
+  map: PixelMap,
+): void {
   if (scene.textures.exists(key)) return;
   scene.textures.generate(key, {
     data: [...map],
@@ -53,15 +58,15 @@ function generate(scene: Phaser.Scene, key: string, map: PixelMap): void {
  */
 export function registerItemArt(scene: Phaser.Scene): void {
   for (const [key, map] of Object.entries(ITEM_ICONS)) {
-    generate(scene, key, map);
+    generatePixelTexture(scene, key, map);
   }
   for (const rarity of RARITIES) {
-    generate(scene, frameKey(rarity), rarityFrame(rarity));
+    generatePixelTexture(scene, frameKey(rarity), rarityFrame(rarity));
   }
   if (scene.anims.exists(SHINE_ANIM)) return;
   const shine = legendaryShineFrames().map((map, i) => {
     const key = `${SHINE_ANIM}-${i}`;
-    generate(scene, key, map);
+    generatePixelTexture(scene, key, map);
     return { key };
   });
   scene.anims.create({

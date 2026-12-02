@@ -415,6 +415,39 @@ top-left, rarest first within a day; a **Sort: Newest / Rarity** button, or the 
 rarest first; the choice lasts until the page reloads; 8x3, scrolls with the wheel or arrows), the selected item's **panel** bottom right, and "Open shop" / "Go detecting" at the
 bottom. Money is the HUD's (top left).
 
+### Shop art (A6)
+
+**Decided (A6).** The shop floor is a cosy pawn shop drawn in code (`src/art/shopInterior.ts`,
+placed by `src/scenes/ShopRoom.ts`): green wallpaper over wood panelling, a plank floor, the
+counter with a brass cash register and a banker's lamp on the left, the door on the right, and
+one **glass display case** per shelf (purple velvet inside; the price tag sits on its brass
+plate). Cases are 128 px apart, centred at x 496, so 6 fit between the counter and the door.
+The art is drawn at a whole-number scale (1x below UI scale 1.5, then 2x...). When that's smaller
+than the UI scale (a laptop window at k 1.33 draws art at 1x), the furniture keeps its own
+spacing, centred (`floorX` in `layout.ts`), instead of small pieces far apart.
+
+The shop **grows with Extra Shelf**: each level adds a case, plus one extra (`shopDecor()`):
+
+| Shelves      | Extras                               |
+| ------------ | ------------------------------------ |
+| 3 (new game) | counter, clock, door                 |
+| 4            | + a framed treasure map on the wall  |
+| 5            | + brass wall lamps between the cases |
+| 6            | + a potted plant by the door         |
+
+The shop floor has **no instructions in text** (owner): a hanging sign in the door's window
+says **OPEN** (green) during the shop day and **CLOSED** (red) otherwise; the Open shop button
+and the customers' reactions say the rest. Price tags stay, on the cases' plates. The
+**selected case lights up** (its lamp turns on) instead of an outline. **You stand behind the
+counter** (the player's idle frame, at the art's scale). **Customers come in through the
+door**: they step out of the doorway onto the floor, walk to a shelf, and go back out.
+
+**Customers:** the tourist, the collector and the bargain hunter come from an AI-made sheet in
+the player's style, converted by `scripts/convert-customers.mjs` (docs/ART.md › Shop customers).
+They walk out of the door towards you, walk sideways to a shelf (mirrored to go left), turn
+their back to look into the case, and walk back out the door. One look per type for now (no colour variants). Haggling
+portraits wait for E4.
+
 ### Backroom and the dealer
 
 - Items from runs land in the **backroom** (`GameState.backroom`, no size limit yet).
@@ -1081,3 +1114,8 @@ Add a row whenever a design or tech decision is made. Newest at the bottom.
 | 2026-12-01 | **E6:** level 2/3 upgrade costs, detector costs ($185 / $550 / $5000) and the tier 2 location ($220) tuned to the pacing targets; starting money, bag size and shelves moved to `balance.ts`                                                                                                 | First purchase after 1 run, tier 2 at about 18 min, and each tier 1.5–2x longer than the last. The tier 2 location is cheap because the average player buys the cheapest thing first; a costly one would come after the whole tree.                                                                                                               |
 | 2026-12-01 | **E7:** tips only at or under 110% of value (the top of "Fair"), chance 5% → 35% from 110% down to a steal, × customer type (tourist 1.5, collector 1, bargain hunter 0.3), amount 5–20% of the price                                                                                        | The roadmap suggested "below 100%", but the Fair button prices at 105%, so players using it would never see a tip. Rewarding fair as well as cheap prices still gives a reason not to max every price. The game has no dealer customer; bargain hunters take the "almost never tips" role.                                                        |
 | 2026-12-01 | Tips count in `stats.totalEarned` and separately in `stats.totalTips` (save v6); the day report keeps `earned` (sales) and `tips` apart                                                                                                                                                      | Money is money for the totals, but the report shows tips on their own so the player sees what fair pricing earned them.                                                                                                                                                                                                                           |
+| 2026-12-01 | **A6:** shop interior drawn in code (`PixelCanvas` in `src/art/canvas.ts`), one glass case per shelf, extras by shelf count (`shopDecor`); shelves 128 px apart centred at 496                                                                                                               | Furniture is straight edges and panels, so code draws it cleanly and every piece stays in the palette. The old 144 px spacing left no room for the counter once 6 shelves exist. Extra Shelf is the only shop upgrade so far, so the shop's look follows it.                                                                                      |
+| 2026-12-01 | **A6:** customers drawn as hand-placed pixel maps, no dark outline; one pose (the tourist) first for the owner's OK before the full set; portraits moved to E4                                                                                                                               | Code-drawn shapes were rejected three times for the A3 player. Placing every pixel by hand is the different approach, checked early so a style miss costs one pose, not twelve. E4 hasn't built the haggle screen, so portraits would show nowhere.                                                                                               |
+| 2026-12-01 | **A6 (owner's preview notes):** no status text on the shop floor, an OPEN / CLOSED door sign instead; the selected case lights up instead of a focus outline; rug replaced by a treasure map; the player stands behind the counter; customers enter and leave through the door               | The owner wants the shop to tell its state through the scene itself and the customers' reactions. The thin outline and the rug looked out of place.                                                                                                                                                                                               |
+| 2026-12-01 | **A6:** customers built by a script (`scripts/build-customers.py`): hand-shaped body parts in materials, an automatic shading pass with fabric texture, faces by hand                                                                                                                        | The owner asked for the player's texture and less odd body shapes. Shading every pixel by hand for 9 variants is slow and inconsistent; a script shades them all the same way and swaps colours per material.                                                                                                                                     |
+| 2026-12-01 | **A6:** customers come from the owner's AI-made sheet, converted like the player; the script-drawn customers (`build-customers.py`) are gone                                                                                                                                                 | Next to the Meshy player, anything drawn in code looked like a different game. An image AI in the same style, converted the same way, matches him.                                                                                                                                                                                                |

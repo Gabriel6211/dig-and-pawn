@@ -24,7 +24,6 @@ import {
   VERDICT_TEXT,
   type QuickPrice,
 } from '../systems/pricing';
-import { formatTime } from '../systems/run';
 import { backroomOrder, type StorageSort } from '../systems/shop';
 import {
   canOpenShop,
@@ -45,11 +44,12 @@ import { itemDefOf } from '../ui/itemCard';
 import { claimKey, Menu } from '../ui/Menu';
 import { Panel } from '../ui/Panel';
 import { PIXEL_FONT, PIXEL_FONT_SIZE, TEXT_HEIGHT } from '../ui/pixelFont';
-import { fontSize, MIN_WIDTH, px, safeArea, uiScale } from './layout';
+import { artScale, fontSize, MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
 import { DayReportPanel } from './DayReportPanel';
 import { REACTION_COLORS, ShopCustomers } from './ShopCustomers';
+import { DOOR, floorX, ShopRoom } from './ShopRoom';
 import { addAsepriteSprite } from './sprites';
 import { fadeIn, fadeTo } from './transition';
 
@@ -57,18 +57,15 @@ import { fadeIn, fadeTo } from './transition';
 // them by its UI scale k with this.p() (see uiScale in layout.ts), so the shop
 // fills big windows. 1-2 px lines and borders are not scaled.
 
-// The shop floor: shelves along the back wall, customers walk in from the door.
-const FLOOR = { x: 16, y: 40, width: 928, height: 192 };
-/** How tall the back wall is; the rest of FLOOR is the floor. */
-const WALL_HEIGHT = 104;
-const DOOR = { x: 904, y: 160, width: 40, height: 72 };
+// The shop floor (art and layout in ShopRoom.ts): the counter on the left, a
+// display case per shelf along the back wall, customers come in at the door.
 /** The spinning test coin (A2), on the wall above the door. */
-const COIN = { x: 924, y: 60 };
-const SHELF_SPACING = 144;
-const SHELF_CENTRE_X = 440;
-const TABLE_Y = 132;
-const TABLE_WIDTH = 96;
-const TABLE_HEIGHT = 24;
+const COIN = { x: 920, y: 48 };
+/** Room for 6 cases between the counter (x 16-120) and the door (x 896). */
+const SHELF_SPACING = 128;
+const SHELF_CENTRE_X = 496;
+/** The shelf tooltip's row, on the floor in front of the cases. */
+const TIP_Y = 172;
 const FEET_Y = 224;
 const BUBBLE_Y = 48;
 /** The shelf tooltip stays this far from the safe area's edges (design px). */
@@ -117,9 +114,6 @@ const STORAGE_WINDOW = { x: 12, y: 232, width: 472, height: 260 };
 const ITEM_WINDOW = { x: 484, y: 232, width: 472, height: 260 };
 /** The bottom row: Upgrades, Open shop, Go detecting, Detector. */
 const BOTTOM_ROW_Y = 512;
-const FLOOR_COLOR = 0x3b2f2a;
-const WALL_COLOR = 0x2f2522;
-const TABLE_COLOR = 0x6b4f3a;
 
 /**
  * Key events this scene already acted on. Phaser can deliver the same event
@@ -176,15 +170,13 @@ export class ShopScene extends Phaser.Scene {
   private items: ItemInstance[] = [];
 
   private content!: Phaser.GameObjects.Container;
-  private shelves!: Phaser.GameObjects.Graphics;
-  private room!: Phaser.GameObjects.Graphics;
+  private room!: ShopRoom;
   private shelfPrices: Phaser.GameObjects.BitmapText[] = [];
   /** Framed item icons, drawn over the slot graphics. */
   private shelfIcons: ItemSlot[] = [];
   private backroomIcons: ItemSlot[] = [];
-  /** The sunken wells behind storage slots and shelves; lit up when selected. */
+  /** The sunken wells behind storage slots; lit up when selected. */
   private backroomWells: Panel[] = [];
-  private shelfWells: Panel[] = [];
   private title!: Phaser.GameObjects.BitmapText;
   private range!: Phaser.GameObjects.BitmapText;
   private emptyText!: Phaser.GameObjects.BitmapText;
@@ -207,7 +199,6 @@ export class ShopScene extends Phaser.Scene {
   private toShelfButton!: Button;
   private priceZone!: Phaser.GameObjects.Zone;
   /** One line on the shop floor saying what's going on (open, closed, what to do). */
-  private floorSign!: Phaser.GameObjects.BitmapText;
   /** The shelf under the mouse, for the looks/passes tooltip (E3). */
   private hoveredShelf: number | null = null;
   private shelfTip!: Phaser.GameObjects.BitmapText;
@@ -234,7 +225,6 @@ export class ShopScene extends Phaser.Scene {
     this.shelfIcons = [];
     this.backroomIcons = [];
     this.backroomWells = [];
-    this.shelfWells = [];
     this.infoLines = [];
     this.shelfButtons = [];
     this.quickButtons = null;
@@ -321,7 +311,8 @@ export class ShopScene extends Phaser.Scene {
         content: this.content,
         k: this.k,
         shelfX: (slot) => this.shelfX(slot),
-        doorX: this.p(DOOR.x + DOOR.width / 2),
+        doorX: floorX(DOOR.x + DOOR.width / 2, this.k),
+        doorY: this.room.doorY,
         feetY: this.p(FEET_Y),
         bubbleY: this.p(BUBBLE_Y),
       },
@@ -341,7 +332,7 @@ export class ShopScene extends Phaser.Scene {
       }
       const safe = safeArea(width, height, this.k);
       this.content.setPosition(safe.x, safe.y);
-      this.drawRoom(width, safe.x, safe.y);
+      this.room.layout(width, safe.x, safe.y);
     });
     this.redraw();
     fadeIn(this);
@@ -396,6 +387,19 @@ export class ShopScene extends Phaser.Scene {
     return fontSize(PIXEL_FONT_SIZE, this.k);
   }
 
+  /**
+   * Text on the shop floor (price tags, the sign) sits on the interior art,
+   * so it grows with the art's whole-number scale, not k: at k 1.33 the art
+   * is 1x and the text 2x, like at 1080p, so it still fits the plates.
+   */
+  private get floorFontPx(): number {
+    return PIXEL_FONT_SIZE * artScale(this.k);
+  }
+
+  private get floorTextHeight(): number {
+    return (TEXT_HEIGHT * this.floorFontPx) / PIXEL_FONT_SIZE;
+  }
+
   /** How tall a line of text is, in game pixels. */
   private get textHeight(): number {
     return (TEXT_HEIGHT * this.fontPx) / PIXEL_FONT_SIZE;
@@ -412,10 +416,9 @@ export class ShopScene extends Phaser.Scene {
     y: number,
     value = '',
     tint: number = COLORS.text,
+    size = this.fontPx,
   ): Phaser.GameObjects.BitmapText {
-    const t = this.add
-      .bitmapText(x, y, PIXEL_FONT, value, this.fontPx)
-      .setTint(tint);
+    const t = this.add.bitmapText(x, y, PIXEL_FONT, value, size).setTint(tint);
     this.content.add(t);
     return t;
   }
@@ -446,9 +449,9 @@ export class ShopScene extends Phaser.Scene {
     return ITEM_SLOT_SIZE * itemSlotScale(this.k);
   }
 
-  /** Top of a shelf item's slot: it sits on the table. */
+  /** Top of a shelf item's slot: it stands in its glass case. */
   private get shelfItemY(): number {
-    return this.p(TABLE_Y) - this.slotSize;
+    return this.room.shelfTop - this.slotSize;
   }
 
   /**
@@ -494,83 +497,52 @@ export class ShopScene extends Phaser.Scene {
   /** The x of shelf `slot`'s centre, in game pixels. */
   private shelfX(slot: number): number {
     const count = gameStore.get().displaySlots.length;
-    return this.p(SHELF_CENTRE_X + (slot - (count - 1) / 2) * SHELF_SPACING);
-  }
-
-  /**
-   * The shop room: the back wall and the floor. Like every background (see
-   * layout.ts) it spans the whole screen width, and the wall reaches up to the
-   * top edge, so a big window shows more shop instead of empty dark bands.
-   * The door, shelves and customers stay where they are in the safe area.
-   * `safeX`/`safeY` turn screen edges into this container's coordinates.
-   */
-  private drawRoom(screenWidth: number, safeX: number, safeY: number): void {
-    const left = -safeX;
-    const floorTop = this.p(FLOOR.y + WALL_HEIGHT);
-    const floorBottom = this.p(FLOOR.y + FLOOR.height);
-    this.room
-      .clear()
-      .fillStyle(WALL_COLOR)
-      .fillRect(left, -safeY, screenWidth, floorTop + safeY)
-      .fillStyle(FLOOR_COLOR)
-      .fillRect(left, floorTop, screenWidth, floorBottom - floorTop)
-      .fillStyle(0x1a1412)
-      .fillRect(
-        this.p(DOOR.x),
-        this.p(DOOR.y),
-        this.p(DOOR.width),
-        this.p(DOOR.height),
-      );
+    return floorX(
+      SHELF_CENTRE_X + (slot - (count - 1) / 2) * SHELF_SPACING,
+      this.k,
+    );
   }
 
   private createFloor(): void {
-    // Drawn by drawRoom() on every layout, because it fills the whole screen.
-    this.room = this.add.graphics();
-    this.content.add(this.room);
+    const shelfXs = gameStore.get().displaySlots.map((_, i) => this.shelfX(i));
+    // The wall, floor and furniture (A6); onLayout stretches the wall and floor.
+    this.room = new ShopRoom(this, this.content, this.k, shelfXs);
     // A2's pipeline test: a sheet exported from Aseprite, animated by its tag.
     this.content.add(
       addAsepriteSprite(
         this,
-        this.p(COIN.x),
+        floorX(COIN.x, this.k),
         this.p(COIN.y),
         'fx-coin-spin',
         'spin',
       ),
     );
-    this.shelves = this.add.graphics();
-    this.content.add(this.shelves);
     this.title = this.text(0, this.p(16), '', COLORS.gold);
-    // Between the tables and the customers' heads.
-    this.floorSign = this.text(0, this.p(TABLE_Y + TABLE_HEIGHT + 8));
-    // The looks/passes tooltip (E3) uses the sign's row while a shelf is
-    // hovered: the space above the shelves is for speech bubbles.
+    // The looks/passes tooltip (E3), on the floor between the cases and the
+    // customers' heads: the space above the cases is for speech bubbles.
     // A tooltip panel like the customers' speech bubbles (A7's UI kit).
     this.shelfTipBox = new Panel(this, 0, 0, 1, 1, 'tooltip', this.k);
     this.shelfTipBox.setVisible(false);
     this.content.add(this.shelfTipBox);
-    this.shelfTip = this.text(0, this.floorSign.y).setVisible(false);
+    this.shelfTip = this.text(0, this.p(TIP_Y)).setVisible(false);
 
-    gameStore.get().displaySlots.forEach((_, slot) => {
-      const x = this.shelfX(slot);
-      // The price tag, centred on the table.
+    shelfXs.forEach((x, slot) => {
+      // The price tag, on the case's brass plate.
       this.shelfPrices.push(
         this.text(
           x,
-          this.p(TABLE_Y) +
-            Math.floor((this.p(TABLE_HEIGHT) - this.textHeight) / 2),
+          this.room.plateTextY(this.floorTextHeight),
+          '',
+          COLORS.text,
+          this.floorFontPx,
         ),
       );
       const left = x - Math.floor(this.slotSize / 2);
-      this.shelfWells.push(this.well(left, this.shelfItemY));
       this.shelfIcons.push(this.itemSlot(left, this.shelfItemY));
       // A drop zone: a backroom item dragged here lands on this shelf.
+      const bounds = this.room.caseBounds(x);
       const zone = this.add
-        .zone(
-          x - this.p(TABLE_WIDTH / 2),
-          this.shelfItemY - this.p(8),
-          this.p(TABLE_WIDTH),
-          this.p(TABLE_Y + TABLE_HEIGHT) - this.shelfItemY + this.p(8),
-        )
+        .zone(bounds.x, bounds.y, bounds.width, bounds.height)
         .setOrigin(0)
         .setInteractive({ dropZone: true })
         .setData('slot', slot);
@@ -1149,40 +1121,22 @@ export class ShopScene extends Phaser.Scene {
 
   // --- Drawing ---------------------------------------------------------------
 
-  /** The open button and the floor sign: is the shop open, and what to do next. */
+  /**
+   * The open button, and the OPEN / CLOSED sign on the door. The shop floor
+   * has no instructions on it (owner, A6): the button and the customers say
+   * what's happening.
+   */
   private updateOpenButton(): void {
     const state = gameStore.get();
-    let sign: string;
-    let tint: number = COLORS.textDim;
+    this.room.setOpen(this.customers.isOpen);
     if (this.customers.isOpen) {
-      const time = formatTime(this.customers.remainingMs);
       const speed = this.customers.currentSpeed;
       this.openButton.setLabel(`Speed: x${speed}`);
-      if (this.customers.remainingMs > 0) {
-        sign = `OPEN ${time} - customers are coming`;
-        tint = COLORS.barFull;
-      } else {
-        sign = 'CLOSING - the last customers are leaving';
-        tint = COLORS.gold;
-      }
     } else if (canOpenShop(state)) {
       this.openButton.setLabel('Open shop (1 min)');
-      sign =
-        pricedSlots(state).length > 0
-          ? 'Ready: press Open shop. Customers come for 1 min.'
-          : 'Put items on shelves and price them, then Open shop.';
     } else {
       this.openButton.setLabel('Closed for today');
-      sign = 'CLOSED today. Go detecting to start a new day.';
-      tint = COLORS.danger;
     }
-    if (this.floorSign.text !== sign) {
-      this.floorSign.setText(sign);
-      this.floorSign.x = Math.floor(
-        this.p(FLOOR.x) + (this.p(DOOR.x - FLOOR.x) - this.floorSign.width) / 2,
-      );
-    }
-    this.floorSign.setTint(tint);
   }
 
   /** Redraws everything that depends on the state and the selection. */
@@ -1214,22 +1168,12 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private drawShelves(): void {
-    const g = this.shelves.clear();
     gameStore.get().displaySlots.forEach((shelf, slot) => {
       const x = this.shelfX(slot);
-      const tableLeft = x - this.p(TABLE_WIDTH / 2);
-      const tableWidth = this.p(TABLE_WIDTH);
-      const tableTop = this.p(TABLE_Y);
-      const tableBottom = tableTop + this.p(TABLE_HEIGHT);
-      // The selected shelf's well lights up.
-      const selected =
-        this.selection.kind === 'shelf' && this.selection.slot === slot;
-      this.shelfWells[slot].setStyle(selected ? 'inset-selected' : 'inset');
-      g.fillStyle(TABLE_COLOR).fillRect(
-        tableLeft,
-        tableTop,
-        tableWidth,
-        tableBottom - tableTop,
+      // The selected shelf's case lights up.
+      this.room.setLit(
+        slot,
+        this.selection.kind === 'shelf' && this.selection.slot === slot,
       );
       this.shelfIcons[slot].setItem(shelf ? itemDefOf(shelf.item) : null);
 
@@ -1256,7 +1200,6 @@ export class ShopScene extends Phaser.Scene {
     const show = slot !== null && shelf && line !== null;
     this.shelfTip.setVisible(Boolean(show));
     this.shelfTipBox.setVisible(Boolean(show));
-    this.floorSign.setVisible(!show);
     if (!show) return;
 
     const tip = this.shelfTip.setText(line).setTint(this.priceTint(shelf));

@@ -12,6 +12,11 @@ export const SPRITE_SHEETS = [
   // The player, made with Meshy AI and converted to clean pixel art (see
   // CREDITS.md and docs/ART.md).
   'char-player',
+  // Shop customers (A6), made by the owner with an image AI and converted by
+  // scripts/convert-customers.mjs (see CREDITS.md and docs/ART.md).
+  'char-tourist',
+  'char-collector',
+  'char-bargain-hunter',
 ] as const;
 
 export type SpriteSheetKey = (typeof SPRITE_SHEETS)[number];

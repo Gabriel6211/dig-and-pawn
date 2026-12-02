@@ -78,17 +78,17 @@ only (see [DESIGN.md › Tech notes](../DESIGN.md#tech-notes)), so 1 game pixel 
 square block of screen pixels. Never draw art at 2x "to look sharper": it would show as
 mismatched pixel sizes next to the rest.
 
-| What                 | Size                              | Notes                                                                                                                      |
-| -------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Tiles                | **32x32**                         | Ground, water, walls. Bigger props (rocks, the pier) are made of several tiles or are 32-multiples.                        |
-| Characters           | **frame 72x72, about 65 px tall** | The player (made with Meshy AI, converted; see [The player sprite](#the-player-sprite)). Customers: TBD.                   |
-| Item icons           | **24x24 art, drawn at 2x**        | A5's icons, drawn at a whole 2x since F8 (48x48 on screen). New or redrawn icons may use 48x48 art at 1x for finer detail. |
-| Upgrade icons        | **24x24 art, drawn at 2x**        | One per upgrade track (all levels share it), 48x48 in the upgrade tree's slots. Same rules as item icons (A7).             |
-| Small UI icons       | **8x8 art, drawn at 4x**          | Money, time, bag, pause in the top band: 32x32, next to 2x text (A7). See [UI kit](#ui-kit).                               |
-| Font                 | **m5x7**, drawn at **2x**         | Capitals 7 px, 2 px descenders; each font pixel a 2x2 block so text stays readable (F8). See [UI kit](#ui-kit).            |
-| UI frames, cursor    | **1x**                            | Windows, wells, buttons and the pointer use the finest pixels, like Graveyard Keeper's menus. See [UI kit](#ui-kit).       |
-| UI layout grid       | **multiples of 4 px**             | Padding, gaps and button heights snap to 4 (current UI: 32 px buttons, 56 px bag slots, 8 px gaps).                        |
-| Portraits (haggling) | **96x96**                         | Proposed for A6; confirm there.                                                                                            |
+| What                 | Size                              | Notes                                                                                                                                 |
+| -------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Tiles                | **32x32**                         | Ground, water, walls. Bigger props (rocks, the pier) are made of several tiles or are 32-multiples.                                   |
+| Characters           | **frame 72x72, about 65 px tall** | The player (made with Meshy AI, converted; see [The player sprite](#the-player-sprite)). Customers: same size, from an AI sheet (A6). |
+| Item icons           | **24x24 art, drawn at 2x**        | A5's icons, drawn at a whole 2x since F8 (48x48 on screen). New or redrawn icons may use 48x48 art at 1x for finer detail.            |
+| Upgrade icons        | **24x24 art, drawn at 2x**        | One per upgrade track (all levels share it), 48x48 in the upgrade tree's slots. Same rules as item icons (A7).                        |
+| Small UI icons       | **8x8 art, drawn at 4x**          | Money, time, bag, pause in the top band: 32x32, next to 2x text (A7). See [UI kit](#ui-kit).                                          |
+| Font                 | **m5x7**, drawn at **2x**         | Capitals 7 px, 2 px descenders; each font pixel a 2x2 block so text stays readable (F8). See [UI kit](#ui-kit).                       |
+| UI frames, cursor    | **1x**                            | Windows, wells, buttons and the pointer use the finest pixels, like Graveyard Keeper's menus. See [UI kit](#ui-kit).                  |
+| UI layout grid       | **multiples of 4 px**             | Padding, gaps and button heights snap to 4 (current UI: 32 px buttons, 56 px bag slots, 8 px gaps).                                   |
+| Portraits (haggling) | **96x96**                         | Proposed; moved from A6 to E4, which builds the haggle screen.                                                                        |
 
 **Item icons are 48x48 on screen** (F8): A5's 24x24 art drawn at a whole 2x, which fits the
 56 px bag slot inside its 2 px rarity border. Small items (a ring, a coin) sit in the middle of
@@ -276,6 +276,31 @@ white background). They were converted into `public/assets/sprites/char-player.p
 **To add frames** (for example a walk up/down, which doesn't exist yet), ask the AI with the same reference image
 and wording, for 4 frames in one row, then convert them the same way and add a tag. `npm test`
 checks the sheet's export rules.
+
+### Shop customers (A6)
+
+The customers come from one AI-made sheet (`art/sprites/customers-ai-sheet.png`: the tourist,
+the collector and the bargain hunter, 8 directions each, a standing and a walking row, on a dark
+blurred background). `node scripts/convert-customers.mjs` turns it into
+`char-tourist`, `char-collector` and `char-bargain-hunter` in `public/assets/sprites`:
+
+- **Cut out:** the blurred background is grown from each cell's border only through small colour
+  steps, so it stops at the character's sharp edge even where the black outline has a gap.
+- **Shrunk to true pixels:** the AI's pixels aren't on an exact grid, so each new pixel takes the
+  most common colour in the middle of a 2.45 px block (about the player's 65 px height).
+- **72x72 frames,** feet on the bottom row. Tags: `idle-right` and `walk-right` (mirrored to walk
+  left), `idle-up` and `walk-up` (from behind: looking into a case, going back out the door),
+  `idle-down` and `walk-down` (facing you: coming in). Each walk is a step frame and the
+  standing frame. The bargain hunter's walking row is cut off at the bottom of the image, so
+  her walks bob her standing frame up 1 px until a new sheet gives her feet.
+
+### Shop interior (A6)
+
+The shop's furniture is drawn with **`PixelCanvas`** (`src/art/canvas.ts`) instead of typed rows:
+`rect`, `bevel` (a box lit from the top-left) and `disc`, then `toMap()` gives the same pixel map.
+Furniture is mostly straight edges, so a few lines per piece are easier to change than a 96x104
+block of letters. Each piece is a function in `src/art/shopInterior.ts`; Boot makes the
+`shop-<name>` textures. Characters (`src/art/customers.ts`) are typed rows, pixel by pixel.
 
 ## Naming
 
