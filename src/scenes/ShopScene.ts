@@ -10,6 +10,7 @@ import {
   sellToDealer,
 } from '../systems/dealer';
 import { gameStore } from '../systems/gameStore';
+import { moneyChangeText } from '../systems/juice';
 import type { DisplayedItem } from '../systems/state';
 import {
   notebookLines,
@@ -58,6 +59,7 @@ import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
 import { togglePause } from './PauseScene';
 import { DayReportPanel } from './DayReportPanel';
+import { floatAway } from './effects';
 import { REACTION_COLORS, ShopCustomers } from './ShopCustomers';
 import { ShopRoom } from './ShopRoom';
 import { fadeIn, fadeTo } from './transition';
@@ -259,6 +261,8 @@ export class ShopScene extends Phaser.Scene {
   // HUD (brief §2).
   private hud!: Phaser.GameObjects.Graphics;
   private moneyText!: Phaser.GameObjects.BitmapText;
+  /** The money the plaque last showed; undefined until it first draws (A10). */
+  private shownMoney: number | undefined;
   private dayText!: Phaser.GameObjects.BitmapText;
   private hudButtons: Button[] = [];
   private goButton!: Button;
@@ -311,6 +315,7 @@ export class ShopScene extends Phaser.Scene {
    * `kept` is passed when the scene restarts to fit a new window size.
    */
   init(kept?: Partial<KeptState>): void {
+    this.shownMoney = undefined;
     this.selection = kept?.selection ?? { kind: 'backroom', index: 0 };
     this.scrollRow = kept?.scrollRow ?? 0;
     this.draft = null;
@@ -803,6 +808,18 @@ export class ShopScene extends Phaser.Scene {
     const midY = y + h / 2;
     this.moneyText.setText(`$${state.money}`);
     this.dayText.setText(`Day ${state.day}`);
+    // A10: "+$X" / "-$X" floats out of the plaque when the money changes.
+    const change = state.money - (this.shownMoney ?? state.money);
+    this.shownMoney = state.money;
+    if (change !== 0) {
+      const pop = this.text(
+        this.p(PLAQUE.x + PLAQUE.padLeft),
+        this.p(PLAQUE.y + PLAQUE.height + 6),
+        moneyChangeText(change),
+        change > 0 ? COLORS.gold : COLORS.danger,
+      );
+      floatAway(this, pop, this.p(16), 1_200, 200);
+    }
     const coinUnit = Math.max(1, this.p(PLAQUE.coinPixel));
     const coins = SHOP_ICONS.coins.size * coinUnit;
     const moneyW = this.moneyText.width;

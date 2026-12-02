@@ -16,13 +16,13 @@ import { SceneKey } from './sceneKeys';
 
 // Sizes in pixels of the 960x540 design, scaled by the UI scale k (layout.ts).
 const PANEL_WIDTH = 440;
-const PANEL_HEIGHT = 272;
+const PANEL_HEIGHT = 320;
 /** The volume bar: one square per 10%. */
 const PIP = 12;
 const PIP_GAP = 4;
 const PIPS = 10;
 const SMALL_BUTTON = 36;
-/** The Mute and Resume buttons. */
+/** The Mute, Motion and Resume buttons. */
 const WIDE_BUTTON = 256;
 
 /**
@@ -35,8 +35,8 @@ const WIDE_BUTTON = 256;
  * running scene freezes the game exactly where it was. The HUD (UIScene)
  * keeps running so its pause button can close this again.
  *
- * Holds the Music / Effects volumes and Mute until R1 builds the settings
- * screen. Changes are saved in GameState.settings at once.
+ * Holds the Music / Effects volumes, Mute and Motion (A10's "reduce motion":
+ * no screen shake or flashes) until R1 builds the settings screen. Changes are saved in GameState.settings at once.
  */
 export class PauseScene extends Phaser.Scene {
   /** The scenes this pause stopped, resumed when it closes. */
@@ -45,6 +45,7 @@ export class PauseScene extends Phaser.Scene {
   private bars!: Record<AudioChannel, Phaser.GameObjects.Graphics>;
   private labels!: Record<AudioChannel, Phaser.GameObjects.BitmapText>;
   private muteButton!: Button;
+  private motionButton!: Button;
   /** UI scale (see uiScale in layout.ts); the panel is rebuilt when it changes. */
   private k = 1;
 
@@ -142,10 +143,13 @@ export class PauseScene extends Phaser.Scene {
     this.muteButton = button(PANEL_WIDTH / 2, 176, '', WIDE_BUTTON, () =>
       this.toggleMute(),
     );
-    const resume = button(PANEL_WIDTH / 2, 224, 'Resume', WIDE_BUTTON, () =>
+    this.motionButton = button(PANEL_WIDTH / 2, 224, '', WIDE_BUTTON, () =>
+      this.toggleMotion(),
+    );
+    const resume = button(PANEL_WIDTH / 2, 272, 'Resume', WIDE_BUTTON, () =>
       this.close(),
     );
-    buttons.push(this.muteButton, resume);
+    buttons.push(this.muteButton, this.motionButton, resume);
     new Menu(this, buttons);
 
     const keyboard = this.input.keyboard;
@@ -206,6 +210,13 @@ export class PauseScene extends Phaser.Scene {
     this.show();
   }
 
+  private toggleMotion(): void {
+    gameStore.update((state) => {
+      state.settings.reduceMotion = !state.settings.reduceMotion;
+    });
+    this.show();
+  }
+
   /** Redraws the bars, percentages and the mute button from the settings. */
   private show(): void {
     const { settings } = gameStore.get();
@@ -234,6 +245,9 @@ export class PauseScene extends Phaser.Scene {
     this.muteButton
       .setLabel(settings.muted ? 'Sound: muted' : 'Sound: on')
       .setLabelTint(settings.muted ? COLORS.danger : COLORS.text);
+    this.motionButton.setLabel(
+      settings.reduceMotion ? 'Motion: reduced' : 'Motion: full',
+    );
   }
 }
 
