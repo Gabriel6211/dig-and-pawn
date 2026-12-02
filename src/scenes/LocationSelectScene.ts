@@ -25,12 +25,7 @@ import type { LocationDef } from '../types/locations';
 import { Button } from '../ui/Button';
 import { COLORS, paletteColor, RARITY_COLORS } from '../ui/colors';
 import { HUD_BAND_HEIGHT, HUD_MARGIN, HUD_TEXT_SIZE } from '../ui/hud';
-import {
-  frameKey,
-  ITEM_SLOT_SIZE,
-  ItemSlot,
-  itemSlotScale,
-} from '../ui/itemArt';
+import { frameKey, ITEM_SLOT_SIZE, ItemSlot } from '../ui/itemArt';
 import { claimKey, Menu } from '../ui/Menu';
 import { bodyFontFor, PIXEL_FONT } from '../ui/pixelFont';
 import { pixelFrame, SHOP_THEME } from '../ui/shopTheme';
@@ -49,16 +44,26 @@ const WELL = { y: 78, height: 46 };
 const FACTS_Y = 138;
 const FACT_LINE = 18;
 const NOTABLE_Y = 202;
-const GRID = { y: 222, step: 66, columns: 4 };
+const GRID = { y: 222, gap: 6, columns: 4 };
 const ITEM_NAME_Y = 358;
 const ACTION = { height: 42, bottom: 16 };
 /** A name plate's padding, and the space between its two lines. */
 const PLATE = { x: 8, y: 6, gap: 6 };
 
+/** How thick a landmark's outline is, in map pixels. */
+const OUTLINE = 2;
+/** The selected place's outline swaps between two golds this often. */
+const PULSE_MS = 450;
+/** The selected pin's height above its spot, one step at a time. */
+const BOB = [0, 1, 2, 3, 4, 3, 2, 1];
+const BOB_STEP_MS = 90;
+
 /** One place's objects on the map. */
 interface Place {
   location: LocationDef;
   landmark: Phaser.GameObjects.Image;
+  /** Copies of the landmark in one colour, shifted to peek out all round it. */
+  outline: Phaser.GameObjects.Image[];
   pin: Phaser.GameObjects.Image;
   plate: Phaser.GameObjects.Graphics;
   name: Phaser.GameObjects.BitmapText;
@@ -88,6 +93,7 @@ interface Fact {
 export class LocationSelectScene extends Phaser.Scene {
   private k = 1;
   private selected: LocationDef = LOCATIONS[0];
+  private hovered: LocationDef | null = null;
   private places: Place[] = [];
   private animations: {
     sprite: Phaser.GameObjects.Sprite;
@@ -114,6 +120,7 @@ export class LocationSelectScene extends Phaser.Scene {
     this.selected =
       locationById(data?.mapLocationId ?? '') ??
       bestUnlockedLocation(gameStore.get());
+    this.hovered = null;
     this.places = [];
     this.animations = [];
     this.tabbing = false;
@@ -222,11 +229,20 @@ export class LocationSelectScene extends Phaser.Scene {
     // Every landmark first, so no pin or plate ends up under a neighbour's.
     const landmarks = LOCATIONS.map((location) => {
       const { landmark } = MAP_PLACES[location.id];
-      const image = this.add
-        .image(landmark.x, landmark.y, placeArt(location.id, false).key)
-        .setOrigin(0);
-      this.map.add(image);
-      return this.clickable(image, location);
+      const { key } = placeArt(location.id, false);
+      const outline = [-1, 0, 1].flatMap((dx) =>
+        [-1, 0, 1]
+          .filter((dy) => dx !== 0 || dy !== 0)
+          .map((dy) =>
+            this.add
+              .image(landmark.x + dx * OUTLINE, landmark.y + dy * OUTLINE, key)
+              .setOrigin(0),
+          ),
+      );
+      const image = this.add.image(landmark.x, landmark.y, key).setOrigin(0);
+      this.map.add([...outline, image]);
+      this.clickable(image, location);
+      return { image, outline };
     });
     this.addAnimations((locationId) => locationId !== undefined);
 
@@ -243,8 +259,17 @@ export class LocationSelectScene extends Phaser.Scene {
       this.map.add([pin, plate, name, cost, zone]);
       this.clickable(pin, location);
       this.clickable(zone, location);
-      const landmark = landmarks[i];
-      this.places.push({ location, landmark, pin, plate, name, cost, zone });
+      const { image: landmark, outline } = landmarks[i];
+      this.places.push({
+        location,
+        landmark,
+        outline,
+        pin,
+        plate,
+        name,
+        cost,
+        zone,
+      });
     });
   }
 
@@ -275,16 +300,28 @@ export class LocationSelectScene extends Phaser.Scene {
       this.tabbing = false;
       this.select(location);
     });
+    object.on('pointerover', () => this.hover(location));
+    object.on('pointerout', () => {
+      if (this.hovered === location) this.hover(null);
+    });
     return object;
   }
 
   private drawPlace(place: Place): void {
-    const { location, landmark, pin, plate, name, cost, zone } = place;
+    const { location, landmark, outline, pin, plate, name, cost, zone } = place;
     const open = isLocationUnlocked(gameStore.get(), location);
     const selected = location === this.selected;
-    landmark.setTexture(placeArt(location.id, !open).key);
+    const hovered = location === this.hovered && !selected;
+    const { key } = placeArt(location.id, !open);
+    landmark.setTexture(key);
+    for (const copy of outline) {
+      copy
+        .setTexture(key)
+        .setTintFill(paletteColor(selected ? 'Y' : 'W'))
+        .setVisible(selected || hovered);
+    }
     const look = selected ? 'selected' : open ? 'open' : 'locked';
-    pin.setTexture(MAP_PINS[look].key);
+    pin.setTexture(MAP_PINS[look].key).setY(MAP_PLACES[location.id].pin.y);
 
     // The plate: the name, and under it what a locked place needs.
     const spot = MAP_PLACES[location.id].label;
@@ -299,10 +336,10 @@ export class LocationSelectScene extends Phaser.Scene {
     const y = spot.y - Math.floor(lineHeight / 2) - padY;
     const fill = open ? SHOP_THEME.wood : SHOP_THEME.chip;
     plate.clear();
-    if (selected) {
+    if (selected || hovered) {
       const ring = 2 * this.line;
       plate
-        .fillStyle(SHOP_THEME.gold)
+        .fillStyle(selected ? SHOP_THEME.gold : paletteColor('W'))
         .fillRect(x - ring, y - ring, width + 2 * ring, height + 2 * ring);
     }
     pixelFrame(plate, x, y, width, height, fill, this.line);
@@ -318,6 +355,19 @@ export class LocationSelectScene extends Phaser.Scene {
     zone.setPosition(x, y).setSize(width, height);
     // setSize leaves the clickable area as it was, so size that too.
     (zone.input?.hitArea as Phaser.Geom.Rectangle).setSize(width, height);
+  }
+
+  /** The selected place's effect: its outline pulses and its pin bobs. */
+  override update(time: number): void {
+    if (gameStore.get().settings.reduceMotion) return;
+    const place = this.places.find((p) => p.location === this.selected);
+    if (!place) return;
+    const bright = Math.floor(time / PULSE_MS) % 2 === 1;
+    for (const copy of place.outline) {
+      copy.setTintFill(paletteColor(bright ? 'y' : 'Y'));
+    }
+    const step = Math.floor(time / BOB_STEP_MS) % BOB.length;
+    place.pin.y = MAP_PLACES[place.location.id].pin.y - BOB[step];
   }
 
   // --- Input ------------------------------------------------------------------
@@ -351,6 +401,11 @@ export class LocationSelectScene extends Phaser.Scene {
     if (location === this.selected) return;
     this.selected = location;
     this.redraw();
+  }
+
+  private hover(location: LocationDef | null): void {
+    this.hovered = location;
+    this.places.forEach((place) => this.drawPlace(place));
   }
 
   /** The panel's main button. */
@@ -482,11 +537,17 @@ export class LocationSelectScene extends Phaser.Scene {
     this.details.add(
       this.text(left, this.p(NOTABLE_Y), 'Notable finds', SHOP_THEME.gold),
     );
+    // The biggest whole-number scale whose row of four fits the panel.
+    const gap = this.p(GRID.gap);
+    const rowSpace = right - left - (GRID.columns - 1) * gap;
+    const scale = Math.floor(rowSpace / GRID.columns / ITEM_SLOT_SIZE);
+    const step = ITEM_SLOT_SIZE * scale + gap;
     notableItems(location.id).forEach((item, i) =>
       this.drawSlot(
         item,
-        left + (i % GRID.columns) * this.p(GRID.step),
-        this.p(GRID.y + Math.floor(i / GRID.columns) * GRID.step),
+        left + (i % GRID.columns) * step,
+        this.p(GRID.y) + Math.floor(i / GRID.columns) * step,
+        scale,
       ),
     );
     this.updateAction();
@@ -503,8 +564,7 @@ export class LocationSelectScene extends Phaser.Scene {
    * An item in its rarity frame. One never found is a silhouette in a faded
    * frame, so the player sees there's still an epic or a legendary to find.
    */
-  private drawSlot(item: ItemDef, x: number, y: number): void {
-    const scale = itemSlotScale(this.k);
+  private drawSlot(item: ItemDef, x: number, y: number, scale: number): void {
     const size = ITEM_SLOT_SIZE * scale;
     const found = isDiscovered(gameStore.get(), item.id);
     const well = this.add.graphics().fillStyle(SHOP_THEME.well);
