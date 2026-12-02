@@ -351,9 +351,6 @@ export class RunScene extends Phaser.Scene {
     const layers = [GROUND_LAYER, DECORATION_LAYER].map((name) => {
       const layer = tilemap.createLayer(name, tileset);
       if (!layer) throw new Error(`${def.file} has no tile layer ${name}`);
-      // Until each location has its own map (A9), a colour tint tells them
-      // apart (P4). A tint multiplies every pixel's colour; white = none.
-      layer.setTint(this.location.groundTint);
       return layer;
     });
 

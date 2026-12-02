@@ -340,16 +340,15 @@ export const EXPERT_APPRAISAL_FEE: Record<Rarity, number | null> = {
 // --- Locations (E6) ----------------------------------------------------------
 
 /**
- * What unlocking a location of each tier costs (P4): 1 Beach, 2 City Park, 3 Old Battlefield,
- * 4 Ancient Ruins. Each location's `unlockCost` reads this table. Set with the pacing
+ * What unlocking a location of each tier costs (P4): 1 Beach, 2 Old Battlefield, 3 Ancient
+ * Ruins. Each location's `unlockCost` reads this table. Set with the pacing
  * simulation (`npm run sim`): tier 2 after about 15–20 minutes of play, then each tier takes
  * 1.5–2x as long to reach as the one before.
  */
 export const TIER_UNLOCK_COSTS: Readonly<Record<number, number>> = {
   1: 0,
   2: 220,
-  3: 900,
-  4: 9500,
+  3: 1600,
 };
 
 // --- Tips (E7) --------------------------------------------------------------

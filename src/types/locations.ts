@@ -34,11 +34,6 @@ export interface LocationDef {
    * gives less time to hit each zone. 1 = soft beach sand, 1.2 = 20% faster.
    */
   groundHardness: number;
-  /**
-   * Colour the map is tinted with (P4), as 0xRRGGBB; 0xffffff = no tint. Until each location
-   * has its own map (A9) they all reuse the beach's, and the tint tells them apart.
-   */
-  groundTint: number;
   /** How many buried targets a run spawns. */
   targetCount: number;
   lootTable: LootTable;

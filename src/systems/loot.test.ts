@@ -36,7 +36,6 @@ const TEST_LOCATION: LocationDef = {
   unlockCost: 0,
   runSecondsModifier: 1,
   groundHardness: 1,
-  groundTint: 0xffffff,
   targetCount: 10,
   junkRatio: 0.4,
   lootTable: {

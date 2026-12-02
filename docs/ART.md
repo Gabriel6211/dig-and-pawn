@@ -67,7 +67,7 @@ These are the ramps to reach for first (numbers are the `.gpl` swatch numbers).
 - **`ff0044` (27)** is a hot pink-red. Keep it for rare alerts (time running out, a breaking
   item), not for ordinary art, or it stops standing out.
 - **Location moods (A9):** each location leans on two or three ramps (beach: sand + water;
-  park: foliage + earth; battlefield: earth + steel) so places feel different within the
+  battlefield: earth + foliage + steel; ruins: steel + earth + foliage) so places feel different within the
   same palette.
 
 ## Sizes
@@ -409,7 +409,6 @@ Windows) and saved as Tiled's JSON format (`.tmj`), which Phaser loads directly 
 | -------------------------------------- | -------------------------------------------------------------------- |
 | `public/assets/maps/<location id>.tmj` | The map. Open it in Tiled, edit, save. Prettier skips this folder.   |
 | `public/assets/maps/tiles-<id>.png`    | The tileset image, 32x32 tiles, 8 per row.                           |
-| `scripts/build-beach-tileset.mjs`      | Draws `tiles-beach.png` from code and writes its animations.         |
 | `src/data/maps.ts`                     | The list of maps the game loads, by location id.                     |
 | `src/systems/tiledMap.ts`              | Reads collision, spawn areas and animations; tested on the real map. |
 
@@ -432,29 +431,17 @@ Phaser can't load a tileset saved as its own `.tsx`/`.tsj` file.
 **Animated tiles** (the waves) are set in Tiled's tileset editor (_Tile Animation Editor_):
 four frames per tile, 250–300 ms each. Phaser 3 doesn't play them by itself; `RunScene` does.
 
-**The beach tileset** (tile ids, row by row; Tiled shows the same numbers):
+**The maps** (P4, made by the owner; each 120x68 tiles, one tileset per map named after the
+location id, 8 tiles per row):
 
-| Ids          | Tiles                                                        |
-| ------------ | ------------------------------------------------------------ |
-| 0–3          | Dry sand, four variations (plain, ripples, pebble, grainier) |
-| 4            | Dry sand above, wet sand below                               |
-| 5–6          | Wet sand (plain, with crab holes)                            |
-| 8–11         | Surf: wet sand, foam, shallow water (animated)               |
-| 12–15        | Shallow water (animated)                                     |
-| 16–19        | Deep water (animated)                                        |
-| 20–23        | Shallow above, deep below (animated)                         |
-| 24–25, 32–33 | Big rock, 2x2                                                |
-| 26           | Small rock                                                   |
-| 27–28        | Driftwood log, 2x1                                           |
-| 29–31, 34    | Scallop, starfish, pebbles, cone shell                       |
-| 40–42        | Pier: left edge, middle, right edge (repeat downwards)       |
-| 43–45        | Pier end: last boards and posts into the water               |
+| Map           | Tileset                               | Animated tiles         |
+| ------------- | ------------------------------------- | ---------------------- |
+| `beach`       | `tiles-beach.png`, 256x928, 225 tiles | deep and shallow water |
+| `battlefield` | `tiles-battlefield.png`, 256x416, 101 | none                   |
+| `ruins`       | `tiles-ruins.png`, 256x352, 82 tiles  | the pool's water       |
 
-To change a tile, edit the drawing function in `scripts/build-beach-tileset.mjs` and run
-`node scripts/build-beach-tileset.mjs`; it rewrites the PNG and the tileset inside
-`beach.tmj` but leaves the map's layers alone. To hand-paint tiles instead, open the PNG in
-Aseprite and stop using the script. The first `beach.tmj` was laid out by a one-off script
-because Tiled wasn't installed; from now on edit it in Tiled.
+Tall props (palms, columns, statues) are on the `decoration` layer, drawn under the player. If
+walking over a palm's crown looks wrong, split their tops into a layer drawn above the player.
 
 ## Reference board
 

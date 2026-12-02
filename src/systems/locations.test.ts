@@ -15,8 +15,8 @@ import { createNewGame } from './state';
 const location = (id: string) => locationById(id)!;
 
 describe('location data', () => {
-  it('has at least 4 locations, one per tier from 1, the Beach free', () => {
-    expect(LOCATIONS.length).toBeGreaterThanOrEqual(4);
+  it('has at least 3 locations, one per tier from 1, the Beach free', () => {
+    expect(LOCATIONS.length).toBeGreaterThanOrEqual(3);
     LOCATIONS.forEach((l, i) => expect(l.tier).toBe(i + 1));
     expect(LOCATIONS[0].id).toBe('beach');
     expect(LOCATIONS[0].unlockCost).toBe(0);
@@ -67,18 +67,20 @@ describe('unlocking', () => {
 
   it('takes the money and unlocks it', () => {
     const state = createNewGame();
-    state.money = 1000;
-    expect(unlockLocation(state, 'park')).toBeNull();
-    expect(state.money).toBe(1000 - location('park').unlockCost);
-    expect(isLocationUnlocked(state, location('park'))).toBe(true);
-    expect(bestUnlockedLocation(state).id).toBe('park');
+    state.money = 1e6;
+    state.ownedDetectorIds.push('wide');
+    expect(unlockLocation(state, 'battlefield')).toBeNull();
+    expect(state.money).toBe(1e6 - location('battlefield').unlockCost);
+    expect(isLocationUnlocked(state, location('battlefield'))).toBe(true);
+    expect(bestUnlockedLocation(state).id).toBe('battlefield');
   });
 
   it('says why it cannot, and changes nothing', () => {
     const state = createNewGame();
+    state.ownedDetectorIds.push('wide');
     expect(unlockProblem(state, 'nowhere')).toBe('unknown');
     expect(unlockProblem(state, 'beach')).toBe('unlocked');
-    expect(unlockLocation(state, 'park')).toBe('not-enough-money');
+    expect(unlockLocation(state, 'battlefield')).toBe('not-enough-money');
     expect(state.unlockedLocationIds).toEqual(['beach']);
     expect(state.money).toBe(0);
   });
@@ -87,20 +89,19 @@ describe('unlocking', () => {
     const state = createNewGame();
     state.money = 1e6;
     state.ownedDetectorIds.push('wide', 'deep');
-    expect(unlockProblem(state, 'battlefield')).toBe('previous-tier');
-    unlockLocation(state, 'park');
-    expect(unlockProblem(state, 'battlefield')).toBeNull();
+    expect(unlockProblem(state, 'ruins')).toBe('previous-tier');
+    unlockLocation(state, 'battlefield');
+    expect(unlockProblem(state, 'ruins')).toBeNull();
   });
 
   it('needs the required detector', () => {
     const state = createNewGame();
     state.money = 1e6;
-    unlockLocation(state, 'park');
     expect(requiredDetectorName(location('battlefield'))).toBe('Wide Sweep');
     expect(unlockProblem(state, 'battlefield')).toBe('needs-detector');
     state.ownedDetectorIds.push('wide');
     expect(unlockLocation(state, 'battlefield')).toBeNull();
     expect(unlockProblem(state, 'ruins')).toBe('needs-detector');
-    expect(requiredDetectorName(location('park'))).toBeNull();
+    expect(requiredDetectorName(location('beach'))).toBeNull();
   });
 });

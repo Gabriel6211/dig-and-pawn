@@ -19,18 +19,26 @@ export interface MapDef {
 
 const MAP_PATH = 'assets/maps/';
 
+/** A location's map: `<id>.tmj` with its tileset `tiles-<id>.png`, both
+ * named after the location id (the tileset inside the map is named `<id>`). */
+function mapOf(id: string): MapDef {
+  return {
+    key: `map-${id}`,
+    file: `${MAP_PATH}${id}.tmj`,
+    tileset: id,
+    tilesetKey: `tiles-${id}`,
+    image: `${MAP_PATH}tiles-${id}.png`,
+  };
+}
+
 /** Maps by location id. */
 export const MAPS: Readonly<Record<string, MapDef>> = {
-  beach: {
-    key: 'map-beach',
-    file: `${MAP_PATH}beach.tmj`,
-    tileset: 'tiles-beach',
-    tilesetKey: 'tiles-beach',
-    image: `${MAP_PATH}tiles-beach.png`,
-  },
+  beach: mapOf('beach'),
+  battlefield: mapOf('battlefield'),
+  ruins: mapOf('ruins'),
 };
 
-/** Locations without their own map yet use the beach's. */
+/** A location without its own map would use the beach's (a test checks every location has one). */
 export function mapFor(locationId: string): MapDef {
   return MAPS[locationId] ?? MAPS.beach;
 }

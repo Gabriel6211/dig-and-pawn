@@ -298,7 +298,6 @@ export const SHOP_MUSIC: MusicKey = 'shop';
  */
 export const LOCATION_MUSIC: Record<string, MusicKey> = {
   beach: 'beach',
-  park: 'beach',
   battlefield: 'beach',
   ruins: 'beach',
 };

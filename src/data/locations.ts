@@ -14,7 +14,6 @@ export const LOCATIONS: readonly LocationDef[] = [
     unlockCost: TIER_UNLOCK_COSTS[1],
     runSecondsModifier: 1,
     groundHardness: 1, // soft sand
-    groundTint: 0xffffff, // its own map: no tint
     targetCount: 12,
     junkRatio: 0.5, // half of all beeps are trash
     lootTable: {
@@ -50,56 +49,15 @@ export const LOCATIONS: readonly LocationDef[] = [
     },
   },
   {
-    id: 'park',
-    name: 'City Park',
-    description: 'A century of picnics, concerts and dropped pocket change.',
-    tier: 2,
-    unlockCost: TIER_UNLOCK_COSTS[2],
-    runSecondsModifier: 1,
-    groundHardness: 1.1, // packed turf
-    groundTint: 0xb8e0a0, // grassy green
-    targetCount: 12,
-    junkRatio: 0.4,
-    lootTable: {
-      rarityWeights: {
-        common: 55,
-        uncommon: 27,
-        rare: 12,
-        epic: 5,
-        legendary: 1,
-      },
-      itemIds: [
-        'bottle-cap',
-        'pull-tab',
-        'crushed-can',
-        'bent-spoon',
-        'dime',
-        'pet-tag',
-        'toy-soldier',
-        'transit-token',
-        'mercury-dime',
-        'buffalo-nickel',
-        'saint-medal',
-        'silver-locket',
-        'walking-liberty-half',
-        'gold-earring',
-        'diamond-ring',
-        'victorian-brooch',
-        'gold-eagle',
-      ],
-    },
-  },
-  {
     id: 'battlefield',
     name: 'Old Battlefield',
     description: 'Musket balls, buttons and buckles under iron-rich clay.',
-    tier: 3,
-    unlockCost: TIER_UNLOCK_COSTS[3],
+    tier: 2,
+    unlockCost: TIER_UNLOCK_COSTS[2],
     // So much iron in the ground that you need a detector that ignores junk.
     requiresDetectorId: 'wide',
     runSecondsModifier: 1,
     groundHardness: 1.2, // heavy clay
-    groundTint: 0xd8c090, // dry brown
     targetCount: 12,
     junkRatio: 0.45,
     lootTable: {
@@ -135,13 +93,12 @@ export const LOCATIONS: readonly LocationDef[] = [
     id: 'ruins',
     name: 'Ancient Ruins',
     description: 'Roman coins and bronze, buried deep among the stones.',
-    tier: 4,
-    unlockCost: TIER_UNLOCK_COSTS[4],
+    tier: 3,
+    unlockCost: TIER_UNLOCK_COSTS[3],
     // The best relics lie deep: you need a detector that reaches them.
     requiresDetectorId: 'deep',
     runSecondsModifier: 1,
     groundHardness: 1.3, // stony
-    groundTint: 0xc8c0d8, // cool grey stone
     targetCount: 12,
     junkRatio: 0.3,
     lootTable: {
