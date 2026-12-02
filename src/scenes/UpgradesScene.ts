@@ -153,14 +153,15 @@ function statText(trackId: string, s: Readonly<GameState>): string {
     case 'shelf':
       return `${displaySlotCount(s)}`;
     // P3 shop upgrades
+    // P3: short values like the others; the row doesn't wrap.
     case 'lights':
-      return `about ${Math.round(USUAL_CUSTOMERS_PER_DAY + getModifiers(s).customersPerDay)}`;
+      return `${Math.round(USUAL_CUSTOMERS_PER_DAY + getModifiers(s).customersPerDay)}`;
     case 'velvet':
       return `+${Math.round(getModifiers(s).priceTolerance * 100)}%`;
     case 'cabinet':
       return `${Math.round(customerShare('collector', getModifiers(s)) * 100)}%`;
     case 'cleaning':
-      return `+${getModifiers(s).cleaning} condition`;
+      return `+${getModifiers(s).cleaning}`;
     default:
       return APPRAISAL_WORDS[trackLevel(s, trackId)] ?? '';
   }
