@@ -17,12 +17,19 @@ export interface PlayerShape {
   halfWidth: number;
 }
 
-/** The run's player at 2x (A3): a 36x12 feet box, about 132 px tall. */
+/**
+ * How many game pixels each of the player sprite's pixels covers. 1 since P4:
+ * the same pixel size as the map's tiles, so the character is about two tiles
+ * tall. It was 2 (A3) until the owner's maps made it look too big.
+ */
+export const PLAYER_SCALE = 1;
+
+/** The run's player: an 18x6 feet box and 66 px tall in the sprite's own pixels, times the scale. */
 export const PLAYER_SHAPE: PlayerShape = {
-  feetWidth: 36,
-  feetHeight: 12,
-  height: 132,
-  halfWidth: 32,
+  feetWidth: 18 * PLAYER_SCALE,
+  feetHeight: 6 * PLAYER_SCALE,
+  height: 66 * PLAYER_SCALE,
+  halfWidth: 16 * PLAYER_SCALE,
 };
 
 /**

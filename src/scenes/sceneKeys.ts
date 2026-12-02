@@ -61,6 +61,8 @@ export interface DigData {
   depthCm: number;
   /** Its rarity sets the number of steps. */
   item: ItemDef;
+  /** The location's ground (P4): harder ground moves the cursor faster. */
+  groundHardness: number;
   /** The run's time left, in ms; the run clock keeps ticking during a dig. */
   remainingMs: () => number;
   /** Where the player is drawn on screen (A12: the dial keeps clear of him). */

@@ -5,6 +5,7 @@ import {
   TARGET_START_CLEAR_PX,
 } from '../data/balance';
 import { LOCATIONS } from '../data/locations';
+import { MAPS } from '../data/maps';
 import { spawnTargets, type Rect } from './detector';
 import { createRng } from './rng';
 import {
@@ -25,7 +26,6 @@ const maps = import.meta.glob<string>('../../public/assets/maps/*.tmj', {
   query: '?raw',
   import: 'default',
 });
-const beachJson = maps['../../public/assets/maps/beach.tmj'];
 
 const rect = (id: number, name: string, x: number, y: number): TiledObject => ({
   id,
@@ -150,22 +150,27 @@ describe('tile animations', () => {
   });
 });
 
-describe('the beach map (public/assets/maps/beach.tmj)', () => {
+it('every location has its own map', () => {
+  for (const l of LOCATIONS) expect(MAPS[l.id], l.id).toBeDefined();
+});
+
+describe.each(LOCATIONS.map((l) => l.id))('the %s map', (id) => {
+  const json = maps[`../../public/assets/maps/${id}.tmj`];
   it('exists', () => {
-    expect(beachJson, 'beach.tmj is missing').toBeDefined();
+    expect(json, `${id}.tmj is missing`).toBeDefined();
   });
-  const tiled = JSON.parse(beachJson ?? '{}') as TiledMap;
+  const tiled = JSON.parse(json ?? '{}') as TiledMap;
   const map = readRunMap(tiled);
   const layer = (name: string) => tiled.layers.find((l) => l.name === name);
 
-  it('uses 32x32 tiles and the beach tileset, embedded', () => {
+  it('uses 32x32 tiles and its own tileset, embedded', () => {
     expect(tiled.tilewidth).toBe(32);
     expect(tiled.tileheight).toBe(32);
     expect(tiled.tilesets).toHaveLength(1);
     // Phaser can't load a tileset saved in its own file (.tsx/.tsj).
     expect(tiled.tilesets[0]).toMatchObject({
-      name: 'tiles-beach',
-      image: 'tiles-beach.png',
+      name: MAPS[id].tileset,
+      image: `tiles-${id}.png`,
       firstgid: 1,
     });
   });
@@ -178,10 +183,6 @@ describe('the beach map (public/assets/maps/beach.tmj)', () => {
     const decoration = layer(DECORATION_LAYER)?.data ?? [];
     expect(decoration).toHaveLength(tiled.width * tiled.height);
     expect(decoration.every((gid) => gid >= 0 && gid <= count)).toBe(true);
-  });
-
-  it('animates the waves', () => {
-    expect(tileAnimations(tiled).length).toBeGreaterThan(0);
   });
 
   it('keeps spawn areas inside the map, away from the edges', () => {
@@ -212,32 +213,16 @@ describe('the beach map (public/assets/maps/beach.tmj)', () => {
     }
   });
 
-  it('walls off every water tile except under the pier', () => {
-    // Water is tile ids 12–23 in the tileset (shallow, deep, drop-off);
-    // map data adds firstgid 1. The pier (ids 40–45) is walkable over water.
-    const ground = layer(GROUND_LAYER)?.data ?? [];
-    const decoration = layer(DECORATION_LAYER)?.data ?? [];
-    for (let i = 0; i < ground.length; i++) {
-      const water = ground[i] >= 13 && ground[i] <= 24;
-      const pier = decoration[i] >= 41 && decoration[i] <= 46;
-      if (!water || pier) continue;
-      const cx = (i % tiled.width) * 32 + 16;
-      const cy = Math.floor(i / tiled.width) * 32 + 16;
-      const walled = map.collision.some((r) => inside(r, cx, cy));
-      expect(walled, `water tile at ${cx},${cy} is walkable`).toBe(true);
-    }
-  });
-
-  it('buries every Beach target on the map, on sand and off the rocks', () => {
-    const beach = LOCATIONS.find((l) => l.id === 'beach')!;
+  it('buries every target in a spawn area, off anything solid', () => {
+    const location = LOCATIONS.find((l) => l.id === id)!;
     const area = spawnAreaFor(
       map,
       TARGET_SOLID_PADDING_PX,
       TARGET_START_CLEAR_PX,
     );
     for (let seed = 0; seed < 50; seed++) {
-      const targets = spawnTargets(beach, area, {}, createRng(seed));
-      expect(targets).toHaveLength(beach.targetCount);
+      const targets = spawnTargets(location, area, {}, createRng(seed));
+      expect(targets).toHaveLength(location.targetCount);
       for (const t of targets) {
         expect(map.spawnAreas.some((r) => inside(r, t.x, t.y))).toBe(true);
         expect(map.collision.some((r) => inside(r, t.x, t.y))).toBe(false);

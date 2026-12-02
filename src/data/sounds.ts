@@ -292,7 +292,12 @@ export type MusicKey = keyof typeof MUSIC;
 /** The shop, upgrades and location screens all play the shop theme. */
 export const SHOP_MUSIC: MusicKey = 'shop';
 
-/** Each location's run theme, by location id. A test checks every location has one. */
+/**
+ * Each location's run theme, by location id. A test checks every location has one.
+ * The P4 locations reuse the beach theme until they get their own.
+ */
 export const LOCATION_MUSIC: Record<string, MusicKey> = {
   beach: 'beach',
+  battlefield: 'beach',
+  ruins: 'beach',
 };

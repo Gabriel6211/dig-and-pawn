@@ -77,12 +77,19 @@ export type StepOutcome = 'hit' | 'miss';
 /** How many misses break the item: one more than DIG_CONDITION_AFTER_MISSES lists. */
 export const MISSES_TO_BREAK = DIG_CONDITION_AFTER_MISSES.length;
 
-/** The player's dig gear: Better Shovel (C9) makes every target zone wider. */
-export function digTools(state: Readonly<GameState>): DigTools {
+/**
+ * The player's dig gear: Better Shovel (C9) makes every target zone wider.
+ * The ground (P4) sets the cursor speed: the location's `groundHardness`
+ * (1 = beach sand, 1.3 = 30% faster, so harder to hit).
+ */
+export function digTools(
+  state: Readonly<GameState>,
+  groundHardness = 1,
+): DigTools {
   const modifiers = getModifiers(state);
   return {
     targetWidthMultiplier: 1 + modifiers.shovelAccuracy,
-    speedMultiplier: 1,
+    speedMultiplier: groundHardness,
   };
 }
 

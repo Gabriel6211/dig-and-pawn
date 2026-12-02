@@ -31,6 +31,7 @@ const WEIGHTS = { common: 50, uncommon: 25, rare: 15, epic: 7, legendary: 3 };
 const TEST_LOCATION: LocationDef = {
   id: 'test',
   name: 'Test',
+  description: '',
   tier: 1,
   unlockCost: 0,
   runSecondsModifier: 1,

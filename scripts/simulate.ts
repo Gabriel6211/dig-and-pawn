@@ -45,7 +45,9 @@ function table(header: string[], rows: (string | number)[][]): string {
 const minutes = (m: number) => (Number.isFinite(m) ? m.toFixed(1) : '-');
 const dollars = (n: number) => (Number.isFinite(n) ? `$${Math.round(n)}` : '-');
 
-console.log(`Dig & Pawn economy simulation: ${games} games on the Beach`);
+console.log(
+  `Dig & Pawn economy simulation: ${games} games (each run at the best location unlocked)`,
+);
 console.log(
   `Average player: ${JSON.stringify(AVERAGE_PLAYER)
     .replace(/[{}"]/g, '')
@@ -109,8 +111,8 @@ console.log(
 
 // --- Tiers ------------------------------------------------------------------
 console.log('\nTIERS (minutes until everything in the tier is bought)');
-const { upgrades, detectors } = progressionTiers();
-for (const group of [upgrades, detectors]) {
+const { upgrades, detectors, locations } = progressionTiers();
+for (const group of [upgrades, detectors, locations]) {
   let previous = 0;
   console.log(
     table(

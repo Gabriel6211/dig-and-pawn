@@ -348,15 +348,15 @@ export const EXPERT_APPRAISAL_FEE: Record<Rarity, number | null> = {
 // --- Locations (E6) ----------------------------------------------------------
 
 /**
- * What unlocking a location of each tier costs. Only the Beach (tier 1, free) exists so far;
- * tier 2 (City park) is planned and priced here so the pacing simulation (`npm run sim`) can
- * check it is reached after about 15–20 minutes of play. P4 sets each new location's
- * `unlockCost` from this table and adds the higher tiers, then re-runs the simulation: their
- * pacing depends on the loot of the tiers before them, which doesn't exist yet.
+ * What unlocking a location of each tier costs (P4): 1 Beach, 2 Old Battlefield, 3 Ancient
+ * Ruins. Each location's `unlockCost` reads this table. Set with the pacing
+ * simulation (`npm run sim`): tier 2 after about 15–20 minutes of play, then the Ruins take
+ * 1.5–3x as long to reach as the Battlefield (PACING_TARGETS.locationGrowth in simulation.ts).
  */
 export const TIER_UNLOCK_COSTS: Readonly<Record<number, number>> = {
   1: 0,
   2: 220,
+  3: 7000,
 };
 
 // --- Tips (E7) --------------------------------------------------------------
