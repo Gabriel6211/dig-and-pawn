@@ -14,6 +14,11 @@ const LETTER_HEIGHT = 7;
 const PAD_X = 4;
 const PAD_Y = 3;
 
+/** Whether a stamp can show the word: it only has the letters it needs. */
+export function canStamp(word: string): boolean {
+  return [...word].every((letter) => letter in LETTERS);
+}
+
 /** A stamp's size in art pixels. */
 export function stampSize(word: string): { width: number; height: number } {
   return {
