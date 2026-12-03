@@ -227,7 +227,7 @@ export const HINTS: readonly HintDef[] = [
   {
     id: 'open-shop',
     screen: 'Shop',
-    text: 'Put up anything else you found, then open the shop.',
+    text: 'Add more items, or open the shop!',
     anchor: 'open',
     also: ['storage', 'shelves', 'item'],
     guided: true,
