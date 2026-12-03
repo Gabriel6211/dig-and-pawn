@@ -845,7 +845,7 @@ export class ShopScene extends Phaser.Scene {
         .setData('slot', slot);
       if (slot >= shelves) {
         // The locked case: more shelves come from the skill tree.
-        makeClickable(zone, { onClick: () => this.leaveTo(SceneKey.Upgrades) });
+        makeClickable(zone, { onClick: () => this.openSkillTree() });
         box.setCase({ kind: 'locked' });
         this.content.add(zone);
         continue;
@@ -1056,7 +1056,7 @@ export class ShopScene extends Phaser.Scene {
       'Skill tree',
       SHOP_ICONS.skillTree,
       SHOP_THEME.wood,
-      () => this.leaveTo(SceneKey.Upgrades),
+      () => this.openSkillTree(),
     );
     let right = this.p(MIN_WIDTH - HUD_BUTTON.right);
     for (const b of [pause, detector, skills]) {
@@ -2046,6 +2046,16 @@ export class ShopScene extends Phaser.Scene {
       return;
     }
     fadeTo(this, scene);
+  }
+
+  /** The skill tree opens over a blurred picture of the shop. */
+  private openSkillTree(): void {
+    if (this.customers.isOpen) {
+      this.leaveTo(SceneKey.Upgrades); // says to wait
+      return;
+    }
+    gameStore.save();
+    captureBackdrop(this, () => this.scene.start(SceneKey.Upgrades));
   }
 
   /** Detectors opens over a blurred picture of the shop. */

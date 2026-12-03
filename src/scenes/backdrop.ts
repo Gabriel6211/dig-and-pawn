@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { SceneKey } from './sceneKeys';
 
-/** Texture key of the blurred screen behind the book and Detectors. */
+/** Texture key of the blurred screen behind the book, Detectors and the skill tree. */
 const BACKDROP = 'blurred-backdrop';
 
 /**
