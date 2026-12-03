@@ -23,6 +23,7 @@ import {
   DEFAULT_MUSIC_VOLUME,
   DEFAULT_SFX_VOLUME,
 } from './audioSettings';
+import { isLanguage } from '../i18n';
 import { cleanNotes } from './pricing';
 import { discoveredFrom } from './collection';
 import { readDetectors } from './detectors';
@@ -352,6 +353,8 @@ function readState(raw: Record<string, unknown>): GameState {
         isBoolean,
         fresh.settings.reduceMotion,
       ),
+      // A language this version doesn't have mustn't cost the whole save.
+      language: isLanguage(settings.language) ? settings.language : null,
     },
   };
 }

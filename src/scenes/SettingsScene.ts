@@ -1,6 +1,13 @@
 import Phaser from 'phaser';
 import { drawDuskBeach } from '../art/duskBeach';
 import {
+  getLanguage,
+  LANGUAGES,
+  t,
+  type Language,
+  type PlainKey,
+} from '../i18n';
+import {
   stepVolume,
   volumeLabel,
   type AudioChannel,
@@ -26,7 +33,7 @@ import { SceneKey, type SettingsData } from './sceneKeys';
 
 // Sizes in pixels of the 960x540 design, scaled by the UI scale k (layout.ts).
 const PANEL_WIDTH = 840;
-const PANEL_HEIGHT = 432;
+const PANEL_HEIGHT = 486;
 /** The volume bar: one square per 10%. */
 const PIP = 12;
 const PIP_GAP = 4;
@@ -40,14 +47,14 @@ const LEFT_CENTRE = 220;
 const CONTROLS_X = 472;
 
 /** The controls, for reading only (changing them would be its own task). */
-const CONTROLS: readonly (readonly [string, string])[] = [
-  ['Move', 'WASD or arrows'],
-  ['Dig', 'Space or click'],
-  ['Bag', 'Tab or I'],
-  ['End run', 'Esc'],
-  ['Mute', 'M (on a run)'],
-  ['Pause', 'P'],
-  ['Menus', 'Arrows, Enter'],
+const CONTROLS: readonly (readonly [PlainKey, PlainKey])[] = [
+  ['controls.move', 'controls.move.keys'],
+  ['controls.dig', 'controls.dig.keys'],
+  ['controls.bag', 'controls.bag.keys'],
+  ['controls.endRun', 'controls.endRun.keys'],
+  ['controls.mute', 'controls.mute.keys'],
+  ['controls.pause', 'controls.pause.keys'],
+  ['controls.menus', 'controls.menus.keys'],
 ];
 
 /**
@@ -115,7 +122,7 @@ export class SettingsScene extends Phaser.Scene {
         this,
         s(PANEL_WIDTH / 2),
         s(34),
-        'SETTINGS',
+        t('settings.title'),
         18,
         k,
         PAPER.red,
@@ -146,8 +153,8 @@ export class SettingsScene extends Phaser.Scene {
 
     // One row per channel: name, −, a bar of squares, +, the percentage.
     const rows: [AudioChannel, string, number][] = [
-      ['music', 'Music', 98],
-      ['sfx', 'Effects', 150],
+      ['music', t('settings.music'), 98],
+      ['sfx', t('settings.effects'), 150],
     ];
     const buttons: Button[] = [];
     const bars = {} as Record<AudioChannel, Phaser.GameObjects.Graphics>;
@@ -176,28 +183,36 @@ export class SettingsScene extends Phaser.Scene {
     this.fullscreenButton = button(LEFT_CENTRE, 316, '', WIDE_BUTTON, () =>
       this.toggleFullscreen(),
     );
+    const language = button(
+      LEFT_CENTRE,
+      370,
+      t('settings.language', { language: LANGUAGES[getLanguage()] }),
+      WIDE_BUTTON,
+      () => this.nextLanguage(),
+    );
     const done = button(
       PANEL_WIDTH / 2,
-      388,
-      'Back',
+      442,
+      t('settings.back'),
       WIDE_BUTTON,
       () => this.close(),
       'orange',
     );
-    drawBarcode(g, s(24), s(384), s(24), Math.max(1, Math.round(2 * k)));
+    drawBarcode(g, s(24), s(438), s(24), Math.max(1, Math.round(2 * k)));
     buttons.push(
       this.muteButton,
       this.motionButton,
       this.fullscreenButton,
+      language,
       done,
     );
     new Menu(this, buttons);
 
-    text(CONTROLS_X, 86, 'CONTROLS', PAPER.red);
+    text(CONTROLS_X, 86, t('settings.controls'), PAPER.red);
     CONTROLS.forEach(([name, keys], i) => {
       const y = 120 + i * 30;
-      const label = text(CONTROLS_X, y, name, PAPER.label);
-      const value = text(0, y, keys);
+      const label = text(CONTROLS_X, y, t(name), PAPER.label);
+      const value = text(0, y, t(keys));
       value.x = panelWidth - s(24) - Math.ceil(value.width);
       const start = Math.ceil(label.x + label.width) + s(8);
       drawDashes(g, start, s(y + 8), value.x - s(8) - start, s(2), s(2));
@@ -264,6 +279,16 @@ export class SettingsScene extends Phaser.Scene {
     this.show();
   }
 
+  /** Text is set when a scene is built, so switching rebuilds this one. */
+  private nextLanguage(): void {
+    const all = Object.keys(LANGUAGES) as Language[];
+    const next = all[(all.indexOf(getLanguage()) + 1) % all.length];
+    gameStore.update((state) => {
+      state.settings.language = next;
+    });
+    this.scene.restart(this.from);
+  }
+
   private toggleFullscreen(): void {
     const result = document.fullscreenElement
       ? document.exitFullscreen()
@@ -296,14 +321,22 @@ export class SettingsScene extends Phaser.Scene {
     }
     const look = menuButtonLook(settings.muted ? 'danger' : 'paper', this.k);
     this.muteButton
-      .setLabel(settings.muted ? 'Sound: muted' : 'Sound: on')
+      .setLabel(t(settings.muted ? 'settings.soundMuted' : 'settings.soundOn'))
       .setChunky(look.chunky, look.fill, look.text);
     this.motionButton.setLabel(
-      settings.reduceMotion ? 'Motion: reduced' : 'Motion: full',
+      t(
+        settings.reduceMotion
+          ? 'settings.motionReduced'
+          : 'settings.motionFull',
+      ),
     );
     this.fullscreenButton
       .setLabel(
-        document.fullscreenElement ? 'Fullscreen: on' : 'Fullscreen: off',
+        t(
+          document.fullscreenElement
+            ? 'settings.fullscreenOn'
+            : 'settings.fullscreenOff',
+        ),
       )
       .setEnabled(document.fullscreenEnabled);
   }
