@@ -3,8 +3,8 @@
  *
  * If the game is scaled by a fraction (e.g. 2.08x), some game pixels end up 2
  * screen pixels wide and others 3, which looks uneven. Scaling only by whole
- * numbers (2x, 3x, 4x...) keeps every game pixel the same size; the space left
- * over becomes a dark border around the game.
+ * numbers (2x, 3x, 4x...) keeps every game pixel the same size. The space left
+ * over is filled by showing a bit more of the game (computeViewport).
  *
  * Browsers measure sizes in "CSS pixels", but screens can have more physical
  * pixels than that (devicePixelRatio: 2 on Retina Macs, 1.25 or 1.5 on many
@@ -19,8 +19,8 @@ export function integerZoom(
   devicePixelRatio = 1,
 ): number {
   const dpr = devicePixelRatio > 0 ? devicePixelRatio : 1;
-  const fitsX = Math.floor((viewWidth * dpr) / gameWidth);
-  const fitsY = Math.floor((viewHeight * dpr) / gameHeight);
+  const fitsX = Math.floor(Math.round(viewWidth * dpr) / gameWidth);
+  const fitsY = Math.floor(Math.round(viewHeight * dpr) / gameHeight);
   // Never go below 1 physical pixel per game pixel, even in a tiny window.
   const physicalScale = Math.max(1, Math.min(fitsX, fitsY));
   return physicalScale / dpr;
@@ -32,6 +32,12 @@ export interface Viewport {
   /** Game area in game pixels. Never smaller than the minimum size. */
   width: number;
   height: number;
+  /**
+   * Where the canvas's corner goes in the window, in CSS pixels. 0 unless the
+   * window is smaller than the minimum area; then it's negative, to centre it.
+   */
+  left: number;
+  top: number;
 }
 
 /**
@@ -40,8 +46,9 @@ export interface Viewport {
  * The zoom is picked so the minimum area (480x270) always fits. Instead of
  * leaving the leftover space as a black border, the game area is enlarged to
  * cover it: a bigger window shows a bit more of the world around the edges.
- * At most one game pixel of border can remain, because the area is rounded
- * down to whole game pixels.
+ * The area is rounded UP to whole game pixels, so the last row and column may
+ * hang slightly off the bottom and right of the window. Rounding down would
+ * leave a thin dark line along an edge at many window sizes.
  */
 export function computeViewport(
   viewWidth: number,
@@ -57,9 +64,22 @@ export function computeViewport(
     minHeight,
     devicePixelRatio,
   );
+  const dpr = devicePixelRatio > 0 ? devicePixelRatio : 1;
+  // Count in physical pixels: those are whole numbers, so rounding is exact.
+  const scale = Math.round(zoom * dpr);
+  const screenWidth = Math.round(viewWidth * dpr);
+  const screenHeight = Math.round(viewHeight * dpr);
+  const width = Math.max(minWidth, Math.ceil(screenWidth / scale));
+  const height = Math.max(minHeight, Math.ceil(screenHeight / scale));
+  const offset = (screen: number, size: number) => {
+    const extra = size * scale - screen;
+    return extra < scale ? 0 : -Math.floor(extra / 2) / dpr;
+  };
   return {
     zoom,
-    width: Math.max(minWidth, Math.floor(viewWidth / zoom)),
-    height: Math.max(minHeight, Math.floor(viewHeight / zoom)),
+    width,
+    height,
+    left: offset(screenWidth, width),
+    top: offset(screenHeight, height),
   };
 }
