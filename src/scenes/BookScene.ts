@@ -21,12 +21,12 @@ import { createPauseButton } from '../ui/pauseButton';
 import { SHOP_ICONS } from '../ui/shopTheme';
 import {
   BOOK,
-  bookBackdrop,
   BookButton,
   drawMark,
   MARK_SIZE,
   type MarkShape,
 } from './bookParts';
+import { addBackdrop } from './backdrop';
 import { MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { togglePause } from './PauseScene';
 import { onLayout } from './resize';
@@ -122,7 +122,7 @@ export class BookScene extends Phaser.Scene {
   create(): void {
     this.k = uiScale(this.scale.width, this.scale.height);
     lastTab = this.tab;
-    const backdrop = bookBackdrop(this);
+    const backdrop = addBackdrop(this);
     // Clicking outside the book closes it; the cover's zone is in the way.
     const dim = this.add
       .rectangle(0, 0, 1, 1, BOOK.night, 0.5)

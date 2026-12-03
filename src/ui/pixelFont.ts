@@ -45,6 +45,26 @@ export const PIXEL_FONT_MID = 'm5x7-mid';
 const PIXEL_FONT_MID_SIZE = (PIXEL_FONT_SIZE * 10) / TEXT_HEIGHT;
 
 /**
+ * Heavy block capitals for the title screen (A15): m5x7's capital N and W are
+ * big small letters, which looks odd in large text. Small letters show as
+ * capitals. Drawn in art/fonts/block.txt, with A-Z, 0-9 and & $ - . '
+ */
+export const PIXEL_FONT_BLOCK = 'block';
+
+/**
+ * Block capitals at a whole-number scale for a `cap` that fits m5x7. Rounded
+ * down, because the letters are wider.
+ */
+export function blockFontFor(cap: number): {
+  font: string;
+  size: number;
+  height: number;
+} {
+  const n = Math.max(1, Math.floor(cap / 6.2));
+  return { font: PIXEL_FONT_BLOCK, size: pixelFontSize(n), height: 7 * n };
+}
+
+/**
  * The font and whole-number scale whose capitals are closest to `cap` game
  * pixels: 7, 10, 14, 20, 21...
  */
@@ -92,6 +112,11 @@ export function loadPixelFont(load: Phaser.Loader.LoaderPlugin): void {
       PIXEL_FONT_MID_SIZE;
   });
   load.bitmapFont(PIXEL_FONT, 'assets/fonts/m5x7.png', 'assets/fonts/m5x7.xml');
+  load.bitmapFont(
+    PIXEL_FONT_BLOCK,
+    'assets/fonts/block.png',
+    'assets/fonts/block.xml',
+  );
   load.bitmapFont(
     PIXEL_FONT_BOLD,
     'assets/fonts/m5x7-bold.png',

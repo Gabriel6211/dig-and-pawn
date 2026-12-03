@@ -9,7 +9,7 @@ import { drawPixelIcon } from '../ui/Button';
 import { paletteColor } from '../ui/colors';
 import { Menu } from '../ui/Menu';
 import { createMenuButton, menuIcon, type MenuIcon } from '../ui/menuStyle';
-import { bodyFontFor, PIXEL_FONT_BOLD, pixelFontSize } from '../ui/pixelFont';
+import { blockFontFor, PIXEL_FONT_BLOCK, pixelFontSize } from '../ui/pixelFont';
 import { askOverMenu } from './ConfirmScene';
 import { MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
@@ -86,11 +86,11 @@ export class TitleScene extends Phaser.Scene {
         'DIG & PAWN',
         paletteColor(color),
         pixelFontSize(logoScale),
-        PIXEL_FONT_BOLD,
+        PIXEL_FONT_BLOCK,
       );
       layer.x += s(dx);
     }
-    const tag = bodyFontFor(13 * k);
+    const tag = blockFontFor(13 * k);
     for (const [drop, color] of [
       [s(2), 'e'],
       [0, 's'],
@@ -109,7 +109,7 @@ export class TitleScene extends Phaser.Scene {
     const { money, day } = gameStore.get();
     const progress = hasProgress(gameStore.get());
     const recovered = gameStore.loadStatus === 'recovered' && !progress;
-    const small = bodyFontFor(10 * k);
+    const small = blockFontFor(10 * k);
     const status = centred(
       s(STATUS_Y),
       recovered ? "Your save couldn't be read. A copy of it was kept." : '',
@@ -126,6 +126,7 @@ export class TitleScene extends Phaser.Scene {
       label: progress ? 'Continue' : 'New game',
       subtitle: progress ? `Day ${day}   $${money}` : undefined,
       look: 'orange',
+      block: true,
       icon: progress ? 'play' : 'shovel',
       onClick: progress ? () => this.leave(SceneKey.Shop, {}) : newGame,
     });
@@ -143,7 +144,7 @@ export class TitleScene extends Phaser.Scene {
           s(MIN_WIDTH / 2 + (i - (row.length - 1) / 2) * step),
           s(SECONDARY.y),
           k,
-          { ...SECONDARY, label, icon, look: 'wood', onClick },
+          { ...SECONDARY, label, icon, look: 'wood', block: true, onClick },
         ),
       ),
     ];

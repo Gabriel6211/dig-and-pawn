@@ -223,7 +223,8 @@ selected slot or the price box being typed in switches to the lit well (`ui-inse
 button with keyboard focus shows its hover look.
 
 **Menus (A15):** the title, pause and Detectors screens use the owner's menu brief instead: the
-dusk beach (`src/art/duskBeach.ts`), paper tickets with a dashed tear line and a stamp, and chunky
+dusk beach (`src/art/duskBeach.ts`) and block capitals (`art/fonts/block.txt`) on the title, the
+blurred game behind Detectors (`src/scenes/backdrop.ts`), paper tickets with a dashed tear line and a stamp, and chunky
 buttons (`src/ui/menuStyle.ts`). The pause button is the shop's dark blue one everywhere
 (`src/ui/pauseButton.ts`).
 

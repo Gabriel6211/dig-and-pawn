@@ -15,29 +15,16 @@ const LETTER_WIDTH = 6;
 const LETTER_HEIGHT = 7;
 const PAD_X = 4;
 const PAD_Y = 3;
-/** One art pixel up every two letters: about 4 degrees. */
-const COLUMNS_PER_STEP = 2 * (LETTER_WIDTH + 1);
 
-/**
- * How far up a column is. Steps fall between letters, so none is cut in two.
- */
-function stepsUp(col: number, letters: number): number {
-  const last = Math.ceil(letters / 2) - 1;
-  const step = Math.floor((col - PAD_X) / COLUMNS_PER_STEP);
-  return Math.max(0, Math.min(step, last));
-}
-
-/** A stamp's size in art pixels, with its slant. */
+/** A stamp's size in art pixels. */
 export function stampSize(word: string): { width: number; height: number } {
-  const width = word.length * (LETTER_WIDTH + 1) - 1 + 2 * PAD_X;
-  const slant = stepsUp(width, word.length);
-  return { width, height: LETTER_HEIGHT + 2 * PAD_Y + slant };
+  return {
+    width: word.length * (LETTER_WIDTH + 1) - 1 + 2 * PAD_X,
+    height: LETTER_HEIGHT + 2 * PAD_Y,
+  };
 }
 
-/**
- * Draws a word in a box, like a rubber stamp tilted by 4 degrees. It's slanted
- * in whole art pixels, because rotating it in the engine would blur it.
- */
+/** Draws a word in a box, like a rubber stamp. Straight: the owner's choice. */
 export function drawStamp(
   g: Phaser.GameObjects.Graphics,
   word: string,
@@ -47,26 +34,18 @@ export function drawStamp(
   color: number,
 ): void {
   const { width, height } = stampSize(word);
-  const boxHeight = LETTER_HEIGHT + 2 * PAD_Y;
-  const slant = height - boxHeight;
   g.fillStyle(color);
-  const dot = (col: number, row: number) => {
-    const up = stepsUp(col, word.length);
-    g.fillRect(x + col * unit, y + (row + slant - up) * unit, unit, unit);
-  };
-  for (let col = 0; col < width; col++) {
-    dot(col, 0);
-    dot(col, boxHeight - 1);
-  }
-  for (let row = 1; row < boxHeight - 1; row++) {
-    dot(0, row);
-    dot(width - 1, row);
-  }
+  const fill = (col: number, row: number, w: number, h: number) =>
+    g.fillRect(x + col * unit, y + row * unit, w * unit, h * unit);
+  fill(0, 0, width, 1);
+  fill(0, height - 1, width, 1);
+  fill(0, 1, 1, height - 2);
+  fill(width - 1, 1, 1, height - 2);
   [...word].forEach((letter, i) => {
     LETTERS[letter]?.forEach((cells, row) =>
       [...cells].forEach((cell, col) => {
         if (cell === 'x') {
-          dot(PAD_X + i * (LETTER_WIDTH + 1) + col, PAD_Y + row);
+          fill(PAD_X + i * (LETTER_WIDTH + 1) + col, PAD_Y + row, 1, 1);
         }
       }),
     );

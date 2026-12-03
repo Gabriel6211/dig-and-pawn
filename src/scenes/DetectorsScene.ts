@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import { drawDuskBeach } from '../art/duskBeach';
 import { drawStamp, stampSize } from '../art/stamp';
 import { beepOutput, playSfx } from '../audio/audio';
 import { Beeper } from '../audio/beeper';
@@ -26,10 +25,11 @@ import {
   PAPER,
 } from '../ui/menuStyle';
 import { bodyFontFor } from '../ui/pixelFont';
+import { addBackdrop } from './backdrop';
 import { MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
 import { SceneKey, type MapData } from './sceneKeys';
-import { fadeIn, fadeTo } from './transition';
+import { fadeTo } from './transition';
 
 // Layout in the 960x540 design (F8); px() scales it by the UI scale k.
 /** The line under the title starts here or further right. */
@@ -56,7 +56,8 @@ interface Row {
 
 /**
  * Detectors (P2): every detector model on a pawn ticket with its
- * stats, in the menus' style (A15). Buy one (it's
+ * stats, in the menus' style (A15), over a blurred picture of the screen it
+ * was opened from. Buy one (it's
  * equipped at once) or equip one you own. Opened from the Shop or the location
  * map (P5), returns to where it came from.
  * Buying or equipping plays one beep in that detector's voice, so you can
@@ -82,7 +83,7 @@ export class DetectorsScene extends Phaser.Scene {
     this.rows = [];
     this.k = uiScale(this.scale.width, this.scale.height);
     const p = (length: number) => px(length, this.k);
-    const beach = this.add.graphics();
+    const backdrop = addBackdrop(this);
     const dim = this.add.rectangle(0, 0, 1, 1, COLORS.shade, 0.6).setOrigin(0);
     const content = this.add.container();
     const art = this.add.graphics();
@@ -144,10 +145,12 @@ export class DetectorsScene extends Phaser.Scene {
       }
       const safe = safeArea(width, height, this.k);
       content.setPosition(safe.x, safe.y);
-      drawDuskBeach(beach, width, height, this.k);
+      backdrop?.setDisplaySize(width, height);
       dim.setSize(width, height);
     });
-    fadeIn(this);
+    // Only the tickets fade in: the game stays in view, blurred, behind them.
+    for (const layer of [dim, content]) layer.setAlpha(0);
+    this.tweens.add({ targets: [dim, content], alpha: 1, duration: 200 });
   }
 
   private get mapData(): MapData {

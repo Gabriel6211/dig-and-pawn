@@ -35,6 +35,7 @@ import { burst } from './effects';
 import { fontSize, px, uiScale } from './layout';
 import { onLayout } from './resize';
 import { SceneKey, type MapData, type RunData } from './sceneKeys';
+import { captureBackdrop } from './backdrop';
 import { fadeIn, fadeTo } from './transition';
 
 // The details panel in the 960x540 design; px() scales it by the UI scale k.
@@ -453,7 +454,8 @@ export class LocationSelectScene extends Phaser.Scene {
       }
       case 'buy-detector': {
         const data: MapData = { mapLocationId: location.id };
-        fadeTo(this, SceneKey.Detectors, data);
+        gameStore.save();
+        captureBackdrop(this, () => this.scene.start(SceneKey.Detectors, data));
         break;
       }
       case 'unlock':

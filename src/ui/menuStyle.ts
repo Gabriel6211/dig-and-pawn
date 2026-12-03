@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { px } from '../scenes/layout';
 import { Button, type ChunkyStyle } from './Button';
 import { paletteColor } from './colors';
-import { bodyFontFor } from './pixelFont';
+import { blockFontFor, bodyFontFor } from './pixelFont';
 import type { PixelIcon } from './shopTheme';
 
 /*
@@ -106,6 +106,8 @@ export interface MenuButtonOptions {
   edge?: number;
   drop?: number;
   subtitle?: string;
+  /** Label and subtitle in block capitals (the title screen). */
+  block?: boolean;
   onClick: () => void;
 }
 
@@ -118,8 +120,9 @@ export function createMenuButton(
   o: MenuButtonOptions,
 ): Button {
   const look = menuButtonLook(o.look, k, o.edge, o.drop);
-  const font = bodyFontFor(o.cap * k);
-  const small = bodyFontFor(10 * k);
+  const fontFor = o.block ? blockFontFor : bodyFontFor;
+  const font = fontFor(o.cap * k);
+  const small = fontFor(10 * k);
   return new Button(scene, x, y, {
     label: o.label,
     width: px(o.width, k),

@@ -60,7 +60,7 @@ import {
 } from '../ui/pixelFont';
 import { MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
-import { setBookBackdrop } from './bookParts';
+import { captureBackdrop } from './backdrop';
 import { Lectern } from './Lectern';
 import { type FromBook, SceneKey } from './sceneKeys';
 import { createPauseButton } from '../ui/pauseButton';
@@ -885,7 +885,7 @@ export class ShopScene extends Phaser.Scene {
     pause.y = centreY;
     this.content.add(pause);
     const detector = add('Detector', SHOP_ICONS.detector, SHOP_THEME.wood, () =>
-      this.leaveTo(SceneKey.Detectors),
+      this.openDetectors(),
     );
     const skills = add(
       'Skill tree',
@@ -1823,6 +1823,17 @@ export class ShopScene extends Phaser.Scene {
     fadeTo(this, scene);
   }
 
+  /** Detectors opens over a blurred picture of the shop. */
+  private openDetectors(): void {
+    if (this.customers.isOpen) {
+      this.leaveTo(SceneKey.Detectors); // says to wait
+      return;
+    }
+    gameStore.save();
+    // Empty data, or Phaser reuses the map's (see fadeTo).
+    captureBackdrop(this, () => this.scene.start(SceneKey.Detectors, {}));
+  }
+
   /**
    * The book opens over a blurred picture of the shop. The shop waits paused
    * underneath until the book has slid in, and the book then stops it.
@@ -1833,9 +1844,7 @@ export class ShopScene extends Phaser.Scene {
       return;
     }
     gameStore.save();
-    this.game.renderer.snapshot((picture) => {
-      if (!this.scene.isActive()) return;
-      if (picture instanceof HTMLImageElement) setBookBackdrop(this, picture);
+    captureBackdrop(this, () => {
       this.scene.launch(SceneKey.Book, { shop: this.kept() });
       this.scene.pause();
     });
