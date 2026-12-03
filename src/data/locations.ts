@@ -15,7 +15,7 @@ export const LOCATIONS: readonly LocationDef[] = [
     runSecondsModifier: 1,
     groundHardness: 1, // soft sand
     tidal: true,
-    targetCount: 12,
+    targetCount: 15,
     junkRatio: 0.5, // half of all beeps are trash
     lootTable: {
       rarityWeights: {
@@ -59,7 +59,7 @@ export const LOCATIONS: readonly LocationDef[] = [
     requiresDetectorId: 'wide',
     runSecondsModifier: 1,
     groundHardness: 1.2, // heavy clay
-    targetCount: 16,
+    targetCount: 20,
     junkRatio: 0.4,
     lootTable: {
       rarityWeights: {
@@ -100,7 +100,7 @@ export const LOCATIONS: readonly LocationDef[] = [
     requiresDetectorId: 'deep',
     runSecondsModifier: 1,
     groundHardness: 1.3, // stony
-    targetCount: 20,
+    targetCount: 24,
     junkRatio: 0.3,
     lootTable: {
       rarityWeights: {

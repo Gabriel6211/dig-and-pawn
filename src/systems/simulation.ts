@@ -4,7 +4,7 @@
  * `npm run sim` prints the results (scripts/simulate.ts) and simulation.test.ts
  * fails if a balance change breaks the pacing targets.
  *
- * What is real: target depths and loot (rollDepth, rollTarget), the detector's
+ * What is real: target depths and loot (rollDepths, rollTarget), the detector's
  * depth, radius and discrimination, the dig's zones and speeds and how misses
  * become condition (createDig, press), the bag, item values, customers and
  * the shop day (customerArrivals, pickCustomerType, customerVisit), the
@@ -38,7 +38,7 @@ import {
 } from './bag';
 import { pickCustomerType } from './customers';
 import { isJunk, sellAllJunk, sellToDealer } from './dealer';
-import { detectorStats, rollDepth } from './detector';
+import { detectorStats, rollDepths } from './detector';
 import { buyDetector, detectorBuyProblem } from './detectors';
 import {
   createDig,
@@ -249,8 +249,7 @@ export function playRun(
   // R2: the guaranteed first find comes first, and its dig can't go badly.
   const firstFind = getsFirstFind(state) ? rollFirstFind(location, rng) : null;
   if (firstFind) heard.push(firstFind);
-  for (let i = 0; i < location.targetCount; i++) {
-    const depthCm = rollDepth(rng);
+  for (const depthCm of rollDepths(location.targetCount, rng)) {
     const item = rollTarget(location, depthCm, modifiers, rng);
     const silentJunk = detector.discrimination && item.junk;
     if (depthCm <= detector.maxDepthCm && !silentJunk) heard.push(item);

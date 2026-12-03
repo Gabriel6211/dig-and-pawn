@@ -82,7 +82,7 @@ export function detectorStats(state: Readonly<GameState>): DetectorStats {
 
 /**
  * Buries the location's targets at random free spots inside the spawn areas.
- * Each has a depth (more often shallow) and an item pre-rolled for that depth
+ * Each has a depth (dealt by rollDepths) and an item pre-rolled for that depth
  * by rollTarget().
  *
  * Spots are picked by "rejection sampling": try a random point, throw it
@@ -106,6 +106,7 @@ export function spawnTargets(
     distance({ x, y }, area.keepClear) < area.keepClearRadius ||
     targets.some((t) => distance(t, { x, y }) < TARGET_MIN_SPACING_PX);
 
+  const depths = rollDepths(location.targetCount, rng);
   for (let id = 0; id < location.targetCount; id++) {
     for (let attempt = 0; attempt < TRIES_PER_TARGET; attempt++) {
       const r = rng.weighted(areas);
@@ -114,7 +115,7 @@ export function spawnTargets(
       if (area.blocked.some((b) => inside(b, x, y)) || tooClose(x, y)) {
         continue;
       }
-      const depthCm = rollDepth(rng);
+      const depthCm = depths[id];
       const item = rollTarget(location, depthCm, lootModifiers, rng);
       targets.push({ id, x, y, depthCm, item });
       break;
@@ -124,14 +125,26 @@ export function spawnTargets(
 }
 
 /**
- * A depth in whole cm within TARGET_DEPTH_CM. Squaring the random number
- * bunches results towards the shallow end (0.5² = 0.25), so most targets
- * are shallow and a few are very deep.
+ * Depths for a whole run, in whole cm within TARGET_DEPTH_CM, dealt like a
+ * shuffled deck: the odds are split into `count` equal slices and each target
+ * gets one. Every run has the same mix of shallow and deep targets, so no run
+ * is nearly all out of reach (rolling each one alone allowed that).
+ *
+ * Squaring the number bunches results towards the shallow end (0.5² = 0.25),
+ * so most targets are shallow and a few are very deep.
  */
-export function rollDepth(rng: Rng): number {
+export function rollDepths(count: number, rng: Rng): number[] {
   const [min, max] = TARGET_DEPTH_CM;
-  const u = rng.float();
-  return Math.round(min + (max - min) * u * u);
+  const depths = Array.from({ length: count }, (_, i) => {
+    const u = (i + rng.float()) / count;
+    return Math.round(min + (max - min) * u * u);
+  });
+  // Shuffle (Fisher-Yates): walk back, swapping each with a random earlier one.
+  for (let i = depths.length - 1; i > 0; i--) {
+    const j = rng.int(0, i);
+    [depths[i], depths[j]] = [depths[j], depths[i]];
+  }
+  return depths;
 }
 
 /**
