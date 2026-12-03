@@ -40,6 +40,8 @@ export interface HintFacts {
   open?: boolean;
   /** Shop: a customer said what they think of a price today. */
   reacted?: boolean;
+  /** Shop: customers who came in today. */
+  visitors?: number;
   /** Shop: the calendar (P8) is open. */
   calendar?: boolean;
 }

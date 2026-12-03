@@ -6,63 +6,62 @@ import {
   totalVisitors,
   type DayReport,
 } from '../systems/dayReport';
-import { VERDICT_TEXT } from '../systems/pricing';
+import { type Reaction, VERDICT_TEXT } from '../systems/pricing';
 import type { ItemInstance } from '../types/items';
-import { Button } from '../ui/Button';
-import { COLORS, RARITY_COLORS } from '../ui/colors';
+import { COLORS, paletteColor, RARITY_COLORS } from '../ui/colors';
 import { itemDefOf } from '../ui/itemCard';
-import { Panel } from '../ui/Panel';
-import { PIXEL_FONT, PIXEL_FONT_SIZE, TEXT_HEIGHT } from '../ui/pixelFont';
-import { fontSize, MIN_HEIGHT, MIN_WIDTH, px } from './layout';
-import { CUSTOMER_COLORS, REACTION_COLORS, TIP_COLOR } from './ShopCustomers';
+import {
+  createHeading,
+  createMenuButton,
+  drawBarcode,
+  drawDashes,
+  drawTicket,
+  PAPER,
+} from '../ui/menuStyle';
+import { bodyFontFor } from '../ui/pixelFont';
+import { createPortrait, portraitSize } from './customerPortrait';
+import { MIN_HEIGHT, MIN_WIDTH, px } from './layout';
 
-// Sizes in design pixels of the 960x540 safe area; scaled by the UI scale k
-// with px() (see layout.ts).
-const WIDTH = 600;
-const PADDING = 20;
-const LINE = 22;
+// Design pixels of the 960x540 safe area, scaled by the UI scale k.
+const TICKET = { x: 120, y: 30, width: 720, height: 480 };
+/** The till roll on the left, the customers on the right. */
+const LEFT = 156;
+const LEFT_END = 530;
+const RIGHT = 572;
+const RIGHT_END = 804;
+const DIVIDER_X = 550;
+const COLUMN_TOP = 122;
+const COLUMN_END = 436;
+const ROW = 22;
+const PORTRAIT_ROW = 66;
 const MAX_SALES = 5;
 const MAX_UNSOLD = 3;
-/** Shop upgrade effects (P3) per line: two of the longest fit in the width. */
-const UPGRADES_PER_LINE = 2;
-const BUTTON_HEIGHT = 32;
-const BUTTON_WIDTH = 120;
-/** Space between the last line and the OK button. */
-const BUTTON_GAP = 12;
-/** Space between the parts of a 'flow' line. */
-const PART_GAP = 16;
-/** Item rows: the name is indented; the other parts start at these x offsets. */
-const ITEM_INDENT = 16;
-const ITEM_COLUMNS = [340, 440];
+const BUTTON_Y = 472;
 
-interface Part {
-  text: string;
-  tint: number;
-}
+/** Dark enough to read on paper, unlike REACTION_COLORS. */
+const VERDICT_INK: Record<Reaction, number> = {
+  steal: paletteColor('F'),
+  fair: PAPER.value,
+  pricey: paletteColor('r'),
+  tooPricey: PAPER.red,
+};
+const TIP_INK = paletteColor('F');
 
 /**
- * A line of the report. 'title' is centred; 'flow' puts its parts one after
- * another; 'item' puts an item name on the left and the rest in columns.
- */
-interface Line {
-  kind: 'title' | 'flow' | 'item';
-  parts: Part[];
-  /** A 'flow' line that starts indented, like an item name. */
-  indent?: boolean;
-}
-
-/**
- * The end-of-day report (E2), shown over the shop when the last customer
- * leaves: who came (in each type's colour, so it doubles as a legend), what
- * sold for how much, and which items got looks but no sale, with the reaction
- * they got most. Close it with OK, Enter, Space or Esc.
+ * The end-of-day report (E2) on a paper ticket (A15), shown over the shop
+ * when the last customer leaves: what sold and the day's takings, which items
+ * got looks but no sale, and who came. Close it with the button, Enter, Space
+ * or Esc.
  *
  * A dark see-through layer under it catches clicks, so nothing behind it can
  * be pressed while it's open. The scene's keyboard handler calls close() on
  * those keys while `isOpen` (see ShopScene.handleKey).
  */
 export class DayReportPanel {
+  private readonly scene: Phaser.Scene;
   private readonly root: Phaser.GameObjects.Container;
+  private readonly paper: Phaser.GameObjects.Graphics;
+  private readonly k: number;
   private readonly onClose: () => void;
   private closed = false;
 
@@ -75,25 +74,12 @@ export class DayReportPanel {
     /** The shop's UI scale (see uiScale in layout.ts). */
     k = 1,
   ) {
+    this.scene = scene;
+    this.k = k;
     this.onClose = onClose;
     this.root = scene.add.container();
     parent.add(this.root);
-
     const p = (length: number) => px(length, k);
-    const size = fontSize(PIXEL_FONT_SIZE, k);
-    // Text grows in whole steps, so a line is never shorter than the text.
-    const lineHeight = Math.max(
-      p(LINE),
-      (TEXT_HEIGHT * size) / PIXEL_FONT_SIZE + 4,
-    );
-    const lines = reportLines(day, report);
-    const width = p(WIDTH);
-    const padding = p(PADDING);
-    const buttonHeight = p(BUTTON_HEIGHT);
-    const height =
-      padding * 2 + lines.length * lineHeight + p(BUTTON_GAP) + buttonHeight;
-    const x = Math.floor((p(MIN_WIDTH) - width) / 2);
-    const y = Math.round((p(MIN_HEIGHT) - height) / 2);
 
     // A dark layer bigger than any screen, which eats clicks.
     const shade = scene.add
@@ -103,44 +89,56 @@ export class DayReportPanel {
         10000 + p(MIN_WIDTH),
         10000 + p(MIN_HEIGHT),
         COLORS.shade,
-        0.6,
+        0.78,
       )
       .setOrigin(0)
       .setInteractive();
-    const box = new Panel(scene, x, y, width, height, 'panel', k);
-    this.root.add([shade, box]);
+    this.paper = scene.add.graphics();
+    this.root.add([shade, this.paper]);
+    const { x, y, width, height } = TICKET;
+    drawTicket(this.paper, p(x), p(y), p(width), p(height), k);
 
-    lines.forEach((line, row) => {
-      const lineY = y + padding + row * lineHeight;
-      let partX = x + padding + (line.indent ? p(ITEM_INDENT) : 0);
-      line.parts.forEach((part, i) => {
-        const text = scene.add
-          .bitmapText(partX, lineY, PIXEL_FONT, part.text, size)
-          .setTint(part.tint);
-        if (line.kind === 'title') {
-          text.x = Math.floor(x + (width - text.width) / 2);
-        } else if (line.kind === 'item') {
-          text.x = x + padding + p(i === 0 ? ITEM_INDENT : ITEM_COLUMNS[i - 1]);
-        }
-        partX = text.x + text.width + p(PART_GAP);
-        this.root.add(text);
-      });
-    });
-
-    const ok = new Button(
-      scene,
-      Math.floor(p(MIN_WIDTH) / 2),
-      y + height - padding - Math.floor(buttonHeight / 2),
-      {
-        label: 'OK',
-        width: p(BUTTON_WIDTH),
-        height: buttonHeight,
-        fontSize: size,
-        k: k,
-        onClick: () => this.close(),
-      },
+    this.root.add(
+      createHeading(
+        scene,
+        p(MIN_WIDTH / 2),
+        p(62),
+        'DAY CLOSED',
+        20,
+        k,
+        PAPER.red,
+      ),
     );
-    this.root.add(ok);
+    const event = report.event ? ` - ${report.event}` : '';
+    const subtitle = this.text(0, 84, `Day ${day}${event}`, PAPER.label);
+    subtitle.x = Math.floor((p(MIN_WIDTH) - subtitle.width) / 2);
+    this.dashes(LEFT, 106, RIGHT_END);
+    this.paper
+      .fillStyle(PAPER.dashes)
+      .fillRect(p(DIVIDER_X), p(COLUMN_TOP), p(2), p(COLUMN_END - COLUMN_TOP));
+
+    this.drawSales(report);
+    this.drawCustomers(report);
+
+    drawBarcode(
+      this.paper,
+      p(LEFT),
+      p(BUTTON_Y - 12),
+      p(24),
+      Math.max(1, Math.round(2 * k)),
+    );
+    this.root.add(
+      createMenuButton(scene, p(MIN_WIDTH / 2), p(BUTTON_Y), k, {
+        label: 'Back to shop',
+        look: 'orange',
+        width: 240,
+        height: 48,
+        cap: 14,
+        onClick: () => this.close(),
+      }),
+    );
+    this.root.setAlpha(0);
+    scene.tweens.add({ targets: this.root, alpha: 1, duration: 200 });
   }
 
   get isOpen(): boolean {
@@ -150,127 +148,138 @@ export class DayReportPanel {
   close(): void {
     if (this.closed) return;
     this.closed = true;
+    this.scene.tweens.killTweensOf(this.root);
     this.root.destroy();
     this.onClose();
   }
-}
 
-/** The report's text, line by line. */
-function reportLines(day: number, report: DayReport): Line[] {
-  const lines: Line[] = [];
-  const itemPart = (item: ItemInstance): Part => {
-    const def = itemDefOf(item);
-    return { text: def.name, tint: RARITY_COLORS[def.rarity] };
-  };
-
-  lines.push({
-    kind: 'title',
-    parts: [{ text: `DAY ${day} - CLOSED`, tint: COLORS.gold }],
-  });
-
-  const visitors = totalVisitors(report);
-  lines.push({
-    kind: 'flow',
-    parts: [
-      {
-        text: `${visitors} visitor${visitors === 1 ? '' : 's'}:`,
-        tint: COLORS.text,
-      },
-    ],
-  });
-  // On a line of their own: with two-digit counts they don't fit after the total.
-  lines.push({
-    kind: 'flow',
-    indent: true,
-    parts: [
-      ...CUSTOMER_TYPE_IDS.filter((t) => report.visitors[t] > 0).map((t) => {
-        const n = report.visitors[t];
-        const name = CUSTOMER_TYPE_NAMES[t];
-        return {
-          text: `${n} ${n === 1 ? name.one : name.many}`,
-          tint: CUSTOMER_COLORS[t],
-        };
-      }),
-    ],
-  });
-
-  if (report.event) {
-    lines.push({
-      kind: 'flow',
-      parts: [
-        { text: 'Today:', tint: COLORS.text },
-        { text: report.event, tint: COLORS.gold },
-      ],
-    });
-  }
-
-  // P3: what the shop upgrades did, two to a line so they fit.
-  if (report.upgrades.length > 0) {
-    lines.push({
-      kind: 'flow',
-      parts: [{ text: 'Shop upgrades:', tint: COLORS.text }],
-    });
-    for (let i = 0; i < report.upgrades.length; i += UPGRADES_PER_LINE) {
-      lines.push({
-        kind: 'flow',
-        indent: true,
-        parts: report.upgrades
-          .slice(i, i + UPGRADES_PER_LINE)
-          .map((text) => ({ text, tint: COLORS.gold })),
-      });
+  /** Left: the till roll, its total, and what only got looks. */
+  private drawSales(report: DayReport): void {
+    const { sales } = report;
+    let y = COLUMN_TOP;
+    this.text(LEFT, y, `SOLD (${sales.length})`, PAPER.red);
+    y += ROW;
+    if (sales.length === 0) {
+      this.text(LEFT, y, 'Nothing sold today.', PAPER.label);
+      y += ROW;
     }
-  }
+    const shown = sales.length > MAX_SALES ? MAX_SALES - 1 : sales.length;
+    for (const sale of sales.slice(0, shown)) {
+      this.itemRow(y, sale.item, `$${sale.price}`, PAPER.value);
+      y += ROW;
+    }
+    if (sales.length > shown) {
+      const rest = sales.slice(shown);
+      const sum = rest.reduce((total, sale) => total + sale.price, 0);
+      this.row(y, `+${rest.length} more`, `$${sum}`, PAPER.label);
+      y += ROW;
+    }
+    if (report.tips > 0) {
+      this.row(y, 'Tips', `+$${report.tips}`, TIP_INK);
+      y += ROW;
+    }
+    this.dashes(LEFT, y, LEFT_END);
+    y += 12;
+    this.row(y, 'TOTAL', `$${report.earned + report.tips}`, PAPER.value, 14);
+    y += 34;
 
-  const { sales } = report;
-  lines.push({
-    kind: 'flow',
-    parts: [
-      sales.length === 0
-        ? { text: 'Nothing sold today.', tint: COLORS.textDim }
-        : {
-            text: `Sold ${sales.length} for $${report.earned}`,
-            tint: COLORS.barFull,
-          },
-      ...(report.tips > 0
-        ? [{ text: `Tips +$${report.tips}`, tint: TIP_COLOR }]
-        : []),
-    ],
-  });
-  for (const sale of sales.slice(0, MAX_SALES)) {
-    lines.push({
-      kind: 'item',
-      parts: [
-        itemPart(sale.item),
-        { text: `$${sale.price}`, tint: COLORS.gold },
-      ],
-    });
-  }
-  if (sales.length > MAX_SALES) {
-    lines.push({
-      kind: 'item',
-      parts: [
-        { text: `+${sales.length - MAX_SALES} more`, tint: COLORS.textDim },
-      ],
-    });
-  }
-
-  const unsold = lookedButUnsold(report);
-  if (unsold.length > 0) {
-    lines.push({
-      kind: 'flow',
-      parts: [{ text: 'Looked at, not sold:', tint: COLORS.text }],
-    });
+    const unsold = lookedButUnsold(report);
+    if (unsold.length === 0) return;
+    this.text(LEFT, y, 'LOOKED AT, NOT SOLD', PAPER.red);
+    y += ROW;
     for (const entry of unsold.slice(0, MAX_UNSOLD)) {
       const reaction = commonestReaction(entry);
-      lines.push({
-        kind: 'item',
-        parts: [
-          itemPart(entry.item),
-          { text: `${entry.looks} looks`, tint: COLORS.textDim },
-          { text: VERDICT_TEXT[reaction], tint: REACTION_COLORS[reaction] },
-        ],
-      });
+      const verdict = `${entry.looks} looks - ${VERDICT_TEXT[reaction]}`;
+      this.itemRow(y, entry.item, verdict, VERDICT_INK[reaction]);
+      y += ROW;
     }
   }
-  return lines;
+
+  /** Right: who came, with their portraits, and what the shop's bonuses did. */
+  private drawCustomers(report: DayReport): void {
+    const p = (length: number) => px(length, this.k);
+    const visitors = totalVisitors(report);
+    this.text(RIGHT, COLUMN_TOP, `CUSTOMERS (${visitors})`, PAPER.red);
+    let y = COLUMN_TOP + ROW;
+    const size = portraitSize(this.k);
+    for (const type of CUSTOMER_TYPE_IDS) {
+      const n = report.visitors[type];
+      const { one, many } = CUSTOMER_TYPE_NAMES[type];
+      const name = n === 1 ? one : many;
+      const portrait = createPortrait(this.scene, p(RIGHT), p(y), type, this.k);
+      portrait.setAlpha(n === 0 ? 0.4 : 1);
+      this.root.add(portrait);
+      const x = RIGHT + size / this.k + 14;
+      const middle = y + size / this.k / 2;
+      const tint = n === 0 ? PAPER.label : PAPER.value;
+      this.text(x, middle - 18, `${n}`, tint, 14);
+      this.text(x, middle + 4, name, tint);
+      y += PORTRAIT_ROW;
+    }
+    if (report.upgrades.length === 0) return;
+    y += 2;
+    this.dashes(RIGHT, y, RIGHT_END);
+    y += 10;
+    for (const effect of report.upgrades) {
+      this.text(RIGHT, y, effect, PAPER.label);
+      y += 18;
+    }
+  }
+
+  /** A square in the rarity's colour (coloured names fade on paper) and a row. */
+  private itemRow(
+    y: number,
+    item: ItemInstance,
+    value: string,
+    tint: number,
+  ): void {
+    const p = (length: number) => px(length, this.k);
+    const def = itemDefOf(item);
+    this.paper
+      .fillStyle(PAPER.border)
+      .fillRect(p(LEFT), p(y - 1), p(12), p(12));
+    this.paper.fillStyle(RARITY_COLORS[def.rarity]);
+    const inner = p(12) - 2 * p(2);
+    this.paper.fillRect(p(LEFT) + p(2), p(y - 1) + p(2), inner, inner);
+    this.row(y, def.name, value, tint, 10, LEFT + 22);
+  }
+
+  /** A label on the left, a value on the right, dots between. */
+  private row(
+    y: number,
+    label: string,
+    value: string,
+    tint: number,
+    cap = 10,
+    x = LEFT,
+  ): void {
+    const p = (length: number) => px(length, this.k);
+    const name = this.text(x, y, label, PAPER.value, cap);
+    const right = this.text(0, y, value, tint, cap);
+    right.x = Math.floor(p(LEFT_END) - right.width);
+    const from = Math.ceil(name.x + name.width) + p(8);
+    const width = right.x - p(8) - from;
+    if (width <= 0) return;
+    drawDashes(this.paper, from, p(y + cap - 2), width, p(2), p(2));
+  }
+
+  private dashes(from: number, y: number, to: number): void {
+    const p = (length: number) => px(length, this.k);
+    drawDashes(this.paper, p(from), p(y), p(to) - p(from), p(8), p(4));
+  }
+
+  private text(
+    x: number,
+    y: number,
+    value: string,
+    tint: number,
+    cap = 10,
+  ): Phaser.GameObjects.BitmapText {
+    const font = bodyFontFor(cap * this.k);
+    const label = this.scene.add
+      .bitmapText(px(x, this.k), px(y, this.k), font.font, value, font.size)
+      .setTint(tint);
+    this.root.add(label);
+    return label;
+  }
 }

@@ -1,3 +1,4 @@
+import type { CustomerType } from '../systems/customers';
 import type { HintFacts, HintScreen } from '../systems/onboarding';
 import { canOpenShop, pricedSlots } from '../systems/shop';
 import type { GameState } from '../systems/state';
@@ -43,10 +44,24 @@ export interface HintDef {
   later?: boolean;
   /** Lists the five rarities in their colours under the text. */
   rarities?: boolean;
+  /** Lists the customer types with their portraits under the text. */
+  customers?: boolean;
   when: (state: Readonly<GameState>, facts: HintFacts) => boolean;
   /** The player did it, so it's never shown (again). */
   done?: (state: Readonly<GameState>, facts: HintFacts) => boolean;
 }
+
+/** How many customers have come in before the tutorial explains their kinds. */
+const CUSTOMERS_LESSON_AFTER = 3;
+
+/** What each kind of customer likes (CUSTOMER_TYPES in balance.ts), in the tutorial's words. */
+export const CUSTOMER_LESSON: Record<CustomerType, string> = {
+  tourist:
+    'Come most often. Pay a bit more for common and uncommon finds, and tip. Shy away from epic and legendary ones.',
+  collector:
+    'Pay the most for rare, epic and legendary finds. Not into common ones.',
+  bargainHunter: 'Like any find, but only at a low price.',
+};
 
 const stocked = (state: Readonly<GameState>) =>
   state.displaySlots.some((shelf) => shelf !== null);
@@ -283,6 +298,40 @@ export const HINTS: readonly HintDef[] = [
     when: (s, f) => afterHours(s, f) && stocked(s) && s.stats.totalEarned === 0,
     done: (s) => s.stats.totalEarned > 0,
   },
+  // --- The rest of the shop: not "later" ones, so nothing can push them out ---
+  {
+    id: 'customers',
+    screen: 'Shop',
+    text: 'Three kinds of customers come in, and they like different things:',
+    centre: true,
+    guided: true,
+    pauses: true,
+    ok: true,
+    customers: true,
+    when: (_s, f) =>
+      f.open === true && (f.visitors ?? 0) >= CUSTOMERS_LESSON_AFTER,
+  },
+  {
+    id: 'collections',
+    screen: 'Shop',
+    text: 'This is your collections book. It keeps every kind of item you find. Complete a set for a lasting bonus, like a bigger bag. Click it to look inside.',
+    anchor: 'book',
+    guided: true,
+    ok: true,
+    when: afterHours,
+    done: (_s, f) => f.screen === 'Book',
+  },
+  {
+    id: 'calendar',
+    screen: 'Shop',
+    text: "Some days are special, like a festival or low tide. Click the calendar to see what's coming and plan for it. Today's event shows under the day.",
+    anchor: 'calendar',
+    side: 'below', // clear of today's event, next to it
+    guided: true,
+    ok: true,
+    when: (s, f) => !f.busy && s.stats.runs >= 2,
+    done: (_s, f) => f.calendar === true,
+  },
   // --- Spending it ---
   {
     id: 'skill-tree',
@@ -305,32 +354,11 @@ export const HINTS: readonly HintDef[] = [
   },
   // --- The rest of the game, one thing at a time ---
   {
-    id: 'collections',
-    screen: 'Shop',
-    later: true,
-    text: 'This book keeps every kind of item you find. Complete a set for a lasting bonus.',
-    anchor: 'book',
-    ok: true,
-    when: (s, f) => afterHours(s, f) && s.stats.totalEarned > 0,
-    done: (_s, f) => f.screen === 'Book',
-  },
-  {
     id: 'map-unlocks',
     screen: 'LocationSelect',
     text: 'New places hide better finds. They cost money, and some need a better detector. Click one to see.',
     ok: true,
     when: ranOnce,
-  },
-  {
-    id: 'calendar',
-    screen: 'Shop',
-    later: true,
-    text: "Some days are special, like a festival or low tide. Click the calendar to see what's coming and plan for it. Today's event shows under the day.",
-    anchor: 'calendar',
-    side: 'below', // clear of today's event, next to it
-    ok: true,
-    when: (s, f) => !f.busy && s.stats.runs >= 2,
-    done: (_s, f) => f.calendar === true,
   },
   {
     id: 'detectors',

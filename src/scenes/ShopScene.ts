@@ -13,6 +13,7 @@ import { calendarDays, todaysEvent } from '../systems/dailyEvents';
 import { gameStore } from '../systems/gameStore';
 import { moneyChangeText } from '../systems/juice';
 import type { DisplayedItem } from '../systems/state';
+import { totalVisitors } from '../systems/dayReport';
 import type { HintFacts } from '../systems/onboarding';
 import {
   isValueKnown,
@@ -504,6 +505,7 @@ export class ShopScene extends Phaser.Scene {
         this.calendarPanel !== null,
       open: this.customers.isOpen && this.calendarPanel === null,
       reacted: this.reacted,
+      visitors: totalVisitors(this.customers.report),
       calendar: this.calendarPanel !== null,
       selected: item
         ? {

@@ -88,13 +88,16 @@ describe('hints', () => {
     expect(left()).toBeUndefined();
     expect(step(s, open)).toBe('first-sale');
     markSeen(s, ['first-sale']);
-    expect(step(s, shop)).toBe('collections');
+    expect(step(s, { ...open, visitors: 2 })).toBeNull();
+    expect(step(s, { ...open, visitors: 3 })).toBe('customers');
+    markSeen(s, ['customers']);
     s.money = 60;
+    expect(step(s, shop)).toBe('collections'); // before the skill tree
+    expect(step(s, { screen: 'Book' })).toBeNull();
     expect(step(s, shop)).toBe('skill-tree');
     expect(step(s, { screen: 'Upgrades' })).toBe('tree-buy');
     s.purchasedUpgradeIds.push('bag-1');
     expect(step(s, { screen: 'Upgrades' })).toBeNull();
-    markSeen(s, ['collections']);
     expect(step(s, { screen: 'LocationSelect' })).toBe('map-unlocks');
     s.stats.runs = 2;
     expect(step(s, shop)).toBe('calendar');
@@ -161,13 +164,32 @@ describe('hints', () => {
     s.stats.runs = 2;
     s.lastShopDay = s.day;
     s.stats.totalEarned = 10;
-    s.onboarding.seen = ['first-sale'];
+    s.onboarding.seen = ['first-sale', 'collections', 'calendar'];
+    s.money = 60;
     const shown = (lesson: string | null) =>
       currentHint(s, { screen: 'Shop' }, hintsThisVisit(lesson))?.id ?? null;
-    expect(shown(null)).toBe('collections');
+    expect(shown(null)).toBe('skill-tree');
+    s.onboarding.seen.push('skill-tree');
+    expect(shown('skill-tree')).toBeNull();
+    expect(shown(null)).toBe('detectors'); // after the next run
+  });
+
+  it('show the book and the calendar even after a later lesson', () => {
+    const s = createNewGame();
+    s.stats.runs = 2;
+    s.lastShopDay = s.day;
+    s.onboarding.seen = ['first-sale'];
+    const facts = {
+      screen: 'Shop',
+      selected: { onShelf: false, hidden: false, damaged: true },
+    } as const;
+    const shown = () =>
+      currentHint(s, facts, hintsThisVisit('damaged'))?.id ?? null;
+    s.stats.totalEarned = 10;
+    s.onboarding.seen.push('damaged');
+    expect(shown()).toBe('collections');
     s.onboarding.seen.push('collections');
-    expect(shown('collections')).toBeNull();
-    expect(shown(null)).toBe('calendar'); // after the next run
+    expect(shown()).toBe('calendar');
   });
 
   it('never come back once seen, and stop when skipped', () => {
