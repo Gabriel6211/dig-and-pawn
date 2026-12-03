@@ -44,7 +44,7 @@ export const HINTS: readonly HintDef[] = [
     screen: 'Shop',
     text: 'Your shop has nothing to sell yet. Go detecting!',
     anchor: 'go',
-    when: (s) => !ranOnce(s),
+    when: (s, f) => !ranOnce(s) && !f.busy,
     done: (s, f) => ranOnce(s) || f.screen === 'Run',
   },
   {
@@ -79,7 +79,7 @@ export const HINTS: readonly HintDef[] = [
   {
     id: 'dig-needle',
     screen: 'Dig',
-    text: 'Press Space when the needle is on the gold. Misses damage the item.',
+    text: 'Press Space when the needle is on the gold. Each miss damages the item, and a damaged item sells for less.',
     when: () => true,
     done: (_s, f) => (f.hits ?? 0) > 0,
   },
@@ -115,7 +115,7 @@ export const HINTS: readonly HintDef[] = [
   {
     id: 'rare-hidden',
     screen: 'Shop',
-    text: "Rare, epic and legendary items don't show their price. You find it out: put one on a shelf and type a price to try.",
+    text: 'Rare, epic and legendary items have no set price: you find out what they are worth. Put one on a shelf and try different prices.',
     anchor: 'item',
     side: 'above',
     ok: true,
@@ -124,11 +124,29 @@ export const HINTS: readonly HintDef[] = [
   {
     id: 'rare-price',
     screen: 'Shop',
-    text: 'Then watch customers: "What a steal!" means raise it, "Way too pricey!" means lower it. Their answers are remembered. Or pay an expert to appraise it.',
+    text: 'Watch what customers say: "What a steal!" means raise the price, "Way too pricey!" means lower it. Their answers are remembered.',
     anchor: 'item',
     side: 'above',
     ok: true,
     when: (_s, f) => !f.busy && f.selected?.hidden === true,
+  },
+  {
+    id: 'rare-skill',
+    screen: 'Shop',
+    text: "Want help? The Appraisal skill shows a price range for these items. Or, while it's in storage, pay an expert to tell you its exact value.",
+    anchor: 'skills',
+    side: 'below',
+    ok: true,
+    when: (_s, f) => !f.busy && f.selected?.hidden === true,
+  },
+  {
+    id: 'damaged',
+    screen: 'Shop',
+    text: "This item is damaged, so it's worth less. The fewer misses when you dig, the better its condition and its price.",
+    anchor: 'item',
+    side: 'above',
+    ok: true,
+    when: (_s, f) => !f.busy && f.selected?.damaged === true,
   },
   {
     id: 'set-price',
@@ -151,6 +169,16 @@ export const HINTS: readonly HintDef[] = [
     side: 'above',
     when: (s, f) => !f.busy && pricedSlots(s as GameState).length > 0,
     done: opened,
+  },
+  {
+    id: 'restock',
+    screen: 'Shop',
+    text: 'You can restock while customers are in: drag an item from storage onto a free shelf.',
+    anchor: 'storage',
+    side: 'above',
+    ok: true,
+    when: (s, f) =>
+      f.open === true && s.backroom.length > 0 && s.displaySlots.includes(null),
   },
   {
     id: 'no-sale',
@@ -197,6 +225,15 @@ export const HINTS: readonly HintDef[] = [
     text: 'New places hide better finds. They cost money, and some need a better detector. Click one to see.',
     ok: true,
     when: ranOnce,
+  },
+  {
+    id: 'calendar',
+    screen: 'Shop',
+    text: "Some days are special, like a festival or low tide. Click the calendar to see what's coming and plan for it. Today's event shows under the day.",
+    anchor: 'calendar',
+    ok: true,
+    when: (s, f) => !f.busy && s.stats.runs >= 2,
+    done: (_s, f) => f.calendar === true,
   },
   {
     id: 'detectors',

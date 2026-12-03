@@ -490,11 +490,17 @@ export class ShopScene extends Phaser.Scene {
     const item = this.selectedBackroomItem() ?? this.selectedShelfItem();
     return {
       screen: 'Shop',
-      busy: this.customers.isOpen || this.reportPanel !== null,
+      busy:
+        this.customers.isOpen ||
+        this.reportPanel !== null ||
+        this.calendarPanel !== null,
+      open: this.customers.isOpen && this.calendarPanel === null,
+      calendar: this.calendarPanel !== null,
       selected: item
         ? {
             onShelf: this.selection.kind === 'shelf',
             hidden: !isValueKnown(item),
+            damaged: item.condition < 100,
           }
         : null,
     };
@@ -512,6 +518,9 @@ export class ShopScene extends Phaser.Scene {
       at(this.p(r.x), this.p(r.y), this.p(r.width), this.p(r.height));
     const button = (b: Button) =>
       at(b.x - b.width / 2, b.y - b.height / 2, b.width, b.height);
+    // x/y is the middle of a prop's base.
+    const prop = (o: Lectern | WallCalendar) =>
+      at(o.x - o.width / 2, o.y - o.height, o.width, o.height);
     const [skills, detector] = this.hudButtons;
     switch (name) {
       case 'storage':
@@ -526,16 +535,10 @@ export class ShopScene extends Phaser.Scene {
         return button(skills);
       case 'detector':
         return button(detector);
-      case 'book': {
-        // x/y is the middle of its base.
-        const { width, height } = this.lectern;
-        return at(
-          this.p(LECTERN.x) - width / 2,
-          this.p(LECTERN.y) - height,
-          width,
-          height,
-        );
-      }
+      case 'book':
+        return prop(this.lectern);
+      case 'calendar':
+        return prop(this.wallCalendar);
       default:
         return null;
     }

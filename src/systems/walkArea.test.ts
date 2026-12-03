@@ -6,8 +6,10 @@ import {
 } from '../data/balance';
 import { LOCATIONS } from '../data/locations';
 import { HUD_BAND_HEIGHT } from '../ui/hud';
-import { spawnTargets, type Point, type Rect } from './detector';
+import { readDetector, spawnTargets, type Point, type Rect } from './detector';
+import { addFirstFind } from './onboarding';
 import { createRng } from './rng';
+import { createNewGame } from './state';
 import {
   readRunMap,
   spawnAreaFor,
@@ -161,6 +163,33 @@ describe.each(LOCATIONS)(
             true,
           );
         }
+      }
+    });
+
+    // R2: "Something is buried here!" must be true with the first detector.
+    it('buries the first find where the starting detector can dig it', () => {
+      const spots = reachableSpots(map, range);
+      const detector = detectorStats(createNewGame());
+      for (let seed = 0; seed < 300; seed++) {
+        const rng = createRng(seed);
+        const { targets, find } = addFirstFind(
+          spawnTargets(location, area, {}, rng),
+          location,
+          area,
+          rng,
+        );
+        if (!find) throw new Error(`seed ${seed}: no spot`);
+        expect(find.depthCm).toBeLessThanOrEqual(detector.maxDepthCm);
+        const heard = readDetector(map.playerStart, targets, detector);
+        expect(heard.target, `seed ${seed}: silent at the start`).toBe(find);
+        const diggable = spots.some((spot) => {
+          if (Math.hypot(spot.x - find.x, spot.y - find.y) > DIG_RANGE_PX) {
+            return false;
+          }
+          const { target, canDig } = readDetector(spot, targets, detector);
+          return canDig && target === find;
+        });
+        expect(diggable, `seed ${seed}: can't dig it`).toBe(true);
       }
     });
   },

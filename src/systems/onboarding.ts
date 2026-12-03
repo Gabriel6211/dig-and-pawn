@@ -31,10 +31,14 @@ export interface HintFacts {
   bagItems?: number;
   /** Dig: zones hit so far. */
   hits?: number;
-  /** Shop: customers are in, or the day report is up. */
+  /** Shop: customers are in, or the day report or the calendar is up. */
   busy?: boolean;
-  /** Shop: the selected item, if any: is it on a shelf, and is its value hidden? */
-  selected?: { onShelf: boolean; hidden: boolean } | null;
+  /** Shop: the selected item, if any: is it on a shelf, its value hidden, damaged? */
+  selected?: { onShelf: boolean; hidden: boolean; damaged?: boolean } | null;
+  /** Shop: customers are in, with nothing over the shop. */
+  open?: boolean;
+  /** Shop: the calendar (P8) is open. */
+  calendar?: boolean;
 }
 
 /**

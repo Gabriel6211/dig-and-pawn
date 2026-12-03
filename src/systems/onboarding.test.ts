@@ -80,6 +80,8 @@ describe('hints', () => {
     markSeen(s, ['collections']);
     expect(step(s, { screen: 'LocationSelect' })).toBe('map-unlocks');
     s.stats.runs = 2;
+    expect(step(s, shop)).toBe('calendar');
+    expect(step(s, { ...shop, busy: true, calendar: true })).toBeNull();
     expect(step(s, shop)).toBe('detectors');
   });
 
@@ -94,6 +96,32 @@ describe('hints', () => {
     expect(step(s, facts)).toBe('rare-hidden');
     markSeen(s, ['rare-hidden']);
     expect(step(s, facts)).toBe('rare-price');
+    markSeen(s, ['rare-price']);
+    expect(step(s, facts)).toBe('rare-skill');
+  });
+
+  it('explain a damaged item when one is selected', () => {
+    const s = createNewGame();
+    s.stats.runs = 1;
+    s.lastShopDay = 1;
+    const selected = { onShelf: false, hidden: false };
+    const facts = { screen: 'Shop', selected } as const;
+    expect(step(s, facts)).toBeNull();
+    expect(
+      step(s, { ...facts, selected: { ...selected, damaged: true } }),
+    ).toBe('damaged');
+  });
+
+  it('say you can restock once a shelf frees up while the shop is open', () => {
+    const s = createNewGame();
+    s.stats.runs = 1;
+    s.lastShopDay = s.day;
+    const open = { screen: 'Shop', busy: true, open: true } as const;
+    expect(step(s, open)).toBeNull(); // nothing in storage
+    s.backroom.push(item('a'));
+    expect(step(s, open)).toBe('restock');
+    s.displaySlots = s.displaySlots.map(() => ({ item: item('b'), price: 5 }));
+    expect(step(s, open)).toBeNull(); // full shelves
   });
 
   it('never come back once seen, and stop when skipped', () => {
@@ -106,7 +134,7 @@ describe('hints', () => {
 
   it("aren't shown to games already under way", () => {
     const old = (over: object) => {
-      const save: Record<string, unknown> = { ...createNewGame(), version: 7 };
+      const save: Record<string, unknown> = { ...createNewGame(), version: 8 };
       delete save.onboarding;
       return migrate({ ...save, ...over });
     };
