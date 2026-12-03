@@ -347,10 +347,11 @@ export class Button extends Phaser.GameObjects.Container {
       );
     }
     if (this.focused) {
+      // Around the pressed frame, not the resting one, so it drops with it.
       g.fillStyle(SHOP_THEME.gold);
       g.fillRect(
         left - this.line,
-        top - this.line,
+        top + drop - this.line,
         this.boxWidth + 2 * this.line,
         this.line,
       );
@@ -360,8 +361,18 @@ export class Button extends Phaser.GameObjects.Container {
         this.boxWidth + 2 * this.line,
         this.line,
       );
-      g.fillRect(left - this.line, top, this.line, this.boxHeight);
-      g.fillRect(left + this.boxWidth, top, this.line, this.boxHeight);
+      g.fillRect(
+        left - this.line,
+        top + drop,
+        this.line,
+        this.boxHeight - drop,
+      );
+      g.fillRect(
+        left + this.boxWidth,
+        top + drop,
+        this.line,
+        this.boxHeight - drop,
+      );
     }
     this.setAlpha(this.enabled ? 1 : 0.45);
     this.label.setTint(this.labelTint);
