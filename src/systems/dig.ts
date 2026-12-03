@@ -59,6 +59,8 @@ export interface Dig {
   /** How long the current step has run, in ms (the grace window never reaches past it). */
   stepMs: number;
   misses: number;
+  /** The condition never drops below this; above 0 it can't break (R2's first find). */
+  minCondition: number;
   /** 100 = mint. Drops with each miss; 0 = broken. */
   condition: number;
   status: DigStatus;
@@ -94,7 +96,12 @@ export function digTools(
 }
 
 /** A fresh dig: the cursor starts at the top. */
-export function createDig(rarity: Rarity, tools: DigTools, rng: Rng): Dig {
+export function createDig(
+  rarity: Rarity,
+  tools: DigTools,
+  rng: Rng,
+  minCondition = 0,
+): Dig {
   const steps: DigStep[] = [];
   for (let i = 0; i < DIG_STEPS[rarity]; i++) {
     steps.push({
@@ -114,6 +121,7 @@ export function createDig(rarity: Rarity, tools: DigTools, rng: Rng): Dig {
     cursor: 0,
     stepMs: 0,
     misses: 0,
+    minCondition,
     condition: 100,
     status: 'digging',
   };
@@ -182,12 +190,15 @@ function placeTarget(dig: Dig, rng: Rng): void {
 function endStep(dig: Dig, outcome: StepOutcome, rng: Rng): void {
   if (outcome === 'miss') {
     dig.misses++;
-    if (dig.misses >= MISSES_TO_BREAK) {
+    if (dig.misses >= MISSES_TO_BREAK && dig.minCondition <= 0) {
       dig.condition = 0;
       dig.status = 'broken';
       return;
     }
-    dig.condition = DIG_CONDITION_AFTER_MISSES[dig.misses];
+    dig.condition = Math.max(
+      dig.minCondition,
+      DIG_CONDITION_AFTER_MISSES[dig.misses] ?? 0,
+    );
   }
   dig.current++;
   dig.stepMs = 0;

@@ -1,0 +1,142 @@
+/**
+ * Onboarding (R2): which hint to show, and the guaranteed first find. Pure
+ * rules, no Phaser, so they're tested in onboarding.test.ts. The hints
+ * themselves are in src/data/hints.ts; HintScene draws them.
+ */
+import {
+  FIRST_FIND_DISTANCE_PX,
+  FIRST_FIND_RARITY,
+  TARGET_MIN_SPACING_PX,
+} from '../data/balance';
+import { HINTS, type HintDef } from '../data/hints';
+import { ITEMS } from '../data/items';
+import type { ItemDef } from '../types/items';
+import type { LocationDef } from '../types/locations';
+import type { SpawnArea, Target } from './detector';
+import type { Rng } from './rng';
+import type { GameState } from './state';
+
+/** The screens that can show a hint. */
+export type HintScreen =
+  'Shop' | 'LocationSelect' | 'Run' | 'Dig' | 'Upgrades' | 'Detectors' | 'Book';
+
+/** What a hint can ask about the screen. A fact the screen doesn't give is missing. */
+export interface HintFacts {
+  screen: HintScreen;
+  /** Run: the player has walked. */
+  moved?: boolean;
+  /** Run: standing on a target. */
+  canDig?: boolean;
+  /** Run: items in the bag. */
+  bagItems?: number;
+  /** Dig: zones hit so far. */
+  hits?: number;
+  /** Shop: customers are in, or the day report is up. */
+  busy?: boolean;
+  /** Shop: the selected item, if any: is it on a shelf, and is its value hidden? */
+  selected?: { onShelf: boolean; hidden: boolean } | null;
+}
+
+/**
+ * Hints whose moment is over but aren't marked seen yet, e.g. the player did
+ * what the hint asks. Doing it before the hint appears counts too.
+ */
+export function finishedHints(
+  state: Readonly<GameState>,
+  facts: HintFacts,
+  hints: readonly HintDef[] = HINTS,
+): string[] {
+  return hints
+    .filter(
+      (hint) =>
+        !state.onboarding.seen.includes(hint.id) && hint.done?.(state, facts),
+    )
+    .map((hint) => hint.id);
+}
+
+/** The hint to show now: the first unseen one that fits, or null. */
+export function currentHint(
+  state: Readonly<GameState>,
+  facts: HintFacts,
+  hints: readonly HintDef[] = HINTS,
+): HintDef | null {
+  if (state.onboarding.skipped) return null;
+  return (
+    hints.find(
+      (hint) =>
+        hint.screen === facts.screen &&
+        !state.onboarding.seen.includes(hint.id) &&
+        !hint.done?.(state, facts) &&
+        hint.when(state, facts),
+    ) ?? null
+  );
+}
+
+/** Marks hints as seen, for good. Call inside gameStore.update(). */
+export function markSeen(state: GameState, ids: readonly string[]): void {
+  for (const id of ids) {
+    if (!state.onboarding.seen.includes(id)) state.onboarding.seen.push(id);
+  }
+}
+
+/** True until the player has brought something home: the next run has the first find. */
+export function getsFirstFind(state: Readonly<GameState>): boolean {
+  return state.stats.itemsFound === 0;
+}
+
+/** A random uncommon item of this location: a good sale whose price shows. */
+export function rollFirstFind(
+  location: LocationDef,
+  rng: Rng,
+  defs: readonly ItemDef[] = ITEMS,
+): ItemDef {
+  return rng.pick(
+    defs.filter(
+      (def) =>
+        location.lootTable.itemIds.includes(def.id) &&
+        def.rarity === FIRST_FIND_RARITY &&
+        !def.junk,
+    ),
+  );
+}
+
+/**
+ * Buries the first find close to the start, inside the detector's range, so
+ * it beeps straight away (normal targets keep clear of the start). Returns
+ * the targets with it added and any too close to it removed, and the find
+ * itself; null if there's no free spot.
+ */
+export function addFirstFind(
+  targets: readonly Target[],
+  location: LocationDef,
+  area: SpawnArea,
+  rng: Rng,
+): { targets: Target[]; find: Target | null } {
+  const { x: startX, y: startY } = area.keepClear;
+  const free = (x: number, y: number) =>
+    area.areas.some(
+      (r) => x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height,
+    ) &&
+    !area.blocked.some(
+      (b) => x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height,
+    );
+  for (let attempt = 0; attempt < 500; attempt++) {
+    const angle = rng.float() * Math.PI * 2;
+    const x = Math.round(startX + Math.cos(angle) * FIRST_FIND_DISTANCE_PX);
+    const y = Math.round(startY + Math.sin(angle) * FIRST_FIND_DISTANCE_PX);
+    if (!free(x, y)) continue;
+    const item = rollFirstFind(location, rng);
+    const find: Target = {
+      id: Math.max(-1, ...targets.map((t) => t.id)) + 1,
+      x,
+      y,
+      depthCm: item.depthRange[0],
+      item,
+    };
+    const far = targets.filter(
+      (t) => Math.hypot(t.x - x, t.y - y) >= TARGET_MIN_SPACING_PX,
+    );
+    return { targets: [...far, find], find };
+  }
+  return { targets: [...targets], find: null };
+}

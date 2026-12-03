@@ -13,7 +13,9 @@ import { calendarDays, todaysEvent } from '../systems/dailyEvents';
 import { gameStore } from '../systems/gameStore';
 import { moneyChangeText } from '../systems/juice';
 import type { DisplayedItem } from '../systems/state';
+import type { HintFacts } from '../systems/onboarding';
 import {
+  isValueKnown,
   notebookLines,
   notebookVerdict,
   quickPrices,
@@ -60,7 +62,7 @@ import {
   PIXEL_FONT,
   TEXT_HEIGHT,
 } from '../ui/pixelFont';
-import { MIN_WIDTH, px, safeArea, uiScale } from './layout';
+import { type Edges, MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
 import { captureBackdrop } from './backdrop';
 import { CalendarPanel } from './CalendarPanel';
@@ -379,6 +381,7 @@ export class ShopScene extends Phaser.Scene {
     // The HUD overlay starts the first time we reach the shop and then stays
     // running on top of every scene that follows.
     if (!this.scene.isActive(SceneKey.UI)) this.scene.launch(SceneKey.UI);
+    if (!this.scene.isActive(SceneKey.Hint)) this.scene.launch(SceneKey.Hint);
     playMusic(SHOP_MUSIC);
     // Fast-forward changes these; a new visit starts at normal speed.
     this.time.timeScale = 1;
@@ -479,6 +482,62 @@ export class ShopScene extends Phaser.Scene {
       );
     } else if (this.customers.isOpen) {
       this.updateOpenButton();
+    }
+  }
+
+  /** For the tutorial's hints (R2). */
+  hintFacts(): HintFacts {
+    const item = this.selectedBackroomItem() ?? this.selectedShelfItem();
+    return {
+      screen: 'Shop',
+      busy: this.customers.isOpen || this.reportPanel !== null,
+      selected: item
+        ? {
+            onShelf: this.selection.kind === 'shelf',
+            hidden: !isValueKnown(item),
+          }
+        : null,
+    };
+  }
+
+  /** Where a part of the shop is on screen, for hints to point at (R2). */
+  hintAnchor(name: string): Edges | null {
+    const at = (x: number, y: number, width: number, height: number) => ({
+      left: this.content.x + x,
+      top: this.content.y + y,
+      right: this.content.x + x + width,
+      bottom: this.content.y + y + height,
+    });
+    const panel = (r: typeof ITEM_PANEL) =>
+      at(this.p(r.x), this.p(r.y), this.p(r.width), this.p(r.height));
+    const button = (b: Button) =>
+      at(b.x - b.width / 2, b.y - b.height / 2, b.width, b.height);
+    const [skills, detector] = this.hudButtons;
+    switch (name) {
+      case 'storage':
+        return panel(STORAGE_PANEL);
+      case 'item':
+        return panel(ITEM_PANEL);
+      case 'open':
+        return button(this.openButton);
+      case 'go':
+        return button(this.goButton);
+      case 'skills':
+        return button(skills);
+      case 'detector':
+        return button(detector);
+      case 'book': {
+        // x/y is the middle of its base.
+        const { width, height } = this.lectern;
+        return at(
+          this.p(LECTERN.x) - width / 2,
+          this.p(LECTERN.y) - height,
+          width,
+          height,
+        );
+      }
+      default:
+        return null;
     }
   }
 

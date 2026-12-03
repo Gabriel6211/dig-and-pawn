@@ -19,6 +19,7 @@ import {
 } from '../systems/dig';
 import { gameStore } from '../systems/gameStore';
 import { findJuice } from '../systems/juice';
+import type { HintFacts } from '../systems/onboarding';
 import { createRng, type Rng } from '../systems/rng';
 import { makeSceneClickable } from '../ui/clickable';
 import { paletteColor as color, RARITY_COLORS } from '../ui/colors';
@@ -133,6 +134,7 @@ export class DigScene extends Phaser.Scene {
       data.item.rarity,
       digTools(gameStore.get(), data.groundHardness),
       this.rng,
+      data.minCondition,
     );
     this.outcomes = this.dig.steps.map(() => null);
     this.flash = null;
@@ -191,6 +193,14 @@ export class DigScene extends Phaser.Scene {
     this.drawCracks();
     this.placeNeedle();
     this.createControls();
+  }
+
+  /** For the tutorial's hints (R2). */
+  hintFacts(): HintFacts {
+    return {
+      screen: 'Dig',
+      hits: this.outcomes.filter((outcome) => outcome === 'hit').length,
+    };
   }
 
   update(_time: number, delta: number): void {
@@ -407,7 +417,7 @@ export class DigScene extends Phaser.Scene {
       }
     }
     this.warn.clear();
-    if (this.dig.misses === MISSES_TO_BREAK - 1) {
+    if (this.dig.misses === MISSES_TO_BREAK - 1 && this.dig.minCondition <= 0) {
       const size = ITEM_SLOT_SIZE * s;
       this.warn
         .lineStyle(FRAME_BORDER * s, color('O'))

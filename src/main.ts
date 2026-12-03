@@ -17,6 +17,7 @@ import { SceneKey } from './scenes/sceneKeys';
 import { SettingsScene } from './scenes/SettingsScene';
 import { ShopScene } from './scenes/ShopScene';
 import { TitleScene } from './scenes/TitleScene';
+import { HintScene } from './scenes/HintScene';
 import { UIScene } from './scenes/UIScene';
 import { UpgradesScene } from './scenes/UpgradesScene';
 import { MIN_HEIGHT, MIN_WIDTH } from './scenes/layout';
@@ -79,6 +80,7 @@ const game = new Phaser.Game({
     BagScene,
     ConfirmScene,
     UIScene,
+    HintScene, // the tutorial's bubbles (R2)
     PauseScene, // over everything, the HUD included
     SettingsScene,
     new ConfirmScene(SceneKey.MenuConfirm),

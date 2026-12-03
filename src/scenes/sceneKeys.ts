@@ -8,6 +8,7 @@
  * Dig is an overlay Run launches on top of itself for one dig; Bag is one for
  * looking in the bag or choosing what to drop when it's full. Confirm (C10) is
  * a yes/no question over the run: "End the run now?" and "Bag full".
+ * Hint (R2) is an overlay over those with the tutorial's hint bubbles.
  * Pause (A8) is an overlay on top of everything, opened with P from Shop on.
  * Settings (R1) is opened from Title or Pause and goes back there; Credits from
  * Title. MenuConfirm is a second Confirm for Title and Pause, so asking "Quit?"
@@ -35,6 +36,7 @@ export const SceneKey = {
   Bag: 'Bag',
   Confirm: 'Confirm',
   UI: 'UI',
+  Hint: 'Hint',
   Pause: 'Pause',
   Settings: 'Settings',
   MenuConfirm: 'MenuConfirm',
@@ -88,6 +90,8 @@ export interface DigData {
   item: ItemDef;
   /** The location's ground (P4): harder ground moves the cursor faster. */
   groundHardness: number;
+  /** It can't end below this condition, nor break (R2's first find). 0 = no limit. */
+  minCondition: number;
   /** The run's time left, in ms; the run clock keeps ticking during a dig. */
   remainingMs: () => number;
   /** Where the player is drawn on screen (A12: the dial keeps clear of him). */

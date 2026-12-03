@@ -8,6 +8,7 @@ import {
   setItems,
 } from '../systems/collection';
 import { gameStore } from '../systems/gameStore';
+import type { HintFacts } from '../systems/onboarding';
 import { conditionLabel } from '../systems/value';
 import type { CollectionSetDef } from '../types/collections';
 import type { ItemDef, Rarity } from '../types/items';
@@ -117,6 +118,11 @@ export class BookScene extends Phaser.Scene {
     this.still = view?.still ?? false;
     this.closing = false;
     this.shop = view?.shop ?? {};
+  }
+
+  /** For the tutorial's hints (R2). */
+  hintFacts(): HintFacts {
+    return { screen: 'Book' };
   }
 
   create(): void {

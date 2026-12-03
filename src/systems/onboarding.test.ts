@@ -1,0 +1,179 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DIG_CONDITION_AFTER_MISSES,
+  FIRST_FIND_DISTANCE_PX,
+  FIRST_FIND_MIN_CONDITION,
+  TARGET_MIN_SPACING_PX,
+} from '../data/balance';
+import { DETECTORS } from '../data/detectors';
+import { HINTS } from '../data/hints';
+import { LOCATIONS } from '../data/locations';
+import { createDig, currentStep, press } from './dig';
+import { spawnTargets, type SpawnArea } from './detector';
+import {
+  addFirstFind,
+  currentHint,
+  finishedHints,
+  getsFirstFind,
+  markSeen,
+  rollFirstFind,
+  type HintFacts,
+} from './onboarding';
+import { isAutoPriced } from './pricing';
+import { createRng } from './rng';
+import { migrate } from './save';
+import { placeOnShelf, setShelfPrice } from './shop';
+import { createNewGame, type GameState } from './state';
+
+const item = (uid: string, defId = 'silver-ring') => ({
+  uid,
+  defId,
+  condition: 100,
+  foundAt: 'beach',
+  foundDay: 1,
+});
+
+/** What HintScene does each frame: marks what's finished, returns what shows. */
+function step(state: GameState, facts: HintFacts): string | null {
+  markSeen(state, finishedHints(state, facts));
+  return currentHint(state, facts)?.id ?? null;
+}
+
+describe('hints', () => {
+  it('have unique ids', () => {
+    expect(new Set(HINTS.map((h) => h.id)).size).toBe(HINTS.length);
+  });
+
+  it('lead through the first loop', () => {
+    const s = createNewGame();
+    const shop = { screen: 'Shop' } as const;
+    expect(step(s, shop)).toBe('go-detecting');
+    expect(step(s, { screen: 'LocationSelect' })).toBe('map-beach');
+    const run = { screen: 'Run', moved: false, canDig: false } as const;
+    expect(step(s, run)).toBe('run-walk');
+    expect(step(s, { ...run, moved: true })).toBe('run-follow');
+    expect(step(s, { ...run, canDig: true })).toBe('run-dig');
+    expect(step(s, { screen: 'Dig', hits: 0 })).toBe('dig-needle');
+    expect(step(s, { screen: 'Dig', hits: 1 })).toBeNull();
+    expect(step(s, { ...run, bagItems: 1 })).toBe('run-head-back');
+
+    s.stats.runs = 1;
+    s.day = 2;
+    s.backroom.push(item('a'));
+    expect(step(s, shop)).toBe('rarity');
+    markSeen(s, ['rarity']); // Got it
+    expect(step(s, shop)).toBe('place-item');
+    placeOnShelf(s, 'a');
+    const shelf = { onShelf: true, hidden: false };
+    expect(step(s, { ...shop, selected: shelf })).toBe('set-price');
+    setShelfPrice(s, 0, 24);
+    expect(step(s, { ...shop, selected: shelf })).toBe('open-shop');
+    s.lastShopDay = 2;
+    expect(step(s, { ...shop, busy: true })).toBeNull();
+    s.money = s.stats.totalEarned = 24;
+    expect(step(s, shop)).toBe('collections');
+    s.money = 60;
+    expect(step(s, shop)).toBe('skill-tree');
+    expect(step(s, { screen: 'Upgrades' })).toBe('tree-buy');
+    s.purchasedUpgradeIds.push('bag-1');
+    expect(step(s, { screen: 'Upgrades' })).toBeNull();
+    markSeen(s, ['collections']);
+    expect(step(s, { screen: 'LocationSelect' })).toBe('map-unlocks');
+    s.stats.runs = 2;
+    expect(step(s, shop)).toBe('detectors');
+  });
+
+  it('explain hidden prices when a rare item is selected', () => {
+    const s = createNewGame();
+    s.stats.runs = 3;
+    s.lastShopDay = 3;
+    const facts: HintFacts = {
+      screen: 'Shop',
+      selected: { onShelf: false, hidden: true },
+    };
+    expect(step(s, facts)).toBe('rare-hidden');
+    markSeen(s, ['rare-hidden']);
+    expect(step(s, facts)).toBe('rare-price');
+  });
+
+  it('never come back once seen, and stop when skipped', () => {
+    const s = createNewGame();
+    step(s, { screen: 'Run', moved: true });
+    expect(step(s, { screen: 'Run', moved: false })).toBe('run-follow');
+    s.onboarding.skipped = true;
+    expect(step(s, { screen: 'Run', moved: false })).toBeNull();
+  });
+
+  it("aren't shown to games already under way", () => {
+    const old = (over: object) => {
+      const save: Record<string, unknown> = { ...createNewGame(), version: 7 };
+      delete save.onboarding;
+      return migrate({ ...save, ...over });
+    };
+    expect(old({ day: 4 })?.onboarding.skipped).toBe(true);
+    expect(old({})?.onboarding.skipped).toBe(false);
+  });
+});
+
+describe('the first find', () => {
+  const beach = LOCATIONS[0];
+  const area: SpawnArea = {
+    areas: [{ x: 0, y: 0, width: 3000, height: 1500 }],
+    blocked: [{ x: 1600, y: 0, width: 400, height: 1500 }],
+    keepClear: { x: 1500, y: 1400 },
+    keepClearRadius: 240,
+  };
+
+  it('is given until something was brought home', () => {
+    const s = createNewGame();
+    expect(getsFirstFind(s)).toBe(true);
+    s.stats.itemsFound = 1;
+    expect(getsFirstFind(s)).toBe(false);
+  });
+
+  it('is a random uncommon item whose price shows', () => {
+    const ids = new Set<string>();
+    for (let seed = 1; seed <= 100; seed++) {
+      const def = rollFirstFind(beach, createRng(seed));
+      expect(def.rarity).toBe('uncommon');
+      expect(isAutoPriced(item('x', def.id))).toBe(true);
+      ids.add(def.id);
+    }
+    expect(ids.size).toBeGreaterThan(1);
+  });
+
+  it('is buried within earshot of the start, clear of everything else', () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const rng = createRng(seed);
+      const before = spawnTargets(beach, area, {}, rng);
+      const { targets, find } = addFirstFind(before, beach, area, rng);
+      if (!find) throw new Error('no spot');
+      expect(targets).toContain(find);
+      expect(find.depthCm).toBeLessThanOrEqual(DETECTORS[0].maxDepthCm);
+      expect(find.x < 1600 && find.y < 1500).toBe(true);
+      const d = Math.hypot(find.x - 1500, find.y - 1400);
+      expect(Math.abs(d - FIRST_FIND_DISTANCE_PX)).toBeLessThan(2);
+      for (const t of targets) {
+        if (t === find) continue;
+        expect(t.id).not.toBe(find.id);
+        expect(Math.hypot(t.x - find.x, t.y - find.y)).toBeGreaterThanOrEqual(
+          TARGET_MIN_SPACING_PX,
+        );
+      }
+    }
+  });
+
+  it("can't be broken by a bad dig", () => {
+    const rng = createRng(1);
+    const tools = { targetWidthMultiplier: 1, speedMultiplier: 1 };
+    const dig = createDig('uncommon', tools, rng, FIRST_FIND_MIN_CONDITION);
+    let misses = 0;
+    while (currentStep(dig)) {
+      dig.cursor = dig.targetStart > 0.5 ? 0 : 0.99;
+      if (press(dig, rng) === 'miss') misses++;
+    }
+    expect(misses).toBeGreaterThan(DIG_CONDITION_AFTER_MISSES.length);
+    expect(dig.status).toBe('found');
+    expect(dig.condition).toBe(FIRST_FIND_MIN_CONDITION);
+  });
+});

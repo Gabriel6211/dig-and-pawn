@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { beepOutput, playMusic } from '../audio/audio';
 import { Beeper } from '../audio/beeper';
 import {
+  FIRST_FIND_MIN_CONDITION,
   TARGET_SOLID_PADDING_PX,
   TARGET_START_CLEAR_PX,
 } from '../data/balance';
@@ -38,6 +39,11 @@ import {
   walkBounds,
 } from '../systems/walkArea';
 import { gameStore } from '../systems/gameStore';
+import {
+  addFirstFind,
+  getsFirstFind,
+  type HintFacts,
+} from '../systems/onboarding';
 import { createRng } from '../systems/rng';
 import {
   formatTime,
@@ -170,6 +176,12 @@ export class RunScene extends Phaser.Scene {
   private side: 'left' | 'right' = 'right';
   /** What's still buried this run. Dug targets are removed. */
   private targets: Target[] = [];
+  /** The guaranteed first find (R2), until it's dug up. */
+  private firstFind: Target | null = null;
+  /** The tutorial: the clock waits until the first dig is over (R2). */
+  private clockHeld = false;
+  /** The player has walked this run. */
+  private moved = false;
   private detector!: DetectorStats;
   private reading: Reading = { strength: 0, target: null, canDig: false };
   private beeper: Beeper | null = null;
@@ -230,6 +242,9 @@ export class RunScene extends Phaser.Scene {
     this.facing = 'down';
     this.side = 'right';
     this.targets = [];
+    this.firstFind = null;
+    this.clockHeld = false;
+    this.moved = false;
     this.targetMarkers = new Map();
     this.reading = { strength: 0, target: null, canDig: false };
     this.bag = createBag(bagSize(gameStore.get()));
@@ -281,8 +296,10 @@ export class RunScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     if (this.ended) return;
 
-    // The run's clock keeps ticking during a dig: speed vs care.
-    this.remainingMs -= delta;
+    // The run's clock keeps ticking during a dig: speed vs care. Only the
+    // tutorial's first dig waits for the player (R2).
+    const { skipped } = gameStore.get().onboarding;
+    if (!this.clockHeld || skipped) this.remainingMs -= delta;
     this.showTime();
     if (this.remainingMs <= 0) {
       this.endRun();
@@ -317,6 +334,7 @@ export class RunScene extends Phaser.Scene {
       );
       this.lastDir = dir;
     }
+    if (dir.x !== 0 || dir.y !== 0) this.moved = true;
     this.playerBody.setVelocity(dir.x * PLAYER_SPEED, dir.y * PLAYER_SPEED);
 
     this.updateDetector();
@@ -512,16 +530,24 @@ export class RunScene extends Phaser.Scene {
     const seed = Date.now() >>> 0;
     this.runSeed = seed;
     console.info(`[run] targets seed ${seed}`);
+    const rng = createRng(seed);
+    // Only where the player can stand, so every target can be dug.
+    const area = clipSpawnArea(
+      spawnAreaFor(this.map, TARGET_SOLID_PADDING_PX, TARGET_START_CLEAR_PX),
+      feetRange(this.walkBounds()),
+    );
     this.targets = spawnTargets(
       this.location,
-      // Only where the player can stand, so every target can be dug.
-      clipSpawnArea(
-        spawnAreaFor(this.map, TARGET_SOLID_PADDING_PX, TARGET_START_CLEAR_PX),
-        feetRange(this.walkBounds()),
-      ),
+      area,
       getModifiers(gameStore.get()),
-      createRng(seed),
+      rng,
     );
+    if (getsFirstFind(gameStore.get())) {
+      const added = addFirstFind(this.targets, this.location, area, rng);
+      this.targets = added.targets;
+      this.firstFind = added.find;
+      this.clockHeld = added.find !== null;
+    }
 
     // Debug outlines: where targets may go (green) and what's solid (red).
     const areas = this.add.graphics().setVisible(false);
@@ -624,6 +650,7 @@ export class RunScene extends Phaser.Scene {
       depthCm: target.depthCm,
       item: target.item,
       groundHardness: this.location.groundHardness,
+      minCondition: target === this.firstFind ? FIRST_FIND_MIN_CONDITION : 0,
       remainingMs: () => this.remainingMs,
       playerOnScreen: () => {
         // The sprite's origin is its feet; the camera's view is in world px.
@@ -655,9 +682,13 @@ export class RunScene extends Phaser.Scene {
     // Walking resumes from a whole pixel (see update()).
     this.lastDir = { x: Number.NaN, y: Number.NaN };
     if (result.abandoned) {
+      // The first find stays in the ground: giving up can't lose it.
+      if (target === this.firstFind) this.targets.push(target);
       this.popUp('Gave up', COLORS.textDim);
       return;
     }
+    this.clockHeld = false;
+    if (target === this.firstFind) this.firstFind = null;
     const { item } = target;
     this.stats.targetsDug++;
     // Three misses break the item and it's lost: nothing to count.
@@ -991,6 +1022,17 @@ export class RunScene extends Phaser.Scene {
 
   get findCount(): number {
     return this.bag.items.length;
+  }
+
+  /** For the tutorial's hints (R2); null while another overlay is open. */
+  hintFacts(): HintFacts | null {
+    if (this.ended || this.overlayOpen) return null;
+    return {
+      screen: 'Run',
+      moved: this.moved,
+      canDig: this.reading.canDig,
+      bagItems: this.bag.items.length,
+    };
   }
 
   /** True until the run ends and its finds are stored (R1: quitting warns). */

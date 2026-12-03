@@ -18,6 +18,7 @@
  * assumptions in AVERAGE_PLAYER. Positions on the map are not simulated.
  */
 import {
+  FIRST_FIND_MIN_CONDITION,
   QUICK_PRICE_RATIO,
   SHOP_DAY_MS,
   SHOP_FAST_FORWARD,
@@ -53,6 +54,7 @@ import {
   unlockProblem,
 } from './locations';
 import { rollTarget } from './loot';
+import { getsFirstFind, rollFirstFind } from './onboarding';
 import { createRng, type Rng } from './rng';
 import { locationToday } from './dailyEvents';
 import { runDurationMs } from './run';
@@ -244,6 +246,9 @@ export function playRun(
     player.searchSeconds * (player.searchRadiusPx / detector.radiusPx);
 
   const heard: ItemDef[] = [];
+  // R2: the guaranteed first find comes first, and its dig can't go badly.
+  const firstFind = getsFirstFind(state) ? rollFirstFind(location, rng) : null;
+  if (firstFind) heard.push(firstFind);
   for (let i = 0; i < location.targetCount; i++) {
     const depthCm = rollDepth(rng);
     const item = rollTarget(location, depthCm, modifiers, rng);
@@ -253,10 +258,17 @@ export function playRun(
 
   let bag = createBag(bagSize(state));
   let time = 0;
-  for (const def of heard) {
+  for (const [i, def] of heard.entries()) {
     time += searchTime;
     if (time >= duration) break;
-    const dig = playDig(state, def, rng, player, location.groundHardness);
+    const dig = playDig(
+      state,
+      def,
+      rng,
+      player,
+      location.groundHardness,
+      firstFind && i === 0 ? FIRST_FIND_MIN_CONDITION : 0,
+    );
     time += dig.seconds;
     if (time >= duration) break;
     if (dig.condition <= 0) continue; // broke: nothing to keep
@@ -293,8 +305,14 @@ export function playDig(
   rng: Rng,
   player: PlayerModel = AVERAGE_PLAYER,
   groundHardness = 1,
+  minCondition = 0,
 ): { condition: number; seconds: number } {
-  const dig = createDig(def.rarity, digTools(state, groundHardness), rng);
+  const dig = createDig(
+    def.rarity,
+    digTools(state, groundHardness),
+    rng,
+    minCondition,
+  );
   let seconds = 0;
   for (let step = currentStep(dig); step; step = currentStep(dig)) {
     const start = dig.targetStart;

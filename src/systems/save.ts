@@ -78,6 +78,11 @@ export const MIGRATIONS: Record<number, Migration> = {
   // v8 (P8): dailyEventId and upcomingEvents. Nothing to change: today is a
   // plain day (unless it's day 1), and gameStore plans the days to come.
   7: (save) => save,
+  // v9 (R2): onboarding. A game already under way gets no tutorial.
+  8: (save) => {
+    const started = save.day !== 1 || (isNumber(save.money) && save.money > 0);
+    return { onboarding: { seen: [], skipped: started }, ...save };
+  },
 };
 
 /** The text we store: plain JSON. */
@@ -290,6 +295,7 @@ function readState(raw: Record<string, unknown>): GameState {
   const fresh = createNewGame();
   const stats = read(raw, 'stats', isRecord, {});
   const settings = read(raw, 'settings', isRecord, {});
+  const onboarding = read(raw, 'onboarding', isRecord, {});
   const backroom = read(
     raw,
     'backroom',
@@ -362,6 +368,10 @@ function readState(raw: Record<string, unknown>): GameState {
         fresh.stats.totalEarned,
       ),
       totalTips: read(stats, 'totalTips', isNumber, fresh.stats.totalTips),
+    },
+    onboarding: {
+      seen: read(onboarding, 'seen', isStringArray, fresh.onboarding.seen),
+      skipped: read(onboarding, 'skipped', isBoolean, fresh.onboarding.skipped),
     },
     settings: {
       muted: read(settings, 'muted', isBoolean, fresh.settings.muted),
