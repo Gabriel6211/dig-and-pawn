@@ -72,6 +72,9 @@ const boughtUpgrade = (state: Readonly<GameState>) =>
   state.purchasedUpgradeIds.length > 0;
 const canBuyUpgrade = (state: Readonly<GameState>) =>
   UPGRADES.some((def) => nodeState(state, def.id) === 'affordable');
+/** A customer bought something. Money from the dealer (e.g. junk) doesn't count. */
+export const madeSale = (state: Readonly<GameState>) =>
+  Object.values(state.priceBook).some((page) => (page.sold ?? 0) > 0);
 const sawBook = (state: Readonly<GameState>) =>
   state.onboarding.seen.includes('collections');
 /** The shop is quiet and today's customers have been. */
@@ -172,6 +175,18 @@ export const HINTS: readonly HintDef[] = [
     when: (s, f) => ranOnce(s) && !f.busy && s.backroom.length > 0,
   },
   {
+    id: 'junk',
+    screen: 'Shop',
+    text: "Bottle caps, nails and other trash are junk: worth only a dollar or so, so don't waste a shelf on them. Press Sell junk and the dealer buys all of it at once.",
+    anchor: 'junk',
+    side: 'above',
+    guided: true,
+    ok: true,
+    // Before the first shelf is filled, so none is wasted on it.
+    when: (s, f) => ranOnce(s) && !f.busy && junkSale(s.backroom).count > 0,
+    done: (_s, f) => f.soldJunk === true,
+  },
+  {
     id: 'place-item',
     screen: 'Shop',
     text: 'Drag it onto a shelf to put it up for sale.',
@@ -206,21 +221,6 @@ export const HINTS: readonly HintDef[] = [
     // Right after the book. Opening it before then doesn't count as seen.
     when: (s, f) => !f.busy && sawBook(s),
     done: (s, f) => sawBook(s) && f.calendar === true,
-  },
-  {
-    id: 'junk',
-    screen: 'Shop',
-    text: "Bottle caps, nails and other trash are junk: worth only a dollar or so, so don't waste a shelf on them. Press Sell junk and the dealer buys all of it at once.",
-    anchor: 'junk',
-    side: 'above',
-    guided: true,
-    ok: true,
-    // Not before the first real sale: junk money would count as that sale.
-    when: (s, f) =>
-      !f.busy &&
-      s.onboarding.seen.includes('first-sale') &&
-      junkSale(s.backroom).count > 0,
-    done: (_s, f) => f.soldJunk === true,
   },
   {
     id: 'rare-hidden',
@@ -263,8 +263,7 @@ export const HINTS: readonly HintDef[] = [
     anchor: 'item',
     side: 'above',
     ok: true,
-    when: (s, f) =>
-      !f.busy && f.selected?.damaged === true && s.stats.totalEarned > 0,
+    when: (s, f) => !f.busy && f.selected?.damaged === true && madeSale(s),
   },
   {
     id: 'set-price',
@@ -312,7 +311,7 @@ export const HINTS: readonly HintDef[] = [
     guided: true,
     pauses: true,
     ok: true,
-    when: (s, f) => (!f.busy || f.open === true) && s.stats.totalEarned > 0,
+    when: (s, f) => (!f.busy || f.open === true) && madeSale(s),
     done: (s, f) => s.stats.runs > 1 && f.screen === 'Run',
   },
   {
@@ -348,8 +347,8 @@ export const HINTS: readonly HintDef[] = [
     anchor: 'shelves',
     side: 'below',
     ok: true,
-    when: (s, f) => afterHours(s, f) && stocked(s) && s.stats.totalEarned === 0,
-    done: (s) => s.stats.totalEarned > 0,
+    when: (s, f) => afterHours(s, f) && stocked(s) && !madeSale(s),
+    done: (s) => madeSale(s),
   },
   // --- Spending it ---
   {
@@ -409,5 +408,5 @@ export const FIRST_DAY_TASKS: readonly {
   { text: 'Go back to the shop', done: ranOnce },
   { text: 'Put it on a shelf', done: (s) => stocked(s) || opened(s) },
   { text: 'Open the shop', done: opened },
-  { text: 'Sell it', done: (s) => s.stats.totalEarned > 0 },
+  { text: 'Sell it', done: (s) => madeSale(s) },
 ];

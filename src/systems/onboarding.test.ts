@@ -22,7 +22,8 @@ import {
   rollFirstFind,
   type HintFacts,
 } from './onboarding';
-import { isAutoPriced } from './pricing';
+import { isAutoPriced, recordReaction } from './pricing';
+import { sellAllJunk } from './dealer';
 import { createRng } from './rng';
 import { migrate } from './save';
 import { placeOnShelf, setShelfPrice } from './shop';
@@ -35,6 +36,12 @@ const item = (uid: string, defId = 'silver-ring') => ({
   foundAt: 'beach',
   foundDay: 1,
 });
+
+/** A customer bought a silver ring. */
+function sell(state: GameState): void {
+  const book = state.priceBook;
+  book['silver-ring'] = { ...recordReaction(undefined, 'fair', 1), sold: 1 };
+}
 
 /** What HintScene does each frame: marks what's finished, returns what shows. */
 function step(state: GameState, facts: HintFacts): string | null {
@@ -84,7 +91,8 @@ describe('hints', () => {
     expect(step(s, { ...open, reacted: true })).toBe('reaction');
     markSeen(s, ['reaction']);
     expect(left()).toBe(1);
-    s.money = s.stats.totalEarned = 24;
+    s.money = 24;
+    sell(s);
     expect(left()).toBeUndefined();
     expect(step(s, open)).toBe('first-sale');
     markSeen(s, ['first-sale']);
@@ -105,24 +113,32 @@ describe('hints', () => {
     expect(step(s, shop)).toBe('detectors');
   });
 
-  it('explain junk after the first sale, once there is some', () => {
+  it('explain junk before the first shelf, and not as the first sale', () => {
     const s = createNewGame();
     s.stats.runs = 1;
+    s.backroom.push(item('ring'), item('cap', 'bottle-cap'));
+    s.onboarding.seen = ['welcome', 'rarity'];
+    const shop = { screen: 'Shop' } as const;
+    expect(step(s, shop)).toBe('junk');
+    sellAllJunk(s);
+    expect(s.stats.totalEarned).toBeGreaterThan(0);
+    expect(step(s, { ...shop, soldJunk: true })).toBe('place-item');
+    expect(s.onboarding.seen).toContain('junk');
+    const tasks = firstDayTasks(s, shop);
+    expect(tasks?.at(-1)).toEqual({ text: 'Sell it', done: false });
+    sell(s);
+    expect(firstDayTasks(s, shop)).toBeNull();
+  });
+
+  it('wait for junk if there is none on the first day', () => {
+    const s = createNewGame();
+    s.stats.runs = 2;
     s.lastShopDay = s.day;
-    s.onboarding.seen = ['rarity', 'place-item', 'collections', 'calendar'];
-    s.backroom.push(item('cap', 'bottle-cap'));
+    s.onboarding.seen = ['rarity', 'collections', 'calendar'];
     const shop = { screen: 'Shop' } as const;
     expect(step(s, shop)).not.toBe('junk');
-    s.stats.totalEarned = 20;
-    s.onboarding.seen.push('first-sale', 'detectors');
-    expect(step(s, shop)).toBe('junk');
-    s.backroom = [];
-    expect(step(s, shop)).toBeNull(); // waits for the next junk
-    s.backroom.push(item('ring'));
-    expect(step(s, shop)).toBeNull();
     s.backroom.push(item('cap', 'bottle-cap'));
-    expect(step(s, { ...shop, soldJunk: true })).not.toBe('junk');
-    expect(s.onboarding.seen).toContain('junk');
+    expect(step(s, shop)).toBe('junk');
   });
 
   it('show the calendar even if it was opened before', () => {
@@ -156,7 +172,7 @@ describe('hints', () => {
     const s = createNewGame();
     s.stats.runs = 1;
     s.lastShopDay = 1;
-    s.stats.totalEarned = 20;
+    sell(s);
     s.onboarding.seen = ['first-sale', 'collections', 'calendar'];
     const selected = { onShelf: false, hidden: false };
     const facts = { screen: 'Shop', selected } as const;
@@ -195,7 +211,7 @@ describe('hints', () => {
     const s = createNewGame();
     s.stats.runs = 2;
     s.lastShopDay = s.day;
-    s.stats.totalEarned = 10;
+    sell(s);
     s.onboarding.seen = ['first-sale', 'collections', 'calendar'];
     s.money = 60;
     const shown = (lesson: string | null) =>
@@ -216,7 +232,7 @@ describe('hints', () => {
       selected: { onShelf: false, hidden: false, damaged: true },
     } as const;
     const shown = () => currentHint(s, facts, hintsThisVisit(null))?.id ?? null;
-    s.stats.totalEarned = 10;
+    sell(s);
     expect(shown()).toBe('collections');
     s.onboarding.seen.push('collections');
     expect(shown()).toBe('calendar');
