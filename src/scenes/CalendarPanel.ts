@@ -13,23 +13,25 @@ import {
   drawTicket,
   PAPER,
 } from '../ui/menuStyle';
-import { bodyFontFor } from '../ui/pixelFont';
+import { blockFontFor, bodyFontFor } from '../ui/pixelFont';
 import { MIN_HEIGHT, MIN_WIDTH, px } from './layout';
 
 // Design pixels of the 960x540 safe area; scaled by k with px().
 const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as const;
 const COLUMNS = WEEKDAYS.length;
 const PAD = 24;
-const CELL = { width: 104, height: 86 };
+const CELL = { width: 120, height: 88 };
 const BAND_HEIGHT = 46;
 const WEEKDAYS_HEIGHT = 28;
-const DETAIL_HEIGHT = 92;
+const DETAIL_HEIGHT = 112;
 /** The dark square behind an icon, which light icons need on paper. */
 const STICKER = 40;
 const ICON_PIXEL = 4;
 const RING = { width: 10, height: 26, rise: 12 };
 const BUTTON = { width: 112, height: 44 };
 const LINE = 2;
+/** Height of a day's number. */
+const NUMBER = 14;
 /** How far a day lifts off the page under the mouse. */
 const LIFT = 7;
 const LIFT_MS = 130;
@@ -316,7 +318,10 @@ export class CalendarPanel {
       );
       label.setPosition(
         badgeX + Math.floor((size - label.width) / 2),
-        badgeY + Math.floor((badgeH - label.height) / 2),
+        badgeY +
+          Math.floor(
+            (badgeH - blockFontFor(NUMBER * this.options.k).height) / 2,
+          ),
       );
       const today = this.text(0, badgeY + p(13), 'TODAY', 10, PAPER.red);
       today.x = w - p(8) - Math.ceil(today.width);
@@ -326,7 +331,7 @@ export class CalendarPanel {
     }
     if (event) {
       const g = scene.add.graphics();
-      this.drawSticker(g, middle - Math.floor(p(STICKER) / 2), p(26), event);
+      this.drawSticker(g, middle - Math.floor(p(STICKER) / 2), p(30), event);
       const name = this.text(middle, h - p(11), event.name, 10, PAPER.value);
       page.add([g, name]);
     }
@@ -480,10 +485,15 @@ export class CalendarPanel {
     tint: number,
   ): Phaser.GameObjects.BitmapText {
     const { k } = this.options;
-    return createHeading(this.scene, 0, 0, `${day}`, 14, k, tint).setPosition(
-      x + px(10, k),
-      y + px(10, k),
-    );
+    return createHeading(
+      this.scene,
+      0,
+      0,
+      `${day}`,
+      NUMBER,
+      k,
+      tint,
+    ).setPosition(x + px(10, k), y + px(10, k));
   }
 
   /** Text centred at (x, centreY), with capitals `cap` design pixels tall. */
