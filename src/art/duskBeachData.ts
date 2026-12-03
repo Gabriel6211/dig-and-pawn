@@ -243,15 +243,37 @@ export const DUSK_SCATTER: readonly ArtRect[] = [
   [268, 512, 4, 4, 'b'],
 ];
 
-/** Things there is only one of: clouds, sun and its reflection, holes, shovel. */
+/** Clouds and how fast they drift (art px a second); the base comes first. */
+export const DUSK_CLOUDS: readonly {
+  speed: number;
+  rects: readonly ArtRect[];
+}[] = [
+  {
+    speed: 5,
+    rects: [
+      [60, 100, 150, 8, 'p'],
+      [96, 92, 80, 8, 'p'],
+    ],
+  },
+  {
+    speed: 7,
+    rects: [
+      [780, 132, 130, 8, 'e'],
+      [812, 124, 60, 8, 'e'],
+    ],
+  },
+  {
+    speed: 4,
+    rects: [
+      [470, 196, 110, 8, 'p'],
+      [500, 188, 50, 8, 'p'],
+    ],
+  },
+  { speed: 3, rects: [[150, 240, 90, 8, 'P']] },
+];
+
+/** Things there is only one of: sun and its reflection, holes, shovel. */
 export const DUSK_LANDMARKS: readonly ArtRect[] = [
-  [60, 100, 150, 8, 'p'],
-  [96, 92, 80, 8, 'p'],
-  [780, 132, 130, 8, 'e'],
-  [812, 124, 60, 8, 'e'],
-  [470, 196, 110, 8, 'p'],
-  [500, 188, 50, 8, 'p'],
-  [150, 240, 90, 8, 'P'],
   [704, 224, 32, 4, 'y'],
   [696, 228, 48, 4, 'y'],
   [688, 232, 64, 4, 'y'],
