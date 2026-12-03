@@ -63,7 +63,7 @@ const TAG = { border: 2, band: 4, strip: 14 };
 const ROOT = 64;
 const LINE = 4;
 const LIFT = 4; // a hovered tag rises this much
-const POPUP = { width: 248, pad: 16, gap: 9, footer: 30 };
+const POPUP = { width: 290, pad: 16, gap: 9, footer: 30 };
 
 const C = paletteColor;
 
