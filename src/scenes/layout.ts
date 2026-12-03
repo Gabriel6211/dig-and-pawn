@@ -103,6 +103,29 @@ export function shopSpriteScale(k: number): number {
   return Math.max(1, Math.round(1.6 * k));
 }
 
+/** The player's frame is 72x72 and the figure in it 62 tall, feet at the bottom. */
+const KEEPER_FRAME = 72;
+const KEEPER_FIGURE = 62;
+/** How much of the figure shows above the counter: head and shoulders. */
+const KEEPER_VISIBLE = 26;
+
+/**
+ * The shopkeeper behind the counter. Characters grow in whole steps and the
+ * counter doesn't, so the figure is placed by the counter's top edge and cut
+ * off inside the counter: at any window size the same part of him shows
+ * above it, and his feet never stick out below.
+ */
+export function keeperPlacement(
+  counterTop: number,
+  counterBottom: number,
+  scale: number,
+): { top: number; rows: number } {
+  const above = KEEPER_FRAME - KEEPER_FIGURE + KEEPER_VISIBLE;
+  const top = counterTop - above * scale;
+  const inside = Math.floor((counterBottom - top) / scale);
+  return { top, rows: Math.min(KEEPER_FRAME, inside, above + 8) };
+}
+
 /** A box on screen by its edges. */
 export interface Edges {
   left: number;

@@ -43,9 +43,11 @@ const CREAM = 0xf1e4c8;
  */
 export class DisplayCase extends Phaser.GameObjects.Container {
   private readonly k: number;
-  private readonly smallFont: number;
+  private readonly label: { font: string; size: number; height: number };
   private readonly tagFont: number;
   private readonly itemScale: number;
+  /** The price tag ends before this x: the next case would cover it. */
+  private readonly tagRight: number;
   private readonly g: Phaser.GameObjects.Graphics;
   private readonly itemImage: Phaser.GameObjects.Image;
   private readonly tag: Phaser.GameObjects.Container;
@@ -60,15 +62,17 @@ export class DisplayCase extends Phaser.GameObjects.Container {
     x: number,
     y: number,
     k: number,
-    smallFont: number,
+    label: { font: string; size: number; height: number },
     tagFont: number,
     itemScale: number,
+    tagRight: number,
   ) {
     super(scene, x, y);
     this.k = k;
-    this.smallFont = smallFont;
+    this.label = label;
     this.tagFont = tagFont;
     this.itemScale = itemScale;
+    this.tagRight = tagRight;
     this.g = scene.make.graphics({}, false);
     this.itemImage = scene.make.image({}, false).setOrigin(0.5, 1);
     this.tagBack = scene.make.graphics({}, false);
@@ -80,7 +84,7 @@ export class DisplayCase extends Phaser.GameObjects.Container {
     this.tag.add([this.tagBack, this.tagText]);
     this.tag.setRotation(Phaser.Math.DegToRad(-6));
     this.plate = [0, 1].map(() =>
-      scene.make.bitmapText({ font: PIXEL_FONT_BOLD, size: smallFont }, false),
+      scene.make.bitmapText({ font: label.font, size: label.size }, false),
     );
     this.add([this.g, this.itemImage, ...this.plate, this.tag]);
     scene.add.existing(this);
@@ -300,7 +304,7 @@ export class DisplayCase extends Phaser.GameObjects.Container {
     this.fillBox(x, y, w, h, BRASS, OUTLINE, 3);
     this.fillBox(x + 3, y + 3, w - 6, h - 6, SHOP_THEME.ink, null);
     const gap = Math.max(2, d(4));
-    const textH = (TEXT_HEIGHT * this.smallFont) / PIXEL_FONT_SIZE;
+    const textH = this.label.height;
     const total = lines.length * textH + (lines.length - 1) * gap;
     lines.forEach((line, i) => {
       const t = this.plate[i];
@@ -339,6 +343,7 @@ export class DisplayCase extends Phaser.GameObjects.Container {
       padX + dotSize + d(4),
       Math.round((h - textH) / 2),
     );
-    this.tag.setPosition(d(92), d(136)).setVisible(true);
+    const x = Math.min(d(92), Math.floor(this.tagRight - w));
+    this.tag.setPosition(x, d(136)).setVisible(true);
   }
 }

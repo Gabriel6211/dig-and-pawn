@@ -28,6 +28,8 @@ const ROW_TOP = 60;
 const ROW_HEIGHT = 100;
 /** Space between the lines of text inside a row. */
 const LINE = 20;
+/** The line under the title starts here or further right. */
+const LEGEND_LEFT = 184;
 const ROW_LEFT = 24;
 const ROW_WIDTH = MIN_WIDTH - 2 * ROW_LEFT;
 const BUTTON_X = MIN_WIDTH - ROW_LEFT - 112;
@@ -80,7 +82,11 @@ export class DetectorsScene extends Phaser.Scene {
       'Deeper targets hold rarer finds. More range finds them sooner.',
       COLORS.textDim,
     );
-    legend.x = Math.floor((p(MIN_WIDTH) - legend.width) / 2);
+    // Centred, but clear of the money in the top left corner.
+    legend.x = Math.max(
+      p(LEGEND_LEFT),
+      Math.floor((p(MIN_WIDTH) - legend.width) / 2),
+    );
     content.add([title, legend]);
 
     DETECTORS.forEach((detector, i) => {

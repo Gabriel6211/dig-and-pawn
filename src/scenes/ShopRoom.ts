@@ -2,9 +2,8 @@ import Phaser from 'phaser';
 import { SHOP_INTERIOR } from '../art/shopInterior';
 import { drawPixelIcon } from '../ui/Button';
 import { generatePixelTexture } from '../ui/itemArt';
-import { PIXEL_FONT_BOLD, PIXEL_FONT_SIZE, TEXT_HEIGHT } from '../ui/pixelFont';
 import type { PixelIcon } from '../ui/shopTheme';
-import { px, shopSpriteScale } from './layout';
+import { keeperPlacement, px, shopSpriteScale } from './layout';
 
 /*
  * The shop room, as in the owner's redesign mockup
@@ -20,10 +19,8 @@ const FLOOR_TOP = 218.4;
 const FLOOR_BOTTOM = 282;
 /** The counter (left), from the mockup. */
 const COUNTER = { x: 57.6, y: 186, width: 148.8, height: 58.8 };
-/** The shopkeeper's centre and head top, from the mockup's keeper picture. */
-const KEEPER = { x: 101, headTop: 146 };
-/** The player sprite's figure, head to feet, in its 72x72 frame. */
-const KEEPER_FIGURE_HEIGHT = 62;
+/** The shopkeeper's centre, from the mockup's keeper picture. */
+const KEEPER_X = 101;
 /** The register (16x15 art), on the counter right of the keeper. */
 const REGISTER = { x: 149, width: 38 };
 const CLOCK = { x: 141.6, y: 84, size: 29 };
@@ -97,7 +94,7 @@ export class ShopRoom {
     scene: Phaser.Scene,
     content: Phaser.GameObjects.Container,
     k: number,
-    smallFont: number,
+    label: { font: string; size: number; height: number },
   ) {
     this.k = k;
     const p = (n: number) => this.p(n);
@@ -145,9 +142,10 @@ export class ShopRoom {
       p(CARD.height) + 2 * line,
     );
     box(CARD.x, CARD.y, CARD.width, CARD.height, 0xf1e4c8);
-    this.signText = scene.add.bitmapText(0, 0, PIXEL_FONT_BOLD, '', smallFont);
-    const textH = (TEXT_HEIGHT * smallFont) / PIXEL_FONT_SIZE;
-    this.signText.y = Math.round(p(CARD.y + CARD.height / 2) - textH / 2);
+    this.signText = scene.add.bitmapText(0, 0, label.font, '', label.size);
+    this.signText.y = Math.round(
+      p(CARD.y + CARD.height / 2) - label.height / 2,
+    );
     content.add(this.signText);
     this.setOpen(false);
 
@@ -157,17 +155,16 @@ export class ShopRoom {
     // You, behind the counter: the player's idle frame, big like the
     // customers, legs hidden by the counter.
     const scale = shopSpriteScale(k);
-    content.add(
-      scene.add
-        .image(
-          p(KEEPER.x),
-          p(KEEPER.headTop) + KEEPER_FIGURE_HEIGHT * scale,
-          'char-player',
-          0,
-        )
-        .setOrigin(0.5, 1)
-        .setScale(scale),
+    const keeper = keeperPlacement(
+      p(COUNTER.y - 3.6),
+      p(COUNTER.y + COUNTER.height),
+      scale,
     );
+    const image = scene.add
+      .image(p(KEEPER_X), keeper.top, 'char-player', 0)
+      .setOrigin(0.5, 0)
+      .setScale(scale);
+    content.add(image.setCrop(0, 0, image.width, keeper.rows));
 
     // The counter: dark front with two panels and a lip on top; a green
     // banker's lamp on it, left of you, and the register right of you.

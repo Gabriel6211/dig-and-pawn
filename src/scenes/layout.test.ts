@@ -3,9 +3,11 @@ import {
   artScale,
   floorX,
   fontSize,
+  keeperPlacement,
   placeBeside,
   px,
   safeArea,
+  shopSpriteScale,
   uiScale,
 } from './layout';
 
@@ -120,5 +122,22 @@ describe('placeBeside', () => {
     expect(box.y).toBe(312);
     expect(box.x).toBe(406);
     expect(overlaps(box, 148, p)).toBe(false);
+  });
+});
+
+describe('keeperPlacement', () => {
+  it('cuts the keeper off inside the counter at every UI scale', () => {
+    for (let k = 1; k <= 4; k += 0.01) {
+      const scale = shopSpriteScale(k);
+      const counterTop = px(182.4, k);
+      const counterBottom = px(244.8, k);
+      const { top, rows } = keeperPlacement(counterTop, counterBottom, scale);
+      const end = top + rows * scale;
+      expect(end).toBeGreaterThan(counterTop);
+      expect(end).toBeLessThanOrEqual(counterBottom);
+      // Head and shoulders show, and he stays under the HUD plaque.
+      expect((counterTop - top) / scale).toBe(36);
+      expect(top + 10 * scale).toBeGreaterThan(px(84, k));
+    }
   });
 });

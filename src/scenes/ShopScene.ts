@@ -89,7 +89,8 @@ function priceTolerance(): number {
 /** The shelf tooltip's row, on the floor in front of the cases. */
 const TIP_Y = 252;
 const FEET_Y = 274;
-const BUBBLE_Y = 52;
+/** Under the PAWN SHOP sign, which is drawn over it. */
+const BUBBLE_Y = 66;
 /** The lectern, against the wall left of the counter: its base's middle. */
 const LECTERN = { x: 31, y: 232 };
 /** The cases' top (brief §3: y 164 at 1600 wide). */
@@ -428,9 +429,13 @@ export class ShopScene extends Phaser.Scene {
         this.relayoutPending = true;
         if (this.restartIfIdle()) return;
       }
-      const safe = safeArea(width, height, this.k);
-      this.content.setPosition(safe.x, safe.y);
-      this.room.layout(width, safe.x, safe.y);
+      // Usually 1. While customers are in (no rebuild), the shop is stretched
+      // to the new window instead, so nothing is cut off until it closes.
+      const k = uiScale(width, height);
+      const fit = k / this.k;
+      const safe = safeArea(width, height, k);
+      this.content.setPosition(safe.x, safe.y).setScale(fit);
+      this.room.layout(width / fit, safe.x / fit, safe.y / fit);
     });
     this.redraw();
     // A camera still black from an earlier fade out would stay black.
@@ -514,13 +519,28 @@ export class ShopScene extends Phaser.Scene {
   }
 
   /** Small capital labels ("CONDITION", "SELL TO DEALER"). */
+  private get label(): { font: string; size: number; height: number } {
+    return bodyFontFor(5.6 * this.k);
+  }
+
+  /** The same on the case plates and the door card, bold where it can be. */
+  private get plateLabel(): { font: string; size: number; height: number } {
+    const label = this.label;
+    return label.font === PIXEL_FONT
+      ? { ...label, font: PIXEL_FONT_BOLD }
+      : label;
+  }
+
   private get labelFont(): number {
-    return this.capSize(4.8);
+    return this.label.size;
   }
 
   /** Panel headers ("STORAGE", "TODAY"), in bold. */
   private get headerFont(): number {
-    return this.capSize(7.5);
+    const size = this.capSize(7.5);
+    // Never smaller than the body text beside it (k 1.22 to 1.4).
+    const height = (TEXT_HEIGHT * size) / PIXEL_FONT_SIZE;
+    return height < this.body.height ? pixelFontSize(2) : size;
   }
 
   /**
@@ -650,7 +670,7 @@ export class ShopScene extends Phaser.Scene {
   private createFloor(): void {
     const shelves = gameStore.get().displaySlots.length;
     // The wall, floor and furniture (A6); onLayout stretches the wall and floor.
-    this.room = new ShopRoom(this, this.content, this.k, this.labelFont);
+    this.room = new ShopRoom(this, this.content, this.k, this.plateLabel);
 
     // The display cases (brief §3), at the mockup's size and place.
     const s = this.k;
@@ -666,9 +686,10 @@ export class ShopScene extends Phaser.Scene {
         left,
         top,
         s,
-        this.labelFont,
+        this.plateLabel,
         this.floorFontPx,
         itemScale,
+        this.shelfX(1) - this.shelfX(0) - this.p(4),
       );
       this.content.add(box);
       this.cases.push(box);
@@ -828,6 +849,12 @@ export class ShopScene extends Phaser.Scene {
     // Each button is as wide as its icon and label plus the padding.
     const h = this.p(HUD_BUTTON.height);
     const centreY = this.p(HUD_BUTTON.y) + Math.floor(h / 2);
+    // m5x7 at 1x is too small between k 1.15 and 1.4: use the mid font there.
+    const hudScale = mockupFontScale(HUD_BUTTON.size, this.k);
+    const hudFont =
+      hudScale > 1
+        ? { font: PIXEL_FONT, size: pixelFontSize(hudScale) }
+        : bodyFontFor(HUD_BUTTON.size * 0.6 * 0.63 * this.k);
     const add = (
       label: string,
       icon: PixelIcon,
@@ -839,7 +866,8 @@ export class ShopScene extends Phaser.Scene {
         width: label ? undefined : h,
         height: h,
         k: this.k,
-        fontSize: pixelFontSize(mockupFontScale(HUD_BUTTON.size, this.k)),
+        fontSize: hudFont.size,
+        font: hudFont.font,
         onClick,
         flat: {
           fill,
@@ -1214,12 +1242,7 @@ export class ShopScene extends Phaser.Scene {
     this.content.add(this.inspectImage);
     const small = this.smallFont;
     const body = this.body;
-    this.nameText = this.text(
-      this.p(I.infoX),
-      this.p(I.frame.y),
-      '',
-      0xfff1d6,
-    ).setMaxWidth(this.p(I.infoWidth));
+    this.nameText = this.text(this.p(I.infoX), this.p(I.frame.y), '', 0xfff1d6);
     this.rarityText = this.text(0, 0, '', 0x23140a, small);
     this.inspectLabels = [
       this.text(
@@ -1227,16 +1250,16 @@ export class ShopScene extends Phaser.Scene {
         this.p(I.frame.y + 42),
         'CONDITION',
         SHOP_THEME.label,
-        this.labelFont,
-        PIXEL_FONT,
+        this.label.size,
+        this.label.font,
       ),
       this.text(
         this.p(I.infoX + 6),
         this.p(I.frame.y + 67),
         'EST. VALUE',
         SHOP_THEME.label,
-        this.labelFont,
-        PIXEL_FONT,
+        this.label.size,
+        this.label.font,
       ),
     ];
     this.conditionText = this.text(
@@ -1259,16 +1282,16 @@ export class ShopScene extends Phaser.Scene {
       this.p(I.boxY + 6),
       'DISPLAY IN SHOP',
       SHOP_THEME.label,
-      this.labelFont,
-      PIXEL_FONT,
+      this.label.size,
+      this.label.font,
     );
     this.sellLabel = this.text(
       boxX[1] + this.p(6),
       this.p(I.boxY + 6),
       'SELL TO DEALER',
       SHOP_THEME.label,
-      this.labelFont,
-      PIXEL_FONT,
+      this.label.size,
+      this.label.font,
     );
     this.noteText = this.text(
       boxX[0] + this.p(6),
@@ -1751,8 +1774,10 @@ export class ShopScene extends Phaser.Scene {
     this.dragGhost
       .setItem(itemDefOf(this.dragging))
       .setPosition(
-        Math.round(pointer.worldX - this.content.x) - half,
-        Math.round(pointer.worldY - this.content.y) - half,
+        Math.round((pointer.worldX - this.content.x) / this.content.scale) -
+          half,
+        Math.round((pointer.worldY - this.content.y) / this.content.scale) -
+          half,
       );
   }
 
@@ -2174,9 +2199,18 @@ export class ShopScene extends Phaser.Scene {
       .setScale(scale)
       .setPosition(Math.round(fx + fs / 2), Math.round(fy + fs / 2));
 
-    // One line: long names are shortened so they don't run into the chip.
+    // One line above the chip: the biggest text that fits, and a name too
+    // long even for the smallest is shortened.
     let name = def.name;
     this.nameText.setText(name);
+    for (const style of [
+      { font: this.fontFor(this.fontPx), size: this.fontPx },
+      bodyFontFor(10 * this.k),
+      this.body,
+    ]) {
+      this.nameText.setFont(style.font, style.size);
+      if (this.nameText.width <= this.p(I.infoWidth)) break;
+    }
     while (this.nameText.width > this.p(I.infoWidth) && name.length > 4) {
       name = name.slice(0, -1);
       this.nameText.setText(`${name.trimEnd()}...`);

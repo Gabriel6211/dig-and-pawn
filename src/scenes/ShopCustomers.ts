@@ -356,7 +356,11 @@ export class ShopCustomers {
   /** A little fountain of gold coins from the shelf on a sale (A10). */
   private coins(x: number): void {
     const { content, k, bubbleY } = this.floor;
-    burst(this.scene, content.x + x, content.y + bubbleY + this.p(36), {
+    // The particles aren't in the container, so find its place on screen.
+    const at = content
+      .getWorldTransformMatrix()
+      .transformPoint(x, bubbleY + this.p(36));
+    burst(this.scene, at.x, at.y, {
       count: SALE_COINS,
       colors: ['Y', 'y', 'O'],
       size: Math.max(2, Math.round(3 * k)),
