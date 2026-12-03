@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
-import { ITEM_ICONS } from '../art/itemIcons';
-import { CLEAR } from '../art/palette';
+import { iconCentre } from '../art/iconBounds';
 import { CABINET_ITEMS } from '../systems/collection';
 import type { ItemDef } from '../types/items';
 import { drawPixelIcon } from '../ui/Button';
@@ -136,21 +135,24 @@ export class GlassCabinet extends Phaser.GameObjects.Container {
       const shown = items.slice(row * PER_SHELF, (row + 1) * PER_SHELF);
       shown.forEach((def, i) => {
         const x = Math.round((i - (shown.length - 1) / 2) * slot);
-        const y = top + shelf * u;
+        // The drawing, not its 24x24 square, stands on the shelf, and the
+        // glow is centred on it.
+        const icon = iconCentre(def.sprite);
+        const y = top + shelf * u + icon.gap * scale;
         for (const [r, alpha] of [
           [5, 0.14],
           [3.5, 0.18],
         ]) {
           back
             .fillStyle(RARITY_COLORS[def.rarity], alpha)
-            .fillCircle(x, y - 6 * u, r * u);
+            .fillCircle(x + icon.x * scale, y + icon.y * scale, r * u);
         }
         this.add(
           scene.make
             .image({ key: def.sprite }, false)
             .setOrigin(0.5, 1)
             .setScale(scale)
-            .setPosition(x, y + emptyRowsBelow(def.sprite) * scale),
+            .setPosition(x, y),
         );
       });
     });
@@ -175,13 +177,4 @@ export class GlassCabinet extends Phaser.GameObjects.Container {
     this.add(glass);
     scene.add.existing(this);
   }
-}
-
-/** Transparent rows under an icon's drawing, so it stands on its shelf. */
-function emptyRowsBelow(sprite: string): number {
-  const rows = [...(ITEM_ICONS[sprite] ?? [])].reverse();
-  return Math.max(
-    0,
-    rows.findIndex((row) => [...row].some((pixel) => pixel !== CLEAR)),
-  );
 }
