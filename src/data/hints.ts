@@ -174,6 +174,7 @@ export const HINTS: readonly HintDef[] = [
     id: 'restock',
     screen: 'Shop',
     text: 'You can restock while customers are in: drag an item from storage onto a free shelf.',
+    autoMs: 12_000,
     anchor: 'storage',
     side: 'above',
     ok: true,
@@ -231,6 +232,7 @@ export const HINTS: readonly HintDef[] = [
     screen: 'Shop',
     text: "Some days are special, like a festival or low tide. Click the calendar to see what's coming and plan for it. Today's event shows under the day.",
     anchor: 'calendar',
+    side: 'below', // clear of today's event, next to it
     ok: true,
     when: (s, f) => !f.busy && s.stats.runs >= 2,
     done: (_s, f) => f.calendar === true,
