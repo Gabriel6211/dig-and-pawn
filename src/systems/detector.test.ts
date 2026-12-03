@@ -5,11 +5,13 @@ import {
   TARGET_ID_MIN_SIGNAL,
   TARGET_DEPTH_CM,
   TARGET_MIN_SPACING_PX,
+  TARGET_TRAIL_STEP_PX,
 } from '../data/balance';
 import { ITEMS } from '../data/items';
 import { LOCATIONS } from '../data/locations';
 import {
   beepIntervalMs,
+  canHear,
   beepPitchHz,
   detectorStats,
   readDetector,
@@ -76,14 +78,16 @@ describe('detectorStats', () => {
 });
 
 describe('spawnTargets', () => {
-  const targets = spawnTargets(beach, area, {}, createRng(42));
+  const targets = spawnTargets(beach, area, {}, detector, createRng(42));
 
   it("spawns the location's target count", () => {
     expect(targets).toHaveLength(beach.targetCount);
   });
 
   it('is the same for the same seed', () => {
-    expect(spawnTargets(beach, area, {}, createRng(42))).toEqual(targets);
+    expect(spawnTargets(beach, area, {}, detector, createRng(42))).toEqual(
+      targets,
+    );
   });
 
   it('keeps out of blocked areas and away from the start', () => {
@@ -103,7 +107,7 @@ describe('spawnTargets', () => {
           t.y < r.y + r.height,
       );
     for (let seed = 0; seed < 200; seed++) {
-      const spawned = spawnTargets(beach, area, {}, createRng(seed));
+      const spawned = spawnTargets(beach, area, {}, detector, createRng(seed));
       expect(spawned).toHaveLength(beach.targetCount);
       for (const t of spawned) expect(insideAnArea(t)).toBe(true);
       for (const a of spawned) {
@@ -131,6 +135,49 @@ describe('spawnTargets', () => {
     }
   });
 
+  it('spreads what the detector hears: far fewer big gaps than at random', () => {
+    // From many points of the area, how far is the nearest target you'd hear?
+    const farthestGap = (spawned: readonly Target[]) => {
+      const heard = spawned.filter((t) => canHear(t, starter));
+      let gap = 0;
+      for (let x = 100; x < 2600; x += 100) {
+        for (let y = 100; y < 880; y += 100) {
+          const near = Math.min(
+            ...heard.map((t) => Math.hypot(t.x - x, t.y - y)),
+          );
+          gap = Math.max(gap, near);
+        }
+      }
+      return gap;
+    };
+    // A detector that hears nothing buries every target at random.
+    const deaf = { maxDepthCm: 0, discrimination: false };
+    let spread = 0;
+    let random = 0;
+    for (let seed = 0; seed < 100; seed++) {
+      spread += farthestGap(
+        spawnTargets(beach, area, {}, starter, createRng(seed)),
+      );
+      random += farthestGap(
+        spawnTargets(beach, area, {}, deaf, createRng(seed)),
+      );
+    }
+    expect(spread).toBeLessThan(random * 0.9);
+  });
+
+  it('buries a target it can hear near the start, for every detector', () => {
+    for (const model of DETECTORS) {
+      for (let seed = 0; seed < 100; seed++) {
+        const near = spawnTargets(beach, area, {}, model, createRng(seed)).some(
+          (t) =>
+            canHear(t, model) &&
+            Math.hypot(t.x - 960, t.y - 540) < TARGET_TRAIL_STEP_PX + 60,
+        );
+        expect(near, `${model.id} seed ${seed}`).toBe(true);
+      }
+    }
+  });
+
   it('gives each target a Beach item', () => {
     for (const t of targets) {
       expect(beach.lootTable.itemIds).toContain(t.item.id);
@@ -145,15 +192,17 @@ describe('spawnTargets', () => {
       blocked: [],
       keepClearRadius: 0,
     };
-    const spawned = spawnTargets(beach, small, {}, createRng(1));
+    const spawned = spawnTargets(beach, small, {}, detector, createRng(1));
     expect(spawned.length).toBeGreaterThan(0);
     expect(spawned.length).toBeLessThan(beach.targetCount);
     // No spawn areas, or one that's fully blocked: no room at all.
     expect(
-      spawnTargets(beach, { ...small, areas: [] }, {}, createRng(1)),
+      spawnTargets(beach, { ...small, areas: [] }, {}, detector, createRng(1)),
     ).toEqual([]);
     const covered: SpawnArea = { ...small, blocked: small.areas };
-    expect(spawnTargets(beach, covered, {}, createRng(1))).toEqual([]);
+    expect(spawnTargets(beach, covered, {}, detector, createRng(1))).toEqual(
+      [],
+    );
   });
 
   it('never buries a target outside the spawn areas, even next to them', () => {
@@ -164,7 +213,7 @@ describe('spawnTargets', () => {
       keepClear: { x: 0, y: 0 },
       keepClearRadius: 0,
     };
-    for (const t of spawnTargets(beach, strip, {}, createRng(3))) {
+    for (const t of spawnTargets(beach, strip, {}, detector, createRng(3))) {
       expect(t.y).toBeGreaterThanOrEqual(500);
       expect(t.y).toBeLessThan(510);
     }

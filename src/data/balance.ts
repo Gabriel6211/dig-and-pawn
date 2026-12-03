@@ -76,6 +76,18 @@ export const TARGET_DEPTH_CM: readonly [min: number, max: number] = [2, 60];
 export const TARGET_MIN_SPACING_PX = 256;
 
 /**
+ * Targets the detector can hear are spread out: each takes the best of this many random spots,
+ * the one furthest from the others. 1 = plain random, which left long silent stretches.
+ */
+export const TARGET_SPREAD_TRIES = 15;
+
+/** This many of them are buried near the start instead, so a run begins with something to find. */
+export const TARGET_TRAIL_COUNT = 2;
+
+/** How far apart those are, from the start or from each other, in game pixels (about). */
+export const TARGET_TRAIL_STEP_PX = 380;
+
+/**
  * Spawn areas keep this far from the map's edges (2 tiles), so no target hugs
  * the border. A rule for map makers: tiledMap.test.ts checks every map.
  */

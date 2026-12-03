@@ -8,6 +8,9 @@ import {
   TARGET_ID_MIN_SIGNAL,
   TARGET_DEPTH_CM,
   TARGET_MIN_SPACING_PX,
+  TARGET_SPREAD_TRIES,
+  TARGET_TRAIL_COUNT,
+  TARGET_TRAIL_STEP_PX,
 } from '../data/balance';
 import type { ItemDef, Material } from '../types/items';
 import type { LocationDef } from '../types/locations';
@@ -65,6 +68,9 @@ export interface DetectorStats {
 /** Spawning tries this many random spots per target before giving up. */
 const TRIES_PER_TARGET = 200;
 
+/** Random spots tried for each target near the start (TARGET_TRAIL_COUNT). */
+const TRAIL_TRIES = 60;
+
 /**
  * The detector's stats for this player: the equipped model (P2) plus
  * upgrades (C9). Every scene asks this function instead of using the numbers.
@@ -80,19 +86,36 @@ export function detectorStats(state: Readonly<GameState>): DetectorStats {
   };
 }
 
+/** True when this detector can sense the target at all: not too deep, not junk it ignores. */
+export function canHear(
+  target: Pick<Target, 'depthCm' | 'item'>,
+  detector: Pick<DetectorStats, 'maxDepthCm' | 'discrimination'>,
+): boolean {
+  return (
+    target.depthCm <= detector.maxDepthCm &&
+    !(detector.discrimination && target.item.junk)
+  );
+}
+
 /**
- * Buries the location's targets at random free spots inside the spawn areas.
- * Each has a depth (dealt by rollDepths) and an item pre-rolled for that depth
- * by rollTarget().
+ * Buries the location's targets at free spots inside the spawn areas. Each
+ * has a depth (dealt by rollDepths) and an item pre-rolled for that depth by
+ * rollTarget().
  *
- * Spots are picked by "rejection sampling": try a random point, throw it
- * away if it's blocked or too close to another target, try again. If the map
- * is too crowded, it returns fewer targets instead of looping forever.
+ * The targets this detector can hear go first, spread out so no big stretch
+ * of the map is silent: each tries TARGET_SPREAD_TRIES random spots and takes
+ * the one furthest from the start and the others ("best-candidate sampling").
+ * The first TARGET_TRAIL_COUNT lead away from the start instead. The rest
+ * (too deep, or junk it ignores) fill in at random.
+ *
+ * If the map is too crowded, it returns fewer targets instead of looping
+ * forever.
  */
 export function spawnTargets(
   location: LocationDef,
   area: SpawnArea,
   lootModifiers: LootModifiers,
+  detector: Pick<DetectorStats, 'maxDepthCm' | 'discrimination'>,
   rng: Rng,
 ): Target[] {
   const targets: Target[] = [];
@@ -102,25 +125,62 @@ export function spawnTargets(
     .filter((r) => r.width >= 1 && r.height >= 1)
     .map((r) => ({ value: r, weight: r.width * r.height }));
   if (areas.length === 0) return targets;
-  const tooClose = (x: number, y: number) =>
-    distance({ x, y }, area.keepClear) < area.keepClearRadius ||
-    targets.some((t) => distance(t, { x, y }) < TARGET_MIN_SPACING_PX);
-
-  const depths = rollDepths(location.targetCount, rng);
-  for (let id = 0; id < location.targetCount; id++) {
+  const tooClose = (p: Point) =>
+    distance(p, area.keepClear) < area.keepClearRadius ||
+    targets.some((t) => distance(t, p) < TARGET_MIN_SPACING_PX);
+  // "Rejection sampling": try a random point, throw it away if it's blocked
+  // or too close to another target, try again.
+  const randomSpot = (): Point | null => {
     for (let attempt = 0; attempt < TRIES_PER_TARGET; attempt++) {
       const r = rng.weighted(areas);
       const x = rng.int(Math.ceil(r.x), Math.floor(r.x + r.width) - 1);
       const y = rng.int(Math.ceil(r.y), Math.floor(r.y + r.height) - 1);
-      if (area.blocked.some((b) => inside(b, x, y)) || tooClose(x, y)) {
-        continue;
-      }
-      const depthCm = depths[id];
-      const item = rollTarget(location, depthCm, lootModifiers, rng);
-      targets.push({ id, x, y, depthCm, item });
-      break;
+      const blocked = area.blocked.some((b) => inside(b, x, y));
+      if (!blocked && !tooClose({ x, y })) return { x, y };
     }
-  }
+    return null;
+  };
+  /** The random spot, out of `tries`, with the highest score. */
+  const bestSpot = (tries: number, score: (p: Point) => number) => {
+    let best: Point | null = null;
+    for (let i = 0; i < tries; i++) {
+      const spot = randomSpot();
+      if (!spot) break; // no room left
+      if (!best || score(spot) > score(best)) best = spot;
+    }
+    return best;
+  };
+  const spacing = (p: Point) =>
+    Math.min(
+      distance(p, area.keepClear),
+      ...targets.map((t) => distance(t, p)),
+    );
+
+  const rolled = rollDepths(location.targetCount, rng).map((depthCm) => ({
+    depthCm,
+    item: rollTarget(location, depthCm, lootModifiers, rng),
+  }));
+  const heard = rolled.filter((t) => canHear(t, detector));
+  const silent = rolled.filter((t) => !canHear(t, detector));
+  const bury = (find: (typeof rolled)[number], spot: Point | null) => {
+    if (spot) targets.push({ id: targets.length, ...spot, ...find });
+  };
+
+  heard.forEach((find, i) => {
+    if (i < TARGET_TRAIL_COUNT) {
+      const from = rng.pick<Point>([area.keepClear, ...targets]);
+      bury(
+        find,
+        bestSpot(
+          TRAIL_TRIES,
+          (p) => -Math.abs(distance(p, from) - TARGET_TRAIL_STEP_PX),
+        ),
+      );
+    } else {
+      bury(find, bestSpot(TARGET_SPREAD_TRIES, spacing));
+    }
+  });
+  for (const find of silent) bury(find, randomSpot());
   return targets;
 }
 

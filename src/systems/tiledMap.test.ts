@@ -4,6 +4,7 @@ import {
   TARGET_SOLID_PADDING_PX,
   TARGET_START_CLEAR_PX,
 } from '../data/balance';
+import { DETECTORS } from '../data/detectors';
 import { LOCATIONS } from '../data/locations';
 import { MAPS } from '../data/maps';
 import { spawnTargets, type Rect } from './detector';
@@ -227,7 +228,13 @@ describe.each(LOCATIONS.map((l) => l.id))('the %s map', (id) => {
       TARGET_START_CLEAR_PX,
     );
     for (let seed = 0; seed < 50; seed++) {
-      const targets = spawnTargets(location, area, {}, createRng(seed));
+      const targets = spawnTargets(
+        location,
+        area,
+        {},
+        DETECTORS[0],
+        createRng(seed),
+      );
       expect(targets).toHaveLength(location.targetCount);
       for (const t of targets) {
         expect(map.spawnAreas.some((r) => inside(r, t.x, t.y))).toBe(true);

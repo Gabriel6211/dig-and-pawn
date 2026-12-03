@@ -4,6 +4,7 @@ import {
   TARGET_SOLID_PADDING_PX,
   TARGET_START_CLEAR_PX,
 } from '../data/balance';
+import { DETECTORS } from '../data/detectors';
 import { LOCATIONS } from '../data/locations';
 import { HUD_BAND_HEIGHT } from '../ui/hud';
 import {
@@ -156,7 +157,13 @@ describe.each(LOCATIONS)(
     it('buries targets only where the player can walk, within dig range', () => {
       const spots = reachableSpots(map, range);
       for (let seed = 0; seed < 50; seed++) {
-        const targets = spawnTargets(location, area, {}, createRng(seed));
+        const targets = spawnTargets(
+          location,
+          area,
+          {},
+          DETECTORS[0],
+          createRng(seed),
+        );
         expect(targets).toHaveLength(location.targetCount);
         for (const t of targets) {
           expect(inside(range, t), `seed ${seed}: off the walk area`).toBe(
@@ -179,7 +186,7 @@ describe.each(LOCATIONS)(
       for (let seed = 0; seed < 300; seed++) {
         const rng = createRng(seed);
         const { targets, find } = addFirstFind(
-          spawnTargets(location, area, {}, rng),
+          spawnTargets(location, area, {}, detector, rng),
           location,
           area,
           rng,
