@@ -55,8 +55,8 @@ export class WallCalendar extends ShopProp {
       width: WIDTH,
       height: HEIGHT,
       rects: calendarRects(),
-      scale: Math.max(1, Math.floor(1.7 * options.k)),
+      scale: Math.max(1, Math.round(1.7 * options.k)),
     };
-    super(scene, x, y, art, { ...options, name: 'Calendar' });
+    super(scene, x, y, art, { ...options, name: 'Calendar', tipBelow: true });
   }
 }

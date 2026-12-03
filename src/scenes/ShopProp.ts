@@ -58,6 +58,8 @@ export interface ShopPropOptions {
   body: { font: string; size: number; height: number };
   /** The tooltip goes here, above the customers. */
   overlay: Phaser.GameObjects.Container;
+  /** The tooltip goes below it instead of above. */
+  tipBelow?: boolean;
   onOpen: () => void;
 }
 
@@ -117,7 +119,9 @@ export class ShopProp extends Phaser.GameObjects.Container {
     const tipW = Math.ceil(label.width) + 2 * padX;
     const tipH = body.height + px(12, this.k);
     const tipX = Math.max(x - Math.floor(tipW / 2), px(8, this.k));
-    this.tip = scene.add.container(tipX, y + top - tipH - px(6, this.k), [
+    const tipGap = px(6, this.k);
+    const tipY = options.tipBelow ? y + tipGap : y + top - tipH - tipGap;
+    this.tip = scene.add.container(tipX, tipY, [
       new Panel(scene, 0, 0, tipW, tipH, 'tooltip', this.k),
       label,
     ]);

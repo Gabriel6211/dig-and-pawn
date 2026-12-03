@@ -99,7 +99,7 @@ const BUBBLE_Y = 66;
 /** The lectern, against the wall left of the counter: its base's middle. */
 const LECTERN = { x: 31, y: 232 };
 /** The wall calendar (P8), over the counter: its bottom's middle. */
-const CALENDAR = { x: 84, y: 120 };
+const CALENDAR = { x: 84, y: 124 };
 /** The cases' top (brief §3: y 164 at 1600 wide). */
 const CASES_TOP = 98.4;
 /** Case centres are this far apart, centred on the screen (brief: 4 cases). */
