@@ -391,3 +391,19 @@ export const TIP_TYPE_MULTIPLIER = {
  * it through TipModifiers.chanceMultiplier in systems/tips.ts.
  */
 export const TIP_CHANCE_MULTIPLIER = 1;
+
+// --- Daily events (P8) --------------------------------------------------------
+
+/** Low tide: this many more targets at tidal locations (the Beach). */
+export const LOW_TIDE_TARGETS = 6;
+/** After the rain: multiplies the ground's hardness (0.85 = the dig cursor is 15% slower). */
+export const RAIN_GROUND = 0.85;
+/** Festival day: about this many more customers (a usual day has about 13)... */
+export const FESTIVAL_CUSTOMERS = 6;
+/** ...and tourists are this many times as likely. */
+export const FESTIVAL_TOURISTS = 2;
+/**
+ * Lucky ground: each rarity step multiplies its odds by this once more (uncommon x1.15,
+ * rare x1.32... against common).
+ */
+export const LUCKY_GROUND_RARITY = 1.15;

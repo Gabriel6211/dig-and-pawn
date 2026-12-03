@@ -29,6 +29,7 @@ import { estimatedValue } from './value';
 function owning(...ids: string[]): GameState {
   const state = createNewGame();
   state.purchasedUpgradeIds = ids;
+  state.dailyEventId = null; // only the upgrades' bonuses
   return state;
 }
 
@@ -109,7 +110,7 @@ describe('the C9 upgrade data', () => {
 
 describe('getModifiers', () => {
   it('is all zeros (and x1) with no upgrades', () => {
-    expect(getModifiers(createNewGame())).toEqual(NO_MODIFIERS);
+    expect(getModifiers(owning())).toEqual(NO_MODIFIERS);
   });
 
   it('adds up every level owned', () => {

@@ -10,18 +10,20 @@
  * MIGRATIONS so older saves still load.
  */
 
+import type { DailyEventId } from '../types/dailyEvents';
 import type { ItemInstance } from '../types/items';
 import {
   STARTING_BAG_SIZE,
   STARTING_DISPLAY_SLOTS,
   STARTING_MONEY,
 } from '../data/balance';
+import { FIRST_DAY_EVENT_ID } from '../data/dailyEvents';
 import { STARTING_DETECTOR_ID } from '../data/detectors';
 import type { Language } from '../i18n';
 import { DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME } from './audioSettings';
 
 /** The save format version. Bump it whenever GameState's shape changes. */
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 /** An item on a shop shelf, with the price the player chose. */
 export interface DisplayedItem {
@@ -84,6 +86,8 @@ export interface GameState {
   version: number;
   money: number;
   day: number;
+  /** What's special about today (P8). null = nothing (withoutEvent, tests). */
+  dailyEventId: DailyEventId | null;
   /** Items waiting in the shop's storage. */
   backroom: ItemInstance[];
   /** One entry per shelf space; null means the slot is empty. */
@@ -116,6 +120,7 @@ export function createNewGame(): GameState {
     version: SAVE_VERSION,
     money: STARTING_MONEY,
     day: 1,
+    dailyEventId: FIRST_DAY_EVENT_ID,
     backroom: [],
     displaySlots: Array.from({ length: STARTING_DISPLAY_SLOTS }, () => null),
     priceBook: {},

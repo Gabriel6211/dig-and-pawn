@@ -34,6 +34,8 @@ export interface LocationDef {
    * gives less time to hit each zone. 1 = soft beach sand, 1.2 = 20% faster.
    */
   groundHardness: number;
+  /** On the coast: a low tide (P8) uncovers more targets. */
+  tidal?: boolean;
   /** How many buried targets a run spawns. */
   targetCount: number;
   lootTable: LootTable;

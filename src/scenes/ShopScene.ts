@@ -9,6 +9,7 @@ import {
   sellAllJunk,
   sellToDealer,
 } from '../systems/dealer';
+import { todaysEvent } from '../systems/dailyEvents';
 import { gameStore } from '../systems/gameStore';
 import { moneyChangeText } from '../systems/juice';
 import type { DisplayedItem } from '../systems/state';
@@ -37,6 +38,7 @@ import { RARITIES, type ItemInstance, type Rarity } from '../types/items';
 import { formatTime } from '../systems/run';
 import { makeClickable } from '../ui/clickable';
 import { Button, drawPixelIcon } from '../ui/Button';
+import { DAILY_EVENT_ICONS } from '../ui/dailyEventIcons';
 import {
   type PixelIcon,
   pixelFrame,
@@ -121,6 +123,9 @@ const PLAQUE = {
   sunPixel: 1.8,
   sunGap: 6,
   daySize: 24,
+  // Today's event (P8), a strip hanging under the plaque.
+  eventGap: 4,
+  eventHeight: 18,
 };
 /** Sign: 300x60 at left 650 top 32, chains from top 10; text 34 bold, 3 spacing. */
 const SIGN = {
@@ -284,6 +289,7 @@ export class ShopScene extends Phaser.Scene {
   /** The money the plaque last showed; undefined until it first draws (A10). */
   private shownMoney: number | undefined;
   private dayText!: Phaser.GameObjects.BitmapText;
+  private eventText!: Phaser.GameObjects.BitmapText;
   private hudButtons: Button[] = [];
   /** Opened by the closing book: no fade in. */
   private underBook = false;
@@ -799,6 +805,16 @@ export class ShopScene extends Phaser.Scene {
       PIXEL_FONT_BOLD,
     );
 
+    const eventFont = this.body;
+    this.eventText = this.text(
+      0,
+      0,
+      '',
+      SHOP_THEME.gold,
+      eventFont.size,
+      eventFont.font,
+    );
+
     // The sign: wood on two gold chains from near the top of the screen,
     // gold letters with a dark shadow (text-shadow 3px 3px 0 #2a120c).
     const g = this.add.graphics();
@@ -918,7 +934,9 @@ export class ShopScene extends Phaser.Scene {
     if (change !== 0) {
       const pop = this.text(
         this.p(PLAQUE.x + PLAQUE.padLeft),
-        this.p(PLAQUE.y + PLAQUE.height + 6),
+        this.p(
+          PLAQUE.y + PLAQUE.height + PLAQUE.eventGap + PLAQUE.eventHeight + 6,
+        ),
         moneyChangeText(change),
         change > 0 ? COLORS.gold : COLORS.danger,
       );
@@ -934,7 +952,10 @@ export class ShopScene extends Phaser.Scene {
     };
     const divider = inset.x + inset.w + this.p(PLAQUE.padRight);
     const sunUnit = Math.max(1, this.p(PLAQUE.sunPixel));
-    const sun = SHOP_ICONS.sun.size * sunUnit;
+    // Today's event (P8): its icon next to the day, and what it does below.
+    const event = todaysEvent(state);
+    const dayIcon = event ? DAILY_EVENT_ICONS[event.id] : SHOP_ICONS.sun;
+    const sun = dayIcon.size * sunUnit;
     const sunX = divider + line + this.p(PLAQUE.padRight);
     const dayX = sunX + sun + this.p(PLAQUE.sunGap);
     const w =
@@ -952,7 +973,25 @@ export class ShopScene extends Phaser.Scene {
     // box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.5)
     g.fillStyle(0x000000, 0.5).fillRect(inset.x, insetY, inset.w, line);
     g.fillStyle(SHOP_THEME.woodDark).fillRect(divider, y, line, h);
-    drawPixelIcon(g, SHOP_ICONS.sun, sunX, Math.round(midY - sun / 2), sunUnit);
+    drawPixelIcon(g, dayIcon, sunX, Math.round(midY - sun / 2), sunUnit);
+    this.eventText.setText(event ? `${event.name}: ${event.effectText}` : '');
+    if (event) {
+      const stripY = y + h + this.p(PLAQUE.eventGap);
+      const stripH = this.p(PLAQUE.eventHeight);
+      pixelFrame(
+        g,
+        x,
+        stripY,
+        Math.ceil(this.eventText.width) + 2 * this.p(PLAQUE.moneyPadX),
+        stripH,
+        SHOP_THEME.woodDark,
+        line,
+      );
+      this.eventText.setPosition(
+        x + this.p(PLAQUE.moneyPadX),
+        Math.round(stripY + stripH / 2 - this.body.height / 2),
+      );
+    }
     this.moneyText.setPosition(
       inset.x + this.p(PLAQUE.moneyPadX),
       capCentred(midY, mockupFontScale(PLAQUE.moneySize, this.k)),

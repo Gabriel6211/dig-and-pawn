@@ -194,6 +194,16 @@ function reportLines(day: number, report: DayReport): Line[] {
     ],
   });
 
+  if (report.event) {
+    lines.push({
+      kind: 'flow',
+      parts: [
+        { text: 'Today:', tint: COLORS.text },
+        { text: report.event, tint: COLORS.gold },
+      ],
+    });
+  }
+
   // P3: what the shop upgrades did, two to a line so they fit.
   if (report.upgrades.length > 0) {
     lines.push({

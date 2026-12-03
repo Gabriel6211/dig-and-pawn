@@ -1,3 +1,4 @@
+import { createRng } from './rng';
 import { describe, expect, it } from 'vitest';
 import type { ItemInstance } from '../types/items';
 import {
@@ -74,14 +75,18 @@ describe('finishRun', () => {
   it('moves the items to the backroom, next to what was there', () => {
     const state = createNewGame();
     state.backroom.push(item('old', 'penny'));
-    finishRun(state, [item('a', 'gold-chain'), item('b', 'penny')]);
+    finishRun(
+      state,
+      [item('a', 'gold-chain'), item('b', 'penny')],
+      createRng(1),
+    );
     expect(state.backroom.map((it) => it.uid)).toEqual(['old', 'a', 'b']);
   });
 
   it('advances the day and counts the run', () => {
     const state = createNewGame();
-    finishRun(state, [item('a', 'penny'), item('b', 'penny')]);
-    finishRun(state, []);
+    finishRun(state, [item('a', 'penny'), item('b', 'penny')], createRng(1));
+    finishRun(state, [], createRng(1));
     expect(state.day).toBe(3);
     expect(state.stats.runs).toBe(2);
     expect(state.stats.itemsFound).toBe(2);
@@ -90,7 +95,7 @@ describe('finishRun', () => {
   it('keeps the moved items through a save and load', () => {
     const state = createNewGame();
     const found = [item('a', 'gold-chain', 65)];
-    finishRun(state, found);
+    finishRun(state, found, createRng(1));
     const loaded = deserialize(serialize(state));
     expect(loaded?.backroom).toEqual(found);
     expect(loaded?.day).toBe(2);
@@ -120,10 +125,10 @@ describe('Cleaning Station (P3)', () => {
   it('cleans the finds as they go to storage, once bought', () => {
     const finds = [item('a', 'gold-chain', 65)];
     const plain = createNewGame();
-    expect(finishRun(plain, finds)[0].condition).toBe(65);
+    expect(finishRun(plain, finds, createRng(1))[0].condition).toBe(65);
     const cleaned = createNewGame();
     cleaned.purchasedUpgradeIds.push('shelf-1', 'cleaning-1');
-    expect(finishRun(cleaned, finds)[0].condition).toBe(80);
+    expect(finishRun(cleaned, finds, createRng(1))[0].condition).toBe(80);
     expect(cleaned.backroom[0].condition).toBe(80);
     expect(finds[0].condition).toBe(65); // the bag's copy isn't changed
   });

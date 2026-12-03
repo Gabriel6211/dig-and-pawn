@@ -10,6 +10,10 @@
  * If a save can't be used, the game starts fresh, but the broken text is first
  * copied to BACKUP_KEY so it isn't lost for good.
  */
+import { FIRST_DAY_EVENT_ID } from '../data/dailyEvents';
+import type { DailyEventId } from '../types/dailyEvents';
+import { dailyEventById, rollDailyEvent } from './dailyEvents';
+import { createRng } from './rng';
 import {
   createNewGame,
   SAVE_VERSION,
@@ -73,6 +77,9 @@ export const MIGRATIONS: Record<number, Migration> = {
   // v7 (P6): discovered. Nothing to change: readState() works
   // out what a save without it must have found.
   6: (save) => save,
+  // v8 (P8): dailyEventId. Nothing to change: readState() gives a save
+  // without it an event for its day.
+  7: (save) => save,
 };
 
 /** The text we store: plain JSON. */
@@ -254,6 +261,10 @@ function isPriceNotes(value: unknown): value is PriceNotes {
   );
 }
 
+function isStringOrNull(value: unknown): value is string | null {
+  return value === null || isString(value);
+}
+
 function isPriceBook(value: unknown): value is Record<string, PriceNotes> {
   return isRecord(value) && Object.values(value).every(isPriceNotes);
 }
@@ -277,6 +288,25 @@ function read<T>(
   return value;
 }
 
+/**
+ * Today's event (P8). A save without one (before v8), or with one that's no
+ * longer in the game, gets one picked from its day number, so loading it
+ * again gives the same one.
+ */
+function readDailyEvent(
+  saved: string | null,
+  today: Pick<GameState, 'day' | 'unlockedLocationIds'>,
+): DailyEventId {
+  const known = dailyEventById(saved);
+  if (known) return known.id;
+  const fresh = createNewGame();
+  if (today.day === fresh.day) return FIRST_DAY_EVENT_ID;
+  return rollDailyEvent(
+    { ...fresh, ...today, dailyEventId: null },
+    createRng(today.day),
+  );
+}
+
 function readState(raw: Record<string, unknown>): GameState {
   const fresh = createNewGame();
   const stats = read(raw, 'stats', isRecord, {});
@@ -294,10 +324,21 @@ function readState(raw: Record<string, unknown>): GameState {
     fresh.displaySlots,
   );
   const priceBook = read(raw, 'priceBook', isPriceBook, fresh.priceBook);
+  const day = read(raw, 'day', isNumber, fresh.day);
+  const unlockedLocationIds = read(
+    raw,
+    'unlockedLocationIds',
+    isStringArray,
+    fresh.unlockedLocationIds,
+  );
   return {
     version: SAVE_VERSION,
     money: read(raw, 'money', isNumber, fresh.money),
-    day: read(raw, 'day', isNumber, fresh.day),
+    day,
+    dailyEventId: readDailyEvent(
+      read(raw, 'dailyEventId', isStringOrNull, null),
+      { day, unlockedLocationIds },
+    ),
     backroom,
     displaySlots,
     // Old notes that disagree with today's reaction rules are dropped.
@@ -322,12 +363,7 @@ function readState(raw: Record<string, unknown>): GameState {
       read(raw, 'ownedDetectorIds', isStringArray, fresh.ownedDetectorIds),
       read(raw, 'equippedDetectorId', isString, fresh.equippedDetectorId),
     ),
-    unlockedLocationIds: read(
-      raw,
-      'unlockedLocationIds',
-      isStringArray,
-      fresh.unlockedLocationIds,
-    ),
+    unlockedLocationIds,
     stats: {
       runs: read(stats, 'runs', isNumber, fresh.stats.runs),
       itemsFound: read(stats, 'itemsFound', isNumber, fresh.stats.itemsFound),

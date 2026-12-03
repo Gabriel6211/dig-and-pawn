@@ -13,6 +13,7 @@ import {
 } from '../data/upgrades';
 import { bagSize } from '../systems/bag';
 import { detectorStats } from '../systems/detector';
+import { withoutEvent } from '../systems/dailyEvents';
 import { digTools } from '../systems/dig';
 import { gameStore } from '../systems/gameStore';
 import { customerShare } from '../systems/customers';
@@ -602,8 +603,9 @@ export class UpgradesScene extends Phaser.Scene {
       );
       line(track.name.toUpperCase(), TEXT);
       line(def.description, C('5'));
-      const before = statText(track.id, withLevel(state, track.id, level - 1));
-      const after = statText(track.id, withLevel(state, track.id, level));
+      const owned = withoutEvent(state); // what upgrades do, not today's event
+      const before = statText(track.id, withLevel(owned, track.id, level - 1));
+      const after = statText(track.id, withLevel(owned, track.id, level));
       rows.push({
         kind: 'stat',
         key: make(track.statName, MUTED),

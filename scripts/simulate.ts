@@ -6,6 +6,7 @@
  *
  *   npm run sim                  200 games
  *   npm run sim -- --games 1000  more games, steadier numbers
+ *   npm run sim -- --events      with the daily events (P8; pacing targets are for without)
  *
  * Exits with code 1 when a pacing target is missed.
  */
@@ -23,7 +24,9 @@ import {
 const gamesArg = process.argv.indexOf('--games');
 const games = gamesArg > 0 ? Number(process.argv[gamesArg + 1]) : 200;
 
-const results = simulateMany(games);
+// Daily events (P8) off: see checkPacing().
+const events = process.argv.includes('--events');
+const results = simulateMany(games, { events });
 
 /** Pads every column to its widest cell; numbers line up on the right. */
 function table(header: string[], rows: (string | number)[][]): string {

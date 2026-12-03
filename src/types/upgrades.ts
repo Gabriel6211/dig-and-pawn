@@ -9,7 +9,7 @@ export const UPGRADE_BRANCHES = [
 export type UpgradeBranch = (typeof UPGRADE_BRANCHES)[number];
 
 /**
- * Every number an upgrade can change. A fixed list, so a typo in the data is a type
+ * Every number an upgrade, set or daily event can change. A fixed list, so a typo in the data is a type
  * error instead of an upgrade that silently does nothing. Add a name here when a new
  * system needs one.
  */
@@ -24,10 +24,14 @@ export type ModifierStat =
   | 'collectorWeight'
   | 'priceTolerance'
   | 'cleaning'
+  | 'touristWeight'
+  | 'groundHardness'
+  | 'tidalTargets'
+  | 'rareFinds'
   | 'sellPriceMultiplier'
   | 'appraisal';
 
-/** One effect of an upgrade: add to a stat, or multiply it. */
+/** One effect of an upgrade, set or daily event: add to a stat, or multiply it. */
 export type Modifier =
   | { stat: ModifierStat; add: number }
   | { stat: ModifierStat; multiply: number };

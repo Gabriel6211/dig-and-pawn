@@ -8,7 +8,7 @@
  * depth, radius and discrimination, the dig's zones and speeds and how misses
  * become condition (createDig, press), the bag, item values, customers and
  * the shop day (customerArrivals, pickCustomerType, customerVisit), the
- * dealer, buying (buyUpgrade, buyDetector, unlockLocation) and each location's
+ * dealer, buying (buyUpgrade, buyDetector, unlockLocation), the daily events (P8) and each location's
  * loot and ground (P4: the player always detects at the best location they
  * have unlocked). Changing balance.ts or the
  * content data changes the simulation.
@@ -54,6 +54,7 @@ import {
 } from './locations';
 import { rollTarget } from './loot';
 import { createRng, type Rng } from './rng';
+import { locationToday } from './dailyEvents';
 import { runDurationMs } from './run';
 import { finishRun } from './runSummary';
 import {
@@ -171,6 +172,8 @@ export interface SimOptions {
   seed: number;
   maxRuns?: number;
   player?: PlayerModel;
+  /** false = a game without daily events (P8). */
+  events?: boolean;
 }
 
 /**
@@ -181,9 +184,13 @@ export function simulateGame({
   seed,
   maxRuns = 150,
   player = AVERAGE_PLAYER,
+  events = true,
 }: SimOptions): SimResult {
   const rng = createRng(seed);
+  // Their own stream, so a game without events plays as if there were none.
+  const eventRng = createRng(seed + 1_000_000);
   const state = createNewGame();
+  if (!events) state.dailyEventId = null;
   const goals = allGoals();
   const days: DayLog[] = [];
   const reached: SimResult['reached'] = {};
@@ -193,7 +200,8 @@ export function simulateGame({
     const before = state.stats.totalEarned;
     const tipsBefore = state.stats.totalTips;
     const found = playRun(state, bestUnlockedLocation(state), rng, player);
-    finishRun(state, found.items);
+    finishRun(state, found.items, eventRng);
+    if (!events) state.dailyEventId = null;
     shopDay(state, rng, player);
     seconds +=
       found.seconds +
@@ -224,10 +232,12 @@ export function simulateGame({
  */
 export function playRun(
   state: GameState,
-  location: LocationDef,
+  place: LocationDef,
   rng: Rng,
   player: PlayerModel = AVERAGE_PLAYER,
 ): { items: ItemInstance[]; seconds: number } {
+  const location = locationToday(state, place); // the day's event (P8)
+  const modifiers = getModifiers(state);
   const detector = detectorStats(state);
   const duration = runDurationMs(state) / 1000;
   const searchTime =
@@ -236,7 +246,7 @@ export function playRun(
   const heard: ItemDef[] = [];
   for (let i = 0; i < location.targetCount; i++) {
     const depthCm = rollDepth(rng);
-    const item = rollTarget(location, depthCm, {}, rng);
+    const item = rollTarget(location, depthCm, modifiers, rng);
     const silentJunk = detector.discrimination && item.junk;
     if (depthCm <= detector.maxDepthCm && !silentJunk) heard.push(item);
   }
@@ -537,7 +547,11 @@ function growthChecks(
     );
 }
 
-/** Every pacing target, measured on the median game. */
+/**
+ * Every pacing target, measured on the median game. Meant for games without
+ * daily events (P8): the targets pace the economy itself, and its medians jump
+ * by whole days, so the luck of the events would drown a balance mistake.
+ */
 export function checkPacing(results: readonly SimResult[]): PacingCheck[] {
   const firstRun = median(
     results.map(

@@ -4,6 +4,7 @@
  * day (not saved: reloading during a day ends it).
  */
 import { REPORT_MIN_LOOKS } from '../data/balance';
+import type { DailyEventDef } from '../types/dailyEvents';
 import type { ItemInstance } from '../types/items';
 import { CUSTOMER_TYPE_IDS, type CustomerType } from './customers';
 import type { Reaction } from './pricing';
@@ -29,11 +30,17 @@ export interface DayReport {
   looks: Record<string, ItemLooks>;
   /** What the shop upgrades did today (P3), e.g. "Lights +4 customers". */
   upgrades: string[];
+  /** Today's event if it changed the shop (P8), e.g. "Festival day". */
+  event: string | null;
 }
 
-/** A new, empty report. `modifiers`: the upgrades owned when the shop opened. */
+/**
+ * A new, empty report. `modifiers`: the upgrades' bonuses, without
+ * today's event (withoutEvent), which is told apart.
+ */
 export function createDayReport(
   modifiers: Readonly<Modifiers> = NO_MODIFIERS,
+  event: DailyEventDef | null = null,
 ): DayReport {
   const visitors = Object.fromEntries(
     CUSTOMER_TYPE_IDS.map((type) => [type, 0]),
@@ -45,6 +52,7 @@ export function createDayReport(
     tips: 0,
     looks: {},
     upgrades: shopUpgradeEffects(modifiers),
+    event: event?.id === 'festival' ? event.name : null,
   };
 }
 
