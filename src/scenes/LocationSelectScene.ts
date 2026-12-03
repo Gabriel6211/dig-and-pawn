@@ -13,6 +13,7 @@ import {
 import { isDiscovered } from '../systems/collection';
 import { locationToday, todaysEvent } from '../systems/dailyEvents';
 import { gameStore } from '../systems/gameStore';
+import type { HintFacts } from '../systems/onboarding';
 import { locationFinds, notableItems } from '../systems/locationFinds';
 import {
   bestUnlockedLocation,
@@ -34,7 +35,7 @@ import { claimKey, Menu } from '../ui/Menu';
 import { bodyFontFor, PIXEL_FONT } from '../ui/pixelFont';
 import { pixelFrame, SHOP_THEME } from '../ui/shopTheme';
 import { burst } from './effects';
-import { fontSize, px, uiScale } from './layout';
+import { fontSize, px, uiScale, type Edges } from './layout';
 import { onLayout } from './resize';
 import { SceneKey, type MapData, type RunData } from './sceneKeys';
 import { captureBackdrop } from './backdrop';
@@ -236,6 +237,25 @@ export class LocationSelectScene extends Phaser.Scene {
     });
     this.redraw();
     fadeIn(this);
+  }
+
+  /** For the tutorial's hints (R2). */
+  hintFacts(): HintFacts {
+    return { screen: 'LocationSelect' };
+  }
+
+  hintAnchor(name: string): Edges | null {
+    if (name !== 'action') return null;
+    const { x, y } = this.panel;
+    const width = this.p(PANEL.width);
+    const half = this.p(ACTION.height / 2);
+    const pad = this.p(PANEL.pad);
+    return {
+      left: x + pad,
+      right: x + width - pad,
+      top: y + this.action.y - half,
+      bottom: y + this.action.y + half,
+    };
   }
 
   // --- The map ----------------------------------------------------------------

@@ -19,6 +19,7 @@ import {
 } from '../systems/dig';
 import { gameStore } from '../systems/gameStore';
 import { findJuice } from '../systems/juice';
+import type { HintFacts } from '../systems/onboarding';
 import { createRng, type Rng } from '../systems/rng';
 import { makeSceneClickable } from '../ui/clickable';
 import { paletteColor as color, RARITY_COLORS } from '../ui/colors';
@@ -63,6 +64,8 @@ const CLEAR_GAP = 12;
  * its rarity (FIND_JUICE in data/juice.ts).
  */
 const BROKEN_MS = 1200;
+/** The tutorial's first dig (R2) turns this much slower until the first hit. */
+const TUTORIAL_DIG_SPEED = 0.5;
 /** A hit lights the target white, a miss turns the track red, this long. */
 const FLASH_MS = 140;
 /** A popped word ("Nice!") stays, then fades over the rest of POP_MS. */
@@ -133,6 +136,7 @@ export class DigScene extends Phaser.Scene {
       data.item.rarity,
       digTools(gameStore.get(), data.groundHardness),
       this.rng,
+      data.minCondition,
     );
     this.outcomes = this.dig.steps.map(() => null);
     this.flash = null;
@@ -193,10 +197,38 @@ export class DigScene extends Phaser.Scene {
     this.createControls();
   }
 
+  /** For the tutorial's hints (R2). */
+  hintFacts(): HintFacts {
+    return {
+      screen: 'Dig',
+      hits: this.hits,
+      misses: this.dig.misses,
+    };
+  }
+
+  /** For the tutorial (R2): the gold zone's middle, and the way to it from outside. */
+  hintTarget(): { x: number; y: number; way: { x: number; y: number } } | null {
+    const step = currentStep(this.dig);
+    if (!step) return null;
+    const angle = angleOf(this.dig.targetStart + step.targetWidth / 2);
+    const out = { x: Math.cos(angle), y: Math.sin(angle) };
+    const radius = px(DIAL_RADIUS, this.k);
+    return {
+      x: this.centre.x + out.x * radius,
+      y: this.centre.y + out.y * radius,
+      way: { x: -out.x, y: -out.y },
+    };
+  }
+
+  private get hits(): number {
+    return this.outcomes.filter((outcome) => outcome === 'hit').length;
+  }
+
   update(_time: number, delta: number): void {
     if (this.done) return;
     // The needle never stops; only a press ends a step.
-    advance(this.dig, delta);
+    const slow = this.digData.slowStart && this.hits === 0;
+    advance(this.dig, slow ? delta * TUTORIAL_DIG_SPEED : delta);
     this.placeNeedle();
   }
 
@@ -407,7 +439,7 @@ export class DigScene extends Phaser.Scene {
       }
     }
     this.warn.clear();
-    if (this.dig.misses === MISSES_TO_BREAK - 1) {
+    if (this.dig.misses === MISSES_TO_BREAK - 1 && this.dig.minCondition <= 0) {
       const size = ITEM_SLOT_SIZE * s;
       this.warn
         .lineStyle(FRAME_BORDER * s, color('O'))

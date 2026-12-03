@@ -37,6 +37,7 @@ function playedGame(): GameState {
     equippedDetectorId: 'deep',
     unlockedLocationIds: ['beach', 'park'],
     stats: { runs: 4, itemsFound: 9, totalEarned: 2000, totalTips: 35 },
+    onboarding: { seen: ['run-walk'], skipped: true },
     settings: {
       muted: true,
       musicVolume: 0.3,
@@ -91,6 +92,7 @@ describe('migration', () => {
     expect(migrate(v1)).toEqual({
       ...createNewGame(),
       money: 50,
+      onboarding: { seen: [], skipped: true }, // a game under way (R2)
       stats: { ...createNewGame().stats, runs: 3 },
     });
   });

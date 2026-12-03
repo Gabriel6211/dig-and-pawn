@@ -58,7 +58,7 @@ src/
                Boot -> Preload -> Title -> Shop -> LocationSelect -> Run ->
                RunSummary -> Shop,
                plus SettingsScene (from Title or Pause), CreditsScene (from CREDITS.md),
-               UIScene (the HUD overlay), DigScene (the dig, over Run) and
+               UIScene (the HUD overlay), HintScene (tutorial hints), DigScene (the dig, over Run) and
                PauseScene (P, over everything), ConfirmScene (yes/no over Run);
                transition.ts fades between them
   audio/       Sound: effects made with jsfxr, music crossfades, the detector beep

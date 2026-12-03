@@ -23,7 +23,7 @@ import type { Language } from '../i18n';
 import { DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME } from './audioSettings';
 
 /** The save format version. Bump it whenever GameState's shape changes. */
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 /** An item on a shop shelf, with the price the player chose. */
 export interface DisplayedItem {
@@ -82,6 +82,14 @@ export interface Settings {
   language: Language | null;
 }
 
+/** The tutorial's progress (R2, src/data/hints.ts). */
+export interface Onboarding {
+  /** Hint ids that were shown or aren't needed any more. */
+  seen: string[];
+  /** "Skip tutorial": no more hints. */
+  skipped: boolean;
+}
+
 export interface GameState {
   version: number;
   money: number;
@@ -111,6 +119,7 @@ export interface GameState {
   equippedDetectorId: string;
   unlockedLocationIds: string[];
   stats: GameStats;
+  onboarding: Onboarding;
   settings: Settings;
 }
 
@@ -135,6 +144,7 @@ export function createNewGame(): GameState {
     equippedDetectorId: STARTING_DETECTOR_ID,
     unlockedLocationIds: [STARTING_LOCATION_ID],
     stats: { runs: 0, itemsFound: 0, totalEarned: 0, totalTips: 0 },
+    onboarding: { seen: [], skipped: false },
     settings: {
       muted: false,
       musicVolume: DEFAULT_MUSIC_VOLUME,

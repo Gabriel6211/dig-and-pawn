@@ -13,7 +13,9 @@ import { calendarDays, todaysEvent } from '../systems/dailyEvents';
 import { gameStore } from '../systems/gameStore';
 import { moneyChangeText } from '../systems/juice';
 import type { DisplayedItem } from '../systems/state';
+import type { HintFacts } from '../systems/onboarding';
 import {
+  isValueKnown,
   notebookLines,
   notebookVerdict,
   quickPrices,
@@ -60,7 +62,7 @@ import {
   PIXEL_FONT,
   TEXT_HEIGHT,
 } from '../ui/pixelFont';
-import { MIN_WIDTH, px, safeArea, uiScale } from './layout';
+import { type Edges, MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
 import { captureBackdrop } from './backdrop';
 import { CalendarPanel } from './CalendarPanel';
@@ -271,6 +273,10 @@ export class ShopScene extends Phaser.Scene {
   private status = '';
   /** The end-of-day report, while it's on screen. */
   private reportPanel: DayReportPanel | null = null;
+  /** A customer has reacted to a price since the shop opened (R2). */
+  private reacted = false;
+  /** The tutorial holds the customers (R2). */
+  private hintPaused = false;
   /** The calendar (P8), while it's open. */
   private calendarPanel: CalendarPanel | null = null;
   /** The backroom, newest finds first: what the grid shows. */
@@ -360,6 +366,8 @@ export class ShopScene extends Phaser.Scene {
     this.draft = null;
     this.status = kept?.status ?? '';
     this.relayoutPending = false;
+    this.reacted = false;
+    this.hintPaused = false;
     this.reportPanel = null;
     this.calendarPanel = null;
     this.hoveredShelf = null;
@@ -379,6 +387,7 @@ export class ShopScene extends Phaser.Scene {
     // The HUD overlay starts the first time we reach the shop and then stays
     // running on top of every scene that follows.
     if (!this.scene.isActive(SceneKey.UI)) this.scene.launch(SceneKey.UI);
+    if (!this.scene.isActive(SceneKey.Hint)) this.scene.launch(SceneKey.Hint);
     playMusic(SHOP_MUSIC);
     // Fast-forward changes these; a new visit starts at normal speed.
     this.time.timeScale = 1;
@@ -434,6 +443,8 @@ export class ShopScene extends Phaser.Scene {
       },
       (visit) => this.onVisit(visit),
     );
+    // Left while the tutorial held them (Quit): nothing stays stopped.
+    this.customers.setPaused(false);
 
     // Redraw on every change: sales, customers, and the F9 debug panel.
     const unsubscribe = gameStore.subscribe(() => this.redraw());
@@ -479,6 +490,102 @@ export class ShopScene extends Phaser.Scene {
       );
     } else if (this.customers.isOpen) {
       this.updateOpenButton();
+    }
+  }
+
+  /** For the tutorial's hints (R2). */
+  hintFacts(): HintFacts {
+    const item = this.selectedBackroomItem() ?? this.selectedShelfItem();
+    return {
+      screen: 'Shop',
+      busy:
+        this.customers.isOpen ||
+        this.reportPanel !== null ||
+        this.calendarPanel !== null,
+      open: this.customers.isOpen && this.calendarPanel === null,
+      reacted: this.reacted,
+      calendar: this.calendarPanel !== null,
+      selected: item
+        ? {
+            onShelf: this.selection.kind === 'shelf',
+            hidden: !isValueKnown(item),
+            damaged: item.condition < 100,
+          }
+        : null,
+    };
+  }
+
+  /** The tutorial (R2) holds the customers while it explains something. */
+  hintPause(paused: boolean): void {
+    if (paused === this.hintPaused) return;
+    this.hintPaused = paused;
+    this.customers.setPaused(paused);
+  }
+
+  /** Where a part of the shop is on screen, for hints to point at (R2). */
+  hintAnchor(name: string): Edges | null {
+    const at = (x: number, y: number, width: number, height: number) => ({
+      left: this.content.x + x,
+      top: this.content.y + y,
+      right: this.content.x + x + width,
+      bottom: this.content.y + y + height,
+    });
+    const panel = (r: typeof ITEM_PANEL) =>
+      at(this.p(r.x), this.p(r.y), this.p(r.width), this.p(r.height));
+    const button = (b: Button) =>
+      at(b.x - b.width / 2, b.y - b.height / 2, b.width, b.height);
+    // x/y is the middle of a prop's base.
+    const prop = (o: Lectern | WallCalendar) =>
+      at(o.x - o.width / 2, o.y - o.height, o.width, o.height);
+    const [skills, detector, pause] = this.hudButtons;
+    switch (name) {
+      case 'storage':
+        return panel(STORAGE_PANEL);
+      case 'today':
+        return panel(TODAY_PANEL);
+      case 'item-icon': {
+        // The first find, or anything whose price shows.
+        const at0 = this.items.findIndex((item) => isValueKnown(item));
+        const i = Math.max(0, at0) - this.scrollRow * COLUMNS;
+        if (i < 0 || i >= COLUMNS * ROWS) return null;
+        const { x, y } = this.slotPosition(i);
+        return at(x, y, this.gridSlot, this.gridSlot);
+      }
+      case 'reactions': {
+        // The shelves and what customers say over them.
+        const shelves = this.hintAnchor('shelves');
+        const top = this.content.y + this.p(BUBBLE_Y - 14);
+        return shelves && { ...shelves, top };
+      }
+      case 'free-shelf':
+      case 'shelves': {
+        const shelves = gameStore.get().displaySlots;
+        const free = Math.max(0, shelves.indexOf(null));
+        const [from, to] =
+          name === 'shelves' ? [0, shelves.length - 1] : [free, free];
+        const width = this.p(CASE_W * 0.6);
+        const left = this.shelfX(from) - width / 2;
+        const right = this.shelfX(to) + width / 2;
+        return at(left, this.p(CASES_TOP), right - left, this.p(CASE_H * 0.6));
+      }
+      case 'item':
+        return panel(ITEM_PANEL);
+      case 'open':
+        return button(this.openButton);
+      case 'go':
+        return button(this.goButton);
+      case 'skills':
+        return button(skills);
+      case 'detector':
+        return button(detector);
+      case 'pause':
+        return button(pause);
+      case 'book':
+        return prop(this.lectern);
+      case 'calendar':
+        return prop(this.wallCalendar);
+      default:
+        return null;
     }
   }
 
@@ -1930,6 +2037,7 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private onVisit(visit: Visit | null): void {
+    if (visit) this.reacted = true;
     if (visit?.buys) {
       this.status = `Sold ${itemDefOf(visit.item).name} for $${visit.price}!`;
       this.redraw();

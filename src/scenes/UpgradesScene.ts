@@ -17,6 +17,7 @@ import { withoutEvent } from '../systems/dailyEvents';
 import { digTools } from '../systems/dig';
 import { gameStore } from '../systems/gameStore';
 import { customerShare } from '../systems/customers';
+import type { HintFacts } from '../systems/onboarding';
 import { runDurationMs } from '../systems/run';
 import { USUAL_CUSTOMERS_PER_DAY } from '../systems/shop';
 import type { GameState } from '../systems/state';
@@ -289,6 +290,11 @@ export class UpgradesScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, unsubscribe);
     onLayout(this, (width, height) => this.layout(width, height));
     fadeIn(this);
+  }
+
+  /** For the tutorial's hints (R2). */
+  hintFacts(): HintFacts {
+    return { screen: 'Upgrades' };
   }
 
   // ---------------------------------------------------------------- building

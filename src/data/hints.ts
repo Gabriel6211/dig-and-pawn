@@ -1,0 +1,366 @@
+import type { HintFacts, HintScreen } from '../systems/onboarding';
+import { canOpenShop, pricedSlots } from '../systems/shop';
+import type { GameState } from '../systems/state';
+import { nodeState } from '../systems/upgrades';
+import { UPGRADES } from './upgrades';
+
+/** One tutorial hint (R2): a bubble that shows once. */
+export interface HintDef {
+  id: string;
+  screen: HintScreen;
+  text: string;
+  /** Part of the screen it points at (the scene's hintAnchor()). Missing: top centre. */
+  anchor?: string;
+  /** Where the bubble goes; default beside the anchor. */
+  side?: 'above' | 'below';
+  /** Shows a "Got it" button. Hints without one wait for the player to do it. */
+  ok?: boolean;
+  /** Closes by itself after this long on screen. */
+  autoMs?: number;
+  /** Guided: the screen darkens round the anchor and only that can be clicked. */
+  guided?: boolean;
+  /** Asks whether to play the tutorial at all (Show me how / I know how to play). */
+  choice?: boolean;
+  /** Hints of one lesson follow each other: Next, and "1/3". */
+  lesson?: string;
+  /** What's drawn in the run or dig besides the text. */
+  run?: 'keys' | 'signal' | 'space' | 'target';
+  /** More places that stay bright and clickable while guided. */
+  also?: readonly string[];
+  /** A ghost hand keeps dragging from one place to another, instead of the arrow. */
+  drag?: { from: string; to: string };
+  /** The ticket covers this place, instead of going beside the anchor. */
+  over?: string;
+  /** A narrow ticket, as wide as the shop's Today panel. */
+  narrow?: boolean;
+  /** In the middle of the screen, everything dark. */
+  centre?: boolean;
+  /** The keyboard works while guided (typing a price). */
+  keyboard?: boolean;
+  /** The shop's customers wait while it's up. */
+  pauses?: boolean;
+  /** Not part of the first day: at most one of these lessons per shop visit. */
+  later?: boolean;
+  /** Lists the five rarities in their colours under the text. */
+  rarities?: boolean;
+  when: (state: Readonly<GameState>, facts: HintFacts) => boolean;
+  /** The player did it, so it's never shown (again). */
+  done?: (state: Readonly<GameState>, facts: HintFacts) => boolean;
+}
+
+const stocked = (state: Readonly<GameState>) =>
+  state.displaySlots.some((shelf) => shelf !== null);
+const opened = (state: Readonly<GameState>) => state.lastShopDay > 0;
+const ranOnce = (state: Readonly<GameState>) => state.stats.runs > 0;
+const boughtUpgrade = (state: Readonly<GameState>) =>
+  state.purchasedUpgradeIds.length > 0;
+const canBuyUpgrade = (state: Readonly<GameState>) =>
+  UPGRADES.some((def) => nodeState(state, def.id) === 'affordable');
+/** The shop is quiet and today's customers have been. */
+const afterHours = (state: Readonly<GameState>, facts: HintFacts) =>
+  !facts.busy && opened(state) && !canOpenShop(state as GameState);
+
+// In order: when several fit, the first one shows.
+export const HINTS: readonly HintDef[] = [
+  // --- The first run ---
+  {
+    id: 'welcome',
+    screen: 'Shop',
+    text: 'Welcome to your pawn shop! Is this your first time here?',
+    guided: true,
+    choice: true,
+    when: (s, f) => !ranOnce(s) && !f.busy,
+    done: (s, f) => ranOnce(s) || f.screen !== 'Shop',
+  },
+  {
+    id: 'go-detecting',
+    screen: 'Shop',
+    text: 'Your shelves are empty. Finds come from the ground: press Go detecting.',
+    anchor: 'go',
+    guided: true,
+    when: (s, f) => !ranOnce(s) && !f.busy,
+    done: (s, f) => ranOnce(s) || f.screen === 'Run',
+  },
+  {
+    id: 'map-beach',
+    screen: 'LocationSelect',
+    text: 'The Beach is the easiest place to start. Press Go detecting.',
+    anchor: 'action',
+    guided: true,
+    when: (s) => !ranOnce(s),
+    done: (s, f) => ranOnce(s) || f.screen === 'Run',
+  },
+  {
+    id: 'run-walk',
+    screen: 'Run',
+    text: 'Walk with WASD or the arrow keys.',
+    run: 'keys',
+    when: () => true,
+    done: (_s, f) => f.moved === true,
+  },
+  {
+    id: 'run-follow',
+    screen: 'Run',
+    text: 'Something is buried near you. Walk so the signal bar fills up and the beeps get faster.',
+    run: 'signal',
+    when: () => true,
+    done: (_s, f) => f.canDig === true || f.screen === 'Dig',
+  },
+  {
+    id: 'run-dig',
+    screen: 'Run',
+    text: "You're right on top of it! Press Space to dig.",
+    run: 'space',
+    when: (_s, f) => f.canDig === true,
+    done: (_s, f) => f.screen === 'Dig',
+  },
+  {
+    id: 'dig-miss',
+    screen: 'Dig',
+    text: 'Missed! The item got damaged, so it will sell for less. Wait until the needle is on the gold.',
+    run: 'target',
+    autoMs: 4_000,
+    when: (_s, f) => (f.misses ?? 0) > 0,
+    done: (_s, f) => f.screen === 'Run' && (f.bagItems ?? 0) > 0,
+  },
+  {
+    id: 'dig-needle',
+    screen: 'Dig',
+    text: 'Press Space when the needle is on the gold. Each miss damages the item.',
+    run: 'target',
+    when: () => true,
+    done: (_s, f) => (f.hits ?? 0) > 0,
+  },
+  {
+    id: 'run-head-back',
+    screen: 'Run',
+    text: 'Nice find! Keep looking until time runs out, or press End run to take it home.',
+    anchor: 'end',
+    side: 'below',
+    ok: true,
+    when: (_s, f) => (f.bagItems ?? 0) > 0,
+    done: (s) => ranOnce(s),
+  },
+  // --- The first shop day ---
+  {
+    id: 'rarity',
+    screen: 'Shop',
+    text: 'Your finds are in storage. Their colour is their rarity: the rarer, the more they sell for.',
+    anchor: 'storage',
+    over: 'item',
+    guided: true,
+    ok: true,
+    rarities: true,
+    when: (s, f) => ranOnce(s) && !f.busy && s.backroom.length > 0,
+  },
+  {
+    id: 'place-item',
+    screen: 'Shop',
+    text: 'Drag it onto a shelf to put it up for sale.',
+    anchor: 'storage',
+    also: ['shelves', 'item'],
+    drag: { from: 'item-icon', to: 'free-shelf' },
+    over: 'today',
+    narrow: true,
+    guided: true,
+    when: (s, f) => ranOnce(s) && !f.busy && s.backroom.length > 0,
+    done: (s) => stocked(s) || opened(s),
+  },
+  {
+    id: 'rare-hidden',
+    screen: 'Shop',
+    later: true,
+    lesson: 'rare',
+    text: 'Rare, epic and legendary items have no set price: you find out what they are worth. Put one on a shelf and try different prices.',
+    anchor: 'item',
+    side: 'above',
+    ok: true,
+    when: (_s, f) => !f.busy && f.selected?.hidden === true,
+  },
+  {
+    id: 'rare-price',
+    screen: 'Shop',
+    later: true,
+    lesson: 'rare',
+    text: 'Watch what customers say: "What a steal!" means raise the price, "Way too pricey!" means lower it. Their answers are remembered.',
+    anchor: 'item',
+    side: 'above',
+    ok: true,
+    when: (_s, f) => !f.busy && f.selected?.hidden === true,
+  },
+  {
+    id: 'rare-skill',
+    screen: 'Shop',
+    later: true,
+    lesson: 'rare',
+    text: "Want help? The Appraisal skill shows a price range for these items. Or, while it's in storage, pay an expert to tell you its exact value.",
+    anchor: 'skills',
+    side: 'below',
+    ok: true,
+    when: (_s, f) => !f.busy && f.selected?.hidden === true,
+  },
+  {
+    id: 'damaged',
+    screen: 'Shop',
+    later: true,
+    text: "This item is damaged, so it's worth less. The fewer misses when you dig, the better its condition and its price.",
+    anchor: 'item',
+    side: 'above',
+    ok: true,
+    when: (s, f) =>
+      !f.busy && f.selected?.damaged === true && s.stats.totalEarned > 0,
+  },
+  {
+    id: 'set-price',
+    screen: 'Shop',
+    text: 'You choose the price. Bargain sells fast, Fair is a good start, High may not sell. Or type your own.',
+    anchor: 'item',
+    over: 'today',
+    narrow: true,
+    guided: true,
+    keyboard: true,
+    ok: true,
+    when: (_s, f) =>
+      !f.busy && f.selected?.onShelf === true && !f.selected.hidden,
+    done: opened,
+  },
+  {
+    id: 'open-shop',
+    screen: 'Shop',
+    text: 'Add more items, or open the shop!',
+    anchor: 'open',
+    also: ['storage', 'shelves', 'item'],
+    guided: true,
+    side: 'above',
+    keyboard: true,
+    when: (s, f) => !f.busy && pricedSlots(s as GameState).length > 0,
+    done: opened,
+  },
+  {
+    id: 'reaction',
+    screen: 'Shop',
+    text: 'Customers look at the price and say what they think. Happy with it? They may buy. Too pricey? Lower it, also while they are in.',
+    anchor: 'reactions',
+    side: 'below',
+    guided: true,
+    pauses: true,
+    ok: true,
+    when: (_s, f) => f.open === true && f.reacted === true,
+    done: (s, f) => afterHours(s, f),
+  },
+  {
+    id: 'first-sale',
+    screen: 'Shop',
+    text: "You did it: your first sale! That's the whole job: find, price, sell, and buy better gear. We'll show you new things as they come up.",
+    centre: true,
+    guided: true,
+    pauses: true,
+    ok: true,
+    when: (s, f) => (!f.busy || f.open === true) && s.stats.totalEarned > 0,
+    done: (s, f) => s.stats.runs > 1 && f.screen === 'Run',
+  },
+  {
+    id: 'restock',
+    screen: 'Shop',
+    text: 'You can restock while customers are in: drag an item from storage onto a free shelf.',
+    autoMs: 12_000,
+    anchor: 'storage',
+    side: 'above',
+    ok: true,
+    when: (s, f) =>
+      f.open === true &&
+      f.reacted === true &&
+      s.backroom.length > 0 &&
+      s.displaySlots.includes(null),
+  },
+  {
+    id: 'no-sale',
+    screen: 'Shop',
+    text: "It didn't sell. Lower its price, then try again after the next run.",
+    anchor: 'shelves',
+    side: 'below',
+    ok: true,
+    when: (s, f) => afterHours(s, f) && stocked(s) && s.stats.totalEarned === 0,
+    done: (s) => s.stats.totalEarned > 0,
+  },
+  // --- Spending it ---
+  {
+    id: 'skill-tree',
+    screen: 'Shop',
+    later: true,
+    text: 'You can afford an upgrade! Buy it in the Skill tree.',
+    anchor: 'skills',
+    side: 'below',
+    ok: true,
+    when: (s, f) => !f.busy && canBuyUpgrade(s),
+    done: (s, f) => boughtUpgrade(s) || f.screen === 'Upgrades',
+  },
+  {
+    id: 'tree-buy',
+    screen: 'Upgrades',
+    text: 'Point at an upgrade to see what it does. Click a bright one to buy it.',
+    when: canBuyUpgrade,
+    done: boughtUpgrade,
+    ok: true,
+  },
+  // --- The rest of the game, one thing at a time ---
+  {
+    id: 'collections',
+    screen: 'Shop',
+    later: true,
+    text: 'This book keeps every kind of item you find. Complete a set for a lasting bonus.',
+    anchor: 'book',
+    ok: true,
+    when: (s, f) => afterHours(s, f) && s.stats.totalEarned > 0,
+    done: (_s, f) => f.screen === 'Book',
+  },
+  {
+    id: 'map-unlocks',
+    screen: 'LocationSelect',
+    text: 'New places hide better finds. They cost money, and some need a better detector. Click one to see.',
+    ok: true,
+    when: ranOnce,
+  },
+  {
+    id: 'calendar',
+    screen: 'Shop',
+    later: true,
+    text: "Some days are special, like a festival or low tide. Click the calendar to see what's coming and plan for it. Today's event shows under the day.",
+    anchor: 'calendar',
+    side: 'below', // clear of today's event, next to it
+    ok: true,
+    when: (s, f) => !f.busy && s.stats.runs >= 2,
+    done: (_s, f) => f.calendar === true,
+  },
+  {
+    id: 'detectors',
+    screen: 'Shop',
+    later: true,
+    text: 'Save up for a better detector: hear further, reach deeper, ignore junk.',
+    anchor: 'detector',
+    side: 'below',
+    ok: true,
+    when: (s, f) => afterHours(s, f) && s.stats.runs >= 2,
+    done: (_s, f) => f.screen === 'Detectors',
+  },
+];
+
+/** The first day's tasks, ticked off on a ticket: done once this is true. */
+export const FIRST_DAY_TASKS: readonly {
+  text: string;
+  done: (state: Readonly<GameState>, facts: HintFacts) => boolean;
+}[] = [
+  {
+    text: 'Find something',
+    done: (s, f) =>
+      ranOnce(s) ||
+      f.screen === 'Dig' ||
+      f.canDig === true ||
+      (f.bagItems ?? 0) > 0,
+  },
+  { text: 'Dig it up', done: (s, f) => ranOnce(s) || (f.bagItems ?? 0) > 0 },
+  { text: 'Go back to the shop', done: ranOnce },
+  { text: 'Put it on a shelf', done: (s) => stocked(s) || opened(s) },
+  { text: 'Open the shop', done: opened },
+  { text: 'Sell it', done: (s) => s.stats.totalEarned > 0 },
+];

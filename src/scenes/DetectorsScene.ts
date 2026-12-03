@@ -10,6 +10,7 @@ import {
   equipDetector,
 } from '../systems/detectors';
 import { gameStore } from '../systems/gameStore';
+import type { HintFacts } from '../systems/onboarding';
 import type { DetectorDef } from '../types/detectors';
 import { type Button, drawPixelIcon } from '../ui/Button';
 import { makeClickable } from '../ui/clickable';
@@ -74,6 +75,11 @@ export class DetectorsScene extends Phaser.Scene {
   /** Phaser reuses this object every time the screen opens, so reset here. */
   init(data?: MapData): void {
     this.mapLocationId = data?.mapLocationId;
+  }
+
+  /** For the tutorial's hints (R2). */
+  hintFacts(): HintFacts {
+    return { screen: 'Detectors' };
   }
 
   create(): void {

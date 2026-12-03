@@ -87,6 +87,20 @@ export const TARGET_START_CLEAR_PX = 240;
 /** Targets stay this far from anything solid (rocks, the sea), so you can stand on them. */
 export const TARGET_SOLID_PADDING_PX = 20;
 
+// --- The first find (R2) ---------------------------------------------------
+
+/** Until the player brings something home, a run hides a random item of this rarity nearby. */
+export const FIRST_FIND_RARITY: Rarity = 'uncommon';
+
+/**
+ * How far from the start it's buried: within the starting detector's 192 px, so it beeps
+ * straight away. Normal targets keep TARGET_START_CLEAR_PX away.
+ */
+export const FIRST_FIND_DISTANCE_PX = 150;
+
+/** Digging the first find can't break it or leave it in worse condition than this (Good). */
+export const FIRST_FIND_MIN_CONDITION = 75;
+
 // --- Dig minigame (C4) -----------------------------------------------------
 // A timing bar: a cursor bounces back and forth along the bar without stopping. Press Space
 // while it's inside the target zone; then the next, smaller zone appears ahead of it and the
