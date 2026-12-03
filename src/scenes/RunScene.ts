@@ -220,6 +220,7 @@ export class RunScene extends Phaser.Scene {
     number,
     (Phaser.GameObjects.Rectangle | Phaser.GameObjects.BitmapText)[]
   >();
+  private meterLabel!: Phaser.GameObjects.BitmapText;
   private meterFill!: Phaser.GameObjects.Rectangle;
   /** Target ID (P2): the metal guess above the meter. Hidden without the feature. */
   private idText!: Phaser.GameObjects.BitmapText;
@@ -941,6 +942,7 @@ export class RunScene extends Phaser.Scene {
       .setOrigin(1, 0)
       .setTint(COLORS.ink)
       .setScrollFactor(0);
+    this.meterLabel = meterLabel;
     const meterBack = new Panel(
       this,
       0,
@@ -1037,10 +1039,10 @@ export class RunScene extends Phaser.Scene {
     const right = this.scale.width - HUD_MARGIN;
     const top = this.scale.height - HUD_MARGIN - 14;
     return {
-      left: right - METER_WIDTH,
-      top,
+      left: this.meterLabel.x - this.meterLabel.width,
+      top: Math.min(top, this.meterLabel.y),
       right,
-      bottom: top + METER_HEIGHT,
+      bottom: Math.max(top + METER_HEIGHT, this.meterLabel.y + TEXT_HEIGHT),
     };
   }
 

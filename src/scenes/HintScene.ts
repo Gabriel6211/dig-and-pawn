@@ -57,7 +57,7 @@ const TEXT_WIDTH = 300;
 const PAD = 18;
 const GAP = 12;
 const BUTTON = { width: 96, height: 36 };
-const CHOICE = { width: 160, height: 40, gap: 12, textWidth: 332 };
+const CHOICE = { width: 184, height: 40, textWidth: 380 };
 /** Room kept above the player's head for the dig dial and "Dig here!". */
 const DIAL_REACH = 70;
 const TASKS = { width: 190, pad: 14, row: 20, header: 30 };
@@ -66,6 +66,8 @@ const DIM_ALPHA = 0.6;
 const BOUNCE_MS = 900;
 /** No closer to the find for this long: an arrow shows the way. */
 const LOST_MS = 10_000;
+/** "Closer!" on paper. */
+const CLOSER = 0x2f7d3b;
 /** How often the signal is compared, for "Closer!" and "Further". */
 const TREND_MS = 250;
 
@@ -523,15 +525,25 @@ export class HintScene extends Phaser.Scene {
     );
     const font = bodyFontFor(10 * this.k);
     this.keyLabels[0] ??= this.add.bitmapText(0, 0, font.font, '', font.size);
+    this.keyLabels[0].setVisible(s.text !== '');
     const label = this.keyLabels[0].setText(s.text);
     // Above the player's head, where the eyes are.
     label
-      .setTint(s.text === 'Closer!' ? COLORS.gold : COLORS.danger)
-      .setDropShadow(u, u, PAPER.shadow, 1)
+      .setTint(s.text === 'Closer!' ? CLOSER : PAPER.red)
       .setPosition(
         Math.round((player.left + player.right - label.width) / 2),
-        player.top - font.height - px(10, this.k),
+        player.top - font.height - px(16, this.k),
       );
+    if (s.text) {
+      const x = label.x - 4 * u;
+      const y = label.y - 3 * u;
+      const w = Math.ceil(label.width) + 8 * u;
+      const h = font.height + 7 * u;
+      this.art
+        .fillStyle(PAPER.border)
+        .fillRect(x - u, y - u, w + 2 * u, h + 2 * u);
+      this.art.fillStyle(PAPER.face).fillRect(x, y, w, h);
+    }
     if (s.lostMs < LOST_MS || !guide.way) return;
     const { x, y } = guide.way;
     const length = Math.hypot(x, y) || 1;

@@ -48,10 +48,14 @@ export function drawWay(
     [4, 0],
     [8, 0],
     [12, 0],
-    [9, 3],
-    [9, -3],
-    [6, 6],
-    [6, -6],
+    [16, 0],
+    [20, 0],
+    [17, 3],
+    [17, -3],
+    [14, 6],
+    [14, -6],
+    [11, 9],
+    [11, -9],
   ];
   for (const [a, c] of parts) dot(a * u, c * u, 5 * u, PAPER.border);
   for (const [a, c] of parts) dot(a * u, c * u, 3 * u, COLORS.gold);
