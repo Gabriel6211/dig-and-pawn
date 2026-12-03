@@ -368,6 +368,7 @@ describe('game store', () => {
   it('reset starts a new game and saves it', () => {
     const storage = new MemoryStorageAdapter();
     const store = new GameStore(storage);
+    store.load(); // it only saves after loading
     store.replace(playedGame());
     store.save();
     store.reset();
