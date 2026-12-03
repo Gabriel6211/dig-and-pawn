@@ -3,7 +3,9 @@ import { COLLECTION_SETS } from '../data/collections';
 import { ITEMS } from '../data/items';
 import type { ItemInstance } from '../types/items';
 import {
+  bestFinds,
   bookItems,
+  CABINET_ITEMS,
   isSetComplete,
   newlyCompletedSets,
   recordFinds,
@@ -33,6 +35,47 @@ describe('discovering', () => {
     const discovered = { penny: null };
     recordFinds(discovered, [found('penny', 40)]);
     expect(discovered).toEqual({ penny: 40 });
+  });
+});
+
+describe('bestFinds (Glass Cabinet)', () => {
+  const ids = (state: ReturnType<typeof createNewGame>) =>
+    bestFinds(state).map((def) => def.id);
+
+  it('is empty before the first find, and never shows junk', () => {
+    const state = createNewGame();
+    expect(ids(state)).toEqual([]);
+    recordFinds(state.discovered, [found('bottle-cap')]);
+    expect(ids(state)).toEqual([]);
+  });
+
+  it('sorts by rarity, then value', () => {
+    const state = createNewGame();
+    recordFinds(state.discovered, [
+      found('penny'),
+      found('quarter'),
+      found('gold-torc'),
+    ]);
+    expect(ids(state)).toEqual(['gold-torc', 'quarter', 'penny']);
+  });
+
+  it('keeps a find that was sold', () => {
+    const state = createNewGame();
+    finishRun(state, [found('gold-torc')]);
+    state.backroom = [];
+    expect(ids(state)).toEqual(['gold-torc']);
+  });
+
+  it('shows the best few, every legendary among them', () => {
+    const state = createNewGame();
+    recordFinds(
+      state.discovered,
+      ITEMS.map((def) => found(def.id)),
+    );
+    const best = bestFinds(state);
+    expect(best).toHaveLength(CABINET_ITEMS);
+    const legendary = ITEMS.filter((def) => def.rarity === 'legendary');
+    expect(best).toEqual(expect.arrayContaining(legendary));
   });
 });
 

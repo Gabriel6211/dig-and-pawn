@@ -9,7 +9,7 @@
 import { COLLECTION_SETS } from '../data/collections';
 import { ITEMS } from '../data/items';
 import type { CollectionSetDef } from '../types/collections';
-import type { ItemDef, ItemInstance } from '../types/items';
+import { type ItemDef, type ItemInstance, RARITIES } from '../types/items';
 import type { Modifier } from '../types/upgrades';
 import type { GameState } from './state';
 
@@ -44,6 +44,26 @@ export function isDiscovered(
   defId: string,
 ): boolean {
   return Object.hasOwn(state.discovered, defId);
+}
+
+/** How many items the shop's Glass Cabinet shows. */
+export const CABINET_ITEMS = 6;
+
+/**
+ * The best kinds of item ever found, best first, for the Glass Cabinet: by
+ * rarity, then base value. Junk never counts. Comes from `discovered`, so a
+ * sold find stays.
+ */
+export function bestFinds(
+  state: Readonly<GameState>,
+  count = CABINET_ITEMS,
+  defs: readonly ItemDef[] = ITEMS,
+): ItemDef[] {
+  const rank = (def: ItemDef) => RARITIES.indexOf(def.rarity);
+  return defs
+    .filter((def) => !def.junk && isDiscovered(state, def.id))
+    .sort((a, b) => rank(b) - rank(a) || b.baseValue - a.baseValue)
+    .slice(0, count);
 }
 
 /** The items a location's page shows: everything that can be found there. */
