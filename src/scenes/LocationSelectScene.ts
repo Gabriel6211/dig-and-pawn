@@ -244,7 +244,8 @@ export class LocationSelectScene extends Phaser.Scene {
     return { screen: 'LocationSelect' };
   }
 
-  hintAnchor(): Edges {
+  hintAnchor(name: string): Edges | null {
+    if (name !== 'action') return null;
     const { x, y } = this.panel;
     const width = this.p(PANEL.width);
     const half = this.p(ACTION.height / 2);

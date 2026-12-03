@@ -8,7 +8,7 @@ import {
   FIRST_FIND_RARITY,
   TARGET_MIN_SPACING_PX,
 } from '../data/balance';
-import { HINTS, type HintDef } from '../data/hints';
+import { FIRST_DAY_TASKS, HINTS, type HintDef } from '../data/hints';
 import { ITEMS } from '../data/items';
 import type { ItemDef } from '../types/items';
 import type { LocationDef } from '../types/locations';
@@ -23,7 +23,7 @@ export type HintScreen =
 /** What a hint can ask about the screen. A fact the screen doesn't give is missing. */
 export interface HintFacts {
   screen: HintScreen;
-  /** Run: the player has walked. */
+  /** Run: the player has walked a few steps. */
   moved?: boolean;
   /** Run: standing on a target. */
   canDig?: boolean;
@@ -74,6 +74,37 @@ export function currentHint(
         hint.when(state, facts),
     ) ?? null
   );
+}
+
+/** Whether the hint is one of several in a row: its place and how many. */
+export function lessonPlace(
+  hint: HintDef,
+  hints: readonly HintDef[] = HINTS,
+): { index: number; count: number } | null {
+  if (!hint.lesson) return null;
+  const all = hints.filter((h) => h.lesson === hint.lesson);
+  return { index: all.indexOf(hint), count: all.length };
+}
+
+/** The first day's task list, or null when it's over, skipped or not begun. */
+export function firstDayTasks(
+  state: Readonly<GameState>,
+  facts: HintFacts,
+): { text: string; done: boolean }[] | null {
+  const { seen, skipped } = state.onboarding;
+  if (skipped || !seen.includes('welcome') || state.stats.totalEarned > 0) {
+    return null;
+  }
+  return FIRST_DAY_TASKS.map(({ text, done }) => ({
+    text,
+    done: done(state, facts),
+  }));
+}
+
+/** True while there are hints left to show (Pause offers to skip them). */
+export function tutorialRunning(state: Readonly<GameState>): boolean {
+  const { seen, skipped } = state.onboarding;
+  return !skipped && HINTS.some((hint) => !seen.includes(hint.id));
 }
 
 /** Marks hints as seen, for good. Call inside gameStore.update(). */

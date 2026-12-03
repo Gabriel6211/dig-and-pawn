@@ -17,6 +17,14 @@ export interface HintDef {
   ok?: boolean;
   /** Closes by itself after this long on screen. */
   autoMs?: number;
+  /** Guided: the screen darkens round the anchor and only that can be clicked. */
+  guided?: boolean;
+  /** Asks whether to play the tutorial at all (Show me how / I know how to play). */
+  choice?: boolean;
+  /** Hints of one lesson follow each other: Next, and "1/3". */
+  lesson?: string;
+  /** What's drawn in the run besides the text. */
+  run?: 'keys' | 'signal' | 'space';
   /** Lists the five rarities in their colours under the text. */
   rarities?: boolean;
   when: (state: Readonly<GameState>, facts: HintFacts) => boolean;
@@ -40,18 +48,29 @@ const afterHours = (state: Readonly<GameState>, facts: HintFacts) =>
 export const HINTS: readonly HintDef[] = [
   // --- The first run ---
   {
+    id: 'welcome',
+    screen: 'Shop',
+    text: 'Welcome to your pawn shop! Is this your first time here?',
+    guided: true,
+    choice: true,
+    when: (s, f) => !ranOnce(s) && !f.busy,
+    done: (s, f) => ranOnce(s) || f.screen !== 'Shop',
+  },
+  {
     id: 'go-detecting',
     screen: 'Shop',
-    text: 'Your shop has nothing to sell yet. Go detecting!',
+    text: 'Your shelves are empty. Finds come from the ground: press Go detecting.',
     anchor: 'go',
+    guided: true,
     when: (s, f) => !ranOnce(s) && !f.busy,
     done: (s, f) => ranOnce(s) || f.screen === 'Run',
   },
   {
     id: 'map-beach',
     screen: 'LocationSelect',
-    text: 'This is the map. You start at the Beach.',
+    text: 'The Beach is the easiest place to start. Press Go detecting.',
     anchor: 'action',
+    guided: true,
     when: (s) => !ranOnce(s),
     done: (s, f) => ranOnce(s) || f.screen === 'Run',
   },
@@ -59,20 +78,23 @@ export const HINTS: readonly HintDef[] = [
     id: 'run-walk',
     screen: 'Run',
     text: 'Walk with WASD or the arrow keys.',
+    run: 'keys',
     when: () => true,
     done: (_s, f) => f.moved === true,
   },
   {
     id: 'run-follow',
     screen: 'Run',
-    text: 'Follow the beep: the faster it beeps, the closer you are.',
+    text: 'Something is buried near you. Walk so the signal bar fills up and the beeps get faster.',
+    run: 'signal',
     when: () => true,
     done: (_s, f) => f.canDig === true || f.screen === 'Dig',
   },
   {
     id: 'run-dig',
     screen: 'Run',
-    text: 'Something is buried here! Press Space to dig.',
+    text: "You're right on top of it! Press Space to dig.",
+    run: 'space',
     when: (_s, f) => f.canDig === true,
     done: (_s, f) => f.screen === 'Dig',
   },
@@ -115,6 +137,7 @@ export const HINTS: readonly HintDef[] = [
   {
     id: 'rare-hidden',
     screen: 'Shop',
+    lesson: 'rare',
     text: 'Rare, epic and legendary items have no set price: you find out what they are worth. Put one on a shelf and try different prices.',
     anchor: 'item',
     side: 'above',
@@ -124,6 +147,7 @@ export const HINTS: readonly HintDef[] = [
   {
     id: 'rare-price',
     screen: 'Shop',
+    lesson: 'rare',
     text: 'Watch what customers say: "What a steal!" means raise the price, "Way too pricey!" means lower it. Their answers are remembered.',
     anchor: 'item',
     side: 'above',
@@ -133,6 +157,7 @@ export const HINTS: readonly HintDef[] = [
   {
     id: 'rare-skill',
     screen: 'Shop',
+    lesson: 'rare',
     text: "Want help? The Appraisal skill shows a price range for these items. Or, while it's in storage, pay an expert to tell you its exact value.",
     anchor: 'skills',
     side: 'below',
@@ -247,4 +272,24 @@ export const HINTS: readonly HintDef[] = [
     when: (s, f) => afterHours(s, f) && s.stats.runs >= 2,
     done: (_s, f) => f.screen === 'Detectors',
   },
+];
+
+/** The first day's tasks, ticked off on a ticket: done once this is true. */
+export const FIRST_DAY_TASKS: readonly {
+  text: string;
+  done: (state: Readonly<GameState>, facts: HintFacts) => boolean;
+}[] = [
+  {
+    text: 'Find something',
+    done: (s, f) =>
+      ranOnce(s) ||
+      f.screen === 'Dig' ||
+      f.canDig === true ||
+      (f.bagItems ?? 0) > 0,
+  },
+  { text: 'Dig it up', done: (s, f) => ranOnce(s) || (f.bagItems ?? 0) > 0 },
+  { text: 'Go back to the shop', done: ranOnce },
+  { text: 'Put it on a shelf', done: (s) => stocked(s) || opened(s) },
+  { text: 'Open the shop', done: opened },
+  { text: 'Sell it', done: (s) => s.stats.totalEarned > 0 },
 ];

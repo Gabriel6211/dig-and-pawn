@@ -14,7 +14,9 @@ import {
   addFirstFind,
   currentHint,
   finishedHints,
+  firstDayTasks,
   getsFirstFind,
+  lessonPlace,
   markSeen,
   rollFirstFind,
   type HintFacts,
@@ -47,7 +49,12 @@ describe('hints', () => {
   it('lead through the first loop', () => {
     const s = createNewGame();
     const shop = { screen: 'Shop' } as const;
+    expect(step(s, shop)).toBe('welcome');
+    expect(firstDayTasks(s, shop)).toBeNull();
+    markSeen(s, ['welcome']); // Show me how
     expect(step(s, shop)).toBe('go-detecting');
+    const left = () => firstDayTasks(s, shop)?.filter((t) => !t.done).length;
+    expect(left()).toBe(6);
     expect(step(s, { screen: 'LocationSelect' })).toBe('map-beach');
     const run = { screen: 'Run', moved: false, canDig: false } as const;
     expect(step(s, run)).toBe('run-walk');
@@ -70,7 +77,9 @@ describe('hints', () => {
     expect(step(s, { ...shop, selected: shelf })).toBe('open-shop');
     s.lastShopDay = 2;
     expect(step(s, { ...shop, busy: true })).toBeNull();
+    expect(left()).toBe(1);
     s.money = s.stats.totalEarned = 24;
+    expect(left()).toBeUndefined();
     expect(step(s, shop)).toBe('collections');
     s.money = 60;
     expect(step(s, shop)).toBe('skill-tree');
@@ -122,6 +131,13 @@ describe('hints', () => {
     expect(step(s, open)).toBe('restock');
     s.displaySlots = s.displaySlots.map(() => ({ item: item('b'), price: 5 }));
     expect(step(s, open)).toBeNull(); // full shelves
+  });
+
+  it('count the parts of a lesson', () => {
+    const at = (id: string) => lessonPlace(HINTS.find((h) => h.id === id)!);
+    expect(at('rare-hidden')).toEqual({ index: 0, count: 3 });
+    expect(at('rare-skill')).toEqual({ index: 2, count: 3 });
+    expect(at('damaged')).toBeNull();
   });
 
   it('never come back once seen, and stop when skipped', () => {

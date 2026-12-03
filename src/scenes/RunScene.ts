@@ -131,6 +131,8 @@ const WARNING_MS = 10_000;
 /** Room the signal meter takes at the bottom (no strip behind it). */
 /** The signal bar's sunken well reaches this far around it. */
 const METER_RIM = 2;
+/** Walking this far is enough to know how (R2). */
+const WALKED_PX = 50;
 /** The signal meter in the bottom-right corner. */
 const METER_WIDTH = 128;
 const METER_HEIGHT = 12;
@@ -180,8 +182,8 @@ export class RunScene extends Phaser.Scene {
   private firstFind: Target | null = null;
   /** The tutorial: the clock waits until the first dig is over (R2). */
   private clockHeld = false;
-  /** The player has walked this run. */
-  private moved = false;
+  /** How far the player has walked this run. */
+  private walkedPx = 0;
   private detector!: DetectorStats;
   private reading: Reading = { strength: 0, target: null, canDig: false };
   private beeper: Beeper | null = null;
@@ -244,7 +246,7 @@ export class RunScene extends Phaser.Scene {
     this.targets = [];
     this.firstFind = null;
     this.clockHeld = false;
-    this.moved = false;
+    this.walkedPx = 0;
     this.targetMarkers = new Map();
     this.reading = { strength: 0, target: null, canDig: false };
     this.bag = createBag(bagSize(gameStore.get()));
@@ -334,7 +336,9 @@ export class RunScene extends Phaser.Scene {
       );
       this.lastDir = dir;
     }
-    if (dir.x !== 0 || dir.y !== 0) this.moved = true;
+    if (dir.x !== 0 || dir.y !== 0) {
+      this.walkedPx += (PLAYER_SPEED * delta) / 1000;
+    }
     this.playerBody.setVelocity(dir.x * PLAYER_SPEED, dir.y * PLAYER_SPEED);
 
     this.updateDetector();
@@ -1027,9 +1031,29 @@ export class RunScene extends Phaser.Scene {
     };
   }
 
-  /** Hints keep clear of the player (R2). */
-  hintAnchor(): Edges {
-    return this.playerOnScreen();
+  /** For the tutorial (R2): the player and the signal meter on screen. */
+  hintAnchor(name: string): Edges {
+    if (name === 'player') return this.playerOnScreen();
+    const right = this.scale.width - HUD_MARGIN;
+    const top = this.scale.height - HUD_MARGIN - 14;
+    return {
+      left: right - METER_WIDTH,
+      top,
+      right,
+      bottom: top + METER_HEIGHT,
+    };
+  }
+
+  /** For the tutorial (R2): the signal, and the way to the first find. */
+  hintGuide(): { strength: number; way: { x: number; y: number } | null } {
+    const find = this.firstFind;
+    return {
+      strength: this.reading.strength,
+      way: find && {
+        x: find.x - this.player.x,
+        y: find.y - this.player.y,
+      },
+    };
   }
 
   /** For the tutorial's hints (R2); null while another overlay is open. */
@@ -1037,7 +1061,7 @@ export class RunScene extends Phaser.Scene {
     if (this.ended || this.overlayOpen) return null;
     return {
       screen: 'Run',
-      moved: this.moved,
+      moved: this.walkedPx >= WALKED_PX,
       canDig: this.reading.canDig,
       bagItems: this.bag.items.length,
     };

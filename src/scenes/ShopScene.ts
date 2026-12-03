@@ -521,7 +521,7 @@ export class ShopScene extends Phaser.Scene {
     // x/y is the middle of a prop's base.
     const prop = (o: Lectern | WallCalendar) =>
       at(o.x - o.width / 2, o.y - o.height, o.width, o.height);
-    const [skills, detector] = this.hudButtons;
+    const [skills, detector, pause] = this.hudButtons;
     switch (name) {
       case 'storage':
         return panel(STORAGE_PANEL);
@@ -535,6 +535,8 @@ export class ShopScene extends Phaser.Scene {
         return button(skills);
       case 'detector':
         return button(detector);
+      case 'pause':
+        return button(pause);
       case 'book':
         return prop(this.lectern);
       case 'calendar':

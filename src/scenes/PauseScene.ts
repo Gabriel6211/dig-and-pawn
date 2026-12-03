@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { drawStamp, stampSize } from '../art/stamp';
 import { gameStore } from '../systems/gameStore';
+import { tutorialRunning } from '../systems/onboarding';
 import { COLORS } from '../ui/colors';
 import { Menu } from '../ui/Menu';
 import {
@@ -23,6 +24,8 @@ import type { ShopScene } from './ShopScene';
 // Sizes in pixels of the 960x540 design, scaled by the UI scale k (layout.ts).
 const PANEL_WIDTH = 380;
 const PANEL_HEIGHT = 438;
+/** Room for one more button: Skip tutorial (R2). */
+const SKIP_HEIGHT = 62;
 const PAD = 30;
 /** How dark the paused game gets behind the ticket. */
 const DIM_ALPHA = 0.78;
@@ -76,7 +79,9 @@ export class PauseScene extends Phaser.Scene {
     /** A design length at this UI scale. */
     const s = (n: number) => px(n, k);
     const panelWidth = s(PANEL_WIDTH);
-    const panelHeight = s(PANEL_HEIGHT);
+    const skippable = tutorialRunning(gameStore.get());
+    const height = PANEL_HEIGHT + (skippable ? SKIP_HEIGHT : 0);
+    const panelHeight = s(height);
     // The paused screen stays visible behind the ticket.
     const dim = this.add
       .rectangle(0, 0, 1, 1, COLORS.shade, DIM_ALPHA)
@@ -139,7 +144,7 @@ export class PauseScene extends Phaser.Scene {
       height: number,
       label: string,
       look: MenuButtonLook,
-      icon: MenuIcon,
+      icon: MenuIcon | undefined,
       onClick: () => void,
     ) => {
       const b = createMenuButton(this, s(PANEL_WIDTH / 2), s(y), k, {
@@ -157,17 +162,26 @@ export class PauseScene extends Phaser.Scene {
     const buttons = [
       button(230, 56, 'Resume', 'orange', 'play', () => this.close()),
       button(294, 52, 'Settings', 'paper', 'gear', () => this.openSettings()),
-      button(356, 52, 'Quit to title', 'danger', 'door', () => this.askQuit()),
+      ...(skippable
+        ? [
+            button(356, 52, 'Skip tutorial', 'paper', undefined, () =>
+              this.skipTutorial(),
+            ),
+          ]
+        : []),
+      button(height - 82, 52, 'Quit to title', 'danger', 'door', () =>
+        this.askQuit(),
+      ),
     ];
     new Menu(this, buttons);
 
     const barcode = Math.max(1, Math.round(2 * k));
-    drawBarcode(g, left, s(396), s(24), barcode);
-    text(10, 412, 'ESC to resume', PAPER.label, 'right');
+    drawBarcode(g, left, s(height - 42), s(24), barcode);
+    text(10, height - 26, 'ESC to resume', PAPER.label, 'right');
     // Below the ticket, over the dimmed game.
     this.muteText = text(
       10,
-      PANEL_HEIGHT + 26,
+      height + (skippable ? 12 : 26),
       'Sound muted',
       COLORS.text,
       'centre',
@@ -255,6 +269,14 @@ export class PauseScene extends Phaser.Scene {
 
   private pausedKeys(): string[] {
     return this.paused.map((scene) => scene.scene.key);
+  }
+
+  /** No more hints (R2); the menu is redrawn without the button. */
+  private skipTutorial(): void {
+    gameStore.update((state) => {
+      state.onboarding.skipped = true;
+    });
+    this.scene.restart({ pausedKeys: this.pausedKeys() });
   }
 
   private openSettings(): void {
