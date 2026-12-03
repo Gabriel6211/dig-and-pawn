@@ -63,6 +63,7 @@ import { COLORS, RARITY_COLORS } from '../ui/colors';
 import { CARD_HEIGHT, CARD_WIDTH, createItemCard } from '../ui/itemCard';
 import type { ItemInstance } from '../types/items';
 import { Panel } from '../ui/Panel';
+import { pauseButtonSize } from '../ui/pauseButton';
 import { PIXEL_FONT, TEXT_HEIGHT } from '../ui/pixelFont';
 import {
   DIG_LOOP_FRAMES,
@@ -791,7 +792,10 @@ export class RunScene extends Phaser.Scene {
    */
   private placeBag(): void {
     const right =
-      this.scale.width - HUD_MARGIN - HUD_BUTTON_SIZE - 2 * HUD_ICON_GAP;
+      this.scale.width -
+      HUD_MARGIN -
+      pauseButtonSize(this.scale.width, this.scale.height) -
+      2 * HUD_ICON_GAP;
     this.bagText.setPosition(right - this.bagText.width, HUD_TEXT_Y);
     this.bagIcon.setPosition(
       this.bagText.x - HUD_ICON_GAP - 8 * HUD_ICON_SCALE,
@@ -981,6 +985,15 @@ export class RunScene extends Phaser.Scene {
         8 * HUD_ICON_SCALE,
       HUD_ICON_Y,
     );
+  }
+
+  /** For the pause ticket (A15). */
+  get placeName(): string {
+    return this.location.name;
+  }
+
+  get findCount(): number {
+    return this.bag.items.length;
   }
 
   /** True until the run ends and its finds are stored (R1: quitting warns). */

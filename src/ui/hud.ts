@@ -18,7 +18,7 @@ export const HUD_TEXT_SIZE = 2 * PIXEL_FONT_SIZE;
 export const HUD_ICON_SCALE = 4;
 /** Space between an icon and its number. */
 export const HUD_ICON_GAP = 8;
-/** The pause button: its 4x icon plus a frame around it. */
+/** Height of buttons in the band (End run). Pause: see ui/pauseButton.ts. */
 export const HUD_BUTTON_SIZE = 44;
 
 /**

@@ -63,6 +63,7 @@ import { onLayout } from './resize';
 import { setBookBackdrop } from './bookParts';
 import { Lectern } from './Lectern';
 import { type FromBook, SceneKey } from './sceneKeys';
+import { createPauseButton } from '../ui/pauseButton';
 import { togglePause } from './PauseScene';
 import { DayReportPanel } from './DayReportPanel';
 import { floatAway } from './effects';
@@ -863,7 +864,6 @@ export class ShopScene extends Phaser.Scene {
     ) => {
       const b = new Button(this, 0, centreY, {
         label,
-        width: label ? undefined : h,
         height: h,
         k: this.k,
         fontSize: hudFont.size,
@@ -881,7 +881,9 @@ export class ShopScene extends Phaser.Scene {
       this.content.add(b);
       return b;
     };
-    const pause = add('', SHOP_ICONS.pause, 0x1a2038, () => togglePause(this));
+    const pause = createPauseButton(this, h, this.k, () => togglePause(this));
+    pause.y = centreY;
+    this.content.add(pause);
     const detector = add('Detector', SHOP_ICONS.detector, SHOP_THEME.wood, () =>
       this.leaveTo(SceneKey.Detectors),
     );

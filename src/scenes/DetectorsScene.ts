@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { drawDuskBeach } from '../art/duskBeach';
+import { drawStamp, stampSize } from '../art/stamp';
 import { beepOutput, playSfx } from '../audio/audio';
 import { Beeper } from '../audio/beeper';
 import { DETECTORS } from '../data/detectors';
@@ -11,41 +13,50 @@ import {
 } from '../systems/detectors';
 import { gameStore } from '../systems/gameStore';
 import type { DetectorDef } from '../types/detectors';
-import { Button } from '../ui/Button';
+import { type Button, drawPixelIcon } from '../ui/Button';
 import { makeClickable } from '../ui/clickable';
-import { COLORS, paletteColor } from '../ui/colors';
+import { COLORS } from '../ui/colors';
+import { DETECTOR_ICONS } from '../ui/detectorIcons';
 import { Menu } from '../ui/Menu';
-import { Panel } from '../ui/Panel';
-import { PIXEL_FONT } from '../ui/pixelFont';
-import { fontSize, MIN_WIDTH, px, safeArea, uiScale } from './layout';
+import {
+  createMenuButton,
+  drawDashes,
+  drawTicket,
+  menuButtonLook,
+  PAPER,
+} from '../ui/menuStyle';
+import { bodyFontFor } from '../ui/pixelFont';
+import { MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
 import { SceneKey, type MapData } from './sceneKeys';
 import { fadeIn, fadeTo } from './transition';
 
-const BACKGROUND = paletteColor('1');
 // Layout in the 960x540 design (F8); px() scales it by the UI scale k.
-const ROW_TOP = 60;
-const ROW_HEIGHT = 100;
-/** Space between the lines of text inside a row. */
-const LINE = 20;
 /** The line under the title starts here or further right. */
 const LEGEND_LEFT = 184;
-const ROW_LEFT = 24;
-const ROW_WIDTH = MIN_WIDTH - 2 * ROW_LEFT;
-const BUTTON_X = MIN_WIDTH - ROW_LEFT - 112;
-const BUTTON_Y = 504;
+const TICKET = {
+  left: 24,
+  top: 88,
+  width: 216,
+  height: 384,
+  gap: 16,
+  pad: 18,
+};
+const BACK = { x: 132, y: 509, width: 216, height: 44, cap: 13, drop: 4 };
 /** Ranges are shown in metres: one 32 px tile (F8) counts as 1 m. */
 const PX_PER_METRE = 32;
 
 /** The parts of one detector's row that change when money or gear changes. */
 interface Row {
   detector: DetectorDef;
-  name: Phaser.GameObjects.BitmapText;
   button: Button;
+  /** The EQUIPPED stamp, shown in the button's place. */
+  stamp: Phaser.GameObjects.Graphics;
 }
 
 /**
- * Detectors (P2): every detector model with its stats. Buy one (it's
+ * Detectors (P2): every detector model on a pawn ticket with its
+ * stats, in the menus' style (A15). Buy one (it's
  * equipped at once) or equip one you own. Opened from the Shop or the location
  * map (P5), returns to where it came from.
  * Buying or equipping plays one beep in that detector's voice, so you can
@@ -71,73 +82,42 @@ export class DetectorsScene extends Phaser.Scene {
     this.rows = [];
     this.k = uiScale(this.scale.width, this.scale.height);
     const p = (length: number) => px(length, this.k);
-    this.cameras.main.setBackgroundColor(BACKGROUND);
+    const beach = this.add.graphics();
+    const dim = this.add.rectangle(0, 0, 1, 1, COLORS.shade, 0.6).setOrigin(0);
     const content = this.add.container();
+    const art = this.add.graphics();
+    content.add(art);
 
-    const title = this.text(0, 12, 'DETECTORS', COLORS.gold);
-    title.x = Math.floor((p(MIN_WIDTH) - title.width) / 2);
+    const title = this.text(14, 0, 'DETECTORS', COLORS.gold);
+    title.setPosition(Math.floor((p(MIN_WIDTH) - title.width) / 2), p(24));
     const legend = this.text(
+      10,
       0,
-      38,
       'Deeper targets hold rarer finds. More range finds them sooner.',
-      COLORS.textDim,
+      COLORS.text,
     );
     // Centred, but clear of the money in the top left corner.
-    legend.x = Math.max(
-      p(LEGEND_LEFT),
-      Math.floor((p(MIN_WIDTH) - legend.width) / 2),
-    );
+    const legendX = Math.floor((p(MIN_WIDTH) - legend.width) / 2);
+    legend.setPosition(Math.max(p(LEGEND_LEFT), legendX), p(60));
     content.add([title, legend]);
 
     DETECTORS.forEach((detector, i) => {
-      const y = ROW_TOP + i * ROW_HEIGHT;
-      const well = new Panel(
-        this,
-        p(ROW_LEFT),
-        p(y),
-        p(ROW_WIDTH),
-        p(ROW_HEIGHT - 8),
-        'inset',
-        this.k,
-      );
-      const x = ROW_LEFT + 12;
-      const name = this.text(x, y + 8, detector.name, COLORS.text);
-      const lines = [
-        this.text(x, y + 8 + LINE, detector.description, COLORS.textDim),
-        this.text(x, y + 8 + 2 * LINE, statsLine(detector), COLORS.text),
-        this.text(x, y + 8 + 3 * LINE, featureLine(detector), COLORS.textDim),
-      ];
-      const button = new Button(
-        this,
-        p(BUTTON_X),
-        p(y + (ROW_HEIGHT - 8) / 2),
-        {
-          label: '',
-          width: p(192),
-          height: p(32),
-          fontSize: fontSize(8, this.k),
-          onClick: () => this.choose(detector),
-        },
-      );
-      // The button is never greyed out, but a click can still do nothing.
-      makeClickable(button, { when: () => this.canChoose(detector) });
-      content.add([well, name, ...lines, button]);
-      this.rows.push({ detector, name, button });
+      this.rows.push(this.createTicket(content, art, detector, i));
     });
 
-    const back = new Button(this, p(128), p(BUTTON_Y), {
+    const back = createMenuButton(this, p(BACK.x), p(BACK.y), this.k, {
+      ...BACK,
       label: this.mapLocationId ? 'Back to map' : 'Back to shop',
-      width: p(224),
-      height: p(32),
-      fontSize: fontSize(8, this.k),
+      look: 'wood',
       onClick: () => this.leave(),
     });
     const note = this.text(
-      264,
-      BUTTON_Y - 8,
+      10,
+      0,
       'Deeper Coil and Batteries add to any detector.',
-      COLORS.textDim,
+      COLORS.text,
     );
+    note.setPosition(p(256), p(BACK.y - 5));
     content.add([back, note]);
     new Menu(this, [...this.rows.map((r) => r.button), back]);
 
@@ -164,6 +144,8 @@ export class DetectorsScene extends Phaser.Scene {
       }
       const safe = safeArea(width, height, this.k);
       content.setPosition(safe.x, safe.y);
+      drawDuskBeach(beach, width, height, this.k);
+      dim.setSize(width, height);
     });
     fadeIn(this);
   }
@@ -220,58 +202,133 @@ export class DetectorsScene extends Phaser.Scene {
   /** Each row's button and highlight from the current money and gear. */
   private redraw(): void {
     const state = gameStore.get();
-    for (const { detector, name, button } of this.rows) {
+    for (const { detector, stamp, button } of this.rows) {
       const equipped = state.equippedDetectorId === detector.id;
       const owned = state.ownedDetectorIds.includes(detector.id);
-      name.setTint(equipped ? COLORS.gold : COLORS.text);
-      if (equipped) {
-        button.setLabel('Equipped').setLabelTint(COLORS.gold);
-      } else if (owned) {
-        button.setLabel('Equip').setLabelTint(COLORS.text);
-      } else {
-        button
-          .setLabel(`Buy $${detector.cost}`)
-          .setLabelTint(
-            state.money >= detector.cost ? COLORS.barFull : COLORS.danger,
-          );
-      }
+      stamp.setVisible(equipped);
+      button.setVisible(!equipped);
+      if (equipped) continue;
+      const affordable = owned || state.money >= detector.cost;
+      const look = menuButtonLook(
+        !affordable ? 'danger' : owned ? 'paper' : 'orange',
+        this.k,
+      );
+      button
+        .setLabel(owned ? 'Equip' : `Buy $${detector.cost}`)
+        .setChunky(look.chunky, look.fill, look.text);
     }
   }
 
-  /** Text at design coordinates (960x540) scaled by k; size 8 = body, 16 = heading. */
+  /** One detector's paper ticket, with its stats and a button or stamp. */
+  private createTicket(
+    content: Phaser.GameObjects.Container,
+    art: Phaser.GameObjects.Graphics,
+    detector: DetectorDef,
+    index: number,
+  ): Row {
+    const p = (length: number) => px(length, this.k);
+    const x = TICKET.left + index * (TICKET.width + TICKET.gap);
+    const left = p(x + TICKET.pad);
+    const right = p(x + TICKET.width - TICKET.pad);
+    const centre = p(x + TICKET.width / 2);
+    drawTicket(
+      art,
+      p(x),
+      p(TICKET.top),
+      p(TICKET.width),
+      p(TICKET.height),
+      this.k,
+    );
+    const add = (cap: number, y: number, value: string, tint: number) => {
+      const label = this.text(cap, y, value, tint);
+      content.add(label);
+      return label;
+    };
+    add(10, TICKET.top + 16, 'DETECTOR', PAPER.label).x = left;
+    const number = add(10, TICKET.top + 16, `No. ${index + 1}`, PAPER.label);
+    number.x = right - Math.ceil(number.width);
+    drawDashes(art, left, p(TICKET.top + 36), right - left, p(8), p(4));
+
+    const unit = Math.max(1, Math.round(4 * this.k));
+    const icon = DETECTOR_ICONS[detector.id];
+    if (icon) {
+      drawPixelIcon(
+        art,
+        icon,
+        centre - 8 * unit,
+        p(TICKET.top + 85) - 8 * unit,
+        unit,
+      );
+    }
+    const name = add(14, TICKET.top + 127, detector.name, PAPER.value);
+    name.x = centre - Math.floor(name.width / 2);
+    const description = add(
+      10,
+      TICKET.top + 152,
+      detector.description,
+      PAPER.label,
+    )
+      .setMaxWidth(right - left)
+      .setCenterAlign();
+    description.x = centre - Math.floor(description.width / 2);
+
+    statLines(detector).forEach(([label, value], i) => {
+      const y = TICKET.top + 208 + i * 21;
+      const stat = add(10, y, label, PAPER.label);
+      stat.x = left;
+      const amount = add(10, y, value, PAPER.value);
+      amount.x = right - Math.ceil(amount.width);
+      const start = left + Math.ceil(stat.width) + p(6);
+      drawDashes(art, start, p(y + 8), amount.x - p(6) - start, p(2), p(2));
+    });
+
+    const buttonY = p(TICKET.top + TICKET.height - 44);
+    const button = createMenuButton(this, centre, buttonY, this.k, {
+      label: '',
+      look: 'paper',
+      width: TICKET.width - 2 * TICKET.pad,
+      height: 48,
+      cap: 14,
+      onClick: () => this.choose(detector),
+    });
+    // The button is never greyed out, but a click can still do nothing.
+    makeClickable(button, { when: () => this.canChoose(detector) });
+    const stamp = this.add.graphics();
+    const size = stampSize('EQUIPPED');
+    const stampUnit = Math.max(1, Math.round(2.5 * this.k));
+    drawStamp(
+      stamp,
+      'EQUIPPED',
+      centre - Math.floor((size.width * stampUnit) / 2),
+      buttonY - Math.floor((size.height * stampUnit) / 2),
+      stampUnit,
+      PAPER.red,
+    );
+    content.add([button, stamp]);
+    return { detector, button, stamp };
+  }
+
+  /** Text whose capitals are about `cap` design px tall (x is in game pixels). */
   private text(
-    x: number,
+    cap: number,
     y: number,
-    text: string,
+    value: string,
     tint: number,
-    size = 8,
   ): Phaser.GameObjects.BitmapText {
+    const font = bodyFontFor(cap * this.k);
     return this.add
-      .bitmapText(
-        px(x, this.k),
-        px(y, this.k),
-        PIXEL_FONT,
-        text,
-        fontSize(size, this.k),
-      )
+      .bitmapText(0, px(y, this.k), font.font, value, font.size)
       .setTint(tint);
   }
 }
 
-/** Range, depth and battery in plain words, e.g. "Hears 6 m around you". */
-function statsLine(detector: DetectorDef): string {
+/** Label and value of each stat on a detector's ticket. */
+function statLines(detector: DetectorDef): [string, string][] {
   return [
-    `Hears ${detector.radiusPx / PX_PER_METRE} m around you`,
-    `Reaches ${detector.maxDepthCm} cm deep`,
-    `${detector.runSeconds} s per run`,
-  ].join('  ');
-}
-
-/** The detector's features, or that it has none. */
-function featureLine(detector: DetectorDef): string {
-  const features = [
-    detector.discrimination ? 'Discrimination (no junk beeps)' : '',
-    detector.targetId ? 'Target ID (names the metal)' : '',
-  ].filter(Boolean);
-  return features.length > 0 ? features.join(' + ') : 'No extra features';
+    ['Range', `${detector.radiusPx / PX_PER_METRE} m`],
+    ['Depth', `${detector.maxDepthCm} cm`],
+    ['Run time', `${detector.runSeconds} s`],
+    ['Ignores junk', detector.discrimination ? 'Yes' : 'No'],
+    ['Names metal', detector.targetId ? 'Yes' : 'No'],
+  ];
 }

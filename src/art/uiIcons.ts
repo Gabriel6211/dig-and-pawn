@@ -17,17 +17,6 @@ export const UI_ICONS: Readonly<Record<string, PixelMap>> = {
     '.oOOOOo.',
     '..oooo..',
   ],
-  // Pause: two cream bars with a dark outline, lit from the top-left.
-  'icon-pause': [
-    'ooo..ooo',
-    'oso..oso',
-    'oso..oso',
-    'oso..oso',
-    'oso..oso',
-    'oso..oso',
-    'oto..oto',
-    'ooo..ooo',
-  ],
   // A leather satchel: handle, flap and a brass buckle.
   'icon-bag': [
     '..oooo..',

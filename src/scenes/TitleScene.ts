@@ -1,28 +1,48 @@
 import Phaser from 'phaser';
+import { version } from '../../package.json';
+import { drawDuskBeach } from '../art/duskBeach';
 import { playMusic } from '../audio/audio';
 import { SHOP_MUSIC } from '../data/sounds';
 import { gameStore } from '../systems/gameStore';
 import { hasProgress } from '../systems/state';
-import { Button } from '../ui/Button';
-import { COLORS } from '../ui/colors';
+import { drawPixelIcon } from '../ui/Button';
+import { paletteColor } from '../ui/colors';
 import { Menu } from '../ui/Menu';
-import { PIXEL_FONT, PIXEL_FONT_BOLD } from '../ui/pixelFont';
-import { SHOP_THEME } from '../ui/shopTheme';
+import { createMenuButton, menuIcon, type MenuIcon } from '../ui/menuStyle';
+import { bodyFontFor, PIXEL_FONT_BOLD, pixelFontSize } from '../ui/pixelFont';
 import { askOverMenu } from './ConfirmScene';
-import { fontSize, MIN_WIDTH, px, safeArea, uiScale } from './layout';
+import { MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
 import { SceneKey, type SettingsData } from './sceneKeys';
 import { fadeIn, fadeTo } from './transition';
 
 // Sizes in pixels of the 960x540 design, scaled by the UI scale k (layout.ts).
-const BUTTON_WIDTH = 256;
-const BUTTON_HEIGHT = 40;
-const BUTTON_TOP = 276;
-const BUTTON_STEP = 52;
+const LOGO_TOP = 48;
+/** Logo font pixels per design pixel (7 of them make a capital). */
+const LOGO_SCALE = 10;
+/** The logo's copies: offset and colour, bottom one first. */
+const LOGO_LAYERS = [
+  [8, 12, 'o'],
+  [8, 8, 'e'],
+  [4, 4, 'r'],
+  [0, 0, 'Y'],
+] as const;
+const PRIMARY = { y: 386, width: 340, height: 68, cap: 18, edge: 8, drop: 6 };
+const SECONDARY = {
+  y: 460,
+  width: 162,
+  height: 52,
+  gap: 16,
+  cap: 13,
+  edge: 6,
+  drop: 4,
+  iconPixel: 2,
+};
+const STATUS_Y = 498;
 
 /**
- * The title screen (R1): Continue, New game, Settings, Credits. The logo is a
- * placeholder made of text until it gets real art.
+ * The title screen (R1): Continue, New game, Settings, Credits, over a
+ * beach at dusk (A15, the owner's mockup).
  *
  * New game never wipes progress by accident: it asks first (No comes first),
  * and gameStore.newGame() copies the old game before replacing it.
@@ -38,77 +58,121 @@ export class TitleScene extends Phaser.Scene {
     this.leaving = false;
     const k = uiScale(this.scale.width, this.scale.height);
     const s = (n: number) => px(n, k);
-    this.cameras.main.setBackgroundColor(SHOP_THEME.tray);
     playMusic(SHOP_MUSIC);
+    const beach = this.add.graphics();
     const content = this.add.container();
     const centred = (
       y: number,
       value: string,
       tint: number,
-      size = fontSize(8, k),
-      font: string = PIXEL_FONT,
+      size: number,
+      font: string,
+      spacing = 0,
     ) => {
       const label = this.add
-        .bitmapText(0, s(y), font, value, size)
+        .bitmapText(0, y, font, value, size)
+        .setLetterSpacing(spacing)
         .setTint(tint);
       label.x = Math.floor((s(MIN_WIDTH) - label.width) / 2);
       content.add(label);
       return label;
     };
 
-    // The placeholder logo: big letters with a hard shadow.
-    const logoSize = 5 * fontSize(8, k);
-    const shadow = centred(
-      96,
-      'DIG & PAWN',
-      SHOP_THEME.woodDark,
-      logoSize,
-      PIXEL_FONT_BOLD,
-    );
-    const drop = logoSize / 8;
-    shadow.x += drop;
-    shadow.y += drop;
-    centred(96, 'DIG & PAWN', COLORS.gold, logoSize, PIXEL_FONT_BOLD);
+    // The logo: big letters over their stacked hard shadows, lowest first.
+    const logoScale = Math.floor(LOGO_SCALE * k);
+    for (const [dx, dy, color] of LOGO_LAYERS) {
+      const layer = centred(
+        s(LOGO_TOP) + s(dy),
+        'DIG & PAWN',
+        paletteColor(color),
+        pixelFontSize(logoScale),
+        PIXEL_FONT_BOLD,
+      );
+      layer.x += s(dx);
+    }
+    const tag = bodyFontFor(13 * k);
+    for (const [drop, color] of [
+      [s(2), 'e'],
+      [0, 's'],
+    ] as const) {
+      const layer = centred(
+        s(LOGO_TOP) + 7 * logoScale + s(30) + drop,
+        'DETECT - DIG - HAGGLE',
+        paletteColor(color),
+        tag.size,
+        tag.font,
+        s(1),
+      );
+      layer.x += drop;
+    }
 
     const { money, day } = gameStore.get();
     const progress = hasProgress(gameStore.get());
     const recovered = gameStore.loadStatus === 'recovered' && !progress;
+    const small = bodyFontFor(10 * k);
     const status = centred(
-      232,
-      progress
-        ? `Day ${day}   $${money}`
-        : recovered
-          ? "Your save couldn't be read. A copy of it was kept."
-          : '',
-      recovered ? COLORS.danger : COLORS.text,
+      s(STATUS_Y),
+      recovered ? "Your save couldn't be read. A copy of it was kept." : '',
+      paletteColor('R'),
+      small.size,
+      small.font,
     );
 
-    const entries: [string, () => void][] = [
-      ['New game', () => this.askNewGame(status)],
-      ['Settings', () => this.openSettings()],
-      ['Credits', () => this.leave(SceneKey.Credits)],
-    ];
-    if (progress) {
-      entries.unshift(['Continue', () => this.leave(SceneKey.Shop, {})]);
-    }
-    const buttons = entries.map(([label, onClick], i) => {
-      const button = new Button(
-        this,
-        s(MIN_WIDTH / 2),
-        s(BUTTON_TOP + BUTTON_HEIGHT / 2 + i * BUTTON_STEP),
-        {
-          label,
-          width: s(BUTTON_WIDTH),
-          height: s(BUTTON_HEIGHT),
-          fontSize: fontSize(8, k),
-          k,
-          onClick,
-        },
-      );
-      content.add(button);
-      return button;
+    // The mockup shows a first visit; with a game saved, Continue is the big
+    // button and New game joins the row below it.
+    const newGame = () => this.askNewGame(status);
+    const primary = createMenuButton(this, s(MIN_WIDTH / 2), s(PRIMARY.y), k, {
+      ...PRIMARY,
+      label: progress ? 'Continue' : 'New game',
+      subtitle: progress ? `Day ${day}   $${money}` : undefined,
+      look: 'orange',
+      icon: progress ? 'play' : 'shovel',
+      onClick: progress ? () => this.leave(SceneKey.Shop, {}) : newGame,
     });
+    const row: [string, MenuIcon, () => void][] = [
+      ['Settings', 'gear', () => this.openSettings()],
+      ['Credits', 'star', () => this.leave(SceneKey.Credits)],
+    ];
+    if (progress) row.unshift(['New game', 'shovel', newGame]);
+    const step = SECONDARY.width + SECONDARY.gap;
+    const buttons = [
+      primary,
+      ...row.map(([label, icon, onClick], i) =>
+        createMenuButton(
+          this,
+          s(MIN_WIDTH / 2 + (i - (row.length - 1) / 2) * step),
+          s(SECONDARY.y),
+          k,
+          { ...SECONDARY, label, icon, look: 'wood', onClick },
+        ),
+      ),
+    ];
+    content.add(buttons);
+
+    // The pixel arrow left of the selected button.
+    const arrow = this.add.graphics().setVisible(false);
+    const arrowPixel = Math.max(1, Math.round(3 * k));
+    drawPixelIcon(arrow, menuIcon('play', paletteColor('e')), 0, 0, arrowPixel);
+    content.add(arrow);
+    const placeArrow = () => {
+      const lit = buttons.find((button) => button.isFocused);
+      // The row's buttons stand side by side, so only the first has room.
+      arrow.setVisible(lit === primary || lit === buttons[1]);
+      if (!lit) return;
+      arrow.setPosition(
+        lit.x - Math.floor(lit.width / 2) - s(20) - 5 * arrowPixel,
+        lit.y - 4 * arrowPixel,
+      );
+    };
+    for (const button of buttons) button.on('focuschange', placeArrow);
     new Menu(this, buttons);
+
+    const corner = (value: string) =>
+      this.add
+        .bitmapText(0, 0, small.font, value, small.size)
+        .setTint(paletteColor('o'));
+    const versionText = corner(`v${version}`);
+    const hintText = corner('Arrows select - Enter confirm');
 
     // The F9 debug panel can import or reset a save while this is open.
     const unsubscribe = gameStore.subscribe(() => {
@@ -124,6 +188,10 @@ export class TitleScene extends Phaser.Scene {
       }
       const safe = safeArea(width, height, k);
       content.setPosition(safe.x, safe.y);
+      drawDuskBeach(beach, width, height, k);
+      const cornerY = height - s(10) - small.height;
+      versionText.setPosition(s(20), cornerY);
+      hintText.setPosition(width - s(20) - Math.ceil(hintText.width), cornerY);
     });
     fadeIn(this);
   }
@@ -160,7 +228,7 @@ export class TitleScene extends Phaser.Scene {
     if (!status.active) return;
     status
       .setText("Couldn't back up your game, so nothing was changed.")
-      .setTint(COLORS.danger);
+      .setTint(paletteColor('R'));
     status.x = Math.floor((this.scaledWidth() - status.width) / 2);
   }
 

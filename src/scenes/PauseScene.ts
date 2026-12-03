@@ -1,22 +1,31 @@
 import Phaser from 'phaser';
+import { drawStamp, stampSize } from '../art/stamp';
 import { gameStore } from '../systems/gameStore';
-import { Button } from '../ui/Button';
 import { COLORS } from '../ui/colors';
 import { Menu } from '../ui/Menu';
-import { Panel } from '../ui/Panel';
-import { PIXEL_FONT } from '../ui/pixelFont';
+import {
+  createMenuButton,
+  drawBarcode,
+  drawDashes,
+  drawTicket,
+  type MenuButtonLook,
+  type MenuIcon,
+  PAPER,
+} from '../ui/menuStyle';
+import { bodyFontFor } from '../ui/pixelFont';
 import { askOverMenu } from './ConfirmScene';
-import { fontSize, px, safeArea, uiScale } from './layout';
+import { px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
 import type { RunScene } from './RunScene';
 import { SceneKey, type PauseData, type SettingsData } from './sceneKeys';
 import type { ShopScene } from './ShopScene';
 
 // Sizes in pixels of the 960x540 design, scaled by the UI scale k (layout.ts).
-const PANEL_WIDTH = 360;
-const PANEL_HEIGHT = 272;
-const BUTTON_WIDTH = 256;
-const BUTTON_HEIGHT = 40;
+const PANEL_WIDTH = 380;
+const PANEL_HEIGHT = 438;
+const PAD = 30;
+/** How dark the paused game gets behind the ticket. */
+const DIM_ALPHA = 0.78;
 
 /**
  * The Pause overlay (A8): P or the HUD's pause button opens it on any screen.
@@ -28,6 +37,7 @@ const BUTTON_HEIGHT = 40;
  * running scene freezes the game exactly where it was. The HUD (UIScene)
  * keeps running so its pause button can close this again.
  *
+ * It's a pawn ticket (A15, the owner's mockup) that says where you are.
  * Resume, Settings, or Quit to title (R1). Quitting saves; it asks first when
  * something would be lost: a run's finds, or the rest of the shop's customers.
  */
@@ -67,47 +77,101 @@ export class PauseScene extends Phaser.Scene {
     const s = (n: number) => px(n, k);
     const panelWidth = s(PANEL_WIDTH);
     const panelHeight = s(PANEL_HEIGHT);
-    const dim = this.add.rectangle(0, 0, 1, 1, COLORS.shade, 0.6).setOrigin(0);
+    // The paused screen stays visible behind the ticket.
+    const dim = this.add
+      .rectangle(0, 0, 1, 1, COLORS.shade, DIM_ALPHA)
+      .setOrigin(0);
     // Catch clicks on the backdrop so they don't reach the HUD below.
     dim.setInteractive();
     const panel = this.add.container();
-    panel.add(new Panel(this, 0, 0, panelWidth, panelHeight, 'panel', k));
+    const g = this.add.graphics();
+    panel.add(g);
+    drawTicket(g, 0, 0, panelWidth, panelHeight, k);
+    const left = s(PAD);
+    const right = panelWidth - s(PAD);
     const text = (
-      x: number,
-      y: number,
+      cap: number,
+      centreY: number,
       value: string,
-      tint: number = COLORS.text,
+      tint: number,
+      align: 'left' | 'right' | 'centre',
     ) => {
+      const font = bodyFontFor(cap * k);
       const label = this.add
-        .bitmapText(s(x), s(y), PIXEL_FONT, value, fontSize(8, k))
+        .bitmapText(0, 0, font.font, value, font.size)
         .setTint(tint);
+      const width = Math.ceil(label.width);
+      const x =
+        align === 'left'
+          ? left
+          : align === 'right'
+            ? right - width
+            : Math.floor((panelWidth - width) / 2);
+      label.setPosition(x, s(centreY) - Math.floor(font.height / 2));
       panel.add(label);
       return label;
     };
-    const title = text(0, 20, 'PAUSED', COLORS.gold);
-    title.x = Math.floor((panelWidth - title.width) / 2);
 
-    const button = (y: number, label: string, onClick: () => void) => {
-      const b = new Button(this, s(PANEL_WIDTH / 2), s(y), {
+    const { lines, ticket } = this.ticketInfo();
+    text(10, 29, 'PAWN TICKET', PAPER.label, 'left');
+    text(10, 29, `No. ${ticket}`, PAPER.label, 'right');
+    drawDashes(g, left, s(46), right - left, s(8), s(4));
+    const stamp = stampSize('PAUSED');
+    const unit = Math.max(1, Math.round(4 * k));
+    drawStamp(
+      g,
+      'PAUSED',
+      Math.floor((panelWidth - stamp.width * unit) / 2),
+      s(94) - Math.floor((stamp.height * unit) / 2),
+      unit,
+      PAPER.red,
+    );
+    lines.forEach(([label, value], i) => {
+      const y = 150 + i * 28;
+      const name = text(11, y, label, PAPER.label, 'left');
+      const amount = text(11, y, value, PAPER.value, 'right');
+      const start = Math.ceil(name.x + name.width) + s(8);
+      drawDashes(g, start, s(y + 4), amount.x - s(8) - start, s(2), s(2));
+    });
+
+    const button = (
+      y: number,
+      height: number,
+      label: string,
+      look: MenuButtonLook,
+      icon: MenuIcon,
+      onClick: () => void,
+    ) => {
+      const b = createMenuButton(this, s(PANEL_WIDTH / 2), s(y), k, {
         label,
-        width: s(BUTTON_WIDTH),
-        height: s(BUTTON_HEIGHT),
-        fontSize: fontSize(8, k),
-        k,
+        look,
+        icon,
+        width: PANEL_WIDTH - 2 * PAD,
+        height,
+        cap: look === 'orange' ? 15 : 14,
         onClick,
       });
       panel.add(b);
       return b;
     };
-
     const buttons = [
-      button(80, 'Resume', () => this.close()),
-      button(132, 'Settings', () => this.openSettings()),
-      button(184, 'Quit to title', () => this.askQuit()),
+      button(230, 56, 'Resume', 'orange', 'play', () => this.close()),
+      button(294, 52, 'Settings', 'paper', 'gear', () => this.openSettings()),
+      button(356, 52, 'Quit to title', 'danger', 'door', () => this.askQuit()),
     ];
     new Menu(this, buttons);
-    this.muteText = text(0, 228, 'Sound muted', COLORS.textDim);
-    this.muteText.x = Math.floor((panelWidth - this.muteText.width) / 2);
+
+    const barcode = Math.max(1, Math.round(2 * k));
+    drawBarcode(g, left, s(396), s(24), barcode);
+    text(10, 412, 'ESC to resume', PAPER.label, 'right');
+    // Below the ticket, over the dimmed game.
+    this.muteText = text(
+      10,
+      PANEL_HEIGHT + 26,
+      'Sound muted',
+      COLORS.text,
+      'centre',
+    );
     this.showMute();
 
     const keyboard = this.input.keyboard;
@@ -155,6 +219,38 @@ export class PauseScene extends Phaser.Scene {
       }
     });
     this.scene.stop();
+  }
+
+  /** The ticket's number (the run) and its two lines, for the paused screen. */
+  private ticketInfo(): { ticket: string; lines: [string, string][] } {
+    const { money, stats } = gameStore.get();
+    const run = this.paused.find((s) => s.scene.key === SceneKey.Run) as
+      RunScene | undefined;
+    // stats.runs counts finished runs, so the one being played is the next.
+    const number = stats.runs + (run?.inProgress ? 1 : 0);
+    const ticket = `${Math.max(1, number)}`.padStart(4, '0');
+    if (run) {
+      return {
+        ticket,
+        lines: [
+          ['Location', run.placeName],
+          ['Finds this run', `${run.findCount}`],
+        ],
+      };
+    }
+    const keys = this.pausedKeys();
+    const place = keys.includes(SceneKey.LocationSelect)
+      ? 'Map'
+      : keys.includes(SceneKey.RunSummary)
+        ? 'Run results'
+        : 'Pawn shop';
+    return {
+      ticket,
+      lines: [
+        ['Location', place],
+        ['Cash', `$${money}`],
+      ],
+    };
   }
 
   private pausedKeys(): string[] {

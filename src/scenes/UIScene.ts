@@ -2,11 +2,10 @@ import Phaser from 'phaser';
 import { MONEY_COUNT_MS } from '../data/juice';
 import { gameStore } from '../systems/gameStore';
 import { countedMoney, moneyChangeText } from '../systems/juice';
-import { Button } from '../ui/Button';
+import type { Button } from '../ui/Button';
 import { COLORS } from '../ui/colors';
 import {
   HUD_BAND_HEIGHT,
-  HUD_BUTTON_SIZE,
   HUD_CENTRE_Y,
   HUD_ICON_GAP,
   HUD_ICON_SCALE,
@@ -16,8 +15,10 @@ import {
   HUD_TEXT_Y,
 } from '../ui/hud';
 import { PIXEL_FONT } from '../ui/pixelFont';
-import { ICON_MONEY, ICON_PAUSE } from '../ui/uiKit';
+import { createPauseButton, pauseButtonSize } from '../ui/pauseButton';
+import { ICON_MONEY } from '../ui/uiKit';
 import { bump, floatAway } from './effects';
+import { uiScale } from './layout';
 import { togglePause } from './PauseScene';
 import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
@@ -94,15 +95,10 @@ export class UIScene extends Phaser.Scene {
     const unsubscribe = gameStore.subscribe(showMoney);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, unsubscribe);
 
-    // Pause (A8): the pause button or P, on every screen from here on.
-    const pause = new Button(this, 0, 0, {
-      label: '',
-      icon: ICON_PAUSE,
-      iconScale: HUD_ICON_SCALE,
-      width: HUD_BUTTON_SIZE,
-      height: HUD_BUTTON_SIZE,
-      onClick: () => togglePause(this),
-    });
+    // Pause (A8): the pause button or P, on every screen from here on. The
+    // button is the shop's (A15), rebuilt in onLayout for a new UI scale.
+    let pause: Button | null = null;
+    let pauseK = 0;
     // The shop and its book show money and pause in their own top band.
     // Paused counts too: the pause menu pauses the shop, which then isn't
     // "active", and our own pause button would appear on top of the shop's.
@@ -112,7 +108,7 @@ export class UIScene extends Phaser.Scene {
       );
       coin.setVisible(!inShop);
       money.setVisible(!inShop);
-      pause.setVisible(!inShop);
+      pause?.setVisible(!inShop);
     };
     this.events.on(Phaser.Scenes.Events.UPDATE, showInShop);
     // Quitting to the title stops the HUD, and the next game starts it again.
@@ -124,8 +120,16 @@ export class UIScene extends Phaser.Scene {
     });
 
     // Anchored to the screen corners, not the safe area (see layout.ts).
-    onLayout(this, (width) => {
-      pause.setPosition(width - HUD_MARGIN - HUD_BUTTON_SIZE / 2, HUD_CENTRE_Y);
+    onLayout(this, (width, height) => {
+      const size = pauseButtonSize(width, height);
+      const k = uiScale(width, height);
+      if (!pause || k !== pauseK) {
+        pause?.destroy();
+        pause = createPauseButton(this, size, k, () => togglePause(this));
+        pauseK = k;
+        showInShop();
+      }
+      pause.setPosition(width - HUD_MARGIN - Math.ceil(size / 2), HUD_CENTRE_Y);
     });
   }
 }
