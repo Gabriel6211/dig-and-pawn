@@ -14,18 +14,19 @@ import type { ItemDef, Rarity } from '../types/items';
 import { makeClickable } from '../ui/clickable';
 import { drawPixelIcon } from '../ui/Button';
 import { RARITY_COLORS } from '../ui/colors';
-import { claimKey, Menu } from '../ui/Menu';
+import { claimKey, Menu, type MenuItem } from '../ui/Menu';
 import { fillRing } from '../ui/Panel';
 import { bodyFontFor } from '../ui/pixelFont';
+import { createPauseButton } from '../ui/pauseButton';
 import { SHOP_ICONS } from '../ui/shopTheme';
 import {
   BOOK,
-  bookBackdrop,
   BookButton,
   drawMark,
   MARK_SIZE,
   type MarkShape,
 } from './bookParts';
+import { addBackdrop } from './backdrop';
 import { MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { togglePause } from './PauseScene';
 import { onLayout } from './resize';
@@ -121,7 +122,7 @@ export class BookScene extends Phaser.Scene {
   create(): void {
     this.k = uiScale(this.scale.width, this.scale.height);
     lastTab = this.tab;
-    const backdrop = bookBackdrop(this);
+    const backdrop = addBackdrop(this);
     // Clicking outside the book closes it; the cover's zone is in the way.
     const dim = this.add
       .rectangle(0, 0, 1, 1, BOOK.night, 0.5)
@@ -527,8 +528,8 @@ export class BookScene extends Phaser.Scene {
     return buttons;
   }
 
-  /** Money top left; Close and Pause top right, brown like the cover. */
-  private makeHud(content: Phaser.GameObjects.Container): BookButton[] {
+  /** Money top left; Close (brown like the cover) and the shared pause button top right. */
+  private makeHud(content: Phaser.GameObjects.Container): MenuItem[] {
     const coin = this.add.graphics();
     const unit = Math.max(2, Math.round(2.2 * this.k));
     const middle = this.p(30);
@@ -579,19 +580,13 @@ export class BookScene extends Phaser.Scene {
     const u = Math.max(1, Math.round(1.4 * this.k));
     const size = this.p(36);
     const pauseX = this.p(936) - size;
-    const pause = button(
-      pauseX,
-      size,
-      () => togglePause(this),
-      (g) => {
-        const h = this.p(14);
-        const w = this.p(5);
-        const top = Math.floor((size - h) / 2);
-        const mid = Math.floor(size / 2);
-        g.fillRect(mid - this.p(2.5) - w, top, w, h);
-        g.fillRect(mid + this.p(2.5), top, w, h);
-      },
+    const pause = createPauseButton(this, size, this.k, () =>
+      togglePause(this),
+    ).setPosition(
+      pauseX + Math.floor(size / 2),
+      this.p(12) + Math.floor(size / 2),
     );
+    content.add(pause);
     const label = this.newText('Close', 15).setTint(BOOK.paper);
     const pad = this.p(14);
     const cross = 7 * u;

@@ -2,22 +2,15 @@ import Phaser from 'phaser';
 import { MONEY_COUNT_MS } from '../data/juice';
 import { gameStore } from '../systems/gameStore';
 import { countedMoney, moneyChangeText } from '../systems/juice';
-import { Button } from '../ui/Button';
+import type { Button } from '../ui/Button';
 import { COLORS } from '../ui/colors';
-import {
-  HUD_BAND_HEIGHT,
-  HUD_BUTTON_SIZE,
-  HUD_CENTRE_Y,
-  HUD_ICON_GAP,
-  HUD_ICON_SCALE,
-  HUD_ICON_Y,
-  HUD_MARGIN,
-  HUD_TEXT_SIZE,
-  HUD_TEXT_Y,
-} from '../ui/hud';
-import { PIXEL_FONT } from '../ui/pixelFont';
-import { ICON_MONEY, ICON_PAUSE } from '../ui/uiKit';
+import { HUD_BAND_HEIGHT, HUD_CENTRE_Y, HUD_MARGIN } from '../ui/hud';
+import { HudPlaque } from '../ui/hudPlaque';
+import { PIXEL_FONT, PIXEL_FONT_SIZE } from '../ui/pixelFont';
+import { createPauseButton, hudLine, pauseButtonSize } from '../ui/pauseButton';
+import { ICON_MONEY } from '../ui/uiKit';
 import { bump, floatAway } from './effects';
+import { uiScale } from './layout';
 import { togglePause } from './PauseScene';
 import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
@@ -37,27 +30,14 @@ export class UIScene extends Phaser.Scene {
   }
 
   create(): void {
-    // The coin icon says "money", so the number goes without a $.
-    const coin = this.add
-      .image(HUD_MARGIN, HUD_ICON_Y, ICON_MONEY)
-      .setOrigin(0)
-      .setScale(HUD_ICON_SCALE);
-    const money = this.add
-      .bitmapText(
-        HUD_MARGIN + 8 * HUD_ICON_SCALE + HUD_ICON_GAP,
-        HUD_TEXT_Y,
-        PIXEL_FONT,
-        '',
-        HUD_TEXT_SIZE,
-      )
-      .setTint(COLORS.gold);
+    const money = new HudPlaque(this, ICON_MONEY, COLORS.gold).setX(HUD_MARGIN);
     // The money on screen counts to the new amount instead of jumping, and a
     // "+$X" / "-$X" floats under it so you see where the money went (A10).
     let target = gameStore.get().money;
     let shown = target;
     const counter = { t: 0 };
     let counting: Phaser.Tweens.Tween | null = null;
-    money.setText(`${shown}`);
+    money.setText(`$${shown}`);
     const showMoney = () => {
       const next = gameStore.get().money;
       if (next === target) return;
@@ -73,19 +53,18 @@ export class UIScene extends Phaser.Scene {
         ease: 'Quad.Out',
         onUpdate: () => {
           shown = countedMoney(from, next, counter.t);
-          money.setText(`${shown}`);
+          money.setText(`$${shown}`);
         },
         onComplete: () => {
           shown = next;
-          money.setText(`${shown}`);
+          money.setText(`$${shown}`);
         },
       });
       // The shop has its own money plaque (and pop-up) and hides this one.
       if (!money.visible) return;
-      // 4x text bumped by 0.25 is 5x: still whole font pixels.
-      bump(this, money);
+      bump(this, money.label);
       const pop = this.add
-        .bitmapText(money.x, HUD_BAND_HEIGHT, PIXEL_FONT, '', HUD_TEXT_SIZE / 2)
+        .bitmapText(money.x, HUD_BAND_HEIGHT, PIXEL_FONT, '', PIXEL_FONT_SIZE)
         .setText(moneyChangeText(change))
         .setTint(change > 0 ? COLORS.gold : COLORS.danger);
       floatAway(this, pop, 24, 1_200, 200);
@@ -94,15 +73,10 @@ export class UIScene extends Phaser.Scene {
     const unsubscribe = gameStore.subscribe(showMoney);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, unsubscribe);
 
-    // Pause (A8): the pause button or P, on every screen from here on.
-    const pause = new Button(this, 0, 0, {
-      label: '',
-      icon: ICON_PAUSE,
-      iconScale: HUD_ICON_SCALE,
-      width: HUD_BUTTON_SIZE,
-      height: HUD_BUTTON_SIZE,
-      onClick: () => togglePause(this),
-    });
+    // Pause (A8): the pause button or P, on every screen from here on. The
+    // button is the shop's (A15), rebuilt in onLayout for a new UI scale.
+    let pause: Button | null = null;
+    let pauseK = 0;
     // The shop and its book show money and pause in their own top band.
     // Paused counts too: the pause menu pauses the shop, which then isn't
     // "active", and our own pause button would appear on top of the shop's.
@@ -110,9 +84,8 @@ export class UIScene extends Phaser.Scene {
       const inShop = [SceneKey.Shop, SceneKey.Book].some(
         (key) => this.scene.isActive(key) || this.scene.isPaused(key),
       );
-      coin.setVisible(!inShop);
       money.setVisible(!inShop);
-      pause.setVisible(!inShop);
+      pause?.setVisible(!inShop);
     };
     this.events.on(Phaser.Scenes.Events.UPDATE, showInShop);
     // Quitting to the title stops the HUD, and the next game starts it again.
@@ -124,8 +97,20 @@ export class UIScene extends Phaser.Scene {
     });
 
     // Anchored to the screen corners, not the safe area (see layout.ts).
-    onLayout(this, (width) => {
-      pause.setPosition(width - HUD_MARGIN - HUD_BUTTON_SIZE / 2, HUD_CENTRE_Y);
+    onLayout(this, (width, height) => {
+      const size = pauseButtonSize(width, height);
+      const k = uiScale(width, height);
+      money.resize();
+      if (!pause || k !== pauseK) {
+        pause?.destroy();
+        pause = createPauseButton(this, size, k, () => togglePause(this));
+        pauseK = k;
+        showInShop();
+      }
+      pause.setPosition(
+        width - HUD_MARGIN - hudLine(width, height) - Math.ceil(size / 2),
+        HUD_CENTRE_Y,
+      );
     });
   }
 }

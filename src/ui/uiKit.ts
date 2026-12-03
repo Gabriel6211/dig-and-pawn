@@ -47,7 +47,6 @@ export const frameKey = (style: PanelStyle): string => `ui-${style}`;
 export const ICON_MONEY = 'icon-money';
 export const ICON_TIME = 'icon-time';
 export const ICON_BAG = 'icon-bag';
-export const ICON_PAUSE = 'icon-pause';
 /** Upgrade tree art (A11, src/art/treeArt.ts). */
 export const TREE_COIN = 'tree-coin';
 export const TREE_CHECK = 'tree-check';

@@ -27,43 +27,6 @@ export const BOOK = {
   gap: 0x120f1d,
 } as const;
 
-/** Texture key of the blurred shop behind the book. */
-const BACKDROP = 'book-backdrop';
-
-/**
- * Keeps a blurred picture of the shop to show behind the book. Shrinking a
- * picture and stretching it back smoothly blurs it, on every browser.
- */
-export function setBookBackdrop(
-  scene: Phaser.Scene,
-  picture: HTMLImageElement,
-): void {
-  let source: HTMLImageElement | HTMLCanvasElement = picture;
-  for (const part of [2, 4, 8, 4]) {
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.ceil(picture.width / part));
-    canvas.height = Math.max(1, Math.ceil(picture.height / part));
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
-    source = canvas;
-  }
-  if (scene.textures.exists(BACKDROP)) scene.textures.remove(BACKDROP);
-  scene.textures
-    .addCanvas(BACKDROP, source as HTMLCanvasElement)
-    ?.setFilter(Phaser.Textures.FilterMode.LINEAR);
-}
-
-/** The backdrop image, if the shop left one (see setBookBackdrop). */
-export function bookBackdrop(
-  scene: Phaser.Scene,
-): Phaser.GameObjects.Image | null {
-  return scene.textures.exists(BACKDROP)
-    ? scene.add.image(0, 0, BACKDROP).setOrigin(0)
-    : null;
-}
-
 const MARK_ROWS = {
   circle: [3, 5, 7, 7, 7, 5, 3],
   diamond: [1, 3, 5, 7, 5, 3, 1],

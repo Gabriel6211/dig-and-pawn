@@ -1,34 +1,43 @@
 import Phaser from 'phaser';
+import { drawDuskBeach } from '../art/duskBeach';
 import {
   stepVolume,
   volumeLabel,
   type AudioChannel,
 } from '../systems/audioSettings';
 import { gameStore } from '../systems/gameStore';
-import { Button } from '../ui/Button';
+import type { Button } from '../ui/Button';
 import { COLORS } from '../ui/colors';
 import { Menu } from '../ui/Menu';
-import { Panel } from '../ui/Panel';
-import { PIXEL_FONT } from '../ui/pixelFont';
-import { SHOP_THEME } from '../ui/shopTheme';
-import { fontSize, px, safeArea, uiScale } from './layout';
+import {
+  createHeading,
+  createMenuButton,
+  drawBarcode,
+  drawDashes,
+  drawTicket,
+  menuButtonLook,
+  type MenuButtonLook,
+  PAPER,
+} from '../ui/menuStyle';
+import { bodyFontFor } from '../ui/pixelFont';
+import { px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
 import { SceneKey, type SettingsData } from './sceneKeys';
 
 // Sizes in pixels of the 960x540 design, scaled by the UI scale k (layout.ts).
 const PANEL_WIDTH = 840;
-const PANEL_HEIGHT = 408;
+const PANEL_HEIGHT = 432;
 /** The volume bar: one square per 10%. */
 const PIP = 12;
 const PIP_GAP = 4;
 const PIPS = 10;
-const SMALL_BUTTON = 36;
+const SMALL_BUTTON = 40;
+const BUTTON_HEIGHT = 44;
 const WIDE_BUTTON = 256;
 /** Centre of the left half's buttons. */
 const LEFT_CENTRE = 220;
-/** The controls list on the right: names, then keys. */
+/** The controls list on the right: names, then keys on the right. */
 const CONTROLS_X = 472;
-const CONTROLS_KEYS_X = 580;
 
 /** The controls, for reading only (changing them would be its own task). */
 const CONTROLS: readonly (readonly [string, string])[] = [
@@ -75,25 +84,43 @@ export class SettingsScene extends Phaser.Scene {
     const s = (n: number) => px(n, k);
     const panelWidth = s(PANEL_WIDTH);
     const panelHeight = s(PANEL_HEIGHT);
-    // Solid, and it catches clicks so they don't reach the HUD below.
-    const back = this.add.rectangle(0, 0, 1, 1, SHOP_THEME.tray).setOrigin(0);
+    // Over the title's beach, or the paused game when Pause opened it. The dim
+    // layer catches clicks so they don't reach the HUD below.
+    const fromTitle = this.from.returnTo === SceneKey.Title;
+    const beach = fromTitle ? this.add.graphics() : null;
+    const back = this.add
+      .rectangle(0, 0, 1, 1, COLORS.shade, fromTitle ? 0.5 : 0.78)
+      .setOrigin(0);
     back.setInteractive();
     const panel = this.add.container();
-    panel.add(new Panel(this, 0, 0, panelWidth, panelHeight, 'panel', k));
+    const g = this.add.graphics();
+    panel.add(g);
+    drawTicket(g, 0, 0, panelWidth, panelHeight, k);
+    drawDashes(g, s(24), s(58), panelWidth - s(48), s(8), s(4));
+    const font = bodyFontFor(10 * k);
     const text = (
       x: number,
       y: number,
       value: string,
-      tint: number = COLORS.text,
+      tint: number = PAPER.value,
     ) => {
       const label = this.add
-        .bitmapText(s(x), s(y), PIXEL_FONT, value, fontSize(8, k))
+        .bitmapText(s(x), s(y), font.font, value, font.size)
         .setTint(tint);
       panel.add(label);
       return label;
     };
-    const title = text(0, 20, 'SETTINGS', COLORS.gold);
-    title.x = Math.floor((panelWidth - title.width) / 2);
+    panel.add(
+      createHeading(
+        this,
+        s(PANEL_WIDTH / 2),
+        s(34),
+        'SETTINGS',
+        18,
+        k,
+        PAPER.red,
+      ),
+    );
 
     const button = (
       x: number,
@@ -101,13 +128,16 @@ export class SettingsScene extends Phaser.Scene {
       label: string,
       width: number,
       onClick: () => void,
+      look: MenuButtonLook = 'paper',
     ) => {
-      const b = new Button(this, s(x), s(y), {
+      const small = width === SMALL_BUTTON;
+      const b = createMenuButton(this, s(x), s(y), k, {
         label,
-        width: s(width),
-        height: s(SMALL_BUTTON),
-        fontSize: fontSize(8, k),
-        k,
+        look,
+        width,
+        height: small ? SMALL_BUTTON : BUTTON_HEIGHT,
+        cap: small ? 14 : 12,
+        edge: small ? 4 : 6,
         onClick,
       });
       panel.add(b);
@@ -116,14 +146,14 @@ export class SettingsScene extends Phaser.Scene {
 
     // One row per channel: name, −, a bar of squares, +, the percentage.
     const rows: [AudioChannel, string, number][] = [
-      ['music', 'Music', 80],
-      ['sfx', 'Effects', 132],
+      ['music', 'Music', 98],
+      ['sfx', 'Effects', 150],
     ];
     const buttons: Button[] = [];
     const bars = {} as Record<AudioChannel, Phaser.GameObjects.Graphics>;
     const labels = {} as Record<AudioChannel, Phaser.GameObjects.BitmapText>;
     for (const [channel, name, y] of rows) {
-      text(24, y - 8, name);
+      text(24, y - 5, name);
       buttons.push(
         button(128, y, '-', SMALL_BUTTON, () => this.change(channel, -1)),
       );
@@ -132,23 +162,29 @@ export class SettingsScene extends Phaser.Scene {
       buttons.push(
         button(336, y, '+', SMALL_BUTTON, () => this.change(channel, 1)),
       );
-      labels[channel] = text(364, y - 8, '');
+      labels[channel] = text(364, y - 5, '');
     }
     this.bars = bars;
     this.labels = labels;
 
-    this.muteButton = button(LEFT_CENTRE, 188, '', WIDE_BUTTON, () =>
+    this.muteButton = button(LEFT_CENTRE, 208, '', WIDE_BUTTON, () =>
       this.toggleMute(),
     );
-    this.motionButton = button(LEFT_CENTRE, 236, '', WIDE_BUTTON, () =>
+    this.motionButton = button(LEFT_CENTRE, 262, '', WIDE_BUTTON, () =>
       this.toggleMotion(),
     );
-    this.fullscreenButton = button(LEFT_CENTRE, 284, '', WIDE_BUTTON, () =>
+    this.fullscreenButton = button(LEFT_CENTRE, 316, '', WIDE_BUTTON, () =>
       this.toggleFullscreen(),
     );
-    const done = button(PANEL_WIDTH / 2, 360, 'Back', WIDE_BUTTON, () =>
-      this.close(),
+    const done = button(
+      PANEL_WIDTH / 2,
+      388,
+      'Back',
+      WIDE_BUTTON,
+      () => this.close(),
+      'orange',
     );
+    drawBarcode(g, s(24), s(384), s(24), Math.max(1, Math.round(2 * k)));
     buttons.push(
       this.muteButton,
       this.motionButton,
@@ -157,11 +193,14 @@ export class SettingsScene extends Phaser.Scene {
     );
     new Menu(this, buttons);
 
-    text(CONTROLS_X, 72, 'CONTROLS', COLORS.gold);
+    text(CONTROLS_X, 86, 'CONTROLS', PAPER.red);
     CONTROLS.forEach(([name, keys], i) => {
-      const y = 108 + i * 28;
-      text(CONTROLS_X, y, name, COLORS.textDim);
-      text(CONTROLS_KEYS_X, y, keys);
+      const y = 120 + i * 30;
+      const label = text(CONTROLS_X, y, name, PAPER.label);
+      const value = text(0, y, keys);
+      value.x = panelWidth - s(24) - Math.ceil(value.width);
+      const start = Math.ceil(label.x + label.width) + s(8);
+      drawDashes(g, start, s(y + 8), value.x - s(8) - start, s(2), s(2));
     });
 
     const keyboard = this.input.keyboard;
@@ -187,6 +226,7 @@ export class SettingsScene extends Phaser.Scene {
         return;
       }
       back.setSize(width, height);
+      if (beach) drawDuskBeach(beach, width, height, this.k);
       const safe = safeArea(width, height, this.k);
       panel.setPosition(
         safe.x + Math.floor((safe.width - panelWidth) / 2),
@@ -247,20 +287,17 @@ export class SettingsScene extends Phaser.Scene {
       const g = this.bars[channel].clear();
       for (let i = 0; i < PIPS; i++) {
         const colour =
-          i >= filled
-            ? COLORS.barEmpty
-            : settings.muted
-              ? COLORS.textDim
-              : COLORS.barFull;
+          i >= filled ? PAPER.dashes : settings.muted ? PAPER.label : PAPER.red;
         g.fillStyle(colour).fillRect(i * step, 0, pip, pip);
       }
       this.labels[channel]
         .setText(volumeLabel(volumes[channel]))
-        .setTint(settings.muted ? COLORS.textDim : COLORS.text);
+        .setTint(settings.muted ? PAPER.label : PAPER.value);
     }
+    const look = menuButtonLook(settings.muted ? 'danger' : 'paper', this.k);
     this.muteButton
       .setLabel(settings.muted ? 'Sound: muted' : 'Sound: on')
-      .setLabelTint(settings.muted ? COLORS.danger : COLORS.text);
+      .setChunky(look.chunky, look.fill, look.text);
     this.motionButton.setLabel(
       settings.reduceMotion ? 'Motion: reduced' : 'Motion: full',
     );

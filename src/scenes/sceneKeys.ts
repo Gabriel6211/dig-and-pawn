@@ -130,8 +130,7 @@ export interface ConfirmData {
   yesLabel: string;
   noLabel: string;
   /**
-   * Yes can't be undone: puts No first, so pressing Enter twice keeps
-   * everything as it is (R1).
+   * Yes can't be undone: No is the orange button and Yes the red one (R1).
    */
   destructive?: boolean;
   /** Called once when it closes: true for yes, false for no (or Esc). */

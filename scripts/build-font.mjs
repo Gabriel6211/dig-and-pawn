@@ -11,7 +11,7 @@
 //
 // Every font uses the same size convention as m5x7: at size 8 its capitals
 // are 14 px tall (TEXT_HEIGHT), so layout code works with any of them.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import opentype from 'opentype.js';
 import { encodePng } from './png.mjs';
 
@@ -70,6 +70,20 @@ const FONTS = [
     scale: 1,
     atlasWidth: 128,
     mid: true,
+  },
+  {
+    // The menus' block capitals (A15), drawn as a grid in a text file. Small
+    // letters use the capitals' drawings.
+    source: 'art/fonts/block.txt',
+    name: 'block',
+    credit: 'Drawn for this game.',
+    grid: true,
+    ascent: 7,
+    descent: 2,
+    capRows: 7,
+    lineHeight: 11,
+    scale: 2,
+    atlasWidth: 128,
   },
 ];
 
@@ -130,12 +144,54 @@ function inside(polys, x, y) {
   return winding !== 0;
 }
 
+/** Finds a letter's lit area, so the atlas only stores what's drawn. */
+function trim({ char, advance, pixels }) {
+  const cols = pixels.map(([c]) => c);
+  const rows = pixels.map(([, r]) => r);
+  const left = pixels.length ? Math.min(...cols) : 0;
+  const top = pixels.length ? Math.min(...rows) : 0;
+  const width = pixels.length ? Math.max(...cols) - left + 1 : 0;
+  const height = pixels.length ? Math.max(...rows) - top + 1 : 0;
+  return { char, advance, pixels, left, top, width, height, x: 0, y: 0 };
+}
+
+/** Reads a grid font: each character's rows, like 'xx.'. */
+function readGrid(source) {
+  const lines = readFileSync(source, 'utf8').split('\n');
+  const chars = new Map();
+  for (const line of lines) {
+    if (line && !line.startsWith('# ')) {
+      const rows = line.slice(2).split('|');
+      if (rows.length !== 7 || rows.some((r) => r.length !== rows[0].length)) {
+        throw new Error(`${source}: "${line[0]}" isn't 7 even rows`);
+      }
+      chars.set(line[0], rows);
+    }
+  }
+  return chars;
+}
+
+function gridGlyph(grid, char) {
+  if (char === ' ') return { advance: 4, pixels: [] };
+  const rows = grid.get(char.toUpperCase());
+  if (!rows) return null;
+  const pixels = rows.flatMap((cells, r) =>
+    [...cells].flatMap((cell, c) => (cell === 'x' ? [[c, r]] : [])),
+  );
+  return { advance: rows[0].length + 1, pixels };
+}
+
 function buildFont(cfg) {
-  const font = opentype.loadSync(cfg.source);
+  const grid = cfg.grid ? readGrid(cfg.source) : null;
+  const font = grid ? null : opentype.loadSync(cfg.source);
   const sourceRows = cfg.ascent + cfg.descent;
   const cellHeight = cfg.mid ? Math.ceil(sourceRows * 1.5) : sourceRows;
   const capRows = cfg.mid ? 10 : cfg.capRows;
   const glyphs = CHARS.map((char) => {
+    if (grid) {
+      const drawn = gridGlyph(grid, char);
+      return drawn && trim({ char, ...drawn });
+    }
     const glyph = font.charToGlyph(char);
     if (glyph.index === 0) throw new Error(`${cfg.name} has no "${char}"`);
     let advance = Math.round(glyph.advanceWidth / cfg.unitsPerPixel);
@@ -160,15 +216,8 @@ function buildFont(cfg) {
       pixels = midPixels(pixels);
       advance = Math.round(advance * 1.5);
     }
-    // Trim to the lit area so the atlas only stores what's drawn.
-    const cols = pixels.map(([c]) => c);
-    const rows = pixels.map(([, r]) => r);
-    const left = pixels.length ? Math.min(...cols) : 0;
-    const top = pixels.length ? Math.min(...rows) : 0;
-    const width = pixels.length ? Math.max(...cols) - left + 1 : 0;
-    const height = pixels.length ? Math.max(...rows) - top + 1 : 0;
-    return { char, advance, pixels, left, top, width, height, x: 0, y: 0 };
-  });
+    return trim({ char, advance, pixels });
+  }).filter(Boolean);
 
   // Pack the letters left to right in rows, 1 px apart so they never bleed.
   let packX = 0;

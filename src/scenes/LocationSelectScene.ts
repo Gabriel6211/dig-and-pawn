@@ -26,7 +26,7 @@ import type { LocationDef } from '../types/locations';
 import { makeClickable } from '../ui/clickable';
 import { Button } from '../ui/Button';
 import { COLORS, paletteColor, RARITY_COLORS } from '../ui/colors';
-import { HUD_BAND_HEIGHT, HUD_MARGIN, HUD_TEXT_SIZE } from '../ui/hud';
+import { HUD_BAND_HEIGHT } from '../ui/hud';
 import { frameKey, ITEM_SLOT_SIZE, ItemSlot } from '../ui/itemArt';
 import { claimKey, Menu } from '../ui/Menu';
 import { bodyFontFor, PIXEL_FONT } from '../ui/pixelFont';
@@ -35,6 +35,7 @@ import { burst } from './effects';
 import { fontSize, px, uiScale } from './layout';
 import { onLayout } from './resize';
 import { SceneKey, type MapData, type RunData } from './sceneKeys';
+import { captureBackdrop } from './backdrop';
 import { fadeIn, fadeTo } from './transition';
 
 // The details panel in the 960x540 design; px() scales it by the UI scale k.
@@ -116,7 +117,6 @@ export class LocationSelectScene extends Phaser.Scene {
   private panelBox!: Phaser.GameObjects.Graphics;
   private itemName!: Phaser.GameObjects.BitmapText;
   private action!: Button;
-  private moneyPlaque!: Phaser.GameObjects.Graphics;
   private menu!: Menu;
   /** Tab was used last, so Enter belongs to the Menu's focused button. */
   private tabbing = false;
@@ -141,9 +141,6 @@ export class LocationSelectScene extends Phaser.Scene {
     // The sea at the picture's edges goes on for ever.
     this.cameras.main.setBackgroundColor(paletteColor('B'));
     this.createMap();
-
-    // The HUD's money (UIScene) is drawn on top of this plaque.
-    this.moneyPlaque = this.add.graphics();
 
     this.panelBox = this.add.graphics();
     this.details = this.add.container();
@@ -453,7 +450,8 @@ export class LocationSelectScene extends Phaser.Scene {
       }
       case 'buy-detector': {
         const data: MapData = { mapLocationId: location.id };
-        fadeTo(this, SceneKey.Detectors, data);
+        gameStore.save();
+        captureBackdrop(this, () => this.scene.start(SceneKey.Detectors, data));
         break;
       }
       case 'unlock':
@@ -490,27 +488,7 @@ export class LocationSelectScene extends Phaser.Scene {
       const location = locationById(locationId ?? '');
       sprite.setVisible(!location || isLocationUnlocked(state, location));
     }
-    this.drawMoneyPlaque(state.money);
     this.drawDetails();
-  }
-
-  /** A plaque behind the HUD's coin and money, which would get lost on the map. */
-  private drawMoneyPlaque(money: number): void {
-    const measure = this.make.bitmapText(
-      { font: PIXEL_FONT, text: `${money}`, size: HUD_TEXT_SIZE },
-      false,
-    );
-    const width = Math.ceil(measure.width) + 3 * HUD_MARGIN + 40;
-    measure.destroy();
-    pixelFrame(
-      this.moneyPlaque.clear(),
-      HUD_MARGIN / 2,
-      8,
-      width - HUD_MARGIN,
-      HUD_BAND_HEIGHT - 16,
-      SHOP_THEME.wood,
-      this.line,
-    );
   }
 
   private drawDetails(): void {

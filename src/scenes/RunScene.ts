@@ -60,10 +60,11 @@ import {
 } from '../systems/tiledMap';
 import { Button } from '../ui/Button';
 import { COLORS, RARITY_COLORS } from '../ui/colors';
-import { CARD_HEIGHT, CARD_WIDTH, createItemCard } from '../ui/itemCard';
+import { cardSize, createItemCard } from '../ui/itemCard';
 import type { ItemInstance } from '../types/items';
 import { Panel } from '../ui/Panel';
-import { PIXEL_FONT, TEXT_HEIGHT } from '../ui/pixelFont';
+import { hudLine, pauseButtonSize } from '../ui/pauseButton';
+import { PIXEL_FONT, pixelFontSize, TEXT_HEIGHT } from '../ui/pixelFont';
 import {
   DIG_LOOP_FRAMES,
   DIG_TAG,
@@ -74,16 +75,16 @@ import {
 import {
   HUD_BAND_HEIGHT,
   HUD_BOTTOM_HEIGHT,
-  HUD_BUTTON_SIZE,
   HUD_CENTRE_Y,
-  HUD_ICON_GAP,
-  HUD_ICON_SCALE,
-  HUD_ICON_Y,
+  HUD_GAP,
   HUD_MARGIN,
-  HUD_TEXT_SIZE,
-  HUD_TEXT_Y,
+  HUD_TEXT_SCALE,
 } from '../ui/hud';
+import { HudPlaque } from '../ui/hudPlaque';
+import { SHOP_THEME } from '../ui/shopTheme';
 import { ICON_BAG, ICON_TIME } from '../ui/uiKit';
+import { captureBackdrop } from './backdrop';
+import { px, uiScale } from './layout';
 import { onLayout } from './resize';
 import {
   SceneKey,
@@ -93,7 +94,7 @@ import {
   type RunData,
   type RunSummaryData,
 } from './sceneKeys';
-import { fadeIn, fadeTo } from './transition';
+import { fadeIn } from './transition';
 
 /**
  * Walking speed in game pixels per second. 240 = exactly 4 px per frame at
@@ -119,10 +120,6 @@ const EDGE_GAP = 8;
 /** The clock turns red in the last few seconds. */
 const WARNING_MS = 10_000;
 /** Room the signal meter takes at the bottom (no strip behind it). */
-/** The "End run" button (C10): in the top band, left of the bag count. */
-const END_BUTTON_WIDTH = 128;
-const HUD_STRIP = COLORS.shade;
-const HUD_STRIP_ALPHA = 0.6;
 /** The signal bar's sunken well reaches this far around it. */
 const METER_RIM = 2;
 /** The signal meter in the bottom-right corner. */
@@ -159,8 +156,7 @@ export class RunScene extends Phaser.Scene {
   private player!: Phaser.Physics.Arcade.Sprite;
   private playerBody!: Phaser.Physics.Arcade.Body;
   private keys!: DirectionKeys;
-  private timerText!: Phaser.GameObjects.BitmapText;
-  private timerIcon!: Phaser.GameObjects.Image;
+  private timerPlaque!: HudPlaque;
   private remainingMs = 0;
   private ended = false;
   /** Last frame's walking direction, to notice when it changes. */
@@ -196,8 +192,7 @@ export class RunScene extends Phaser.Scene {
    * bag), so the run ignores them.
    */
   private overlayClosedAt = 0;
-  private bagText!: Phaser.GameObjects.BitmapText;
-  private bagIcon!: Phaser.GameObjects.Image;
+  private bagPlaque!: HudPlaque;
   /** "End run" (C10). Greyed out while an overlay is open. */
   private endButton!: Button;
   private foundCard: Phaser.GameObjects.Container | null = null;
@@ -479,8 +474,10 @@ export class RunScene extends Phaser.Scene {
         pointer: Phaser.Input.Pointer,
         over: Phaser.GameObjects.GameObject[],
       ) => {
-        // A click on the End run button isn't a dig.
-        if (over.includes(this.endButton)) return;
+        // A click on the End run or bag button isn't a dig.
+        if (over.includes(this.endButton) || over.includes(this.bagPlaque)) {
+          return;
+        }
         if (free(pointer.event?.timeStamp ?? performance.now())) this.dig();
       },
     );
@@ -779,7 +776,7 @@ export class RunScene extends Phaser.Scene {
   }
 
   private showBagCount(): void {
-    this.bagText
+    this.bagPlaque
       .setText(`${this.bag.items.length}/${this.bag.size}`)
       .setTint(isFull(this.bag) ? COLORS.gold : COLORS.text);
     this.placeBag();
@@ -790,16 +787,18 @@ export class RunScene extends Phaser.Scene {
    * pause button: icon, then the count, right-aligned.
    */
   private placeBag(): void {
+    const line = hudLine(this.scale.width, this.scale.height);
     const right =
-      this.scale.width - HUD_MARGIN - HUD_BUTTON_SIZE - 2 * HUD_ICON_GAP;
-    this.bagText.setPosition(right - this.bagText.width, HUD_TEXT_Y);
-    this.bagIcon.setPosition(
-      this.bagText.x - HUD_ICON_GAP - 8 * HUD_ICON_SCALE,
-      HUD_ICON_Y,
-    );
-    // End run (C10) sits just left of the bag icon, on the band's centre line.
-    this.endButton?.setPosition(
-      this.bagIcon.x - 2 * HUD_ICON_GAP - END_BUTTON_WIDTH / 2,
+      this.scale.width -
+      HUD_MARGIN -
+      pauseButtonSize(this.scale.width, this.scale.height) -
+      2 * line -
+      HUD_GAP;
+    this.bagPlaque.setX(Math.floor(right - this.bagPlaque.width));
+    // End run (C10) sits just left of the bag, on the band's centre line.
+    if (!this.endButton) return;
+    this.endButton.setPosition(
+      this.bagPlaque.x - HUD_GAP - line - Math.ceil(this.endButton.width / 2),
       HUD_CENTRE_Y,
     );
   }
@@ -811,11 +810,13 @@ export class RunScene extends Phaser.Scene {
   private showFoundCard(item: ItemInstance): void {
     this.foundCard?.destroy();
     const { width, height } = this.scale;
-    const card = createItemCard(this, item)
+    const k = uiScale(width, height);
+    const size = cardSize(k);
+    const card = createItemCard(this, item, k)
       .setScrollFactor(0, 0, true)
       .setPosition(
-        width - HUD_MARGIN - CARD_WIDTH,
-        height - HUD_BOTTOM_HEIGHT - 8 - CARD_HEIGHT,
+        width - HUD_MARGIN - size.width - px(8, k),
+        height - HUD_BOTTOM_HEIGHT - size.height - px(8, k),
       );
     this.foundCard = card;
     // Slides in from the right edge (A10), then fades out.
@@ -868,42 +869,39 @@ export class RunScene extends Phaser.Scene {
     });
   }
 
+  /** End run, as tall as the pause button. Made again when that changes. */
+  private createEndButton(): void {
+    const { width, height } = this.scale;
+    const size = pauseButtonSize(width, height);
+    const k = uiScale(width, height);
+    if (this.endButton?.active && this.endButton.height === size) return;
+    this.endButton?.destroy();
+    this.endButton = new Button(this, 0, 0, {
+      label: 'End run',
+      height: size,
+      fontSize: pixelFontSize(HUD_TEXT_SCALE),
+      k,
+      flat: { fill: SHOP_THEME.wood, text: SHOP_THEME.text, padX: 12 },
+      onClick: () => this.askEndRun(),
+    }).setScrollFactor(0, 0, true);
+  }
+
   private createHud(): void {
     // scrollFactor 0 = pinned to the screen instead of the world, so the HUD
     // doesn't scroll away when the camera follows the player.
-    // A dark see-through strip behind the top HUD keeps it readable on bright
-    // sand. The bottom has only the signal meter, which sits in its own well.
-    const topStrip = this.add
-      .rectangle(0, 0, 1, HUD_BAND_HEIGHT, HUD_STRIP, HUD_STRIP_ALPHA)
-      .setOrigin(0, 0)
-      .setScrollFactor(0);
-    this.timerText = this.add
-      .bitmapText(0, 0, PIXEL_FONT, '', HUD_TEXT_SIZE)
-      .setOrigin(0.5, 0)
-      .setScrollFactor(0);
-    this.timerIcon = this.add
-      .image(0, 0, ICON_TIME)
-      .setOrigin(0)
-      .setScale(HUD_ICON_SCALE)
-      .setScrollFactor(0);
+    // The top row's plaques bring their own background.
+    this.timerPlaque = new HudPlaque(this, ICON_TIME, COLORS.text);
     this.showTime();
-
-    this.bagIcon = this.add
-      .image(0, 0, ICON_BAG)
-      .setOrigin(0)
-      .setScale(HUD_ICON_SCALE)
-      .setScrollFactor(0);
-    this.bagText = this.add
-      .bitmapText(0, 0, PIXEL_FONT, '', HUD_TEXT_SIZE)
-      .setScrollFactor(0);
+    this.bagPlaque = new HudPlaque(this, ICON_BAG, COLORS.text).onPress(
+      () => !this.ended && !this.overlayOpen,
+      () => this.openBag(),
+    );
     this.showBagCount();
+    for (const plaque of [this.timerPlaque, this.bagPlaque]) {
+      plaque.setScrollFactor(0, 0, true);
+    }
 
-    this.endButton = new Button(this, 0, 0, {
-      label: 'End run',
-      width: END_BUTTON_WIDTH,
-      height: HUD_BUTTON_SIZE,
-      onClick: () => this.askEndRun(),
-    }).setScrollFactor(0, 0, true);
+    this.createEndButton();
     this.placeBag();
 
     // Signal meter: a bar that fills with the strongest signal and turns
@@ -946,9 +944,10 @@ export class RunScene extends Phaser.Scene {
     // one centre line (ui/hud.ts): money left (HUD overlay), timer centred,
     // bag and pause right.
     onLayout(this, (width, height) => {
-      topStrip.setSize(width, HUD_BAND_HEIGHT);
-      this.timerText.setPosition(Math.floor(width / 2), HUD_TEXT_Y);
-      this.placeTimerIcon();
+      this.timerPlaque.resize();
+      this.bagPlaque.resize();
+      this.placeTimer();
+      this.createEndButton();
       this.placeBag();
       // The meter sits bottom-right: the top-right corner belongs to the
       // HUD overlay's pause button. The bar lines up with the label's capitals.
@@ -967,20 +966,25 @@ export class RunScene extends Phaser.Scene {
   }
 
   private showTime(): void {
-    this.timerText
+    this.timerPlaque
       .setText(formatTime(this.remainingMs))
       .setTint(this.remainingMs <= WARNING_MS ? COLORS.danger : COLORS.text);
-    this.placeTimerIcon();
+    this.placeTimer();
   }
 
-  /** The hourglass sits just left of the (centred) timer, level with it. */
-  private placeTimerIcon(): void {
-    this.timerIcon.setPosition(
-      Math.floor(this.timerText.x - this.timerText.width / 2) -
-        HUD_ICON_GAP -
-        8 * HUD_ICON_SCALE,
-      HUD_ICON_Y,
+  private placeTimer(): void {
+    this.timerPlaque.setX(
+      Math.floor((this.scale.width - this.timerPlaque.width) / 2),
     );
+  }
+
+  /** For the pause ticket (A15). */
+  get placeName(): string {
+    return this.location.name;
+  }
+
+  get findCount(): number {
+    return this.bag.items.length;
   }
 
   /** True until the run ends and its finds are stored (R1: quitting warns). */
@@ -1037,6 +1041,13 @@ export class RunScene extends Phaser.Scene {
       ),
       remainingMs: Math.max(0, this.remainingMs),
     };
-    fadeTo(this, SceneKey.RunSummary, result);
+    // The summary opens over a blurred picture of the run. A frame later, when
+    // any overlay closed above is gone from the screen.
+    gameStore.save();
+    this.time.delayedCall(50, () =>
+      captureBackdrop(this, () =>
+        this.scene.start(SceneKey.RunSummary, result),
+      ),
+    );
   }
 }
