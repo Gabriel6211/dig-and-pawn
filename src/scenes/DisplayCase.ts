@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { iconCentre } from '../art/iconBounds';
 import type { ItemDef } from '../types/items';
 import { drawPixelIcon } from '../ui/Button';
 import { RARITY_COLORS } from '../ui/colors';
@@ -191,12 +192,16 @@ export class DisplayCase extends Phaser.GameObjects.Container {
 
     if (state.kind === 'stocked') {
       const glow = RARITY_COLORS[state.def.rarity];
+      // Centred on the item's drawing, which rarely fills its icon evenly.
+      const icon = iconCentre(state.def.sprite);
+      const glowX = d(75) + icon.x * this.itemScale;
+      const glowY = d(98) + icon.y * this.itemScale;
       for (const [r, a] of [
         [36, 0.1],
         [26, 0.12],
         [16, 0.14],
       ]) {
-        g.fillStyle(glow, a).fillCircle(d(75), d(58), d(r));
+        g.fillStyle(glow, a).fillCircle(glowX, glowY, d(r));
       }
       this.cushion();
       this.itemImage

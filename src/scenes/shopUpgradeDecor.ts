@@ -7,9 +7,9 @@ import { paletteColor } from '../ui/colors';
 /**
  * The shop upgrades (P3) on the shop floor, so the shop visibly grows as you
  * buy them: an extra hanging lamp per Bright Lights level, red velvet on the
- * display cases, a glass cabinet right of the door and a cleaning bucket by
- * the counter. Placeholder rectangles until real art draws them. (Extra
- * Shelf already shows: each level adds a display case.)
+ * display cases and a cleaning bucket by the counter. Placeholder rectangles
+ * until real art draws them. (Extra Shelf already shows: each level adds a
+ * display case. The Glass Cabinet is drawn by GlassCabinet.ts.)
  */
 
 // Design pixels of the 960x540 safe area (ShopRoom.ts's numbers), scaled
@@ -18,8 +18,6 @@ import { paletteColor } from '../ui/colors';
 const LAMP_XS = [250, 710, 480];
 const LAMP = { top: 6, cordBottom: 70, low: 84, width: 18, shade: 8, bulb: 3 };
 const VELVET_HEIGHT = 4;
-/** Right of the door (ends at x 860), standing on the floor (y 218). */
-const CABINET = { x: 880, y: 150, width: 44, height: 68, base: 10 };
 /** In front of the counter (its front ends at y 245), at its left end. */
 const BUCKET = { x: 66, y: 234, width: 24, height: 22 };
 
@@ -68,17 +66,6 @@ export function drawShopUpgrades(
       );
       g.fillStyle(paletteColor('E')).fillRect(left, top, width, p(1));
     }
-  }
-
-  // Glass Cabinet: a glass case on a wooden base, a gold coin inside.
-  if (trackLevel(state, 'cabinet') > 0) {
-    const { x, y, width, height, base } = CABINET;
-    const glass = height - base;
-    box('C', x, y, width, glass);
-    box('L', x + 2, y + 2, width - 4, glass - 4);
-    box('W', x + 5, y + 5, 2, 14);
-    box('Y', x + width / 2 - 5, y + glass / 2 - 5, 10, 10);
-    box('t', x - 2, y + glass, width + 4, base);
   }
 
   // Cleaning Station: a bucket of soapy water with a brush in it.

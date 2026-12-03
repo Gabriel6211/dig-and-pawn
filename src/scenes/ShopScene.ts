@@ -30,7 +30,8 @@ import {
   swapOntoShelf,
   type Visit,
 } from '../systems/shop';
-import { getModifiers } from '../systems/upgrades';
+import { bestFinds } from '../systems/collection';
+import { getModifiers, trackLevel } from '../systems/upgrades';
 import { conditionLabel } from '../systems/value';
 import { RARITIES, type ItemInstance, type Rarity } from '../types/items';
 import { formatTime } from '../systems/run';
@@ -66,6 +67,7 @@ import { DayReportPanel } from './DayReportPanel';
 import { floatAway } from './effects';
 import { REACTION_COLORS, ShopCustomers } from './ShopCustomers';
 import { ShopRoom } from './ShopRoom';
+import { GlassCabinet } from './GlassCabinet';
 import { drawShopUpgrades } from './shopUpgradeDecor';
 import { fadeIn, fadeTo } from './transition';
 
@@ -708,6 +710,10 @@ export class ShopScene extends Phaser.Scene {
       caseTop: CASES_TOP,
       caseWidth: CASE_W * 0.6,
     });
+    if (trackLevel(gameStore.get(), 'cabinet') > 0) {
+      const finds = bestFinds(gameStore.get());
+      this.content.add(new GlassCabinet(this, this.k, finds));
+    }
 
     // Layers above the cases: customers, then the floor's texts, so nothing
     // walks over a text or covers it.
