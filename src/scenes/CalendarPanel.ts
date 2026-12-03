@@ -16,7 +16,7 @@ const PADDING = 20;
 const CELL = { width: 100, height: 92, gap: 6 };
 /** Between the title, the grid, the explanation and the button. */
 const GAP = 12;
-const DETAIL_HEIGHT = 84;
+const DETAIL_HEIGHT = 64;
 const BUTTON = { width: 120, height: 32 };
 const WIDTH = COLUMNS * CELL.width + (COLUMNS - 1) * CELL.gap + 2 * PADDING;
 

@@ -1,6 +1,5 @@
 import type Phaser from 'phaser';
 import { SHOP_THEME } from '../ui/shopTheme';
-import { px } from './layout';
 import { type Rect, ShopProp, type ShopPropOptions } from './ShopProp';
 
 /** The calendar's art, in art pixels. */
@@ -56,7 +55,7 @@ export class WallCalendar extends ShopProp {
       width: WIDTH,
       height: HEIGHT,
       rects: calendarRects(),
-      scale: Math.max(1, Math.round(px(1.7, options.k))),
+      scale: Math.max(1, Math.floor(1.7 * options.k)),
     };
     super(scene, x, y, art, { ...options, name: 'Calendar' });
   }
