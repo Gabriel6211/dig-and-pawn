@@ -56,6 +56,8 @@ export interface ButtonOptions {
 
 /** Colours and thicknesses (game pixels) of a chunky menu button (A15). */
 export interface ChunkyStyle {
+  /** A state, not an action: it doesn't light up or sink. */
+  inert?: boolean;
   outline: number;
   /** Outline while hovered or focused. */
   focusOutline: number;
@@ -250,7 +252,7 @@ export class Button extends Phaser.GameObjects.Container {
       this.emit('unhover');
     });
     this.on('pointerdown', () => {
-      if (!this.enabled) return;
+      if (!this.enabled || this.flat?.chunky?.inert) return;
       this.pressed = true;
       this.draw();
     });
@@ -404,7 +406,7 @@ export class Button extends Phaser.GameObjects.Container {
     g.fillStyle(lit ? style.focusOutline : style.outline);
     g.fillRect(x, y, w, h);
     g.fillStyle(fill).fillRect(x + line, y + line, innerW, h - 2 * line);
-    if (lit) {
+    if (lit && !style.inert) {
       g.fillStyle(0xffffff, 0.14);
       g.fillRect(x + line, y + line, innerW, h - 2 * line);
     }

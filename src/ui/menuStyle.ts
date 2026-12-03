@@ -43,8 +43,11 @@ export const PAPER = {
   red: C('R'),
 } as const;
 
-/** orange = the main choice, wood = on the beach, paper/danger = on a ticket. */
-export type MenuButtonLook = 'orange' | 'wood' | 'paper' | 'danger';
+/**
+ * orange = the main choice, wood = on the beach, paper/danger = on a ticket,
+ * chosen = what's in use now (nothing to press).
+ */
+export type MenuButtonLook = 'orange' | 'wood' | 'paper' | 'danger' | 'chosen';
 
 export function menuButtonLook(
   look: MenuButtonLook,
@@ -62,6 +65,22 @@ export function menuButtonLook(
       fill: C('s'),
       text: ink,
       icon: ink,
+    };
+  }
+  if (look === 'chosen') {
+    return {
+      chunky: {
+        ...base,
+        outline: C('e'),
+        // Still shows where the keyboard is.
+        focusOutline: C('O'),
+        highlight: C('G'),
+        edge: C('f'),
+        inert: true,
+      },
+      fill: C('F'),
+      text: C('s'),
+      icon: C('s'),
     };
   }
   if (look === 'orange') {

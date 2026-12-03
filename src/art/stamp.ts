@@ -8,8 +8,6 @@ const LETTERS: Readonly<Record<string, readonly string[]>> = {
   S: ['.xxxxx', 'xx....', 'xx....', '.xxxx.', '....xx', '....xx', 'xxxxx.'],
   E: ['xxxxxx', 'xx....', 'xx....', 'xxxxx.', 'xx....', 'xx....', 'xxxxxx'],
   D: ['xxxxx.', 'xx..xx', 'xx..xx', 'xx..xx', 'xx..xx', 'xx..xx', 'xxxxx.'],
-  Q: ['.xxxx.', 'xx..xx', 'xx..xx', 'xx..xx', 'xx.xxx', 'xx..x.', '.xxx.x'],
-  I: ['xxxxxx', '..xx..', '..xx..', '..xx..', '..xx..', '..xx..', 'xxxxxx'],
 };
 const LETTER_WIDTH = 6;
 const LETTER_HEIGHT = 7;

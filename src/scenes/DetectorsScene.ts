@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import { drawStamp, stampSize } from '../art/stamp';
 import { beepOutput, playSfx } from '../audio/audio';
 import { Beeper } from '../audio/beeper';
 import { DETECTORS } from '../data/detectors';
@@ -50,8 +49,6 @@ const PX_PER_METRE = 32;
 interface Row {
   detector: DetectorDef;
   button: Button;
-  /** The EQUIPPED stamp, shown in the button's place. */
-  stamp: Phaser.GameObjects.Graphics;
 }
 
 /**
@@ -205,24 +202,29 @@ export class DetectorsScene extends Phaser.Scene {
   /** Each row's button and highlight from the current money and gear. */
   private redraw(): void {
     const state = gameStore.get();
-    for (const { detector, stamp, button } of this.rows) {
+    for (const { detector, button } of this.rows) {
       const equipped = state.equippedDetectorId === detector.id;
       const owned = state.ownedDetectorIds.includes(detector.id);
-      stamp.setVisible(equipped);
-      button.setVisible(!equipped);
-      if (equipped) continue;
       const affordable = owned || state.money >= detector.cost;
       const look = menuButtonLook(
-        !affordable ? 'danger' : owned ? 'paper' : 'orange',
+        equipped
+          ? 'chosen'
+          : !affordable
+            ? 'danger'
+            : owned
+              ? 'paper'
+              : 'orange',
         this.k,
       );
       button
-        .setLabel(owned ? 'Equip' : `Buy $${detector.cost}`)
+        .setLabel(
+          equipped ? 'Equipped' : owned ? 'Equip' : `Buy $${detector.cost}`,
+        )
         .setChunky(look.chunky, look.fill, look.text);
     }
   }
 
-  /** One detector's paper ticket, with its stats and a button or stamp. */
+  /** One detector's paper ticket, with its stats and its button. */
   private createTicket(
     content: Phaser.GameObjects.Container,
     art: Phaser.GameObjects.Graphics,
@@ -296,19 +298,8 @@ export class DetectorsScene extends Phaser.Scene {
     });
     // The button is never greyed out, but a click can still do nothing.
     makeClickable(button, { when: () => this.canChoose(detector) });
-    const stamp = this.add.graphics();
-    const size = stampSize('EQUIPPED');
-    const stampUnit = Math.max(1, Math.round(2.5 * this.k));
-    drawStamp(
-      stamp,
-      'EQUIPPED',
-      centre - Math.floor((size.width * stampUnit) / 2),
-      buttonY - Math.floor((size.height * stampUnit) / 2),
-      stampUnit,
-      PAPER.red,
-    );
-    content.add([button, stamp]);
-    return { detector, button, stamp };
+    content.add(button);
+    return { detector, button };
   }
 
   /** Text whose capitals are about `cap` design px tall (x is in game pixels). */
