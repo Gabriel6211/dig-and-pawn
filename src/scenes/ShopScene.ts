@@ -1363,7 +1363,8 @@ export class ShopScene extends Phaser.Scene {
     makeClickable(this.appraiseButton, {
       when: () => {
         const item = this.selectedBackroomItem();
-        return !!item && gameStore.get().money >= expertFee(item);
+        const fee = item ? expertFee(item) : null;
+        return fee !== null && gameStore.get().money >= fee;
       },
     });
 
