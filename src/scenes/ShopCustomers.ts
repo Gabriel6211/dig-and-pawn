@@ -113,6 +113,7 @@ export class ShopCustomers {
   private arrivals: number[] = [];
   private elapsed = 0;
   private speed = 1;
+  private paused = false;
   private state: 'before' | 'open' | 'closing' | 'closed' = 'before';
   /** Customers in the shop right now. */
   private inside = 0;
@@ -177,6 +178,19 @@ export class ShopCustomers {
     return true;
   }
 
+  /** Stops and restarts everyone (R2: while the tutorial explains something). */
+  setPaused(paused: boolean): void {
+    this.paused = paused;
+    this.scene.time.paused = paused;
+    if (paused) {
+      this.scene.tweens.pauseAll();
+      this.scene.anims.pauseAll();
+    } else {
+      this.scene.tweens.resumeAll();
+      this.scene.anims.resumeAll();
+    }
+  }
+
   setSpeed(speed: number): void {
     this.speed = speed;
     this.scene.time.timeScale = speed;
@@ -188,6 +202,7 @@ export class ShopCustomers {
    * ended: the clock ran out and the last customer has left.
    */
   update(delta: number): boolean {
+    if (this.paused) return false;
     if (this.state === 'open') {
       this.elapsed += delta * this.speed;
       while (this.arrivals.length > 0 && this.arrivals[0] <= this.elapsed) {

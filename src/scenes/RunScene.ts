@@ -656,6 +656,8 @@ export class RunScene extends Phaser.Scene {
       item: target.item,
       groundHardness: this.location.groundHardness,
       minCondition: target === this.firstFind ? FIRST_FIND_MIN_CONDITION : 0,
+      slowStart:
+        target === this.firstFind && !gameStore.get().onboarding.skipped,
       remainingMs: () => this.remainingMs,
       playerOnScreen: () => this.playerOnScreen(),
       onReveal: () => {
@@ -1036,6 +1038,15 @@ export class RunScene extends Phaser.Scene {
   /** For the tutorial (R2): the player and the signal meter on screen. */
   hintAnchor(name: string): Edges {
     if (name === 'player') return this.playerOnScreen();
+    if (name === 'end') {
+      const { x, y, width, height } = this.endButton;
+      return {
+        left: x - width / 2,
+        top: y - height / 2,
+        right: x + width / 2,
+        bottom: y + height / 2,
+      };
+    }
     const right = this.scale.width - HUD_MARGIN;
     const top = this.scale.height - HUD_MARGIN - 14;
     return {

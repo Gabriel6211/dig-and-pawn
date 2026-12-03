@@ -23,8 +23,22 @@ export interface HintDef {
   choice?: boolean;
   /** Hints of one lesson follow each other: Next, and "1/3". */
   lesson?: string;
-  /** What's drawn in the run besides the text. */
-  run?: 'keys' | 'signal' | 'space';
+  /** What's drawn in the run or dig besides the text. */
+  run?: 'keys' | 'signal' | 'space' | 'target';
+  /** More places that stay bright and clickable while guided. */
+  also?: readonly string[];
+  /** A ghost hand keeps dragging from one place to another, instead of the arrow. */
+  drag?: { from: string; to: string };
+  /** The ticket covers this place, instead of going beside the anchor. */
+  over?: string;
+  /** In the middle of the screen, everything dark. */
+  centre?: boolean;
+  /** The keyboard works while guided (typing a price). */
+  keyboard?: boolean;
+  /** The shop's customers wait while it's up. */
+  pauses?: boolean;
+  /** Not part of the first day: at most one of these lessons per shop visit. */
+  later?: boolean;
   /** Lists the five rarities in their colours under the text. */
   rarities?: boolean;
   when: (state: Readonly<GameState>, facts: HintFacts) => boolean;
@@ -99,17 +113,28 @@ export const HINTS: readonly HintDef[] = [
     done: (_s, f) => f.screen === 'Dig',
   },
   {
+    id: 'dig-miss',
+    screen: 'Dig',
+    text: 'Missed! The item got damaged, so it will sell for less. Wait until the needle is on the gold.',
+    run: 'target',
+    autoMs: 4_000,
+    when: (_s, f) => (f.misses ?? 0) > 0,
+    done: (_s, f) => f.screen === 'Run' && (f.bagItems ?? 0) > 0,
+  },
+  {
     id: 'dig-needle',
     screen: 'Dig',
-    text: 'Press Space when the needle is on the gold. Each miss damages the item, and a damaged item sells for less.',
+    text: 'Press Space when the needle is on the gold. Each miss damages the item.',
+    run: 'target',
     when: () => true,
     done: (_s, f) => (f.hits ?? 0) > 0,
   },
   {
     id: 'run-head-back',
     screen: 'Run',
-    text: 'Nice find! Keep looking until time runs out, or End run to go back.',
-    autoMs: 9_000,
+    text: 'Nice find! Keep looking until time runs out, or press End run to take it home.',
+    anchor: 'end',
+    side: 'below',
     ok: true,
     when: (_s, f) => (f.bagItems ?? 0) > 0,
     done: (s) => ranOnce(s),
@@ -118,9 +143,10 @@ export const HINTS: readonly HintDef[] = [
   {
     id: 'rarity',
     screen: 'Shop',
-    text: 'Every item has a rarity, shown by its colour. The rarer it is, the more it sells for:',
+    text: 'Your finds are in storage. Their colour is their rarity: the rarer, the more they sell for.',
     anchor: 'storage',
-    side: 'above',
+    over: 'item',
+    guided: true,
     ok: true,
     rarities: true,
     when: (s, f) => ranOnce(s) && !f.busy && s.backroom.length > 0,
@@ -128,15 +154,19 @@ export const HINTS: readonly HintDef[] = [
   {
     id: 'place-item',
     screen: 'Shop',
-    text: 'Drag an item onto a shelf, or select it and press To shelf.',
+    text: 'Drag it onto a shelf to put it up for sale.',
     anchor: 'storage',
-    side: 'above',
+    also: ['shelves', 'item'],
+    drag: { from: 'item-icon', to: 'free-shelf' },
+    over: 'today',
+    guided: true,
     when: (s, f) => ranOnce(s) && !f.busy && s.backroom.length > 0,
     done: (s) => stocked(s) || opened(s),
   },
   {
     id: 'rare-hidden',
     screen: 'Shop',
+    later: true,
     lesson: 'rare',
     text: 'Rare, epic and legendary items have no set price: you find out what they are worth. Put one on a shelf and try different prices.',
     anchor: 'item',
@@ -147,6 +177,7 @@ export const HINTS: readonly HintDef[] = [
   {
     id: 'rare-price',
     screen: 'Shop',
+    later: true,
     lesson: 'rare',
     text: 'Watch what customers say: "What a steal!" means raise the price, "Way too pricey!" means lower it. Their answers are remembered.',
     anchor: 'item',
@@ -157,6 +188,7 @@ export const HINTS: readonly HintDef[] = [
   {
     id: 'rare-skill',
     screen: 'Shop',
+    later: true,
     lesson: 'rare',
     text: "Want help? The Appraisal skill shows a price range for these items. Or, while it's in storage, pay an expert to tell you its exact value.",
     anchor: 'skills',
@@ -167,33 +199,61 @@ export const HINTS: readonly HintDef[] = [
   {
     id: 'damaged',
     screen: 'Shop',
+    later: true,
     text: "This item is damaged, so it's worth less. The fewer misses when you dig, the better its condition and its price.",
     anchor: 'item',
     side: 'above',
     ok: true,
-    when: (_s, f) => !f.busy && f.selected?.damaged === true,
+    when: (s, f) =>
+      !f.busy && f.selected?.damaged === true && s.stats.totalEarned > 0,
   },
   {
     id: 'set-price',
     screen: 'Shop',
-    text: 'You choose the price. Bargain sells fast, High may not sell. Fair is a good start.',
+    text: 'You choose the price. Bargain sells fast, Fair is a good start, High may not sell. Or type your own.',
     anchor: 'item',
-    side: 'above',
+    over: 'today',
+    guided: true,
+    keyboard: true,
     ok: true,
     when: (_s, f) =>
       !f.busy && f.selected?.onShelf === true && !f.selected.hidden,
-    done: (s) =>
-      opened(s) ||
-      Object.values(s.priceBook).some((notes) => notes.lastPrice !== undefined),
+    done: opened,
   },
   {
     id: 'open-shop',
     screen: 'Shop',
-    text: 'Stock more shelves if you can, then open the shop to let customers in.',
+    text: 'Put up anything else you found, then open the shop.',
     anchor: 'open',
+    also: ['storage', 'shelves', 'item'],
+    guided: true,
     side: 'above',
+    keyboard: true,
     when: (s, f) => !f.busy && pricedSlots(s as GameState).length > 0,
     done: opened,
+  },
+  {
+    id: 'reaction',
+    screen: 'Shop',
+    text: 'Customers look at the price and say what they think. Happy with it? They may buy. Too pricey? Lower it, also while they are in.',
+    anchor: 'shelves',
+    side: 'below',
+    guided: true,
+    pauses: true,
+    ok: true,
+    when: (_s, f) => f.open === true && f.reacted === true,
+    done: (s, f) => afterHours(s, f),
+  },
+  {
+    id: 'first-sale',
+    screen: 'Shop',
+    text: "You did it: your first sale! That's the whole job: find, price, sell, and buy better gear. We'll show you new things as they come up.",
+    centre: true,
+    guided: true,
+    pauses: true,
+    ok: true,
+    when: (s, f) => (!f.busy || f.open === true) && s.stats.totalEarned > 0,
+    done: (s, f) => s.stats.runs > 1 && f.screen === 'Run',
   },
   {
     id: 'restock',
@@ -204,14 +264,17 @@ export const HINTS: readonly HintDef[] = [
     side: 'above',
     ok: true,
     when: (s, f) =>
-      f.open === true && s.backroom.length > 0 && s.displaySlots.includes(null),
+      f.open === true &&
+      f.reacted === true &&
+      s.backroom.length > 0 &&
+      s.displaySlots.includes(null),
   },
   {
     id: 'no-sale',
     screen: 'Shop',
     text: "It didn't sell. Lower its price, then try again after the next run.",
-    anchor: 'item',
-    side: 'above',
+    anchor: 'shelves',
+    side: 'below',
     ok: true,
     when: (s, f) => afterHours(s, f) && stocked(s) && s.stats.totalEarned === 0,
     done: (s) => s.stats.totalEarned > 0,
@@ -220,6 +283,7 @@ export const HINTS: readonly HintDef[] = [
   {
     id: 'skill-tree',
     screen: 'Shop',
+    later: true,
     text: 'You can afford an upgrade! Buy it in the Skill tree.',
     anchor: 'skills',
     side: 'below',
@@ -239,6 +303,7 @@ export const HINTS: readonly HintDef[] = [
   {
     id: 'collections',
     screen: 'Shop',
+    later: true,
     text: 'This book keeps every kind of item you find. Complete a set for a lasting bonus.',
     anchor: 'book',
     ok: true,
@@ -255,6 +320,7 @@ export const HINTS: readonly HintDef[] = [
   {
     id: 'calendar',
     screen: 'Shop',
+    later: true,
     text: "Some days are special, like a festival or low tide. Click the calendar to see what's coming and plan for it. Today's event shows under the day.",
     anchor: 'calendar',
     side: 'below', // clear of today's event, next to it
@@ -265,6 +331,7 @@ export const HINTS: readonly HintDef[] = [
   {
     id: 'detectors',
     screen: 'Shop',
+    later: true,
     text: 'Save up for a better detector: hear further, reach deeper, ignore junk.',
     anchor: 'detector',
     side: 'below',

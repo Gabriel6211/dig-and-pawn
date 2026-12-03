@@ -273,6 +273,10 @@ export class ShopScene extends Phaser.Scene {
   private status = '';
   /** The end-of-day report, while it's on screen. */
   private reportPanel: DayReportPanel | null = null;
+  /** A customer has reacted to a price since the shop opened (R2). */
+  private reacted = false;
+  /** The tutorial holds the customers (R2). */
+  private hintPaused = false;
   /** The calendar (P8), while it's open. */
   private calendarPanel: CalendarPanel | null = null;
   /** The backroom, newest finds first: what the grid shows. */
@@ -362,6 +366,8 @@ export class ShopScene extends Phaser.Scene {
     this.draft = null;
     this.status = kept?.status ?? '';
     this.relayoutPending = false;
+    this.reacted = false;
+    this.hintPaused = false;
     this.reportPanel = null;
     this.calendarPanel = null;
     this.hoveredShelf = null;
@@ -437,6 +443,8 @@ export class ShopScene extends Phaser.Scene {
       },
       (visit) => this.onVisit(visit),
     );
+    // Left while the tutorial held them (Quit): nothing stays stopped.
+    this.customers.setPaused(false);
 
     // Redraw on every change: sales, customers, and the F9 debug panel.
     const unsubscribe = gameStore.subscribe(() => this.redraw());
@@ -495,6 +503,7 @@ export class ShopScene extends Phaser.Scene {
         this.reportPanel !== null ||
         this.calendarPanel !== null,
       open: this.customers.isOpen && this.calendarPanel === null,
+      reacted: this.reacted,
       calendar: this.calendarPanel !== null,
       selected: item
         ? {
@@ -504,6 +513,13 @@ export class ShopScene extends Phaser.Scene {
           }
         : null,
     };
+  }
+
+  /** The tutorial (R2) holds the customers while it explains something. */
+  hintPause(paused: boolean): void {
+    if (paused === this.hintPaused) return;
+    this.hintPaused = paused;
+    this.customers.setPaused(paused);
   }
 
   /** Where a part of the shop is on screen, for hints to point at (R2). */
@@ -525,6 +541,27 @@ export class ShopScene extends Phaser.Scene {
     switch (name) {
       case 'storage':
         return panel(STORAGE_PANEL);
+      case 'today':
+        return panel(TODAY_PANEL);
+      case 'item-icon': {
+        // The first find, or anything whose price shows.
+        const at0 = this.items.findIndex((item) => isValueKnown(item));
+        const i = Math.max(0, at0) - this.scrollRow * COLUMNS;
+        if (i < 0 || i >= COLUMNS * ROWS) return null;
+        const { x, y } = this.slotPosition(i);
+        return at(x, y, this.gridSlot, this.gridSlot);
+      }
+      case 'free-shelf':
+      case 'shelves': {
+        const shelves = gameStore.get().displaySlots;
+        const free = Math.max(0, shelves.indexOf(null));
+        const [from, to] =
+          name === 'shelves' ? [0, shelves.length - 1] : [free, free];
+        const width = this.p(CASE_W * 0.6);
+        const left = this.shelfX(from) - width / 2;
+        const right = this.shelfX(to) + width / 2;
+        return at(left, this.p(CASES_TOP), right - left, this.p(CASE_H * 0.6));
+      }
       case 'item':
         return panel(ITEM_PANEL);
       case 'open':
@@ -1994,6 +2031,7 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private onVisit(visit: Visit | null): void {
+    if (visit) this.reacted = true;
     if (visit?.buys) {
       this.status = `Sold ${itemDefOf(visit.item).name} for $${visit.price}!`;
       this.redraw();

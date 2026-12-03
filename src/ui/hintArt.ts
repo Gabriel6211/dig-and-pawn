@@ -61,23 +61,38 @@ export function drawWay(
   for (const [a, c] of parts) dot(a * u, c * u, 3 * u, COLORS.gold);
 }
 
-/** Darkens the screen except `hole`. */
+/** Darkens the screen except the holes. */
 export function drawSpotlight(
   g: Phaser.GameObjects.Graphics,
   width: number,
   height: number,
-  hole: Edges | null,
+  holes: readonly Edges[],
   alpha: number,
 ): void {
+  // Cut into the cells the holes' edges make; cells in no hole are dark.
+  const cuts = (max: number, edges: number[]) =>
+    [...new Set([0, max, ...edges.filter((e) => e > 0 && e < max)])].sort(
+      (one, other) => one - other,
+    );
+  const xs = cuts(
+    width,
+    holes.flatMap((h) => [h.left, h.right]),
+  );
+  const ys = cuts(
+    height,
+    holes.flatMap((h) => [h.top, h.bottom]),
+  );
   g.fillStyle(COLORS.shade, alpha);
-  if (!hole) {
-    g.fillRect(0, 0, width, height);
-    return;
+  for (let i = 0; i + 1 < xs.length; i++) {
+    for (let j = 0; j + 1 < ys.length; j++) {
+      const x = xs[i];
+      const y = ys[j];
+      const lit = holes.some(
+        (h) => x >= h.left && x < h.right && y >= h.top && y < h.bottom,
+      );
+      if (!lit) g.fillRect(x, y, xs[i + 1] - x, ys[j + 1] - y);
+    }
   }
-  g.fillRect(0, 0, width, hole.top);
-  g.fillRect(0, hole.bottom, width, height - hole.bottom);
-  g.fillRect(0, hole.top, hole.left, hole.bottom - hole.top);
-  g.fillRect(hole.right, hole.top, width - hole.right, hole.bottom - hole.top);
 }
 
 /** A keyboard key; `down` = pressed. */
@@ -120,4 +135,32 @@ export function drawTick(
   ]) {
     g.fillRect(x + tx * u, y + ty * u, u, u);
   }
+}
+
+/** A pointing hand whose fingertip is at (x, y). */
+export function drawHand(
+  g: Phaser.GameObjects.Graphics,
+  x: number,
+  y: number,
+  u: number,
+): void {
+  const rows = [
+    '..x',
+    '.xox',
+    '.xox',
+    '.xoxxx',
+    '.xoxoxxx',
+    'xxoooooox',
+    'xoooooooox',
+    'xxooooooox',
+    '.xxooooox',
+    '..xxxxxxx',
+  ];
+  rows.forEach((row, r) =>
+    [...row].forEach((cell, c) => {
+      if (cell === '.') return;
+      g.fillStyle(cell === 'x' ? PAPER.border : 0xffffff);
+      g.fillRect(Math.round(x) + (c - 2) * u, Math.round(y) + r * u, u, u);
+    }),
+  );
 }

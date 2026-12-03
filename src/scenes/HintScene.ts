@@ -5,6 +5,8 @@ import {
   currentHint,
   finishedHints,
   firstDayTasks,
+  hintsThisVisit,
+  lessonOf,
   lessonPlace,
   markSeen,
   type HintFacts,
@@ -14,6 +16,7 @@ import { COLORS, RARITY_COLORS } from '../ui/colors';
 import {
   ARROW_HEIGHT,
   drawArrow,
+  drawHand,
   drawKey,
   drawSpotlight,
   drawTick,
@@ -39,6 +42,14 @@ interface HintSource extends Phaser.Scene {
   hintAnchor?(name: string): Edges | null;
   /** The run's signal, and the way to the first find. */
   hintGuide?(): { strength: number; way: { x: number; y: number } | null };
+  /** The dig's gold zone, and the way to it from outside the dial. */
+  hintTarget?(): {
+    x: number;
+    y: number;
+    way: { x: number; y: number };
+  } | null;
+  /** Holds the shop's customers. */
+  hintPause?(paused: boolean): void;
 }
 
 /** The screens with hints, the top one first (a dig is drawn over its run). */
@@ -62,6 +73,8 @@ const CHOICE = { width: 184, height: 40, textWidth: 380 };
 const DIAL_REACH = 70;
 const TASKS = { width: 190, pad: 14, row: 20, header: 30 };
 const DIM_ALPHA = 0.6;
+/** One drag of the ghost hand. */
+const DRAG_MS = 2_200;
 /** The arrow goes up and down this often. */
 const BOUNCE_MS = 900;
 /** No closer to the find for this long: an arrow shows the way. */
@@ -90,6 +103,12 @@ export class HintScene extends Phaser.Scene {
   private blocker!: Phaser.GameObjects.Zone;
   /** Where clicks go through it. */
   private holes: Edges[] = [];
+  /** A press that started in a hole goes through until it's released: a drag. */
+  private dragging = false;
+  /** The later lesson shown on this shop visit. */
+  private lesson: string | null = null;
+  /** The ticket's button, for Enter. */
+  private primary: (() => void) | null = null;
   private keyLabels: Phaser.GameObjects.BitmapText[] = [];
   private keys: Phaser.Input.Keyboard.Key[][] = [];
   private tasks: Phaser.GameObjects.Container | null = null;
@@ -111,9 +130,26 @@ export class HintScene extends Phaser.Scene {
       new Phaser.Geom.Rectangle(0, 0, 1, 1),
       (_area: unknown, x: number, y: number) =>
         this.hint?.guided === true &&
+        !this.dragging &&
         !this.holes.some(
           (h) => x >= h.left && x < h.right && y >= h.top && y < h.bottom,
         ),
+    );
+    this.dragging = false;
+    this.input.on(
+      Phaser.Input.Events.POINTER_DOWN,
+      (_pointer: unknown, objects: unknown[]) => {
+        this.dragging = objects.length === 0;
+      },
+    );
+    this.input.on(Phaser.Input.Events.POINTER_UP, () => {
+      this.dragging = false;
+    });
+    // Guided steps keep the keyboard too: caught before any scene sees it.
+    const onKey = (event: KeyboardEvent) => this.guardKey(event);
+    window.addEventListener('keydown', onKey, true);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () =>
+      window.removeEventListener('keydown', onKey, true),
     );
     this.art = this.add.graphics();
     const { keyboard } = this.input;
@@ -141,6 +177,7 @@ export class HintScene extends Phaser.Scene {
     const source = this.topScreen();
     const facts = source?.hintFacts?.() ?? null;
     if (!source || !facts) {
+      source?.hintPause?.(false);
       this.show(null);
       this.showTasks(null, false);
       return;
@@ -148,8 +185,15 @@ export class HintScene extends Phaser.Scene {
     const finished = finishedHints(gameStore.get(), facts);
     if (finished.length > 0) this.finish(finished);
 
-    const hint = currentHint(gameStore.get(), facts);
+    if (facts.screen === 'Run') this.lesson = null;
+    const hint = currentHint(
+      gameStore.get(),
+      facts,
+      hintsThisVisit(this.lesson),
+    );
     if (hint !== this.hint) this.show(hint);
+    if (hint?.later) this.lesson = lessonOf(hint);
+    source.hintPause?.(hint?.pauses === true);
     const inShop = facts.screen === 'Shop';
     const tasks = facts.busy ? null : firstDayTasks(gameStore.get(), facts);
     this.showTasks(tasks, inShop);
@@ -193,6 +237,7 @@ export class HintScene extends Phaser.Scene {
     this.signal = { best: 0, last: 0, nextMs: 0, lostMs: 0, text: '' };
     this.bubble?.destroy();
     this.bubble = null;
+    this.primary = null;
     this.keyLabels.forEach((label) => label.destroy());
     this.keyLabels = [];
     if (!hint) return;
@@ -246,9 +291,8 @@ export class HintScene extends Phaser.Scene {
           state.onboarding.skipped = true;
         }),
       );
-      button('Show me how', 'orange', CHOICE, pad + inner - half, () =>
-        this.finish([hint.id]),
-      );
+      this.primary = () => this.finish([hint.id]);
+      button('Show me how', 'orange', CHOICE, pad + inner - half, this.primary);
       height = y + p(CHOICE.height) + pad;
     } else if (hint.ok) {
       const place = lessonPlace(hint);
@@ -263,7 +307,7 @@ export class HintScene extends Phaser.Scene {
         'orange',
         BUTTON,
         pad + inner - p(BUTTON.width / 2),
-        () => this.finish([hint.id]),
+        (this.primary = () => this.finish([hint.id])),
       );
       height = y + p(BUTTON.height) + pad;
     }
@@ -293,8 +337,8 @@ export class HintScene extends Phaser.Scene {
       ? (source.hintAnchor?.(hint.anchor) ?? null)
       : null;
     this.holes = [];
-    if (hint.choice) {
-      drawSpotlight(this.art, width, height, null, DIM_ALPHA);
+    if (hint.choice || hint.centre) {
+      drawSpotlight(this.art, width, height, [], DIM_ALPHA);
       this.letPause(source);
       this.bubble.setPosition(
         Math.round((width - this.size.width) / 2),
@@ -318,15 +362,20 @@ export class HintScene extends Phaser.Scene {
       );
       return;
     }
-    const hole = {
-      left: Math.round(anchor.left) - 2 * u,
-      top: Math.round(anchor.top) - 2 * u,
-      right: Math.round(anchor.right) + 2 * u,
-      bottom: Math.round(anchor.bottom) + 2 * u,
-    };
+    const around = (e: Edges) => ({
+      left: Math.round(e.left) - 2 * u,
+      top: Math.round(e.top) - 2 * u,
+      right: Math.round(e.right) + 2 * u,
+      bottom: Math.round(e.bottom) + 2 * u,
+    });
+    const hole = around(anchor);
     if (hint.guided) {
-      drawSpotlight(this.art, width, height, hole, DIM_ALPHA);
       this.holes.push(hole);
+      for (const name of hint.also ?? []) {
+        const more = source.hintAnchor?.(name);
+        if (more) this.holes.push(around(more));
+      }
+      drawSpotlight(this.art, width, height, this.holes, DIM_ALPHA);
       this.letPause(source);
     }
     this.art.fillStyle(COLORS.gold);
@@ -342,15 +391,82 @@ export class HintScene extends Phaser.Scene {
     const reach = (ARROW_HEIGHT + 6) * u;
     const below = hint.side === 'below' || hole.top < 2 * reach;
     const tip = u * 3 + Math.round(this.bounce(time) * 4) * u;
-    drawArrow(
-      this.art,
-      Math.round((hole.left + hole.right) / 2),
-      below ? hole.bottom + tip : hole.top - tip,
-      below ? 'up' : 'down',
-      u,
-    );
+    if (hint.drag) {
+      this.dragHand(source, hint.drag, time);
+    } else {
+      drawArrow(
+        this.art,
+        Math.round((hole.left + hole.right) / 2),
+        below ? hole.bottom + tip : hole.top - tip,
+        below ? 'up' : 'down',
+        u,
+      );
+    }
+    const cover = hint.over ? source.hintAnchor?.(hint.over) : null;
+    if (cover) {
+      this.bubble.setPosition(
+        Math.round(
+          Phaser.Math.Clamp(
+            (cover.left + cover.right - this.size.width) / 2,
+            gap,
+            width - gap - this.size.width,
+          ),
+        ),
+        Math.round((cover.top + cover.bottom - this.size.height) / 2),
+      );
+      return;
+    }
     const at = this.position(hint, hole, gap, reach, width, height);
     this.bubble.setPosition(at.x, at.y);
+  }
+
+  /** A hand dragging, over and over. */
+  private dragHand(
+    source: HintSource,
+    drag: NonNullable<HintDef['drag']>,
+    time: number,
+  ): void {
+    const from = source.hintAnchor?.(drag.from);
+    const to = source.hintAnchor?.(drag.to);
+    if (!from || !to || this.dragging) return;
+    const middle = (e: Edges) => ({
+      x: (e.left + e.right) / 2,
+      y: (e.top + e.bottom) / 2,
+    });
+    const a = middle(from);
+    const b = middle(to);
+    const t = (time % DRAG_MS) / DRAG_MS;
+    // Waits on the item, goes over, waits on the shelf.
+    const along = Phaser.Math.Easing.Sine.InOut(
+      Phaser.Math.Clamp((t - 0.2) / 0.55, 0, 1),
+    );
+    const u = this.unit;
+    const x = a.x + (b.x - a.x) * along;
+    const y = a.y + (b.y - a.y) * along;
+    this.art.fillStyle(COLORS.gold);
+    for (const e of [from, to]) {
+      const w = e.right - e.left;
+      fillRing(
+        this.art,
+        e.left - u,
+        e.top - u,
+        w + 2 * u,
+        e.bottom - e.top + 2 * u,
+        u,
+      );
+    }
+    drawHand(this.art, x, y, 2 * u);
+  }
+
+  /** While guided only pausing and the ticket's button have keys. */
+  private guardKey(event: KeyboardEvent): void {
+    const { hint } = this;
+    if (!hint?.guided || hint.keyboard || !this.scene.isActive()) return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (/^(p|m|f\d+)$/i.test(event.key)) return;
+    event.stopImmediatePropagation();
+    if (event.key === 'Tab') event.preventDefault();
+    if (event.key === 'Enter' && !event.repeat) this.primary?.();
   }
 
   /** The pause button stays in reach of the mouse. */
@@ -423,6 +539,19 @@ export class HintScene extends Phaser.Scene {
     time: number,
     delta: number,
   ): void {
+    if (kind === 'target') {
+      const target = source.hintTarget?.();
+      if (!target) return;
+      const back = (30 + this.bounce(time) * 6) * (this.unit / 2);
+      drawWay(
+        this.art,
+        target.x - target.way.x * 2 * back,
+        target.y - target.way.y * 2 * back,
+        target.way,
+        this.unit,
+      );
+      return;
+    }
     const player = this.playerOnScreen();
     if (!player) return;
     if (kind === 'keys') {

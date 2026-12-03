@@ -29,14 +29,17 @@ export interface HintFacts {
   canDig?: boolean;
   /** Run: items in the bag. */
   bagItems?: number;
-  /** Dig: zones hit so far. */
+  /** Dig: zones hit and missed so far. */
   hits?: number;
+  misses?: number;
   /** Shop: customers are in, or the day report or the calendar is up. */
   busy?: boolean;
   /** Shop: the selected item, if any: is it on a shelf, its value hidden, damaged? */
   selected?: { onShelf: boolean; hidden: boolean; damaged?: boolean } | null;
   /** Shop: customers are in, with nothing over the shop. */
   open?: boolean;
+  /** Shop: a customer said what they think of a price today. */
+  reacted?: boolean;
   /** Shop: the calendar (P8) is open. */
   calendar?: boolean;
 }
@@ -105,6 +108,23 @@ export function firstDayTasks(
 export function tutorialRunning(state: Readonly<GameState>): boolean {
   const { seen, skipped } = state.onboarding;
   return !skipped && HINTS.some((hint) => !seen.includes(hint.id));
+}
+
+/** What counts as one lesson: its name, or a single hint's own id. */
+export function lessonOf(hint: HintDef): string {
+  return hint.lesson ?? hint.id;
+}
+
+/**
+ * The hints allowed on this shop visit: once a later lesson (HintDef.later)
+ * was shown, no other one until the next run, so they don't pile up.
+ */
+export function hintsThisVisit(
+  shownLesson: string | null,
+  hints: readonly HintDef[] = HINTS,
+): readonly HintDef[] {
+  if (shownLesson === null) return hints;
+  return hints.filter((h) => !h.later || lessonOf(h) === shownLesson);
 }
 
 /** Marks hints as seen, for good. Call inside gameStore.update(). */

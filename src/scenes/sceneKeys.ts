@@ -92,6 +92,8 @@ export interface DigData {
   groundHardness: number;
   /** It can't end below this condition, nor break (R2's first find). 0 = no limit. */
   minCondition: number;
+  /** The needle is slow until the first hit (R2's first find). */
+  slowStart: boolean;
   /** The run's time left, in ms; the run clock keeps ticking during a dig. */
   remainingMs: () => number;
   /** Where the player is drawn on screen (A12: the dial keeps clear of him). */
