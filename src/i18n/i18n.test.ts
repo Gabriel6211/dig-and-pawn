@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { canStamp } from '../art/stamp';
 import { en } from './en';
 import { es } from './es';
 import { browserLanguage, format, isLanguage, setLanguage, t } from './index';
@@ -13,9 +14,9 @@ const names = (text: Text) =>
 
 describe('t', () => {
   it('follows the language', () => {
-    expect(t('settings.back')).toBe('Back');
+    expect(t('common.back')).toBe('Back');
     setLanguage('es');
-    expect(t('settings.back')).toBe('Volver');
+    expect(t('common.back')).toBe('Volver');
     expect(t('settings.language', { language: 'Español' })).toBe(
       'Idioma: Español',
     );
@@ -60,7 +61,28 @@ const FONTS = import.meta.glob<string>('../../public/assets/fonts/*.xml', {
   eager: true,
 });
 
+describe('stamp', () => {
+  it('has the letters of each language', () => {
+    expect(canStamp(en['pause.stamp'])).toBe(true);
+    expect(canStamp(es['pause.stamp'])).toBe(true);
+  });
+});
+
 describe('fonts', () => {
+  it('block has every letter of the headings and the title screen', () => {
+    const xml = FONTS['../../public/assets/fonts/block.xml'];
+    for (const [key, text] of [...Object.entries(en), ...Object.entries(es)]) {
+      if (!/^title\.|\.title$/.test(key)) continue;
+      for (const char of parts(text)
+        .join('')
+        .replace(/\{\w+\}/g, '')) {
+        expect(xml, `${key}: ${char}`).toContain(
+          `char id="${char.charCodeAt(0)}"`,
+        );
+      }
+    }
+  });
+
   it.each(['m5x7', 'm5x7-bold', 'm5x7-mid'])('%s has every letter', (font) => {
     const xml = FONTS[`../../public/assets/fonts/${font}.xml`];
     const ids = new Set(

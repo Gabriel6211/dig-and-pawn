@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { drawStamp, stampSize } from '../art/stamp';
+import { t } from '../i18n';
 import { gameStore } from '../systems/gameStore';
 import { tutorialRunning } from '../systems/onboarding';
 import { COLORS } from '../ui/colors';
@@ -118,14 +119,21 @@ export class PauseScene extends Phaser.Scene {
     };
 
     const { lines, ticket } = this.ticketInfo();
-    text(10, 29, 'PAWN TICKET', PAPER.label, 'left');
-    text(10, 29, `No. ${ticket}`, PAPER.label, 'right');
+    text(10, 29, t('pause.ticket'), PAPER.label, 'left');
+    text(
+      10,
+      29,
+      t('pause.ticketNumber', { number: ticket }),
+      PAPER.label,
+      'right',
+    );
     drawDashes(g, left, s(46), right - left, s(8), s(4));
-    const stamp = stampSize('PAUSED');
+    const stampWord = t('pause.stamp');
+    const stamp = stampSize(stampWord);
     const unit = Math.max(1, Math.round(4 * k));
     drawStamp(
       g,
-      'PAUSED',
+      stampWord,
       Math.floor((panelWidth - stamp.width * unit) / 2),
       s(94) - Math.floor((stamp.height * unit) / 2),
       unit,
@@ -160,16 +168,18 @@ export class PauseScene extends Phaser.Scene {
       return b;
     };
     const buttons = [
-      button(230, 56, 'Resume', 'orange', 'play', () => this.close()),
-      button(294, 52, 'Settings', 'paper', 'gear', () => this.openSettings()),
+      button(230, 56, t('pause.resume'), 'orange', 'play', () => this.close()),
+      button(294, 52, t('pause.settings'), 'paper', 'gear', () =>
+        this.openSettings(),
+      ),
       ...(skippable
         ? [
-            button(356, 52, 'Skip tutorial', 'paper', undefined, () =>
+            button(356, 52, t('pause.skipTutorial'), 'paper', undefined, () =>
               this.skipTutorial(),
             ),
           ]
         : []),
-      button(height - 82, 52, 'Quit to title', 'danger', 'door', () =>
+      button(height - 82, 52, t('pause.quit'), 'danger', 'door', () =>
         this.askQuit(),
       ),
     ];
@@ -177,12 +187,12 @@ export class PauseScene extends Phaser.Scene {
 
     const barcode = Math.max(1, Math.round(2 * k));
     drawBarcode(g, left, s(height - 42), s(24), barcode);
-    text(10, height - 26, 'ESC to resume', PAPER.label, 'right');
+    text(10, height - 26, t('pause.hint'), PAPER.label, 'right');
     // Below the ticket, over the dimmed game.
     this.muteText = text(
       10,
       height + (skippable ? 12 : 26),
-      'Sound muted',
+      t('pause.muted'),
       COLORS.text,
       'centre',
     );
@@ -247,22 +257,22 @@ export class PauseScene extends Phaser.Scene {
       return {
         ticket,
         lines: [
-          ['Location', run.placeName],
-          ['Finds this run', `${run.findCount}`],
+          [t('pause.location'), run.placeName],
+          [t('pause.finds'), `${run.findCount}`],
         ],
       };
     }
     const keys = this.pausedKeys();
     const place = keys.includes(SceneKey.LocationSelect)
-      ? 'Map'
+      ? t('pause.map')
       : keys.includes(SceneKey.RunSummary)
-        ? 'Run results'
-        : 'Pawn shop';
+        ? t('pause.runResults')
+        : t('pause.shop');
     return {
       ticket,
       lines: [
-        ['Location', place],
-        ['Cash', `$${money}`],
+        [t('pause.location'), place],
+        [t('pause.cash'), `$${money}`],
       ],
     };
   }
@@ -300,10 +310,10 @@ export class PauseScene extends Phaser.Scene {
     askOverMenu(
       this,
       {
-        title: 'Quit to title?',
+        title: t('quit.title'),
         message,
-        yesLabel: 'Quit',
-        noLabel: 'Keep playing',
+        yesLabel: t('quit.yes'),
+        noLabel: t('quit.no'),
         destructive: true,
       },
       () => this.quit(),
@@ -314,10 +324,10 @@ export class PauseScene extends Phaser.Scene {
   private quitWarning(): string | null {
     for (const scene of this.paused) {
       if (scene.scene.key === SceneKey.Run && (scene as RunScene).inProgress) {
-        return "This run's finds will be lost.";
+        return t('quit.losesFinds');
       }
       if (scene.scene.key === SceneKey.Shop && (scene as ShopScene).isOpen) {
-        return "The rest of today's customers will be lost.";
+        return t('quit.losesCustomers');
       }
     }
     return null;

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { t } from '../i18n';
 import { initAudio } from '../audio/audio';
 import { CHARACTERS } from '../data/characters';
 import { LOCATIONS } from '../data/locations';
@@ -48,7 +49,7 @@ export class PreloadScene extends Phaser.Scene {
     const well = new Panel(this, 0, 0, BAR_WIDTH, BAR_HEIGHT, 'inset');
     const bar = this.add.graphics();
     const label = this.add
-      .bitmapText(0, 0, PIXEL_FONT, 'Loading...')
+      .bitmapText(0, 0, PIXEL_FONT, t('loading'))
       .setTint(COLORS.textDim);
     let progress = 0;
 
