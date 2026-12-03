@@ -13,7 +13,7 @@ import {
   beepPitchHz,
   detectorStats,
   readDetector,
-  rollDepth,
+  rollDepths,
   signalStrength,
   spawnTargets,
   targetIdGuess,
@@ -34,11 +34,11 @@ const starter = DETECTORS[0];
 // Two spawn areas side by side, the sea along the bottom of the right one.
 const areas = [
   { x: 64, y: 64, width: 1000, height: 952 },
-  { x: 1064, y: 64, width: 792, height: 952 },
+  { x: 1064, y: 64, width: 1592, height: 952 },
 ];
 const area: SpawnArea = {
   areas,
-  blocked: [{ x: 0, y: 900, width: 1920, height: 180 }],
+  blocked: [{ x: 0, y: 900, width: 2720, height: 180 }],
   keepClear: { x: 960, y: 540 },
   keepClearRadius: 120,
 };
@@ -171,16 +171,39 @@ describe('spawnTargets', () => {
   });
 });
 
-describe('rollDepth', () => {
+describe('rollDepths', () => {
   it('stays in range and is mostly shallow', () => {
     const rng = createRng(7);
-    const depths = Array.from({ length: 10_000 }, () => rollDepth(rng));
+    const depths = rollDepths(10_000, rng);
     expect(Math.min(...depths)).toBeGreaterThanOrEqual(TARGET_DEPTH_CM[0]);
     expect(Math.max(...depths)).toBeLessThanOrEqual(TARGET_DEPTH_CM[1]);
     const reachable = depths.filter((d) => d <= starter.maxDepthCm);
     // About 70% within the starting detector's reach, so upgrades matter.
     expect(reachable.length / depths.length).toBeGreaterThan(0.6);
     expect(reachable.length / depths.length).toBeLessThan(0.8);
+  });
+
+  it('gives every run the same share of reachable targets', () => {
+    const share = Math.sqrt(
+      (starter.maxDepthCm + 0.5 - TARGET_DEPTH_CM[0]) /
+        (TARGET_DEPTH_CM[1] - TARGET_DEPTH_CM[0]),
+    );
+    for (const { targetCount } of LOCATIONS) {
+      for (let seed = 0; seed < 500; seed++) {
+        const depths = rollDepths(targetCount, createRng(seed));
+        expect(depths).toHaveLength(targetCount);
+        const reachable = depths.filter((d) => d <= starter.maxDepthCm).length;
+        // Within one target of the average: never a dud run.
+        expect(Math.abs(reachable - share * targetCount)).toBeLessThan(1);
+      }
+    }
+  });
+
+  it('shuffles: the first target is not always the shallowest', () => {
+    const shallowFirst = Array.from({ length: 200 }, (_, seed) =>
+      rollDepths(15, createRng(seed)),
+    ).filter((d) => d[0] === Math.min(...d));
+    expect(shallowFirst.length).toBeLessThan(60);
   });
 });
 

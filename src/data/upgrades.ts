@@ -115,7 +115,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     statName: 'Shop shelves',
     perLevel: '+1 shelf in the shop',
     effects: [{ stat: 'displaySlots', add: 1 }],
-    costs: [80, 260, 2310],
+    costs: [95, 260, 2310],
   },
   // Shop upgrades (P3) branch off Extra Shelf: Lights in the gap above the
   // Shop arm, Velvet mirrored below, Cabinet and Cleaning off Extra Shelf 2.
