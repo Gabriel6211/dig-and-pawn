@@ -9,5 +9,7 @@ export const HUD_BAND_HEIGHT = 64;
 export const HUD_CENTRE_Y = HUD_BAND_HEIGHT / 2;
 /** The run's bottom row: the signal meter and the detector's name. */
 export const HUD_BOTTOM_HEIGHT = 40;
+/** Font pixels of all text in the band, at every window size. */
+export const HUD_TEXT_SCALE = 2;
 /** Space between things in the band. */
 export const HUD_GAP = 12;

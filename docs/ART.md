@@ -215,7 +215,7 @@ column of an edge is one colour along its stretched part; a test checks this.
 pixels are drawn `uiArtScale(k)` game pixels big (1 at 960x540, 2 from k = 1.5), and small icons
 match the font's pixel size (`iconScale(k)`). Never a fraction, so everything stays crisp.
 
-**Top band:** money, the run timer, the bag count and the pause button are one row of wooden plaques (`src/ui/hudPlaque.ts`): 3x block capitals in a dark well and 3x icons, centred in a 64 px band, 16 px from the screen edges (`src/ui/hud.ts`).
+**Top band:** money, the run timer, the bag count and the pause button are one row of wooden plaques (`src/ui/hudPlaque.ts`): 2x text (block capitals in a dark well) and 3x icons, centred in a 64 px band, 16 px from the screen edges (`src/ui/hud.ts`).
 
 **Text colours:** cream `ead4aa` for normal text, `8b9bb4` for hints and disabled labels, gold
 `feae34` for money and titles, `e43b44` for warnings. No thin outlines for selection: a

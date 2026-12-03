@@ -63,8 +63,8 @@ import { COLORS, RARITY_COLORS } from '../ui/colors';
 import { cardSize, createItemCard } from '../ui/itemCard';
 import type { ItemInstance } from '../types/items';
 import { Panel } from '../ui/Panel';
-import { pauseButtonSize } from '../ui/pauseButton';
-import { PIXEL_FONT, TEXT_HEIGHT } from '../ui/pixelFont';
+import { hudLine, pauseButtonSize } from '../ui/pauseButton';
+import { PIXEL_FONT, pixelFontSize, TEXT_HEIGHT } from '../ui/pixelFont';
 import {
   DIG_LOOP_FRAMES,
   DIG_TAG,
@@ -78,6 +78,7 @@ import {
   HUD_CENTRE_Y,
   HUD_GAP,
   HUD_MARGIN,
+  HUD_TEXT_SCALE,
 } from '../ui/hud';
 import { HudPlaque } from '../ui/hudPlaque';
 import { SHOP_THEME } from '../ui/shopTheme';
@@ -119,8 +120,6 @@ const EDGE_GAP = 8;
 /** The clock turns red in the last few seconds. */
 const WARNING_MS = 10_000;
 /** Room the signal meter takes at the bottom (no strip behind it). */
-/** The "End run" button (C10): in the top band, left of the bag count. */
-const END_BUTTON_WIDTH = 112;
 /** The signal bar's sunken well reaches this far around it. */
 const METER_RIM = 2;
 /** The signal meter in the bottom-right corner. */
@@ -788,15 +787,18 @@ export class RunScene extends Phaser.Scene {
    * pause button: icon, then the count, right-aligned.
    */
   private placeBag(): void {
+    const line = hudLine(this.scale.width, this.scale.height);
     const right =
       this.scale.width -
       HUD_MARGIN -
       pauseButtonSize(this.scale.width, this.scale.height) -
+      2 * line -
       HUD_GAP;
     this.bagPlaque.setX(Math.floor(right - this.bagPlaque.width));
     // End run (C10) sits just left of the bag, on the band's centre line.
-    this.endButton?.setPosition(
-      this.bagPlaque.x - HUD_GAP - END_BUTTON_WIDTH / 2,
+    if (!this.endButton) return;
+    this.endButton.setPosition(
+      this.bagPlaque.x - HUD_GAP - line - Math.ceil(this.endButton.width / 2),
       HUD_CENTRE_Y,
     );
   }
@@ -876,10 +878,10 @@ export class RunScene extends Phaser.Scene {
     this.endButton?.destroy();
     this.endButton = new Button(this, 0, 0, {
       label: 'End run',
-      width: END_BUTTON_WIDTH,
       height: size,
+      fontSize: pixelFontSize(HUD_TEXT_SCALE),
       k,
-      flat: { fill: SHOP_THEME.wood, text: SHOP_THEME.text, centred: true },
+      flat: { fill: SHOP_THEME.wood, text: SHOP_THEME.text, padX: 12 },
       onClick: () => this.askEndRun(),
     }).setScrollFactor(0, 0, true);
   }
@@ -890,7 +892,7 @@ export class RunScene extends Phaser.Scene {
     // The top row's plaques bring their own background.
     this.timerPlaque = new HudPlaque(this, ICON_TIME, COLORS.text);
     this.showTime();
-    this.bagPlaque = new HudPlaque(this, ICON_BAG, COLORS.text, true).onPress(
+    this.bagPlaque = new HudPlaque(this, ICON_BAG, COLORS.text).onPress(
       () => !this.ended && !this.overlayOpen,
       () => this.openBag(),
     );

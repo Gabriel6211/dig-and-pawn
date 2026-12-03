@@ -1,10 +1,9 @@
 import Phaser from 'phaser';
-import { px, uiScale } from '../scenes/layout';
 import { playSfx } from '../audio/audio';
 import { makeClickable } from './clickable';
-import { HUD_CENTRE_Y } from './hud';
+import { HUD_CENTRE_Y, HUD_TEXT_SCALE } from './hud';
 import { PIXEL_FONT_BLOCK, pixelFontSize } from './pixelFont';
-import { pauseButtonSize } from './pauseButton';
+import { hudLine, pauseButtonSize } from './pauseButton';
 import { pixelFrame, SHOP_THEME } from './shopTheme';
 
 /** Space around the icon and the dark well. */
@@ -29,17 +28,9 @@ export class HudPlaque extends Phaser.GameObjects.Container {
 
   private hitBox: Phaser.Geom.Rectangle | null = null;
   private lit = false;
-  private readonly small: boolean;
 
-  constructor(
-    scene: Phaser.Scene,
-    icon: string,
-    tint: number,
-    /** A smaller number: 2x text where the others have 3x. */
-    small = false,
-  ) {
+  constructor(scene: Phaser.Scene, icon: string, tint: number) {
     super(scene, 0, HUD_CENTRE_Y);
-    this.small = small;
     const text = () =>
       scene.make
         .bitmapText({ font: PIXEL_FONT_BLOCK, text: '' }, false)
@@ -90,10 +81,9 @@ export class HudPlaque extends Phaser.GameObjects.Container {
   resize(): this {
     const { width: screenW, height: screenH } = this.scene.scale;
     const box = pauseButtonSize(screenW, screenH);
-    const line = Math.max(2, px(2, uiScale(screenW, screenH)));
+    const line = hudLine(screenW, screenH);
     const unit = box >= 36 ? 3 : 2;
-    const textUnit = this.small ? 2 : unit;
-    const size = pixelFontSize(textUnit);
+    const size = pixelFontSize(HUD_TEXT_SCALE);
     this.label.setFontSize(size);
     this.measure.setFontSize(size);
     const icon = 8 * unit;
@@ -126,7 +116,7 @@ export class HudPlaque extends Phaser.GameObjects.Container {
       .fillRect(wellX, wellTop, wellWidth, line);
     this.label.setPosition(
       wellX + Math.floor((wellWidth - this.label.width) / 2),
-      wellTop + Math.floor((wellHeight - 7 * textUnit) / 2),
+      wellTop + Math.floor((wellHeight - 7 * HUD_TEXT_SCALE) / 2),
     );
     const width = boxWidth + 2 * line;
     const height = box + 2 * line;

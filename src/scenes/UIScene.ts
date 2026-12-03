@@ -7,7 +7,7 @@ import { COLORS } from '../ui/colors';
 import { HUD_BAND_HEIGHT, HUD_CENTRE_Y, HUD_MARGIN } from '../ui/hud';
 import { HudPlaque } from '../ui/hudPlaque';
 import { PIXEL_FONT, PIXEL_FONT_SIZE } from '../ui/pixelFont';
-import { createPauseButton, pauseButtonSize } from '../ui/pauseButton';
+import { createPauseButton, hudLine, pauseButtonSize } from '../ui/pauseButton';
 import { ICON_MONEY } from '../ui/uiKit';
 import { bump, floatAway } from './effects';
 import { uiScale } from './layout';
@@ -107,7 +107,10 @@ export class UIScene extends Phaser.Scene {
         pauseK = k;
         showInShop();
       }
-      pause.setPosition(width - HUD_MARGIN - Math.ceil(size / 2), HUD_CENTRE_Y);
+      pause.setPosition(
+        width - HUD_MARGIN - hudLine(width, height) - Math.ceil(size / 2),
+        HUD_CENTRE_Y,
+      );
     });
   }
 }
