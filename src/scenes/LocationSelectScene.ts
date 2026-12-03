@@ -518,7 +518,7 @@ export class LocationSelectScene extends Phaser.Scene {
     const iconSize = icon.size * unit;
     const textHeight = 2 * this.body.height + gap;
     const inner = Math.max(iconSize, textHeight);
-    const x = HUD_MARGIN / 2;
+    const x = HUD_MARGIN;
     const y = HUD_BAND_HEIGHT + 8;
     const textX = x + pad + iconSize + gap;
     const textY = y + pad + Math.floor((inner - textHeight) / 2);
