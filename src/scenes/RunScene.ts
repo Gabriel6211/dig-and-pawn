@@ -78,7 +78,6 @@ import {
   HUD_CENTRE_Y,
   HUD_GAP,
   HUD_MARGIN,
-  HUD_PLAQUE_HEIGHT,
 } from '../ui/hud';
 import { HudPlaque } from '../ui/hudPlaque';
 import { SHOP_THEME } from '../ui/shopTheme';
@@ -121,7 +120,7 @@ const EDGE_GAP = 8;
 const WARNING_MS = 10_000;
 /** Room the signal meter takes at the bottom (no strip behind it). */
 /** The "End run" button (C10): in the top band, left of the bag count. */
-const END_BUTTON_WIDTH = 128;
+const END_BUTTON_WIDTH = 112;
 /** The signal bar's sunken well reaches this far around it. */
 const METER_RIM = 2;
 /** The signal meter in the bottom-right corner. */
@@ -866,6 +865,23 @@ export class RunScene extends Phaser.Scene {
     });
   }
 
+  /** End run, as tall as the pause button. Made again when that changes. */
+  private createEndButton(): void {
+    const { width, height } = this.scale;
+    const size = pauseButtonSize(width, height);
+    const k = uiScale(width, height);
+    if (this.endButton?.active && this.endButton.height === size) return;
+    this.endButton?.destroy();
+    this.endButton = new Button(this, 0, 0, {
+      label: 'End run',
+      width: END_BUTTON_WIDTH,
+      height: size,
+      k,
+      flat: { fill: SHOP_THEME.wood, text: SHOP_THEME.text, centred: true },
+      onClick: () => this.askEndRun(),
+    }).setScrollFactor(0, 0, true);
+  }
+
   private createHud(): void {
     // scrollFactor 0 = pinned to the screen instead of the world, so the HUD
     // doesn't scroll away when the camera follows the player.
@@ -878,13 +894,7 @@ export class RunScene extends Phaser.Scene {
       plaque.setScrollFactor(0, 0, true);
     }
 
-    this.endButton = new Button(this, 0, 0, {
-      label: 'End run',
-      width: END_BUTTON_WIDTH,
-      height: HUD_PLAQUE_HEIGHT - 4,
-      flat: { fill: SHOP_THEME.wood, text: SHOP_THEME.text, centred: true },
-      onClick: () => this.askEndRun(),
-    }).setScrollFactor(0, 0, true);
+    this.createEndButton();
     this.placeBag();
 
     // Signal meter: a bar that fills with the strongest signal and turns
@@ -927,7 +937,10 @@ export class RunScene extends Phaser.Scene {
     // one centre line (ui/hud.ts): money left (HUD overlay), timer centred,
     // bag and pause right.
     onLayout(this, (width, height) => {
+      this.timerPlaque.resize();
+      this.bagPlaque.resize();
       this.placeTimer();
+      this.createEndButton();
       this.placeBag();
       // The meter sits bottom-right: the top-right corner belongs to the
       // HUD overlay's pause button. The bar lines up with the label's capitals.

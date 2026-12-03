@@ -100,6 +100,7 @@ export class UIScene extends Phaser.Scene {
     onLayout(this, (width, height) => {
       const size = pauseButtonSize(width, height);
       const k = uiScale(width, height);
+      money.resize();
       if (!pause || k !== pauseK) {
         pause?.destroy();
         pause = createPauseButton(this, size, k, () => togglePause(this));

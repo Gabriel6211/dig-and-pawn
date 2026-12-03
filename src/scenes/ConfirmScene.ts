@@ -103,7 +103,8 @@ export class ConfirmScene extends Phaser.Scene {
     };
     const yes = button(yesLabel, true, destructive ? 'danger' : 'orange');
     const no = button(noLabel, false, destructive ? 'orange' : 'paper');
-    const buttons = destructive ? [no, yes] : [yes, no];
+    // Yes is always on the right (owner's choice).
+    const buttons = [no, yes];
     new Menu(this, buttons);
 
     // A resize only re-centres the panel; it keeps the UI scale it opened with.

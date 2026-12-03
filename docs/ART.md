@@ -222,9 +222,9 @@ match the font's pixel size (`iconScale(k)`). Never a fraction, so everything st
 selected slot or the price box being typed in switches to the lit well (`ui-inset-selected`), and a
 button with keyboard focus shows its hover look.
 
-**Menus (A15):** the title, pause, Settings, Detectors, run summary, bag, questions and item cards use the owner's menu brief instead: the
+**Menus (A15):** the title, pause, Settings, Detectors, run summary, questions and item cards use the owner's menu brief instead: the
 dusk beach (`src/art/duskBeach.ts`) and block capitals (`art/fonts/block.txt`) on the title, the
-blurred game behind Detectors (`src/scenes/backdrop.ts`), paper tickets with a dashed tear line (and the PAUSED stamp), and chunky
+leather satchel for the bag (`src/art/satchel.ts`), the blurred game behind Detectors (`src/scenes/backdrop.ts`), paper tickets with a dashed tear line (and the PAUSED stamp), and chunky
 buttons (`src/ui/menuStyle.ts`). The pause button is the shop's dark blue one everywhere
 (`src/ui/pauseButton.ts`).
 
