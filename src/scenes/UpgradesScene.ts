@@ -1,12 +1,12 @@
 import Phaser from 'phaser';
 import { playSfx } from '../audio/audio';
-import type { PaletteKey } from '../art/palette';
 import {
   BRANCH_NAMES,
   levelId,
   TREE_LABELS,
   TREE_PLACEHOLDERS,
   TREE_ROOT,
+  TREE_TAG,
   UPGRADES,
   upgradeLevel,
   type TreeCell,
@@ -35,59 +35,45 @@ import {
 } from '../systems/upgrades';
 import type { UpgradeBranch, UpgradeDef } from '../types/upgrades';
 import { makeClickable } from '../ui/clickable';
-import { paletteColor } from '../ui/colors';
-import { PIXEL_FONT } from '../ui/pixelFont';
+import { COLORS, paletteColor } from '../ui/colors';
 import {
-  TREE_CHECK,
-  TREE_COIN,
-  TREE_DOTS,
-  TREE_LOCK,
-  TREE_QUESTION,
-  uiArtScale,
-} from '../ui/uiKit';
-import { Button } from '../ui/Button';
-import { fontSize, px, uiScale } from './layout';
+  createHeading,
+  createMenuButton,
+  drawDashes,
+  drawTicket,
+  PAPER,
+} from '../ui/menuStyle';
+import { bodyFontFor } from '../ui/pixelFont';
+import { TREE_COIN, TREE_LOCK, TREE_QUESTION } from '../ui/uiKit';
+import { addBackdrop } from './backdrop';
+import { MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
-import { fadeIn, fadeTo } from './transition';
+import { fadeTo } from './transition';
 
-// The owner's skill tree design (A11, skill-tree-reference.html), rebuilt in
-// Phaser. Its lengths are pixels of a 1280x720 window; s() turns them into
-// this screen's pixels (x0.75 for the 960x540 design, then the UI scale k),
-// so the whole tree fits at 1280x720 and grows with bigger windows.
-const DESIGN_TO_GAME = 960 / 1280;
-const NODE = 56;
-const ROOT = 72;
-const BORDER = 4; // the notched pixel border around nodes and panels
-const LINE = 6; // the lines between nodes
-const LIFT = 3; // a hovered node rises this much
-const PIP = 6; // the branch-colour square in a node's corner
-const PRICE_GAP = 8; // between a node and its price
-/** Drag further than this (with the button down) to pan instead of click. */
-const DRAG_THRESHOLD = 4;
-/** The Back to shop button, in 960x540 design px like the other screens. */
-const BACK_W = 160;
-const BACK_H = 28;
-/** How far the tree can be dragged from the middle. */
-const PAN_LIMIT = { x: 760, y: 440 };
+// Layout in the 960x540 design; p() scales it by the UI scale k.
+const SHEET = { x: 20, y: 54, width: 920, height: 476 };
+/** The tree's middle (START) on the 960x540 design. */
+const CENTRE = { x: MIN_WIDTH / 2, y: SHEET.y + SHEET.height / 2 };
+/** Title and button sit in the gaps above and below START, from the middle. */
+const TITLE = { y: -206, dashes: -182, width: 208 };
+const BACK = { y: 205, width: 200, height: 44, cap: 13 };
+/** A tag's parts: its border, the branch's band and the price strip. */
+const TAG = { border: 2, band: 4, strip: 14 };
+const ROOT = 64;
+const LINE = 4;
+const LIFT = 4; // a hovered tag rises this much
+const POPUP = { width: 248, pad: 16, gap: 9, footer: 30 };
 
-/** The design's colours, snapped to the palette (src/art/palette.ts). */
-const C = (key: PaletteKey) => paletteColor(key);
-const BG = C('o');
-const TEXT = C('s');
-const MUTED = C('4');
-const PANEL = C('1');
-const PANEL_BORDER = C('2');
-const GOLD = C('Y');
-const GREEN = C('G');
+const C = paletteColor;
 
-/** Each branch's colour: the corner square, the label and the popup header. */
+/** Each branch's ink: dark enough to read on paper. */
 const BRANCH_COLOR: Record<UpgradeBranch, number> = {
-  detector: C('C'),
-  digging: C('t'),
-  gear: C('G'),
-  shop: C('P'),
-  knowledge: C('L'),
+  detector: C('B'),
+  digging: C('r'),
+  gear: C('F'),
+  shop: C('p'),
+  knowledge: C('R'),
 };
 
 /**
@@ -104,40 +90,53 @@ const STATUS_OF: Record<NodeState, Status> = {
   locked: 'locked',
 };
 
-/** How each status looks (the design's LOOK table). */
-const LOOK: Record<
-  Status,
-  { fill: number; border: number; icon: number; price: number; status: number }
-> = {
-  owned: { fill: C('e'), border: GOLD, icon: 1, price: GOLD, status: GOLD },
-  available: { fill: PANEL, border: TEXT, icon: 1, price: TEXT, status: GREEN },
+interface Look {
+  border: number;
+  /** Behind the icon: dark, as light icons need it on paper. */
+  well: number;
+  strip: number;
+  ink: number;
+  icon: number;
+}
+
+/** The menus' button colours: green = owned, orange = buy, red = too dear. */
+const LOOK: Record<Status, Look> = {
+  owned: {
+    border: C('e'),
+    well: C('e'),
+    strip: C('F'),
+    ink: PAPER.face,
+    icon: 1,
+  },
+  available: {
+    border: C('e'),
+    well: C('e'),
+    strip: C('O'),
+    ink: C('o'),
+    icon: 1,
+  },
   poor: {
-    fill: PANEL,
-    border: C('4'),
-    icon: 0.75,
-    price: C('k'),
-    status: C('k'),
+    border: C('e'),
+    well: C('e'),
+    strip: PAPER.face,
+    ink: PAPER.red,
+    icon: 0.8,
   },
   locked: {
-    fill: BG,
-    border: PANEL_BORDER,
-    icon: 0.3,
-    price: MUTED,
-    status: MUTED,
+    border: PAPER.dashes,
+    well: C('u'),
+    strip: PAPER.face,
+    ink: PAPER.label,
+    icon: 0.35,
   },
   soon: {
-    fill: BG,
-    border: PANEL_BORDER,
+    border: PAPER.dashes,
+    well: PAPER.face,
+    strip: PAPER.face,
+    ink: PAPER.label,
     icon: 1,
-    price: MUTED,
-    status: MUTED,
   },
 };
-const HOVER_FILL = C('2');
-const HOVER_BORDER = C('W');
-
-/** Line colours: both ends owned, next step, the rest. */
-const EDGE = { lit: GOLD, next: C('3'), dim: C('1'), soon: C('2') };
 
 /** Appraisal has no number, so its levels are words. */
 const APPRAISAL_WORDS = ['Hidden', 'Shown', 'Narrow', 'Narrower'];
@@ -192,12 +191,11 @@ interface TreeItem {
   /** Design px from START. */
   x: number;
   y: number;
-  size: number;
+  width: number;
+  height: number;
   root: Phaser.GameObjects.Container;
   g: Phaser.GameObjects.Graphics;
-  pip?: Phaser.GameObjects.Rectangle;
   icon?: Phaser.GameObjects.Image;
-  check?: Phaser.GameObjects.Image;
   lock?: Phaser.GameObjects.Image;
   price?: Phaser.GameObjects.BitmapText;
 }
@@ -210,35 +208,23 @@ interface TreeEdge {
 }
 
 /**
- * The upgrade tree (P1, redesigned in A11 from the owner's design). START sits
- * in the middle and six arms go out like a star, one node per upgrade level.
- * Each node shows its icon, its branch colour and its price; lines join it to
- * the nodes it needs. Hover a node for its details; click it to buy it; drag
- * anywhere (or scroll) to move around; Esc goes back to the shop. The money
- * shows in the game's HUD (UIScene), so the tree has no panel of its own.
+ * The upgrade tree (P1; A11), a sheet of paper in A15's style over a blurred
+ * picture of the shop. START sits in the middle and six arms go out like a
+ * star, one price tag per upgrade level, joined to the tags it needs. It all
+ * fits on the sheet, so nothing scrolls. Hover a tag for its ticket; click it
+ * to buy it; Esc goes back to the shop.
  *
  * Rules live in systems/upgrades.ts; this scene only draws and handles input.
  */
 export class UpgradesScene extends Phaser.Scene {
   private k = 1;
-  private dots!: Phaser.GameObjects.TileSprite;
+  private content!: Phaser.GameObjects.Container;
   private tree!: Phaser.GameObjects.Container;
   private edgeGraphics!: Phaser.GameObjects.Graphics;
   private items: TreeItem[] = [];
   private edges: TreeEdge[] = [];
   private edgesDrawnFor: string | null = null;
-
   private popup!: Phaser.GameObjects.Container;
-  private back!: Button;
-
-  /** Camera offset in screen px; (0, 0) puts START in the middle. */
-  private pan = { x: 0, y: 0 };
-  private drag: {
-    x: number;
-    y: number;
-    pan: { x: number; y: number };
-    moved: boolean;
-  } | null = null;
   /** The hovered (or keyboard-selected) item, -1 for none. */
   private hovered = -1;
   private screen = { width: 0, height: 0 };
@@ -252,29 +238,28 @@ export class UpgradesScene extends Phaser.Scene {
     this.items = [];
     this.edges = [];
     this.edgesDrawnFor = null;
-    this.pan = { x: 0, y: 0 };
-    this.drag = null;
     this.hovered = -1;
   }
 
   create(): void {
     this.k = uiScale(this.scale.width, this.scale.height);
-    this.cameras.main.setBackgroundColor(BG);
-    this.dots = this.add
-      .tileSprite(0, 0, 1, 1, TREE_DOTS)
-      .setOrigin(0)
-      .setTileScale(this.art);
+    const p = (length: number) => this.p(length);
+    this.cameras.main.setBackgroundColor(COLORS.ink);
+    const backdrop = addBackdrop(this);
+    const dim = this.add.rectangle(0, 0, 1, 1, COLORS.shade, 0.45).setOrigin(0);
+    this.content = this.add.container();
+    const sheet = this.add.graphics();
+    drawTicket(
+      sheet,
+      p(SHEET.x),
+      p(SHEET.y),
+      p(SHEET.width),
+      p(SHEET.height),
+      this.k,
+    );
+    this.content.add(sheet);
     this.buildTree();
     this.popup = this.add.container();
-    // The way back to the shop (Esc works too), bottom-left over the tree.
-    this.back = new Button(this, 0, 0, {
-      label: 'Back to shop',
-      width: px(BACK_W, this.k),
-      height: px(BACK_H, this.k),
-      fontSize: this.font,
-      k: this.k,
-      onClick: () => fadeTo(this, SceneKey.Shop),
-    });
 
     const keyboard = this.input.keyboard;
     if (keyboard) {
@@ -284,12 +269,29 @@ export class UpgradesScene extends Phaser.Scene {
         keyboard.off('keydown', onKey),
       );
     }
-    this.setUpPointer();
     // Money can change while the tree is open (e.g. the F9 debug panel).
     const unsubscribe = gameStore.subscribe(() => this.redraw());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, unsubscribe);
-    onLayout(this, (width, height) => this.layout(width, height));
-    fadeIn(this);
+    onLayout(this, (width, height) => {
+      // A different UI scale needs every size redone: rebuild the screen.
+      if (Math.abs(uiScale(width, height) - this.k) > 0.001) {
+        this.scene.restart();
+        return;
+      }
+      this.screen = { width, height };
+      const safe = safeArea(width, height, this.k);
+      this.content.setPosition(safe.x, safe.y);
+      backdrop?.setDisplaySize(width, height);
+      dim.setSize(width, height);
+      this.redraw();
+    });
+    // Only the sheet fades in: the shop stays in view, blurred, behind it.
+    for (const layer of [dim, this.content]) layer.setAlpha(0);
+    this.tweens.add({
+      targets: [dim, this.content],
+      alpha: 1,
+      duration: 200,
+    });
   }
 
   /** For the tutorial's hints (R2). */
@@ -300,45 +302,65 @@ export class UpgradesScene extends Phaser.Scene {
   // ---------------------------------------------------------------- building
 
   private buildTree(): void {
-    this.tree = this.add.container();
+    const p = (length: number) => this.p(length);
+    this.tree = this.add.container(p(CENTRE.x), p(CENTRE.y));
+    this.content.add(this.tree);
     this.edgeGraphics = this.add.graphics();
-    this.tree.add(this.edgeGraphics);
+    const title = createHeading(
+      this,
+      0,
+      p(TITLE.y),
+      'SKILL TREE',
+      20,
+      this.k,
+      PAPER.red,
+    );
+    const rule = this.add.graphics();
+    const ruleWidth = p(TITLE.width);
+    drawDashes(
+      rule,
+      -Math.floor(ruleWidth / 2),
+      p(TITLE.dashes),
+      ruleWidth,
+      p(8),
+      p(4),
+    );
+    this.tree.add([this.edgeGraphics, title, rule]);
 
     for (const label of TREE_LABELS) this.makeLabel(label);
 
-    const root = this.makeItem('root', TREE_ROOT, ROOT);
-    root.icon = this.addImage(root, TREE_COIN, this.coinScale);
+    const root = this.makeItem('root', TREE_ROOT, ROOT, ROOT);
+    root.icon = this.addImage(root, TREE_COIN, this.fit(16, ROOT - 12));
     this.items.push(root);
 
     for (const def of UPGRADES) {
-      const item = this.makeItem('upgrade', def, NODE, def);
-      const half = this.s(NODE) / 2;
-      item.pip = this.add
-        .rectangle(
-          -half + this.s(5),
-          -half + this.s(5),
-          this.s(PIP),
-          this.s(PIP),
-        )
-        .setOrigin(0)
-        .setFillStyle(BRANCH_COLOR[def.branch]);
-      item.root.add(item.pip);
-      item.icon = this.addImage(item, def.icon, this.iconScale);
-      item.check = this.addImage(item, TREE_CHECK, this.badgeScale);
-      item.check.setPosition(half, -half);
-      item.lock = this.addImage(item, TREE_LOCK, this.badgeScale);
-      item.lock.setPosition(half - this.s(2), half - this.s(2));
-      item.price = this.add
-        .bitmapText(0, half + this.s(PRICE_GAP), PIXEL_FONT, '', this.font)
-        .setOrigin(0.5, 0);
+      const item = this.makeItem(
+        'upgrade',
+        def,
+        TREE_TAG.width,
+        TREE_TAG.height,
+        def,
+      );
+      const { border, band, strip } = TAG;
+      const well = TREE_TAG.height - 2 * border - band - strip;
+      item.icon = this.addImage(item, def.icon, this.fit(16, well));
+      const top = -Math.floor(p(item.height) / 2);
+      item.icon.y = top + p(border + band) + Math.floor(p(well) / 2);
+      const lock = this.addImage(item, TREE_LOCK, this.fit(10, 16));
+      lock.setPosition(
+        Math.floor(p(item.width) / 2) - p(border + 8),
+        top + p(border + band + 9),
+      );
+      item.lock = lock;
+      item.price = this.text(10, '', PAPER.value);
       item.root.add(item.price);
       this.items.push(item);
     }
 
     for (const spot of TREE_PLACEHOLDERS) {
-      const item = this.makeItem('soon', spot, NODE);
-      // A pixel "?" (5x8), placed on whole pixels in the middle of the box.
-      const scale = this.artScale(24, 8);
+      const item = this.makeItem('soon', spot, TREE_TAG.width, TREE_TAG.height);
+      // A pixel "?" (5x8), placed on whole pixels in the middle of the tag.
+      const scale = this.fit(8, 24);
       const q = this.add
         .image(
           -Math.round((5 * scale) / 2),
@@ -366,36 +388,45 @@ export class UpgradesScene extends Phaser.Scene {
 
     // Hit boxes on top of everything in the tree.
     this.items.forEach((item, i) => {
-      const size = this.s(item.size);
-      const zone = this.add.zone(this.s(item.x), this.s(item.y), size, size);
+      const zone = this.add.zone(
+        p(item.x),
+        p(item.y),
+        p(item.width),
+        p(item.height),
+      );
       makeClickable(zone, {
-        when: () => !this.drag?.moved && this.canBuy(item),
+        when: () => this.canBuy(item),
+        onClick: () => this.tryBuy(i),
       });
-      zone.on('pointerover', () => {
-        if (!this.drag?.moved) this.setHover(i);
-      });
+      zone.on('pointerover', () => this.setHover(i));
       zone.on('pointerout', () => {
         if (this.hovered === i) this.setHover(-1);
       });
-      zone.on('pointerup', () => {
-        if (this.drag?.moved) return; // a drag is not a click
-        this.tryBuy(i);
-      });
       this.tree.add(zone);
     });
+
+    this.tree.add(
+      createMenuButton(this, 0, p(BACK.y), this.k, {
+        ...BACK,
+        label: 'Back to shop',
+        look: 'paper',
+        onClick: () => fadeTo(this, SceneKey.Shop),
+      }),
+    );
   }
 
   private makeItem(
     kind: TreeItem['kind'],
     at: TreeCell,
-    size: number,
+    width: number,
+    height: number,
     def?: UpgradeDef,
   ): TreeItem {
-    const root = this.add.container(this.s(at.x), this.s(at.y));
+    const root = this.add.container(this.p(at.x), this.p(at.y));
     const g = this.add.graphics();
     root.add(g);
     this.tree.add(root);
-    return { kind, def, x: at.x, y: at.y, size, root, g };
+    return { kind, def, x: at.x, y: at.y, width, height, root, g };
   }
 
   private addImage(
@@ -411,21 +442,18 @@ export class UpgradesScene extends Phaser.Scene {
   /** A branch name in its colour, with a small square before it. */
   private makeLabel(label: (typeof TREE_LABELS)[number]): void {
     const color = BRANCH_COLOR[label.branch];
-    const text = this.add
-      .bitmapText(0, 0, PIXEL_FONT, BRANCH_NAMES[label.branch], this.font)
-      .setTint(color);
-    const square = this.s(8);
-    const width = square + this.s(8) + text.width;
-    const left = Math.round(
-      this.s(label.x) - (label.anchor === 'right' ? width : 0),
-    );
-    const top = this.s(label.y);
+    const text = this.text(10, BRANCH_NAMES[label.branch], color);
+    const square = this.p(8);
+    const width = square + this.p(6) + Math.ceil(text.width);
+    const back = { left: 0, centre: 0.5, right: 1 }[label.anchor];
+    const left = this.p(label.x) - Math.round(width * back);
+    const middle = this.p(label.y);
     const box = this.add
-      .rectangle(left, top - square / 2, square, square, color)
+      .rectangle(left, middle - Math.floor(square / 2), square, square, color)
       .setOrigin(0);
     text.setPosition(
-      left + square + this.s(8),
-      Math.round(top - text.height / 2),
+      left + square + this.p(6),
+      middle - Math.floor(bodyFontFor(10 * this.k).height / 2),
     );
     this.tree.add([box, text]);
   }
@@ -448,325 +476,276 @@ export class UpgradesScene extends Phaser.Scene {
   }
 
   private owned(state: Readonly<GameState>, item: TreeItem): boolean {
-    if (item.kind === 'root') return true;
-    return !!item.def && state.purchasedUpgradeIds.includes(item.def.id);
+    return this.statusOf(state, item) === 'owned';
   }
 
-  /** Lines, redrawn only when what's owned changes. */
+  /** Lines: green once bought, brown to the next step, dashed further on. */
   private drawEdges(state: Readonly<GameState>): void {
     const key = state.purchasedUpgradeIds.join(',');
     if (key === this.edgesDrawnFor) return;
     this.edgesDrawnFor = key;
     const g = this.edgeGraphics.clear();
-    const t = this.s(LINE);
-    const offset = Math.floor(t / 2);
-    for (const edge of this.edges) {
-      let color = EDGE.dim;
-      let dashed = false;
-      if (edge.to.kind === 'soon') {
-        color = EDGE.soon;
-        dashed = true;
-      } else if (this.owned(state, edge.from) && this.owned(state, edge.to)) {
-        color = EDGE.lit;
-      } else if (this.owned(state, edge.from)) {
-        color = EDGE.next;
-      }
+    const t = this.p(LINE);
+    const draw = (
+      pixels: TreeEdge['pixels'],
+      color: number,
+      size: number,
+      dash = 0,
+    ) => {
+      const offset = Math.floor(size / 2);
       g.fillStyle(color);
-      const dash = 2 * t;
-      edge.pixels.forEach((p, i) => {
-        if (dashed && i % (2 * dash) >= dash) return;
-        g.fillRect(p.x - offset, p.y - offset, t, t);
+      pixels.forEach((at, i) => {
+        if (dash && i % (2 * dash) >= dash) return;
+        g.fillRect(at.x - offset, at.y - offset, size, size);
       });
+    };
+    for (const { from, to, pixels } of this.edges) {
+      if (to.kind === 'soon' || !this.owned(state, from)) {
+        draw(pixels, PAPER.dashes, this.p(3), this.p(6));
+      } else {
+        draw(pixels, PAPER.border, t + 2 * this.p(2));
+        draw(pixels, this.owned(state, to) ? C('G') : PAPER.dashes, t);
+      }
     }
   }
 
-  /** One node: its box and border by status, icon, badges and price. */
+  /** One tag: its look by status, its icon, padlock and price. */
   private drawItem(
     state: Readonly<GameState>,
     item: TreeItem,
     hovered: boolean,
   ): void {
+    const p = (length: number) => this.p(length);
     const status = this.statusOf(state, item);
     const look = LOOK[status];
-    const highlight = hovered && status !== 'owned' && status !== 'soon';
-    const size = this.s(item.size);
-    const half = size / 2;
-    const b = this.s(BORDER);
+    const w = p(item.width);
+    const h = p(item.height);
+    const x = -Math.floor(w / 2);
+    const y = -Math.floor(h / 2);
+    const b = p(TAG.border);
+    const lift = hovered ? p(LIFT) : 0;
+    item.root.y = p(item.y) - lift;
     const g = item.g.clear();
-    g.fillStyle(highlight ? HOVER_FILL : look.fill);
-    g.fillRect(-half, -half, size, size);
-    if (status === 'soon') {
-      // A dashed border.
-      g.fillStyle(look.border);
-      const dash = this.s(6);
-      for (let d = 0; d < size; d += 2 * dash) {
-        const len = Math.min(dash, size - d);
-        g.fillRect(-half + d, -half - b, len, b);
-        g.fillRect(-half + d, half, len, b);
-        g.fillRect(-half - b, -half + d, b, len);
-        g.fillRect(half, -half + d, b, len);
-      }
-    } else {
-      // A 4 px border on each side, with the corners left out (notched).
-      g.fillStyle(highlight ? HOVER_BORDER : look.border);
-      g.fillRect(-half, -half - b, size, b);
-      g.fillRect(-half, half, size, b);
-      g.fillRect(-half - b, -half, b, size);
-      g.fillRect(half, -half, b, size);
+    if (status !== 'soon' && status !== 'locked') {
+      // The shadow stays on the paper while the tag lifts off it.
+      const shadow = p(2) + lift;
+      g.fillStyle(PAPER.border, 0.35).fillRect(x + shadow, y + shadow, w, h);
     }
-    item.root.y = this.s(item.y) - (hovered ? this.s(LIFT) : 0);
-
-    if (item.kind !== 'upgrade' || !item.def) return;
+    if (hovered) {
+      const ring = p(3);
+      g.fillStyle(C('O'));
+      g.fillRect(x - ring, y - ring, w + 2 * ring, h + 2 * ring);
+    }
+    if (status === 'soon') {
+      this.drawDashedBox(g, x, y, w, h);
+      return;
+    }
+    g.fillStyle(look.border).fillRect(x, y, w, h);
+    g.fillStyle(look.well).fillRect(x + b, y + b, w - 2 * b, h - 2 * b);
+    if (item.kind === 'root') {
+      // START's medal: a gold frame around the coin.
+      const f = p(3);
+      g.fillStyle(C('Y')).fillRect(x + b, y + b, w - 2 * b, h - 2 * b);
+      g.fillStyle(look.well);
+      g.fillRect(x + b + f, y + b + f, w - 2 * (b + f), h - 2 * (b + f));
+      return;
+    }
+    if (!item.def) return;
+    g.fillStyle(BRANCH_COLOR[item.def.branch], look.icon);
+    g.fillRect(x + b, y + b, w - 2 * b, p(TAG.band));
+    const stripH = p(TAG.strip);
+    const stripY = y + h - b - stripH;
+    g.fillStyle(look.strip).fillRect(x + b, stripY, w - 2 * b, stripH);
     item.icon?.setAlpha(look.icon);
-    item.pip?.setAlpha(look.icon);
-    item.check?.setVisible(status === 'owned');
     item.lock?.setVisible(status === 'locked');
+    if (!item.price) return;
     item.price
-      ?.setText(status === 'owned' ? 'OWNED' : `$${item.def.cost}`)
-      .setTint(look.price);
+      .setText(status === 'owned' ? 'OWNED' : `$${item.def.cost}`)
+      .setTint(look.ink);
+    item.price.setPosition(
+      -Math.floor(item.price.width / 2),
+      stripY + Math.floor((stripH - bodyFontFor(10 * this.k).height) / 2),
+    );
   }
 
-  /** A filled box with a notched 4 px border. */
-  private panelBox(
+  private drawDashedBox(
     g: Phaser.GameObjects.Graphics,
     x: number,
     y: number,
-    width: number,
-    height: number,
-    fill: number,
-    border: number,
+    w: number,
+    h: number,
   ): void {
-    const b = this.s(BORDER);
-    g.fillStyle(fill).fillRect(x, y, width, height);
-    g.fillStyle(border);
-    g.fillRect(x, y - b, width, b);
-    g.fillRect(x, y + height, width, b);
-    g.fillRect(x - b, y, b, height);
-    g.fillRect(x + width, y, b, height);
+    const b = this.p(TAG.border);
+    const dash = this.p(6);
+    g.fillStyle(PAPER.face).fillRect(x, y, w, h);
+    g.fillStyle(PAPER.dashes);
+    for (let d = 0; d < w; d += 2 * dash) {
+      const len = Math.min(dash, w - d);
+      g.fillRect(x + d, y, len, b);
+      g.fillRect(x + d, y + h - b, len, b);
+    }
+    for (let d = 0; d < h; d += 2 * dash) {
+      const len = Math.min(dash, h - d);
+      g.fillRect(x, y + d, b, len);
+      g.fillRect(x + w - b, y + d, b, len);
+    }
   }
 
   /**
-   * The hover popup (the design's section 5): branch and tier, name, effect,
-   * the stat before -> after, what's missing, then cost and status. It
-   * never takes the mouse, so it can't steal the hover from its node.
+   * The hovered tag's ticket: branch and tier, name, effect, the stat before
+   * and after, what's missing, then cost and status. It never takes the
+   * mouse, so it can't steal the hover from its tag.
    */
   private drawPopup(state: Readonly<GameState>): void {
     this.popup.removeAll(true);
     const item = this.items[this.hovered];
     if (!item) return;
+    const p = (length: number) => this.p(length);
+    const g = this.add.graphics();
+    this.popup.add(g);
+    const left = p(POPUP.pad);
+    const right = p(POPUP.width - POPUP.pad);
+    const inner = right - left;
+    const dashes: [x: number, y: number, width: number, size: number][] = [];
+    let y = p(POPUP.pad);
 
-    // First the rows' text, then the width they need, then positions.
-    const make = (value: string, tint: number) =>
-      this.add.bitmapText(0, 0, PIXEL_FONT, value, this.font).setTint(tint);
-    type Row =
-      | {
-          kind: 'header';
-          name: Phaser.GameObjects.BitmapText;
-          color: number;
-          tag: Phaser.GameObjects.BitmapText;
-        }
-      | { kind: 'text'; text: Phaser.GameObjects.BitmapText }
-      | {
-          kind: 'stat';
-          key: Phaser.GameObjects.BitmapText;
-          values: Phaser.GameObjects.BitmapText[];
-        }
-      | { kind: 'divider' }
-      | {
-          kind: 'pair';
-          left: Phaser.GameObjects.BitmapText;
-          right: Phaser.GameObjects.BitmapText;
-        };
-    const rows: Row[] = [];
-    const header = (name: string, color: number, tag: string) =>
-      rows.push({
-        kind: 'header',
-        name: make(name, color),
-        color,
-        tag: make(tag, MUTED),
-      });
-    const line = (value: string, tint: number) =>
-      rows.push({ kind: 'text', text: make(value, tint) });
+    const add = (cap: number, value: string, tint: number) => {
+      const text = this.text(cap, value, tint).setPosition(left, y);
+      this.popup.add(text);
+      return text;
+    };
+    const toRight = (text: Phaser.GameObjects.BitmapText) => {
+      text.x = right - Math.ceil(text.width);
+      return text;
+    };
+    const next = (text: Phaser.GameObjects.BitmapText) => {
+      y += Math.ceil(text.height) + p(POPUP.gap);
+    };
+    const paragraph = (cap: number, value: string, tint: number) =>
+      next(add(cap, value, tint).setMaxWidth(inner));
+    const tearLine = () => {
+      dashes.push([left, y, inner, 4]);
+      y += p(3 + POPUP.gap);
+    };
+    const header = (name: string, color: number, tag: string) => {
+      const text = add(10, name, color);
+      toRight(add(10, tag, PAPER.label));
+      next(text);
+      tearLine();
+    };
 
     const status = this.statusOf(state, item);
-    const look = LOOK[status];
     const def = item.def;
     const found = def ? upgradeLevel(def.id) : undefined;
+    let footer: { price: string; words: string } | null = null;
     if (item.kind === 'root') {
-      header('Start', GOLD, 'TIER 0');
-      line('PAWN SHOP', TEXT);
-      line('Every branch grows from here.', C('5'));
+      header('START', PAPER.red, 'TIER 0');
+      paragraph(14, 'Pawn shop', PAPER.value);
+      paragraph(10, 'Every branch grows from here.', PAPER.label);
     } else if (!def || !found) {
-      header('New branch', MUTED, 'TIER 1');
-      line('COMING SOON', TEXT);
-      line('Room for a future upgrade.', C('5'));
+      header('NEW BRANCH', PAPER.label, 'TIER 1');
+      paragraph(14, 'Coming soon', PAPER.value);
+      paragraph(10, 'Room for a future upgrade.', PAPER.label);
     } else {
       const { track, level } = found;
       header(
-        capitalise(def.branch),
+        BRANCH_NAMES[def.branch],
         BRANCH_COLOR[def.branch],
-        `TIER ${upgradeTier(def.id)}  LV ${level}/${track.costs.length}`,
+        `TIER ${upgradeTier(def.id)}`,
       );
-      line(track.name.toUpperCase(), TEXT);
-      line(def.description, C('5'));
+      paragraph(14, track.name, PAPER.value);
+      const levelText = toRight(
+        add(10, `${level}/${track.costs.length}`, PAPER.value),
+      );
+      const row = (
+        label: string,
+        value: Phaser.GameObjects.BitmapText,
+      ): void => {
+        const name = add(10, label, PAPER.label);
+        value.y = y;
+        const start = left + Math.ceil(name.width) + p(6);
+        // Too long for one line: the value goes under its name.
+        if (value.x - p(6) < start) {
+          next(name);
+          value.y = y;
+        } else {
+          const dotsY = y + bodyFontFor(10 * this.k).height - p(2);
+          dashes.push([start, dotsY, value.x - p(6) - start, 2]);
+        }
+        next(value);
+      };
+      paragraph(10, def.description, PAPER.label);
+      row('Level', levelText);
       const owned = withoutEvent(state); // what upgrades do, not today's event
       const before = statText(track.id, withLevel(owned, track.id, level - 1));
       const after = statText(track.id, withLevel(owned, track.id, level));
-      rows.push({
-        kind: 'stat',
-        key: make(track.statName, MUTED),
-        values: [make(before, TEXT), make(' -> ', GOLD), make(after, TEXT)],
-      });
+      row(
+        track.statName,
+        toRight(add(10, `${before} -> ${after}`, PAPER.value)),
+      );
       const missing = missingPrerequisites(state, def.id).map((u) => {
         const m = upgradeLevel(u.id);
-        return m ? `${m.track.name} Lv ${m.level}` : u.name;
+        return m ? `${m.track.name} ${m.level}` : u.name;
       });
-      if (missing.length) line(`Needs: ${missing.join(', ')}`, MUTED);
-      rows.push({ kind: 'divider' });
-      const words = {
-        owned: 'Owned',
-        available: 'Click to buy',
-        poor: `Need $${def.cost - state.money} more`,
-        locked: 'Locked',
-        soon: '',
-      }[status];
-      rows.push({
-        kind: 'pair',
-        left: make(`$${def.cost}`, look.price),
-        right: make(words, look.status),
-      });
+      if (missing.length)
+        paragraph(10, `Needs ${missing.join(', ')}`, PAPER.red);
+      footer = {
+        price: `$${def.cost}`,
+        words: {
+          owned: 'Owned',
+          available: 'Click to buy',
+          poor: `Need $${def.cost - state.money} more`,
+          locked: 'Locked',
+          soon: '',
+        }[status],
+      };
     }
 
+    const width = p(POPUP.width);
+    const footerY = y;
+    const footerH = p(POPUP.footer);
+    let height = y + p(POPUP.pad - POPUP.gap);
+    if (footer) {
+      // A strip along the bottom, in the tag's own colours.
+      const look = LOOK[status];
+      y += Math.floor((footerH - bodyFontFor(10 * this.k).height) / 2);
+      add(10, footer.price, look.ink);
+      toRight(add(10, footer.words, look.ink));
+      height = footerY + footerH + p(4);
+    }
+    drawTicket(g, 0, 0, width, height, this.k);
+    for (const [x, dashY, length, size] of dashes) {
+      const thin = size === 2;
+      drawDashes(g, x, dashY, length, p(thin ? 2 : 8), p(thin ? 2 : 3));
+    }
+    if (footer) {
+      const line = p(4);
+      g.fillStyle(LOOK[status].border);
+      g.fillRect(line, footerY - p(2), width - 2 * line, p(2));
+      g.fillStyle(LOOK[status].strip);
+      g.fillRect(line, footerY, width - 2 * line, footerH);
+    }
+
+    // Right of the tag, or left if it doesn't fit; kept on screen.
     const W = this.screen.width;
     const H = this.screen.height;
-    const padX = this.s(18);
-    const padY = this.s(16);
-    const gap = this.s(10);
-    const square = this.s(8);
-    const boxPad = this.s(8);
-    const space = this.s(16); // between a row's left and right parts
-    const valuesWidth = (v: Phaser.GameObjects.BitmapText[]) =>
-      v.reduce((sum, t) => sum + t.width, 0);
-    const natural = Math.max(
-      ...rows.map((r) => {
-        switch (r.kind) {
-          case 'header':
-            return square + this.s(8) + r.name.width + space + r.tag.width;
-          case 'pair':
-            return r.left.width + space + r.right.width;
-          default:
-            return 0;
-        }
-      }),
+    const margin = p(12);
+    const sx = this.content.x + this.tree.x + p(item.x);
+    const sy = this.content.y + this.tree.y + p(item.y);
+    const away = Math.floor(p(item.width) / 2) + p(14);
+    const onRight = sx + away + width + margin <= W;
+    this.popup.setPosition(
+      Math.round(
+        Phaser.Math.Clamp(
+          onRight ? sx + away : sx - away - width,
+          margin,
+          W - width - margin,
+        ),
+      ),
+      Math.round(
+        Phaser.Math.Clamp(sy - height / 2, margin, H - height - p(8) - margin),
+      ),
     );
-    const width = Math.min(
-      Math.max(this.s(280), Math.ceil(natural) + 2 * padX),
-      W - this.s(24),
-    );
-    const inner = width - 2 * padX;
-
-    const parts: Phaser.GameObjects.GameObject[] = [];
-    let y = padY;
-    for (const row of rows) {
-      switch (row.kind) {
-        case 'header': {
-          const box = this.add
-            .rectangle(
-              padX,
-              y + Math.round((row.name.height - square) / 2),
-              square,
-              square,
-              row.color,
-            )
-            .setOrigin(0);
-          row.name.setPosition(padX + square + this.s(8), y);
-          row.tag.setPosition(width - padX - row.tag.width, y);
-          parts.push(box, row.name, row.tag);
-          y += row.name.height + gap;
-          break;
-        }
-        case 'text':
-          row.text.setMaxWidth(inner).setPosition(padX, y);
-          parts.push(row.text);
-          y += row.text.height + gap;
-          break;
-        case 'stat': {
-          // "Bag slots      6 -> 8", or the values on a second line when
-          // they don't fit beside the name.
-          const top = y;
-          const boxInner = inner - 2 * boxPad;
-          const together =
-            row.key.width + space + valuesWidth(row.values) <= boxInner;
-          y += boxPad;
-          row.key.setPosition(padX + boxPad, y);
-          if (!together) y += row.key.height + this.s(4);
-          let x = width - padX - boxPad;
-          for (const t of [...row.values].reverse()) {
-            x -= t.width;
-            t.setPosition(x, y);
-          }
-          y += row.key.height + boxPad;
-          parts.push(
-            this.add.rectangle(padX, top, inner, y - top, BG).setOrigin(0),
-            row.key,
-            ...row.values,
-          );
-          y += gap;
-          break;
-        }
-        case 'divider': {
-          const dash = this.s(4);
-          for (let x = 0; x < inner; x += 2 * dash) {
-            parts.push(
-              this.add
-                .rectangle(
-                  padX + x,
-                  y,
-                  Math.min(dash, inner - x),
-                  dash,
-                  PANEL_BORDER,
-                )
-                .setOrigin(0),
-            );
-          }
-          y += dash + gap;
-          break;
-        }
-        case 'pair':
-          row.left.setPosition(padX, y);
-          row.right.setPosition(width - padX - row.right.width, y);
-          parts.push(row.left, row.right);
-          y += row.left.height + gap;
-          break;
-      }
-    }
-    const height = y - gap + padY;
-
-    // Shadow, box and a cream notched border behind the text.
-    const g = this.add.graphics();
-    const b = this.s(BORDER);
-    g.fillStyle(BG, 0.45).fillRect(
-      this.s(8) - b,
-      this.s(8) - b,
-      width + 2 * b,
-      height + 2 * b,
-    );
-    this.panelBox(g, 0, 0, width, height, PANEL, TEXT);
-    this.popup.add([g, ...parts]);
-
-    // Placement: right of the node, or left if it doesn't fit; kept on screen.
-    const sx = this.tree.x + this.s(item.x);
-    const sy = this.tree.y + this.s(item.y);
-    const half = this.s(item.size) / 2;
-    let left = sx + half + this.s(16);
-    if (left + width > W - this.s(12)) left = sx - half - this.s(16) - width;
-    left = Phaser.Math.Clamp(left, this.s(12), W - width - this.s(12));
-    const top = Phaser.Math.Clamp(
-      sy - this.s(70),
-      this.s(12),
-      H - height - this.s(12),
-    );
-    this.popup.setPosition(Math.round(left), Math.round(top));
   }
 
   // ------------------------------------------------------------------ buying
@@ -796,8 +775,8 @@ export class UpgradesScene extends Phaser.Scene {
   }
 
   /**
-   * Buying feedback: the node pops and flashes white, gold sparks fly out,
-   * and a spark runs along each line to the next level, which pops when it
+   * Buying feedback: the tag pops and flashes white, sparks fly out, and a
+   * spark runs along each line to the next level, which pops when it
    * arrives. Nothing moves with "reduce motion" on.
    */
   private celebrate(item: TreeItem): void {
@@ -806,18 +785,18 @@ export class UpgradesScene extends Phaser.Scene {
     item.icon?.setTintFill(C('W'));
     this.time.delayedCall(90, () => item.icon?.clearTint());
 
-    const a = this.art;
-    const cx = this.s(item.x);
-    const cy = this.s(item.y);
+    const a = Math.max(1, Math.round(this.k));
+    const cx = this.p(item.x);
+    const cy = this.p(item.y);
     for (let i = 0; i < 12; i++) {
       const angle = (i / 12) * Math.PI * 2;
-      const distance = this.s(40 + (i % 3) * 8);
+      const distance = this.p(36 + (i % 3) * 8);
       const spark = this.add.rectangle(
         cx,
         cy,
-        2 * a,
-        2 * a,
-        C(i % 2 ? 'y' : 'W'),
+        3 * a,
+        3 * a,
+        C(i % 2 ? 'O' : 'R'),
       );
       this.tree.add(spark);
       this.tweens.add({
@@ -833,13 +812,13 @@ export class UpgradesScene extends Phaser.Scene {
     for (const edge of this.edges) {
       if (edge.from !== item) continue;
       const next = edge.to;
-      const comet = this.add.rectangle(cx, cy, 4 * a, 4 * a, C('y'));
+      const comet = this.add.rectangle(cx, cy, 5 * a, 5 * a, C('O'));
       this.tree.add(comet);
-      const distance = Math.hypot(this.s(next.x) - cx, this.s(next.y) - cy);
+      const distance = Math.hypot(this.p(next.x) - cx, this.p(next.y) - cy);
       this.tweens.add({
         targets: comet,
-        x: this.s(next.x),
-        y: this.s(next.y),
+        x: this.p(next.x),
+        y: this.p(next.y),
         delay: 120,
         duration: Math.round(distance * 2.5),
         ease: 'Sine.easeInOut',
@@ -882,7 +861,6 @@ export class UpgradesScene extends Phaser.Scene {
       const from = this.hovered >= 0 ? this.hovered : 0;
       const to = nextNode(this.items, from, direction);
       this.setHover(to);
-      this.scrollIntoView(this.items[to]);
       return;
     }
     if ((event.key === 'Enter' || event.key === ' ') && !event.repeat) {
@@ -892,121 +870,26 @@ export class UpgradesScene extends Phaser.Scene {
     }
   }
 
-  // ----------------------------------------------------------------- pointer
-
-  /** Drag anywhere to move around; the wheel moves too. */
-  private setUpPointer(): void {
-    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      this.drag = { x: p.x, y: p.y, pan: { ...this.pan }, moved: false };
-    });
-    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-      if (!this.drag || !p.isDown) return;
-      const dx = p.x - this.drag.x;
-      const dy = p.y - this.drag.y;
-      if (Math.abs(dx) + Math.abs(dy) > this.s(DRAG_THRESHOLD)) {
-        this.drag.moved = true;
-      }
-      if (this.drag.moved) {
-        if (this.hovered >= 0) this.setHover(-1); // no popup while dragging
-        this.setPan(this.drag.pan.x + dx, this.drag.pan.y + dy);
-      }
-    });
-    // Nodes hear pointerup before the scene, so they still see the drag.
-    this.input.on('pointerup', () => (this.drag = null));
-    // Scrolling moves the view by as much as the wheel or trackpad moved,
-    // so a trackpad glides and a mouse wheel steps.
-    this.input.on(
-      'wheel',
-      (_p: unknown, _o: unknown, dx: number, dy: number) => {
-        this.setPan(this.pan.x - dx, this.pan.y - dy);
-      },
-    );
-  }
-
-  /** Moves the camera, on whole pixels and not too far from the tree. */
-  private setPan(x: number, y: number): void {
-    const limitX = this.s(PAN_LIMIT.x);
-    const limitY = this.s(PAN_LIMIT.y);
-    this.pan = {
-      x: Phaser.Math.Clamp(Math.round(x), -limitX, limitX),
-      y: Phaser.Math.Clamp(Math.round(y), -limitY, limitY),
-    };
-    const ox = Math.round(this.screen.width / 2) + this.pan.x;
-    const oy = Math.round(this.screen.height / 2) + this.pan.y;
-    const dx = ox - this.tree.x;
-    const dy = oy - this.tree.y;
-    this.tree.setPosition(ox, oy);
-    // The dots and an open popup move with the tree; nothing is redrawn.
-    this.dots.setTilePosition(-ox / this.art, -oy / this.art);
-    this.popup.setPosition(this.popup.x + dx, this.popup.y + dy);
-  }
-
-  /** Pans so a keyboard-selected node is on screen. */
-  private scrollIntoView(item: TreeItem | undefined): void {
-    if (!item) return;
-    const margin = this.s(item.size);
-    const sx = this.tree.x + this.s(item.x);
-    const sy = this.tree.y + this.s(item.y);
-    let { x, y } = this.pan;
-    if (sx < margin) x += margin - sx;
-    if (sx > this.screen.width - margin) x -= sx - (this.screen.width - margin);
-    if (sy < margin * 2) y += margin * 2 - sy;
-    if (sy > this.screen.height - margin)
-      y -= sy - (this.screen.height - margin);
-    this.setPan(x, y);
-  }
-
-  private layout(width: number, height: number): void {
-    // A different UI scale needs every size redone: rebuild the screen.
-    if (Math.abs(uiScale(width, height) - this.k) > 0.001) {
-      this.scene.restart();
-      return;
-    }
-    this.screen = { width, height };
-    this.dots.setSize(width, height);
-    // Buttons are positioned by their centre; 16 px from the corner.
-    this.back.setPosition(
-      px(16 + BACK_W / 2, this.k),
-      height - px(16 + BACK_H / 2, this.k),
-    );
-    this.setPan(this.pan.x, this.pan.y);
-    this.redraw();
-  }
-
   // ----------------------------------------------------------------- helpers
 
-  /** A length from the owner's design (1280x720 px) at this UI scale. */
-  private s(length: number): number {
-    return px(length * DESIGN_TO_GAME, this.k);
+  /** A length from the 960x540 design at this UI scale, in whole pixels. */
+  private p(length: number): number {
+    return px(length, this.k);
   }
 
-  /** A whole scale for small pixel art shown `size` px big in the design. */
-  private artScale(size: number, grid: number): number {
-    return Math.max(1, Math.round((size / grid) * DESIGN_TO_GAME * this.k));
+  /** The biggest whole scale at which `art` px fits in a design length. */
+  private fit(art: number, length: number): number {
+    return Math.max(1, Math.floor(this.p(length) / art));
   }
 
-  private get font(): number {
-    return fontSize(8, this.k);
-  }
-
-  /** Game pixels per art pixel for the background dots. */
-  private get art(): number {
-    return uiArtScale(this.k);
-  }
-
-  /** Icons: 16x16 art, 36 px in the design, at a whole scale. */
-  private get iconScale(): number {
-    return this.artScale(36, 16);
-  }
-
-  /** START's coin: 44 px in the design. */
-  private get coinScale(): number {
-    return this.artScale(44, 16);
-  }
-
-  /** The check and padlock badges: 10x10 art, 18 px in the design. */
-  private get badgeScale(): number {
-    return this.artScale(18, 10);
+  /** Text whose capitals are about `cap` design px tall. */
+  private text(
+    cap: number,
+    value: string,
+    tint: number,
+  ): Phaser.GameObjects.BitmapText {
+    const font = bodyFontFor(cap * this.k);
+    return this.add.bitmapText(0, 0, font.font, value, font.size).setTint(tint);
   }
 
   /**
@@ -1015,10 +898,10 @@ export class UpgradesScene extends Phaser.Scene {
    * each step), so the line stays on whole pixels. Nodes are drawn on top.
    */
   private linePixels(from: TreeItem, to: TreeItem): { x: number; y: number }[] {
-    let x = this.s(from.x);
-    let y = this.s(from.y);
-    const endX = this.s(to.x);
-    const endY = this.s(to.y);
+    let x = this.p(from.x);
+    let y = this.p(from.y);
+    const endX = this.p(to.x);
+    const endY = this.p(to.y);
     const dx = Math.abs(endX - x);
     const dy = -Math.abs(endY - y);
     const stepX = x < endX ? 1 : -1;
@@ -1039,8 +922,4 @@ export class UpgradesScene extends Phaser.Scene {
       }
     }
   }
-}
-
-function capitalise(word: string): string {
-  return word.charAt(0).toUpperCase() + word.slice(1);
 }

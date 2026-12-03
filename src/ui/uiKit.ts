@@ -9,13 +9,7 @@ import {
   panelFrame,
   tooltipFrame,
 } from '../art/uiFrames';
-import {
-  CHECK_BADGE,
-  COIN_ICON,
-  dotTile,
-  LOCK_BADGE,
-  QUESTION_MARK,
-} from '../art/treeArt';
+import { COIN_ICON, LOCK_BADGE, QUESTION_MARK } from '../art/treeArt';
 import { CURSOR_MAP, HAND_MAP, UI_ICONS } from '../art/uiIcons';
 import { UPGRADE_ICONS } from '../art/upgradeIcons';
 import { fontSize } from '../scenes/layout';
@@ -49,9 +43,7 @@ export const ICON_TIME = 'icon-time';
 export const ICON_BAG = 'icon-bag';
 /** Upgrade tree art (A11, src/art/treeArt.ts). */
 export const TREE_COIN = 'tree-coin';
-export const TREE_CHECK = 'tree-check';
 export const TREE_LOCK = 'tree-lock';
-export const TREE_DOTS = 'tree-dots';
 export const TREE_QUESTION = 'tree-question';
 /** The mouse pointers (see cursor.ts). */
 export const CURSOR = 'ui-cursor';
@@ -109,8 +101,6 @@ export function registerUiKit(scene: Phaser.Scene): void {
     generatePixelTexture(scene, key, map);
   }
   generatePixelTexture(scene, TREE_COIN, COIN_ICON);
-  generatePixelTexture(scene, TREE_CHECK, CHECK_BADGE);
   generatePixelTexture(scene, TREE_LOCK, LOCK_BADGE);
-  generatePixelTexture(scene, TREE_DOTS, dotTile());
   generatePixelTexture(scene, TREE_QUESTION, QUESTION_MARK);
 }

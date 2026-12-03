@@ -1,5 +1,8 @@
 import type { Modifier, UpgradeBranch, UpgradeDef } from '../types/upgrades';
 
+/** Size of an upgrade's tag on the tree, in design px. */
+export const TREE_TAG = { width: 52, height: 56 };
+
 /** A spot on the upgrade tree, in design px from START (see UpgradeDef.x/y). */
 export interface TreeCell {
   x: number;
@@ -44,17 +47,17 @@ export interface UpgradeTrack {
 // Starting values for the C9 playtest; tune freely. On the tree (A11, the
 // owner's design) six arms fan out from START like a star: Batteries
 // up-left, Coil up-right, Digging left, Shop right, Gear down-left and
-// Appraisal down-right. Positions are design px from START, spaced so
-// arms and levels never crowd (A11 owner feedback).
+// Appraisal down-right. Positions are 960x540 design px from START; all
+// of it fits on one sheet without tags touching (a test checks it).
 export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
   {
     id: 'bag',
     name: 'Bigger Bag',
     branch: 'gear',
     points: [
-      { x: -150, y: 130 },
-      { x: -300, y: 260 },
-      { x: -450, y: 390 },
+      { x: -96, y: 64 },
+      { x: -192, y: 128 },
+      { x: -288, y: 192 },
     ],
     statName: 'Bag slots',
     perLevel: '+2 bag slots',
@@ -66,9 +69,9 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     name: 'Fresh Batteries',
     branch: 'detector',
     points: [
-      { x: -150, y: -130 },
-      { x: -300, y: -260 },
-      { x: -450, y: -390 },
+      { x: -96, y: -64 },
+      { x: -192, y: -128 },
+      { x: -288, y: -192 },
     ],
     statName: 'Run length',
     perLevel: '+15 s per run',
@@ -80,9 +83,9 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     name: 'Deeper Coil',
     branch: 'detector',
     points: [
-      { x: 150, y: -130 },
-      { x: 300, y: -260 },
-      { x: 450, y: -390 },
+      { x: 96, y: -64 },
+      { x: 192, y: -128 },
+      { x: 288, y: -192 },
     ],
     statName: 'Detect depth',
     perLevel: '+10 cm detector depth',
@@ -94,9 +97,9 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     name: 'Better Shovel',
     branch: 'digging',
     points: [
-      { x: -220, y: 0 },
-      { x: -440, y: 0 },
-      { x: -660, y: 0 },
+      { x: -136, y: 0 },
+      { x: -270, y: 0 },
+      { x: -400, y: 0 },
     ],
     statName: 'Dig zone width',
     perLevel: 'Dig zones 15% wider',
@@ -108,9 +111,9 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     name: 'Extra Shelf',
     branch: 'shop',
     points: [
-      { x: 220, y: 0 },
-      { x: 440, y: 0 },
-      { x: 660, y: 0 },
+      { x: 136, y: 0 },
+      { x: 270, y: 0 },
+      { x: 400, y: 0 },
     ],
     statName: 'Shop shelves',
     perLevel: '+1 shelf in the shop',
@@ -125,9 +128,9 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     branch: 'shop',
     after: 'shelf-1',
     points: [
-      { x: 330, y: -130 },
-      { x: 480, y: -200 },
-      { x: 630, y: -270 },
+      { x: 204, y: -64 },
+      { x: 294, y: -106 },
+      { x: 390, y: -148 },
     ],
     statName: 'Customers/day',
     perLevel: '+2 customers a day',
@@ -140,9 +143,9 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     branch: 'shop',
     after: 'shelf-1',
     points: [
-      { x: 330, y: 130 },
-      { x: 480, y: 200 },
-      { x: 630, y: 270 },
+      { x: 204, y: 64 },
+      { x: 294, y: 106 },
+      { x: 390, y: 148 },
     ],
     statName: 'Price bonus',
     perLevel: 'Customers happy to pay 5% more',
@@ -154,7 +157,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     name: 'Glass Cabinet',
     branch: 'shop',
     after: 'shelf-2',
-    points: [{ x: 570, y: -90 }],
+    points: [{ x: 352, y: -62 }],
     statName: 'Collector share',
     perLevel: 'Twice as many collectors',
     effects: [{ stat: 'collectorWeight', multiply: 2 }],
@@ -165,7 +168,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     name: 'Cleaning Station',
     branch: 'shop',
     after: 'shelf-2',
-    points: [{ x: 570, y: 90 }],
+    points: [{ x: 352, y: 62 }],
     statName: 'Find condition',
     perLevel: 'New finds +15 condition (not broken ones)',
     effects: [{ stat: 'cleaning', add: 15 }],
@@ -176,9 +179,9 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     name: 'Appraisal',
     branch: 'knowledge',
     points: [
-      { x: 150, y: 130 },
-      { x: 300, y: 260 },
-      { x: 450, y: 390 },
+      { x: 96, y: 64 },
+      { x: 192, y: 128 },
+      { x: 288, y: 192 },
     ],
     statName: 'Value ranges',
     firstLevel: 'See value ranges for rare and better items',
@@ -238,21 +241,21 @@ export const BRANCH_NAMES: Record<UpgradeBranch, string> = {
   knowledge: 'KNOWLEDGE',
 };
 
-/** Branch names at the outer end of each arm; `anchor` is the side of the text at (x, y). */
+/** Branch names at the outer end of each arm; `anchor` is the part of the text at (x, y). */
 export const TREE_LABELS: readonly (TreeCell & {
   branch: UpgradeBranch;
-  anchor: 'left' | 'right';
+  anchor: 'left' | 'centre' | 'right';
 })[] = [
-  { branch: 'detector', x: -496, y: -390, anchor: 'right' },
-  { branch: 'detector', x: 496, y: -390, anchor: 'left' },
-  { branch: 'digging', x: -706, y: 0, anchor: 'right' },
-  { branch: 'shop', x: 706, y: 0, anchor: 'left' },
-  { branch: 'gear', x: -496, y: 390, anchor: 'right' },
-  { branch: 'knowledge', x: 496, y: 390, anchor: 'left' },
+  { branch: 'detector', x: -322, y: -192, anchor: 'right' },
+  { branch: 'detector', x: 322, y: -192, anchor: 'left' },
+  { branch: 'digging', x: -400, y: 42, anchor: 'centre' },
+  { branch: 'shop', x: 414, y: 42, anchor: 'centre' },
+  { branch: 'gear', x: -322, y: 192, anchor: 'right' },
+  { branch: 'knowledge', x: 322, y: 192, anchor: 'left' },
 ];
 
 /** Free spots for future branches, shown as dashed "?" nodes hanging off START. */
 export const TREE_PLACEHOLDERS: readonly TreeCell[] = [
-  { x: 0, y: -150 },
-  { x: 0, y: 150 },
+  { x: 0, y: -110 },
+  { x: 0, y: 110 },
 ];

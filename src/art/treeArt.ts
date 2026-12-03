@@ -39,46 +39,23 @@ export const COIN_ICON: PixelMap = fromRects(16, [
   [8, 5, 2, 6, 'O'],
 ]);
 
-/** Owned nodes: a gold check badge, 10x10. */
-export const CHECK_BADGE: PixelMap = fromRects(10, [
-  [0, 0, 10, 10, 'Y'],
-  [2, 5, 1, 1, 'o'],
-  [3, 6, 1, 1, 'o'],
-  [4, 5, 1, 1, 'o'],
-  [5, 4, 1, 1, 'o'],
-  [6, 3, 1, 1, 'o'],
-  [7, 2, 1, 1, 'o'],
-]);
-
-/** Locked nodes: a grey padlock badge, 10x10. */
+/** Locked nodes: a brown padlock badge, 10x10. */
 export const LOCK_BADGE: PixelMap = fromRects(10, [
-  [3, 0, 4, 1, '4'],
-  [2, 1, 1, 3, '4'],
-  [7, 1, 1, 3, '4'],
-  [1, 4, 8, 6, '4'],
-  [4, 6, 2, 2, 'o'],
+  [3, 0, 4, 1, 'd'],
+  [2, 1, 1, 3, 'd'],
+  [7, 1, 1, 3, 'd'],
+  [1, 4, 8, 6, 'd'],
+  [4, 6, 2, 2, 's'],
 ]);
 
 /** The "?" on coming-soon nodes, drawn as pixels so it centres exactly. */
 export const QUESTION_MARK: PixelMap = [
-  '.333.',
-  '3...3',
-  '....3',
-  '...3.',
-  '..3..',
-  '..3..',
+  '.www.',
+  'w...w',
+  '....w',
+  '...w.',
+  '..w..',
+  '..w..',
   '.....',
-  '..3..',
+  '..w..',
 ];
-
-/** One background tile's size: a faint dot every 22 px, like the design. */
-export const DOT_SPACING = 22;
-
-/** One background tile: dark, with a small dot in the corner. */
-export function dotTile(): PixelMap {
-  return Array.from({ length: DOT_SPACING }, (_, y) =>
-    Array.from({ length: DOT_SPACING }, (_, x) =>
-      x < 2 && y < 2 ? '1' : 'o',
-    ).join(''),
-  );
-}
