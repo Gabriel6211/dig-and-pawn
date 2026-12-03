@@ -9,7 +9,7 @@ import {
   sellAllJunk,
   sellToDealer,
 } from '../systems/dealer';
-import { todaysEvent } from '../systems/dailyEvents';
+import { calendarDays, todaysEvent } from '../systems/dailyEvents';
 import { gameStore } from '../systems/gameStore';
 import { moneyChangeText } from '../systems/juice';
 import type { DisplayedItem } from '../systems/state';
@@ -63,7 +63,9 @@ import {
 import { MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
 import { captureBackdrop } from './backdrop';
+import { CalendarPanel } from './CalendarPanel';
 import { Lectern } from './Lectern';
+import { WallCalendar } from './WallCalendar';
 import { type FromBook, SceneKey } from './sceneKeys';
 import { createPauseButton } from '../ui/pauseButton';
 import { togglePause } from './PauseScene';
@@ -96,6 +98,8 @@ const FEET_Y = 274;
 const BUBBLE_Y = 66;
 /** The lectern, against the wall left of the counter: its base's middle. */
 const LECTERN = { x: 31, y: 232 };
+/** The wall calendar (P8), above the lectern: its bottom's middle. */
+const CALENDAR = { x: 36, y: 128 };
 /** The cases' top (brief §3: y 164 at 1600 wide). */
 const CASES_TOP = 98.4;
 /** Case centres are this far apart, centred on the screen (brief: 4 cases). */
@@ -267,6 +271,8 @@ export class ShopScene extends Phaser.Scene {
   private status = '';
   /** The end-of-day report, while it's on screen. */
   private reportPanel: DayReportPanel | null = null;
+  /** The calendar (P8), while it's open. */
+  private calendarPanel: CalendarPanel | null = null;
   /** The backroom, newest finds first: what the grid shows. */
   private items: ItemInstance[] = [];
 
@@ -295,6 +301,8 @@ export class ShopScene extends Phaser.Scene {
   private underBook = false;
   /** Opens the collections book (P6). */
   private lectern!: Lectern;
+  /** Opens the calendar (P8). */
+  private wallCalendar!: WallCalendar;
   private goButton!: Button;
   private shelvesStocked!: Phaser.GameObjects.BitmapText;
   // The floor hint ribbon (brief §3).
@@ -353,6 +361,7 @@ export class ShopScene extends Phaser.Scene {
     this.status = kept?.status ?? '';
     this.relayoutPending = false;
     this.reportPanel = null;
+    this.calendarPanel = null;
     this.hoveredShelf = null;
     this.cases = [];
     this.backroomIcons = [];
@@ -396,6 +405,7 @@ export class ShopScene extends Phaser.Scene {
       this,
       [
         ...this.hudButtons,
+        this.wallCalendar,
         this.lectern,
         this.sortButton,
         ...this.filterChips.map((chip) => chip.button),
@@ -458,6 +468,7 @@ export class ShopScene extends Phaser.Scene {
       const tips = report.tips > 0 ? ` +$${report.tips} tips` : '';
       this.status = `Closed. Sold ${report.sales.length} for $${report.earned}${tips}.`;
       this.redraw();
+      this.calendarPanel?.close();
       this.reportPanel = new DayReportPanel(
         this,
         this.content,
@@ -482,7 +493,9 @@ export class ShopScene extends Phaser.Scene {
    * is up. Returns true if it restarted.
    */
   private restartIfIdle(): boolean {
-    if (this.customers.isOpen || this.reportPanel) return false;
+    if (this.customers.isOpen || this.reportPanel || this.calendarPanel) {
+      return false;
+    }
     this.scene.restart(this.kept());
     return true;
   }
@@ -756,7 +769,18 @@ export class ShopScene extends Phaser.Scene {
       overlay: this.floorText,
       onOpen: () => this.openBook(),
     });
-    this.room.behindCounter.add(this.lectern);
+    this.wallCalendar = new WallCalendar(
+      this,
+      this.p(CALENDAR.x),
+      this.p(CALENDAR.y),
+      {
+        k: this.k,
+        body: this.body,
+        overlay: this.floorText,
+        onOpen: () => this.openCalendar(),
+      },
+    );
+    this.room.behindCounter.add([this.wallCalendar, this.lectern]);
     this.content.add([this.actors, this.floorText]);
     // The floor hint ribbon (brief §3): what's going on, on a dark bar.
     this.ribbon = this.add.graphics();
@@ -1537,6 +1561,7 @@ export class ShopScene extends Phaser.Scene {
     this.input.on(
       'wheel',
       (_p: unknown, _o: unknown, _dx: number, dy: number) => {
+        if (this.calendarPanel) return;
         this.scrollTo(this.scrollRow + Math.sign(dy));
         this.redraw();
       },
@@ -1546,6 +1571,11 @@ export class ShopScene extends Phaser.Scene {
   private handleKey(event: KeyboardEvent): void {
     if (handledEvents.has(event)) return;
     handledEvents.add(event);
+    if (this.calendarPanel) {
+      claimKey(event);
+      this.calendarPanel.handleKey(event);
+      return;
+    }
     // The day report takes every key while it's open; these close it.
     if (this.reportPanel) {
       claimKey(event);
@@ -1886,6 +1916,17 @@ export class ShopScene extends Phaser.Scene {
     captureBackdrop(this, () => {
       this.scene.launch(SceneKey.Book, { shop: this.kept() });
       this.scene.pause();
+    });
+  }
+
+  /** The calendar (P8) opens over the shop, also while customers are in. */
+  private openCalendar(): void {
+    if (this.calendarPanel) return;
+    this.calendarPanel = new CalendarPanel(this, this.content, {
+      days: calendarDays(gameStore.get()),
+      k: this.k,
+      body: this.body,
+      onClose: () => (this.calendarPanel = null),
     });
   }
 

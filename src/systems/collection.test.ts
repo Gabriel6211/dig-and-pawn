@@ -62,7 +62,7 @@ describe('bestFinds (Glass Cabinet)', () => {
 
   it('keeps a find that was sold', () => {
     const state = createNewGame();
-    finishRun(state, [found('gold-torc')]);
+    finishRun(state, [found('gold-torc')], createRng(1));
     state.backroom = [];
     expect(ids(state)).toEqual(['gold-torc']);
   });

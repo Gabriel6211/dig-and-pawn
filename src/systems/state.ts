@@ -86,8 +86,10 @@ export interface GameState {
   version: number;
   money: number;
   day: number;
-  /** What's special about today (P8). null = nothing (withoutEvent, tests). */
+  /** What's special about today (P8). null = a plain day. */
   dailyEventId: DailyEventId | null;
+  /** The calendar (P8): the events of the days to come, tomorrow first. */
+  upcomingEvents: (DailyEventId | null)[];
   /** Items waiting in the shop's storage. */
   backroom: ItemInstance[];
   /** One entry per shelf space; null means the slot is empty. */
@@ -121,6 +123,7 @@ export function createNewGame(): GameState {
     money: STARTING_MONEY,
     day: 1,
     dailyEventId: FIRST_DAY_EVENT_ID,
+    upcomingEvents: [], // gameStore plans them
     backroom: [],
     displaySlots: Array.from({ length: STARTING_DISPLAY_SLOTS }, () => null),
     priceBook: {},

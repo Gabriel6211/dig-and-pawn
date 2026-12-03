@@ -10,10 +10,8 @@
  * If a save can't be used, the game starts fresh, but the broken text is first
  * copied to BACKUP_KEY so it isn't lost for good.
  */
-import { FIRST_DAY_EVENT_ID } from '../data/dailyEvents';
-import type { DailyEventId } from '../types/dailyEvents';
-import { dailyEventById, rollDailyEvent } from './dailyEvents';
-import { createRng } from './rng';
+import { CALENDAR_DAYS } from '../data/balance';
+import { dailyEventById } from './dailyEvents';
 import {
   createNewGame,
   SAVE_VERSION,
@@ -77,8 +75,8 @@ export const MIGRATIONS: Record<number, Migration> = {
   // v7 (P6): discovered. Nothing to change: readState() works
   // out what a save without it must have found.
   6: (save) => save,
-  // v8 (P8): dailyEventId. Nothing to change: readState() gives a save
-  // without it an event for its day.
+  // v8 (P8): dailyEventId and upcomingEvents. Nothing to change: today is a
+  // plain day (unless it's day 1), and gameStore plans the days to come.
   7: (save) => save,
 };
 
@@ -288,25 +286,6 @@ function read<T>(
   return value;
 }
 
-/**
- * Today's event (P8). A save without one (before v8), or with one that's no
- * longer in the game, gets one picked from its day number, so loading it
- * again gives the same one.
- */
-function readDailyEvent(
-  saved: string | null,
-  today: Pick<GameState, 'day' | 'unlockedLocationIds'>,
-): DailyEventId {
-  const known = dailyEventById(saved);
-  if (known) return known.id;
-  const fresh = createNewGame();
-  if (today.day === fresh.day) return FIRST_DAY_EVENT_ID;
-  return rollDailyEvent(
-    { ...fresh, ...today, dailyEventId: null },
-    createRng(today.day),
-  );
-}
-
 function readState(raw: Record<string, unknown>): GameState {
   const fresh = createNewGame();
   const stats = read(raw, 'stats', isRecord, {});
@@ -335,10 +314,19 @@ function readState(raw: Record<string, unknown>): GameState {
     version: SAVE_VERSION,
     money: read(raw, 'money', isNumber, fresh.money),
     day,
-    dailyEventId: readDailyEvent(
-      read(raw, 'dailyEventId', isStringOrNull, null),
-      { day, unlockedLocationIds },
-    ),
+    // An event that's no longer in the game becomes a plain day.
+    dailyEventId:
+      dailyEventById(
+        read(
+          raw,
+          'dailyEventId',
+          isStringOrNull,
+          day === fresh.day ? fresh.dailyEventId : null,
+        ),
+      )?.id ?? null,
+    upcomingEvents: read(raw, 'upcomingEvents', arrayOf(isStringOrNull), [])
+      .map((id) => dailyEventById(id)?.id ?? null)
+      .slice(0, CALENDAR_DAYS - 1),
     backroom,
     displaySlots,
     // Old notes that disagree with today's reaction rules are dropped.

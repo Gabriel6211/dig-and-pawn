@@ -1,3 +1,4 @@
+import { CALENDAR_DAYS } from '../data/balance';
 import { describe, expect, it, vi } from 'vitest';
 import { GameStore } from './gameStore';
 import {
@@ -18,6 +19,7 @@ function played(): GameState {
     ...game,
     money: 840,
     day: 12,
+    upcomingEvents: Array(CALENDAR_DAYS - 1).fill(null), // all planned (P8)
     settings: { ...game.settings, musicVolume: 0.2, reduceMotion: true },
   };
 }
@@ -47,6 +49,7 @@ describe('save safety (R1)', () => {
     expect(store.newGame()).toBe(true);
     expect(store.get()).toEqual({
       ...createNewGame(),
+      upcomingEvents: store.get().upcomingEvents, // random (P8)
       settings: played().settings,
     });
     expect(deserialize(storage.load(PREVIOUS_KEY)!)).toEqual(played());

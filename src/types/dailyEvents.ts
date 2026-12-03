@@ -15,6 +15,8 @@ export interface DailyEventDef {
   name: string;
   /** What it does in a few words, shown under the name. */
   effectText: string;
+  /** What it does in full, for the calendar. */
+  description: string;
   /** Odds of being rolled, against the other events that can happen. */
   weight: number;
   /** Only happens while the player's best location is tidal (LocationDef.tidal). */

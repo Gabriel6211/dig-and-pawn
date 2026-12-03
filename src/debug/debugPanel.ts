@@ -162,10 +162,10 @@ export function installDebugPanel(): void {
   const eventButton = button('Next event', () => {
     gameStore.update((state) => {
       const i = DAILY_EVENTS.findIndex((e) => e.id === state.dailyEventId);
-      state.dailyEventId = DAILY_EVENTS[(i + 1) % DAILY_EVENTS.length].id;
+      state.dailyEventId = DAILY_EVENTS[i + 1]?.id ?? null;
     });
     gameStore.save();
-    say(`Today: ${todaysEvent(gameStore.get())?.name}.`);
+    say(`Today: ${todaysEvent(gameStore.get())?.name ?? 'a plain day'}.`);
   });
 
   panel.append(

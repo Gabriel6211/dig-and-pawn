@@ -16,6 +16,8 @@ import {
   serialize,
   type LoadStatus,
 } from './save';
+import { planEvents } from './dailyEvents';
+import { createRng } from './rng';
 import { createNewGame, hasProgress, type GameState } from './state';
 import { LocalStorageAdapter, type StorageAdapter } from './storage';
 
@@ -66,6 +68,8 @@ export class GameStore {
 
   /** Swap in a whole new state (used by import and reset). */
   replace(state: GameState): void {
+    // Days missing from the calendar (P8): a new game, or an older save.
+    planEvents(state, createRng(Date.now() >>> 0));
     this.state = state;
     this.notify();
   }

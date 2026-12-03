@@ -394,6 +394,10 @@ export const TIP_CHANCE_MULTIPLIER = 1;
 
 // --- Daily events (P8) --------------------------------------------------------
 
+/** How often a day has an event. Every event is good, so more = a faster game. */
+export const EVENT_CHANCE = 0.5;
+/** Days on the shop's calendar, today included: two weeks. */
+export const CALENDAR_DAYS = 14;
 /** Low tide: this many more targets at tidal locations (the Beach). */
 export const LOW_TIDE_TARGETS = 6;
 /** After the rain: multiplies the ground's hardness (0.85 = the dig cursor is 15% slower). */
