@@ -10,7 +10,7 @@ import { COLORS } from '../ui/colors';
 import { ITEM_SLOT_SIZE, ItemSlot, itemSlotScale } from '../ui/itemArt';
 import { cardSize, createItemCard, itemDefOf } from '../ui/itemCard';
 import { createHeading, createMenuButton } from '../ui/menuStyle';
-import { bodyFontFor } from '../ui/pixelFont';
+import { blockFontFor, bodyFontFor } from '../ui/pixelFont';
 import { px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
 import { SceneKey, type BagData } from './sceneKeys';
@@ -211,7 +211,10 @@ export class BagScene extends Phaser.Scene {
         Math.floor((safe.height - panelHeight + px(SATCHEL_HANDLE, k)) / 2);
       panel.setPosition(x, y);
       const flapMiddle = y + px(FLAP / 2, k);
-      title.setPosition(x + pad, flapMiddle - Math.floor(title.height / 2));
+      title.setPosition(
+        x + pad,
+        flapMiddle - Math.floor(blockFontFor(14 * k).height / 2),
+      );
       this.timeText.setPosition(
         x + panelWidth - pad,
         flapMiddle - Math.floor(font.height / 2),

@@ -78,7 +78,8 @@ export function drawSatchel(
     }
   }
 
-  // Loops on the sides, the hard shadow and the body.
+  // The hard shadow, loops on the sides and the body.
+  soft('o', px(8, k), px(8, k), width, height, 2 * line);
   const loopY = flap + px(36, k);
   for (const x of [-px(10, k), width - px(10, k)]) {
     soft('o', x, loopY, px(20, k), px(64, k), line);
@@ -90,7 +91,6 @@ export function drawSatchel(
       px(64, k) - 2 * line,
     );
   }
-  soft('o', px(8, k), px(8, k), width, height, 2 * line);
   soft('o', 0, 0, width, height, 2 * line);
   soft('d', line, line, width - 2 * line, height - 2 * line, 2 * line);
   rect('e', line, height - 4 * line, width - 2 * line, line);
