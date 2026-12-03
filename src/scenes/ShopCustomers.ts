@@ -24,6 +24,7 @@ import {
   pricedSlots,
   type Visit,
 } from '../systems/shop';
+import { todaysEvent, withoutEvent } from '../systems/dailyEvents';
 import { getModifiers, type Modifiers } from '../systems/upgrades';
 import { COLORS } from '../ui/colors';
 import { Panel } from '../ui/Panel';
@@ -107,7 +108,7 @@ export class ShopCustomers {
   private readonly floor: ShopFloor;
   private readonly onVisit: (visit: Visit | null) => void;
   private rng: Rng = createRng(1);
-  /** The upgrades' bonuses, read when the shop opens. */
+  /** The upgrades' and today's event's bonuses, read when the shop opens. */
   private modifiers: Modifiers = getModifiers(gameStore.get());
   private arrivals: number[] = [];
   private elapsed = 0;
@@ -158,7 +159,8 @@ export class ShopCustomers {
     });
     if (!opened) return false;
     this.rng = createRng(Date.now() >>> 0);
-    // Bright Lights (P3) bring more customers; the Glass Cabinet more collectors.
+    // Bright Lights (P3) bring more customers; the Glass Cabinet more collectors;
+    // a festival (P8) more customers, mostly tourists.
     this.modifiers = getModifiers(gameStore.get());
     this.arrivals = customerArrivals(
       this.rng,
@@ -167,7 +169,10 @@ export class ShopCustomers {
     );
     this.elapsed = 0;
     this.inside = 0;
-    this.report = createDayReport(this.modifiers);
+    this.report = createDayReport(
+      getModifiers(withoutEvent(gameStore.get())),
+      todaysEvent(gameStore.get()),
+    );
     this.state = 'open';
     return true;
   }

@@ -79,7 +79,21 @@ describe('simulation', () => {
   // if the pacing targets (PACING_TARGETS in simulation.ts) still hold.
   // `npm run sim` shows the details.
   it('meets every pacing target', () => {
-    const checks = checkPacing(simulateMany(200));
+    const checks = checkPacing(simulateMany(200, { events: false }));
     expect(checks.filter((c) => !c.ok)).toEqual([]);
+  });
+
+  // P8: events are a bonus on top; they mustn't hurry the game along too much.
+  it('daily events make the game at most 12% shorter, tier 2 still on time', () => {
+    const games = simulateMany(200);
+    const plain = simulateMany(200, { events: false });
+    const length = (results: typeof games) =>
+      median(results.map((r) => r.days[r.days.length - 1].minutes));
+    const ratio = length(games) / length(plain);
+    expect(ratio).toBeLessThan(1);
+    expect(ratio).toBeGreaterThan(0.88);
+    const tier2 = median(games.map((r) => r.reached['tier-2'].minutes));
+    expect(tier2).toBeGreaterThanOrEqual(15);
+    expect(tier2).toBeLessThanOrEqual(20);
   });
 });

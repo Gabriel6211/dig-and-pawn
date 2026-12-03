@@ -45,6 +45,9 @@ import {
   runDurationMs,
   type Direction,
 } from '../systems/run';
+import type { LocationDef } from '../types/locations';
+import { getModifiers } from '../systems/upgrades';
+import { locationToday } from '../systems/dailyEvents';
 import { completedSets, newlyCompletedSets } from '../systems/collection';
 import { finishRun, type RunStats } from '../systems/runSummary';
 import {
@@ -150,7 +153,7 @@ interface DirectionKeys {
  * is a wall too.
  */
 export class RunScene extends Phaser.Scene {
-  private location = LOCATIONS[0];
+  private location: LocationDef = LOCATIONS[0];
   /** The map's walls, spawn areas and start, read in create(). */
   private map!: RunMap;
   private player!: Phaser.Physics.Arcade.Sprite;
@@ -214,9 +217,12 @@ export class RunScene extends Phaser.Scene {
 
   /** init() runs before create() and receives the data passed to start(). */
   init(data: Partial<RunData>): void {
-    this.location =
+    // With today's event (P8): its ground and how many targets it hides.
+    this.location = locationToday(
+      gameStore.get(),
       LOCATIONS.find((location) => location.id === data.locationId) ??
-      LOCATIONS[0];
+        LOCATIONS[0],
+    );
     // Phaser reuses this object for every run, so reset per-run fields here.
     this.remainingMs = runDurationMs(gameStore.get());
     this.ended = false;
@@ -513,7 +519,7 @@ export class RunScene extends Phaser.Scene {
         spawnAreaFor(this.map, TARGET_SOLID_PADDING_PX, TARGET_START_CLEAR_PX),
         feetRange(this.walkBounds()),
       ),
-      {},
+      getModifiers(gameStore.get()),
       createRng(seed),
     );
 
@@ -1029,7 +1035,7 @@ export class RunScene extends Phaser.Scene {
     let items = [...this.bag.items];
     const setsBefore = completedSets(gameStore.get());
     gameStore.update((state) => {
-      items = finishRun(state, items); // cleaned (P3), as stored
+      items = finishRun(state, items, createRng(Date.now() >>> 0)); // cleaned (P3), as stored
     });
     const result: RunSummaryData = {
       locationName: this.location.name,

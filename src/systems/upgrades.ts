@@ -9,13 +9,14 @@
 import { UPGRADE_TRACKS, UPGRADES, levelId } from '../data/upgrades';
 import type { Modifier, ModifierStat, UpgradeDef } from '../types/upgrades';
 import { completedSetEffects } from './collection';
+import { todaysEvent } from './dailyEvents';
 import { STARTING_DISPLAY_SLOTS } from '../data/balance';
 import type { GameState } from './state';
 
-/** The total bonus for every stat, from upgrades and completed sets (P6). */
+/** The total bonus for every stat, from upgrades, completed sets (P6) and today's event (P8). */
 export type Modifiers = Record<ModifierStat, number>;
 
-/** No upgrades: nothing added (0), nothing multiplied (1). */
+/** No bonuses: nothing added (0), nothing multiplied (1). */
 export const NO_MODIFIERS: Readonly<Modifiers> = {
   bagSlots: 0,
   runSeconds: 0,
@@ -25,6 +26,10 @@ export const NO_MODIFIERS: Readonly<Modifiers> = {
   displaySlots: 0,
   customersPerDay: 0,
   collectorWeight: 1,
+  touristWeight: 1,
+  groundHardness: 1,
+  tidalTargets: 0,
+  rareFinds: 1,
   priceTolerance: 0,
   cleaning: 0,
   sellPriceMultiplier: 1,
@@ -33,7 +38,7 @@ export const NO_MODIFIERS: Readonly<Modifiers> = {
 
 /**
  * Adds up the effects of every upgrade the player owns and every collection
- * set they completed (P6). `{ add }` effects are
+ * set they completed (P6), and today's event (P8; see withoutEvent). `{ add }` effects are
  * summed and `{ multiply }` effects multiplied, e.g. two "+2 bag slots" give
  * bagSlots 4. `upgrades` is only there so tests can pass their own list.
  */
@@ -48,6 +53,7 @@ export function getModifiers(
     applyEffects(total, upgrade.effects);
   }
   applyEffects(total, completedSetEffects(state));
+  applyEffects(total, todaysEvent(state)?.effects ?? []);
   return total;
 }
 

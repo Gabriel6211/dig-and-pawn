@@ -1,3 +1,4 @@
+import { createRng } from './rng';
 import { describe, expect, it } from 'vitest';
 import { COLLECTION_SETS } from '../data/collections';
 import { ITEMS } from '../data/items';
@@ -26,8 +27,8 @@ function found(defId: string, condition = 80): ItemInstance {
 describe('discovering', () => {
   it('a finished run records finds with their best condition', () => {
     const state = createNewGame();
-    finishRun(state, [found('penny', 60), found('penny', 90)]);
-    finishRun(state, [found('penny', 30), found('quarter', 50)]);
+    finishRun(state, [found('penny', 60), found('penny', 90)], createRng(1));
+    finishRun(state, [found('penny', 30), found('quarter', 50)], createRng(1));
     expect(state.discovered).toEqual({ penny: 90, quarter: 50 });
   });
 
@@ -61,7 +62,7 @@ describe('bestFinds (Glass Cabinet)', () => {
 
   it('keeps a find that was sold', () => {
     const state = createNewGame();
-    finishRun(state, [found('gold-torc')]);
+    finishRun(state, [found('gold-torc')], createRng(1));
     state.backroom = [];
     expect(ids(state)).toEqual(['gold-torc']);
   });
@@ -81,7 +82,7 @@ describe('bestFinds (Glass Cabinet)', () => {
 
 describe('sets', () => {
   it.each(COLLECTION_SETS)('completing $name grants its bonus', (set) => {
-    const state = createNewGame();
+    const state = { ...createNewGame(), dailyEventId: null };
     for (const def of setItems(set.id)) {
       expect(getModifiers(state)).toEqual(NO_MODIFIERS);
       expect(isSetComplete(state, set.id)).toBe(false);
@@ -137,6 +138,7 @@ describe('selling a find', () => {
     finishRun(
       state,
       items.map((d) => found(d.id)),
+      createRng(1),
     );
     state.backroom = [];
     expect(isSetComplete(state, 'pocket-change')).toBe(true);

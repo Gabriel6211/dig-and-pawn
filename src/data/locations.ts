@@ -14,6 +14,7 @@ export const LOCATIONS: readonly LocationDef[] = [
     unlockCost: TIER_UNLOCK_COSTS[1],
     runSecondsModifier: 1,
     groundHardness: 1, // soft sand
+    tidal: true,
     targetCount: 12,
     junkRatio: 0.5, // half of all beeps are trash
     lootTable: {

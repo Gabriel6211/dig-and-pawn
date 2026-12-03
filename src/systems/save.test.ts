@@ -368,11 +368,16 @@ describe('game store', () => {
   it('reset starts a new game and saves it', () => {
     const storage = new MemoryStorageAdapter();
     const store = new GameStore(storage);
+    store.load(); // it only saves after loading
     store.replace(playedGame());
     store.save();
     store.reset();
-    expect(store.get()).toEqual(createNewGame());
-    expect(loadGame(storage).state).toEqual(createNewGame());
+    const fresh = {
+      ...createNewGame(),
+      upcomingEvents: store.get().upcomingEvents, // random (P8)
+    };
+    expect(store.get()).toEqual(fresh);
+    expect(loadGame(storage).state).toEqual(fresh);
   });
 
   it('new games use the current save version', () => {

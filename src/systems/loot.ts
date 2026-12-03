@@ -5,12 +5,14 @@ import type { LocationDef } from '../types/locations';
 import type { Rng, WeightedEntry } from './rng';
 
 /**
- * Player bonuses that change what a target contains. Filled from upgrades by
- * getModifiers() once that exists (C9); for now callers pass them directly.
+ * Bonuses that change what a target contains. getModifiers(state) can be
+ * passed straight in.
  */
 export interface LootModifiers {
   /** 0 (none) to 1 (perfect): the share of junk the detector filters out. */
   discrimination?: number;
+  /** Multiplies a rarity's odds once per step above common (P8; 1 = unchanged). */
+  rareFinds?: number;
 }
 
 /**
@@ -48,9 +50,11 @@ export function rollTarget(
   const treasure = pool.filter((item) => !item.junk);
   // Content validation guarantees every rarity with a weight has an item,
   // but a filter keeps a custom item list from crashing pick() below.
-  const weights = rarityWeightsAtDepth(location, depthCm).filter((entry) =>
-    treasure.some((item) => item.rarity === entry.value),
-  );
+  const weights = rarityWeightsAtDepth(
+    location,
+    depthCm,
+    modifiers.rareFinds,
+  ).filter((entry) => treasure.some((item) => item.rarity === entry.value));
   if (weights.length === 0) {
     throw new Error(`rollTarget: location "${location.id}" has no treasure`);
   }
@@ -63,19 +67,21 @@ export function rollTarget(
 }
 
 /**
- * The location's rarity weights after the depth shift. Rarities with weight 0
+ * The location's rarity weights after the depth shift and lucky ground (P8). Rarities with weight 0
  * are left out. Exported so the debug panel and tests can show the odds.
  */
 export function rarityWeightsAtDepth(
   location: LocationDef,
   depthCm: number,
+  rareFinds = 1,
 ): WeightedEntry<Rarity>[] {
   const depth = Math.max(0, depthCm);
   return RARITIES.map((rarity, rank) => ({
     value: rarity,
     weight:
       (location.lootTable.rarityWeights[rarity] ?? 0) *
-      (1 + DEPTH_RARITY_SHIFT * depth * rank),
+      (1 + DEPTH_RARITY_SHIFT * depth * rank) *
+      rareFinds ** rank,
   })).filter((entry) => entry.weight > 0);
 }
 

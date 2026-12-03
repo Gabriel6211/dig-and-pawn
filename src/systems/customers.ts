@@ -55,15 +55,17 @@ export interface Decision {
   chance: number;
 }
 
-/** Upgrade bonuses that change who walks in (P3). Leave a field out for none. */
+/** Bonuses that change who walks in (P3). Leave a field out for none. */
 export interface VisitorModifiers {
   /** Multiplies the collectors' weight (Glass Cabinet; 2 = twice as likely). */
   collectorWeight?: number;
+  /** Multiplies the tourists' weight (a festival day, P8). */
+  touristWeight?: number;
 }
 
 /**
  * Picks who walks in next, by CUSTOMER_TYPES weights; the Glass Cabinet (P3)
- * multiplies the collectors' weight.
+ * multiplies the collectors' weight, a festival (P8) the tourists'.
  */
 export function pickCustomerType(
   rng: Rng,
@@ -87,7 +89,8 @@ export function customerShare(
 ): number {
   const weight = (t: CustomerType) =>
     CUSTOMER_TYPES[t].weight *
-    (t === 'collector' ? (modifiers.collectorWeight ?? 1) : 1);
+    (t === 'collector' ? (modifiers.collectorWeight ?? 1) : 1) *
+    (t === 'tourist' ? (modifiers.touristWeight ?? 1) : 1);
   const total = CUSTOMER_TYPE_IDS.reduce((sum, t) => sum + weight(t), 0);
   return weight(type) / total;
 }

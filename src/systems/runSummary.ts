@@ -5,6 +5,8 @@
 import { ITEMS } from '../data/items';
 import { RARITIES, type ItemDef, type ItemInstance } from '../types/items';
 import { recordFinds } from './collection';
+import { startNextEvent } from './dailyEvents';
+import type { Rng } from './rng';
 import { formatTime } from './run';
 import type { GameState } from './state';
 import { getModifiers } from './upgrades';
@@ -63,19 +65,22 @@ export function cleanFind(item: ItemInstance, cleaning: number): ItemInstance {
 
 /**
  * Ends the run in the save: the bag's items are cleaned (Cleaning Station,
- * P3), go to the backroom and are written in the collections book; the day moves on by one and the lifetime stats
+ * P3), go to the backroom and are written in the collections book; the day moves on by one, to
+ * the calendar's next event (P8; `rng` plans a new day at its end), and the lifetime stats
  * count the run. Changes `state` in place, so call it inside
  * gameStore.update(). Returns the items as stored (cleaned).
  */
 export function finishRun(
   state: GameState,
   items: readonly ItemInstance[],
+  rng: Rng,
 ): ItemInstance[] {
   const { cleaning } = getModifiers(state);
   const stored = items.map((item) => cleanFind(item, cleaning));
   state.backroom.push(...stored);
   recordFinds(state.discovered, stored); // the collections book (P6)
   state.day += 1;
+  startNextEvent(state, rng);
   state.stats.runs += 1;
   state.stats.itemsFound += items.length;
   return stored;

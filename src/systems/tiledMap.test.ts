@@ -7,7 +7,9 @@ import {
 import { LOCATIONS } from '../data/locations';
 import { MAPS } from '../data/maps';
 import { spawnTargets, type Rect } from './detector';
+import { locationToday } from './dailyEvents';
 import { createRng } from './rng';
+import { createNewGame } from './state';
 import {
   animationFrame,
   DECORATION_LAYER,
@@ -214,7 +216,11 @@ describe.each(LOCATIONS.map((l) => l.id))('the %s map', (id) => {
   });
 
   it('buries every target in a spawn area, off anything solid', () => {
-    const location = LOCATIONS.find((l) => l.id === id)!;
+    // A low tide (P8) buries the most there ever are.
+    const location = locationToday(
+      { ...createNewGame(), dailyEventId: 'low-tide' },
+      LOCATIONS.find((l) => l.id === id)!,
+    );
     const area = spawnAreaFor(
       map,
       TARGET_SOLID_PADDING_PX,

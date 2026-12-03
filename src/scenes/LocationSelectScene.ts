@@ -11,6 +11,7 @@ import {
   placeArt,
 } from '../data/locationMap';
 import { isDiscovered } from '../systems/collection';
+import { locationToday, todaysEvent } from '../systems/dailyEvents';
 import { gameStore } from '../systems/gameStore';
 import { locationFinds, notableItems } from '../systems/locationFinds';
 import {
@@ -24,9 +25,10 @@ import {
 import type { ItemDef } from '../types/items';
 import type { LocationDef } from '../types/locations';
 import { makeClickable } from '../ui/clickable';
-import { Button } from '../ui/Button';
+import { Button, drawPixelIcon } from '../ui/Button';
 import { COLORS, paletteColor, RARITY_COLORS } from '../ui/colors';
-import { HUD_BAND_HEIGHT } from '../ui/hud';
+import { HUD_BAND_HEIGHT, HUD_MARGIN } from '../ui/hud';
+import { DAILY_EVENT_ICONS } from '../ui/dailyEventIcons';
 import { frameKey, ITEM_SLOT_SIZE, ItemSlot } from '../ui/itemArt';
 import { claimKey, Menu } from '../ui/Menu';
 import { bodyFontFor, PIXEL_FONT } from '../ui/pixelFont';
@@ -52,6 +54,9 @@ const ITEM_NAME_Y = 358;
 const ACTION = { height: 42, bottom: 16 };
 /** A name plate's padding, and the space between its two lines. */
 const PLATE = { x: 8, y: 6, gap: 6 };
+
+/** Today's event (P8), under the money: icon size in game pixels, and spaces. */
+const EVENT = { pad: 10, iconPixel: 3, gap: 8 };
 
 /** How thick a landmark's outline is, in map pixels. */
 const OUTLINE = 2;
@@ -117,6 +122,9 @@ export class LocationSelectScene extends Phaser.Scene {
   private panelBox!: Phaser.GameObjects.Graphics;
   private itemName!: Phaser.GameObjects.BitmapText;
   private action!: Button;
+  private eventPlaque!: Phaser.GameObjects.Graphics;
+  private eventName!: Phaser.GameObjects.BitmapText;
+  private eventEffect!: Phaser.GameObjects.BitmapText;
   private menu!: Menu;
   /** Tab was used last, so Enter belongs to the Menu's focused button. */
   private tabbing = false;
@@ -141,6 +149,10 @@ export class LocationSelectScene extends Phaser.Scene {
     // The sea at the picture's edges goes on for ever.
     this.cameras.main.setBackgroundColor(paletteColor('B'));
     this.createMap();
+
+    this.eventPlaque = this.add.graphics();
+    this.eventName = this.text(0, 0, '', SHOP_THEME.gold);
+    this.eventEffect = this.text(0, 0, '', SHOP_THEME.text);
 
     this.panelBox = this.add.graphics();
     this.details = this.add.container();
@@ -488,7 +500,49 @@ export class LocationSelectScene extends Phaser.Scene {
       const location = locationById(locationId ?? '');
       sprite.setVisible(!location || isLocationUnlocked(state, location));
     }
+    this.drawEventPlaque();
     this.drawDetails();
+  }
+
+  /** Today's event (P8): its icon, its name and what it does. */
+  private drawEventPlaque(): void {
+    const event = todaysEvent(gameStore.get());
+    const g = this.eventPlaque.clear();
+    this.eventName.setText(event ? `Today: ${event.name}` : '');
+    this.eventEffect.setText(event?.effectText ?? '');
+    if (!event) return;
+    const pad = this.p(EVENT.pad);
+    const gap = this.p(EVENT.gap);
+    const icon = DAILY_EVENT_ICONS[event.id];
+    const unit = Math.max(1, this.p(EVENT.iconPixel));
+    const iconSize = icon.size * unit;
+    const textHeight = 2 * this.body.height + gap;
+    const inner = Math.max(iconSize, textHeight);
+    const x = HUD_MARGIN;
+    const y = HUD_BAND_HEIGHT + 8;
+    const textX = x + pad + iconSize + gap;
+    const textY = y + pad + Math.floor((inner - textHeight) / 2);
+    const textWidth = Math.ceil(
+      Math.max(this.eventName.width, this.eventEffect.width),
+    );
+    pixelFrame(
+      g,
+      x,
+      y,
+      textX + textWidth + pad - x,
+      inner + 2 * pad,
+      SHOP_THEME.wood,
+      this.line,
+    );
+    drawPixelIcon(
+      g,
+      icon,
+      x + pad,
+      y + pad + Math.floor((inner - iconSize) / 2),
+      unit,
+    );
+    this.eventName.setPosition(textX, textY);
+    this.eventEffect.setPosition(textX, textY + this.body.height + gap);
   }
 
   private drawDetails(): void {
@@ -667,13 +721,24 @@ function costLine(location: LocationDef): string {
 
 /** The ground and the junk in plain words. */
 function groundFacts(location: LocationDef): Fact[] {
-  const h = location.groundHardness;
+  const h = locationToday(gameStore.get(), location).groundHardness;
   const ground =
-    h <= 1 ? 'Soft' : h <= 1.1 ? 'Firm' : h <= 1.2 ? 'Hard' : 'Very hard';
+    h < 1
+      ? 'Very soft'
+      : h <= 1
+        ? 'Soft'
+        : h <= 1.1
+          ? 'Firm'
+          : h <= 1.2
+            ? 'Hard'
+            : 'Very hard';
+  // Gold when today's event changed it.
+  const groundColor =
+    h === location.groundHardness ? SHOP_THEME.text : SHOP_THEME.gold;
   const j = location.junkRatio;
   const junk = j >= 0.45 ? 'Lots' : j >= 0.35 ? 'Some' : 'Little';
   return [
-    { label: 'Ground', value: ground, color: SHOP_THEME.text },
+    { label: 'Ground', value: ground, color: groundColor },
     { label: 'Junk', value: junk, color: SHOP_THEME.text },
   ];
 }

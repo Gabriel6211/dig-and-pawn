@@ -1,3 +1,5 @@
+import { DAILY_EVENTS } from '../data/dailyEvents';
+import { todaysEvent } from '../systems/dailyEvents';
 import { ITEMS } from '../data/items';
 import { LOCATIONS } from '../data/locations';
 import { createItemInstance } from '../systems/bag';
@@ -156,6 +158,16 @@ export function installDebugPanel(): void {
     targetsButton.textContent = targetsLabel();
   });
 
+  // P8: step through the daily events, to try each one.
+  const eventButton = button('Next event', () => {
+    gameStore.update((state) => {
+      const i = DAILY_EVENTS.findIndex((e) => e.id === state.dailyEventId);
+      state.dailyEventId = DAILY_EVENTS[i + 1]?.id ?? null;
+    });
+    gameStore.save();
+    say(`Today: ${todaysEvent(gameStore.get())?.name ?? 'a plain day'}.`);
+  });
+
   panel.append(
     heading,
     money,
@@ -168,7 +180,7 @@ export function installDebugPanel(): void {
     textBox,
     rollButton,
     lootTable,
-    targetsButton,
+    row(targetsButton, eventButton),
     status,
   );
   document.body.append(panel);
