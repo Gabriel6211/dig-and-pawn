@@ -4,18 +4,21 @@ import { gameStore } from '../systems/gameStore';
 import { estimateFor, estimateText } from '../systems/appraisal';
 import { conditionLabel } from '../systems/value';
 import type { ItemDef, ItemInstance } from '../types/items';
-import { COLORS, RARITY_COLORS } from './colors';
-import { fontSize, px } from '../scenes/layout';
-import { fillRing, Panel } from './Panel';
-import { PIXEL_FONT } from './pixelFont';
-import { uiArtScale } from './uiKit';
+import { RARITY_COLORS } from './colors';
+import { px } from '../scenes/layout';
+import { ITEM_SLOT_SIZE, ItemSlot, itemSlotScale } from './itemArt';
+import { drawDashes, drawTicket, PAPER } from './menuStyle';
+import { bodyFontFor, PIXEL_FONT, pixelFontSize } from './pixelFont';
 
-export const CARD_WIDTH = 264;
-export const CARD_HEIGHT = 108;
+export const CARD_WIDTH = 300;
+export const CARD_HEIGHT = 116;
 const PAD = 16;
-const LINE = 20;
-/** The rarity line sits this many frame pixels in, just inside the frame. */
-const RARITY_LINE_DEPTH = 7;
+/** The strip in the rarity's colour along the ticket's top. */
+const STRIP = 6;
+/** Text starts here, right of the item's picture. */
+const TEXT_LEFT = 88;
+/** The tops of the four lines of text. */
+const ROWS = [20, 41, 70, 90] as const;
 
 /** The card's size at UI scale k (see uiScale in scenes/layout.ts). */
 export function cardSize(k = 1): { width: number; height: number } {
@@ -30,49 +33,69 @@ export function itemDefOf(item: ItemInstance): ItemDef {
 }
 
 /**
- * An item card (C6): name in its rarity colour, rarity, condition label and
- * its value: exact for common and uncommon (C8), an estimated range for rarer
- * items until an expert appraises them (E5), in a UI kit window with a
- * rarity-coloured line inside the frame. It's a Container,
- * so move it with setPosition (top-left corner) and remove it with destroy().
+ * An item card (C6), a paper ticket since A15: the item's picture, name,
+ * rarity, condition label and its value: exact for common and uncommon (C8),
+ * an estimated range for rarer items until an expert appraises them (E5).
+ * It's a Container, so move it with setPosition (top-left corner) and remove
+ * it with destroy().
  */
 export function createItemCard(
   scene: Phaser.Scene,
   item: ItemInstance,
-  /** UI scale (scenes/layout.ts uiScale); the run's found-card uses 1. */
+  /** UI scale (scenes/layout.ts uiScale). */
   k = 1,
 ): Phaser.GameObjects.Container {
   const { width, height } = cardSize(k);
-  const pad = px(PAD, k);
-  const lineGap = px(LINE, k);
+  const p = (n: number) => px(n, k);
   const def = itemDefOf(item);
-  const colour = RARITY_COLORS[def.rarity];
-  const box = new Panel(scene, 0, 0, width, height, 'panel', k);
-  // A one-pixel line in the rarity colour, just inside the frame.
-  const u = uiArtScale(k);
-  const d = RARITY_LINE_DEPTH * u;
-  const ring = scene.add.graphics().fillStyle(colour);
-  fillRing(ring, d, d, width - 2 * d, height - 2 * d, u);
+  const g = scene.add.graphics();
+  const border = p(4);
+  drawTicket(g, 0, 0, width, height, k);
+  g.fillStyle(RARITY_COLORS[def.rarity]);
+  g.fillRect(border, border, width - 2 * border, p(STRIP));
+  const left = p(TEXT_LEFT);
+  const right = width - p(PAD);
+  drawDashes(g, left, p(60), right - left, p(4), p(2));
+  // The rarity's colour again, beside its name.
+  const chip = p(8);
+  g.fillStyle(PAPER.border).fillRect(left, p(ROWS[1]), chip + 4, chip + 4);
+  g.fillStyle(RARITY_COLORS[def.rarity]);
+  g.fillRect(left + 2, p(ROWS[1]) + 2, chip, chip);
 
-  const line = (row: number, text: string, tint: number) =>
-    scene.add
-      .bitmapText(pad, pad + row * lineGap, PIXEL_FONT, text, fontSize(8, k))
+  const scale = itemSlotScale(k);
+  const slotSize = ITEM_SLOT_SIZE * scale;
+  const slot = new ItemSlot(scene, 0, 0).setScale(scale).setItem(def);
+  const slotX = Math.floor((left - slotSize) / 2) + Math.floor(border / 2);
+  const slotY = Math.floor((height + p(STRIP) - slotSize) / 2);
+  slot.setPosition(slotX, slotY);
+  const back = scene.add
+    .rectangle(slotX, slotY, slotSize, slotSize, PAPER.value)
+    .setOrigin(0);
+
+  const font = bodyFontFor(10 * k);
+  const line = (row: number, text: string, tint: number, x = left) => {
+    const label = scene.add
+      .bitmapText(x, p(ROWS[row]), font.font, text, font.size)
       .setTint(tint);
+    // A very long line drops to the small font instead of leaving the card.
+    if (label.width > right - x) label.setFont(PIXEL_FONT, pixelFontSize(1));
+    return label;
+  };
   // Rare-or-better values stay hidden (C8): the card shows "Value ???", the
   // appraisal range (E5), or the exact value once an expert has appraised it.
   const estimate = estimateFor(gameStore.get(), item);
-  const hint = estimateText(estimate, item);
   const known = estimate.kind === 'exact';
   return scene.add.container(0, 0, [
-    box,
-    ring,
-    line(0, def.name, colour),
-    line(1, def.rarity.toUpperCase(), COLORS.textDim),
+    g,
+    back,
+    slot,
+    line(0, def.name, PAPER.value),
+    line(1, def.rarity.toUpperCase(), PAPER.label, left + chip + 4 + p(6)),
     line(
       2,
       `${conditionLabel(item.condition)} ${item.condition}%`,
-      COLORS.text,
+      PAPER.label,
     ),
-    line(3, hint, known ? COLORS.gold : COLORS.textDim),
+    line(3, estimateText(estimate, item), known ? PAPER.value : PAPER.label),
   ]);
 }

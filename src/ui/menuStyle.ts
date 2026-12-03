@@ -231,3 +231,23 @@ export function drawBarcode(
     g.fillRect(x + (bx / 2) * unit, y, (bw / 2) * unit, height);
   }
 }
+
+/** A heading in block capitals, its centre at (x, y) in game pixels. */
+export function createHeading(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  text: string,
+  cap: number,
+  k: number,
+  tint: number = PAPER.value,
+): Phaser.GameObjects.BitmapText {
+  const font = blockFontFor(cap * k);
+  const label = scene.add
+    .bitmapText(0, 0, font.font, text, font.size)
+    .setTint(tint);
+  return label.setPosition(
+    x - Math.floor(label.width / 2),
+    y - Math.floor(font.height / 2),
+  );
+}

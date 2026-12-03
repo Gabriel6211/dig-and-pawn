@@ -41,3 +41,10 @@ $ ..xx..|.xxxxx|xx....|.xxxx.|....xx|xxxxx.|..xx..
 - ....|....|....|xxxx|....|....|....
 . ..|..|..|..|..|xx|xx
 ' xx|xx|..|..|..|..|..
+: ..|xx|xx|..|xx|xx|..
+/ ....xx|....xx|...xx.|..xx..|.xx...|xx....|xx....
+% xx...x|xx..xx|...xx.|..xx..|.xx...|xx..xx|x...xx
++ ......|..xx..|..xx..|xxxxxx|..xx..|..xx..|......
+! xx|xx|xx|xx|xx|..|xx
+? .xxxx.|xx..xx|....xx|...xx.|..xx..|......|..xx..
+, ..|..|..|..|xx|xx|x.

@@ -1,19 +1,25 @@
 import Phaser from 'phaser';
-import { Button } from '../ui/Button';
 import { COLORS } from '../ui/colors';
 import { claimKey, Menu } from '../ui/Menu';
-import { Panel } from '../ui/Panel';
-import { PIXEL_FONT } from '../ui/pixelFont';
-import { fontSize, px, safeArea, uiScale } from './layout';
+import {
+  createHeading,
+  createMenuButton,
+  drawDashes,
+  drawTicket,
+  type MenuButtonLook,
+  PAPER,
+} from '../ui/menuStyle';
+import { bodyFontFor } from '../ui/pixelFont';
+import { px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
 import { SceneKey, type ConfirmData } from './sceneKeys';
 
 /** Layout in 960x540 design pixels, multiplied by the UI scale when it opens. */
 const PANEL_WIDTH = 480;
-const PANEL_HEIGHT = 168;
+const PANEL_HEIGHT = 196;
 const PAD = 24;
-const BUTTON_WIDTH = 192;
-const BUTTON_HEIGHT = 40;
+const BUTTON_WIDTH = 208;
+const BUTTON_HEIGHT = 52;
 const BUTTON_GAP = 16;
 /**
  * Presses this soon after it opens are ignored, so mashing Space at the end
@@ -22,7 +28,7 @@ const BUTTON_GAP = 16;
 const GRACE_MS = 300;
 
 /**
- * A yes/no question over the run (C10), launched by RunScene on top of
+ * A yes/no question on a ticket (A15), over the run (C10), launched by RunScene on top of
  * itself: "End the run now?" and "Bag full - head back?". Mouse, touch and
  * keyboard all work: arrows or Tab pick a button, Enter or Space press it,
  * Esc answers no. Like the dig and the bag, the run clock keeps ticking
@@ -52,21 +58,17 @@ export class ConfirmScene extends Phaser.Scene {
 
     const dim = this.add.rectangle(0, 0, 1, 1, COLORS.shade, 0.55).setOrigin(0);
     dim.setInteractive(); // clicks outside the panel don't reach the HUD
-    const panel = new Panel(
-      this,
-      0,
-      0,
-      s(PANEL_WIDTH),
-      s(PANEL_HEIGHT),
-      'panel',
-      k,
-    );
-    const text = (value: string, tint: number) =>
-      this.add
-        .bitmapText(0, 0, PIXEL_FONT, value, fontSize(8, k))
-        .setTint(tint);
-    const titleText = text(title, COLORS.gold);
-    const messageText = message ? text(message, COLORS.textDim) : null;
+    const ticket = this.add.graphics();
+    const panel = this.add.container(0, 0, [ticket]);
+    const titleText = createHeading(this, 0, s(38), title, 14, k);
+    const font = bodyFontFor(10 * k);
+    const messageText = message
+      ? this.add
+          .bitmapText(0, s(76), font.font, message, font.size)
+          .setTint(PAPER.label)
+      : null;
+    panel.add(titleText);
+    if (messageText) panel.add(messageText);
 
     // The key that opened this (e.g. Esc) and presses in the first moments
     // are ignored. Registered before the Menu so it can claim those keys
@@ -85,19 +87,22 @@ export class ConfirmScene extends Phaser.Scene {
       keyboard.off('keydown', onKey),
     );
 
-    const button = (label: string, yes: boolean) =>
-      new Button(this, 0, 0, {
+    const button = (label: string, yes: boolean, look: MenuButtonLook) => {
+      const b = createMenuButton(this, 0, 0, k, {
         label,
-        width: s(BUTTON_WIDTH),
-        height: s(BUTTON_HEIGHT),
-        fontSize: fontSize(8, k),
-        k,
+        look,
+        width: BUTTON_WIDTH,
+        height: BUTTON_HEIGHT,
+        cap: 14,
         onClick: () => {
           if (this.isFresh()) this.close(yes);
         },
       });
-    const yes = button(yesLabel, true);
-    const no = button(noLabel, false);
+      panel.add(b);
+      return b;
+    };
+    const yes = button(yesLabel, true, destructive ? 'danger' : 'orange');
+    const no = button(noLabel, false, destructive ? 'orange' : 'paper');
     const buttons = destructive ? [no, yes] : [yes, no];
     new Menu(this, buttons);
 
@@ -110,20 +115,18 @@ export class ConfirmScene extends Phaser.Scene {
         Math.ceil(Math.max(titleText.width, messageText?.width ?? 0)) +
           2 * s(PAD),
       );
-      panel.resize(panelWidth, s(PANEL_HEIGHT));
-      const x = safe.x + Math.floor((safe.width - panelWidth) / 2);
-      const y = safe.y + Math.floor((safe.height - s(PANEL_HEIGHT)) / 2);
-      const centreX = x + Math.floor(panelWidth / 2);
-      panel.setPosition(x, y);
-      titleText.setPosition(
-        centreX - Math.floor(titleText.width / 2),
-        y + s(PAD),
+      ticket.clear();
+      drawTicket(ticket, 0, 0, panelWidth, s(PANEL_HEIGHT), k);
+      drawDashes(ticket, s(PAD), s(58), panelWidth - 2 * s(PAD), s(8), s(4));
+      const centreX = Math.floor(panelWidth / 2);
+      panel.setPosition(
+        safe.x + Math.floor((safe.width - panelWidth) / 2),
+        safe.y + Math.floor((safe.height - s(PANEL_HEIGHT)) / 2),
       );
-      messageText?.setPosition(
-        centreX - Math.floor(messageText.width / 2),
-        y + s(PAD + 28),
-      );
-      const buttonY = y + s(PANEL_HEIGHT - PAD - BUTTON_HEIGHT / 2);
+      titleText.x = centreX - Math.floor(titleText.width / 2);
+      if (messageText)
+        messageText.x = centreX - Math.floor(messageText.width / 2);
+      const buttonY = s(PANEL_HEIGHT - PAD - BUTTON_HEIGHT / 2);
       const offset = s(BUTTON_WIDTH / 2 + BUTTON_GAP / 2);
       buttons[0].setPosition(centreX - offset, buttonY);
       buttons[1].setPosition(centreX + offset, buttonY);

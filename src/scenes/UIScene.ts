@@ -4,17 +4,9 @@ import { gameStore } from '../systems/gameStore';
 import { countedMoney, moneyChangeText } from '../systems/juice';
 import type { Button } from '../ui/Button';
 import { COLORS } from '../ui/colors';
-import {
-  HUD_BAND_HEIGHT,
-  HUD_CENTRE_Y,
-  HUD_ICON_GAP,
-  HUD_ICON_SCALE,
-  HUD_ICON_Y,
-  HUD_MARGIN,
-  HUD_TEXT_SIZE,
-  HUD_TEXT_Y,
-} from '../ui/hud';
-import { PIXEL_FONT } from '../ui/pixelFont';
+import { HUD_BAND_HEIGHT, HUD_CENTRE_Y, HUD_MARGIN } from '../ui/hud';
+import { HudPlaque } from '../ui/hudPlaque';
+import { PIXEL_FONT, PIXEL_FONT_SIZE } from '../ui/pixelFont';
 import { createPauseButton, pauseButtonSize } from '../ui/pauseButton';
 import { ICON_MONEY } from '../ui/uiKit';
 import { bump, floatAway } from './effects';
@@ -38,27 +30,14 @@ export class UIScene extends Phaser.Scene {
   }
 
   create(): void {
-    // The coin icon says "money", so the number goes without a $.
-    const coin = this.add
-      .image(HUD_MARGIN, HUD_ICON_Y, ICON_MONEY)
-      .setOrigin(0)
-      .setScale(HUD_ICON_SCALE);
-    const money = this.add
-      .bitmapText(
-        HUD_MARGIN + 8 * HUD_ICON_SCALE + HUD_ICON_GAP,
-        HUD_TEXT_Y,
-        PIXEL_FONT,
-        '',
-        HUD_TEXT_SIZE,
-      )
-      .setTint(COLORS.gold);
+    const money = new HudPlaque(this, ICON_MONEY, COLORS.gold).setX(HUD_MARGIN);
     // The money on screen counts to the new amount instead of jumping, and a
     // "+$X" / "-$X" floats under it so you see where the money went (A10).
     let target = gameStore.get().money;
     let shown = target;
     const counter = { t: 0 };
     let counting: Phaser.Tweens.Tween | null = null;
-    money.setText(`${shown}`);
+    money.setText(`$${shown}`);
     const showMoney = () => {
       const next = gameStore.get().money;
       if (next === target) return;
@@ -74,19 +53,18 @@ export class UIScene extends Phaser.Scene {
         ease: 'Quad.Out',
         onUpdate: () => {
           shown = countedMoney(from, next, counter.t);
-          money.setText(`${shown}`);
+          money.setText(`$${shown}`);
         },
         onComplete: () => {
           shown = next;
-          money.setText(`${shown}`);
+          money.setText(`$${shown}`);
         },
       });
       // The shop has its own money plaque (and pop-up) and hides this one.
       if (!money.visible) return;
-      // 4x text bumped by 0.25 is 5x: still whole font pixels.
-      bump(this, money);
+      bump(this, money.label);
       const pop = this.add
-        .bitmapText(money.x, HUD_BAND_HEIGHT, PIXEL_FONT, '', HUD_TEXT_SIZE / 2)
+        .bitmapText(money.x, HUD_BAND_HEIGHT, PIXEL_FONT, '', PIXEL_FONT_SIZE)
         .setText(moneyChangeText(change))
         .setTint(change > 0 ? COLORS.gold : COLORS.danger);
       floatAway(this, pop, 24, 1_200, 200);
@@ -106,7 +84,6 @@ export class UIScene extends Phaser.Scene {
       const inShop = [SceneKey.Shop, SceneKey.Book].some(
         (key) => this.scene.isActive(key) || this.scene.isPaused(key),
       );
-      coin.setVisible(!inShop);
       money.setVisible(!inShop);
       pause?.setVisible(!inShop);
     };

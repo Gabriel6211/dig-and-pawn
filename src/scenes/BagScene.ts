@@ -4,13 +4,14 @@ import { formatTime } from '../systems/run';
 import { estimateFor, estimateGuess } from '../systems/appraisal';
 import { gameStore } from '../systems/gameStore';
 import { makeClickable } from '../ui/clickable';
-import { Button } from '../ui/Button';
+import type { Button } from '../ui/Button';
 import { COLORS } from '../ui/colors';
 import { ITEM_SLOT_SIZE, ItemSlot, itemSlotScale } from '../ui/itemArt';
 import { cardSize, createItemCard, itemDefOf } from '../ui/itemCard';
+import { createMenuButton, drawTicket, PAPER } from '../ui/menuStyle';
 import { Panel } from '../ui/Panel';
-import { PIXEL_FONT } from '../ui/pixelFont';
-import { fontSize, px, safeArea, uiScale } from './layout';
+import { bodyFontFor } from '../ui/pixelFont';
+import { px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
 import { SceneKey, type BagData } from './sceneKeys';
 
@@ -23,10 +24,10 @@ const COLUMNS = 4;
 // Slots are the item frame art at a whole-number scale (itemSlotScale):
 // 2x = 56 px in the design.
 const SLOT_GAP = 8;
-const PANEL_HEIGHT = 372;
+const PANEL_HEIGHT = 400;
 /** Top of the grid and the cards, below the title. */
 const CONTENT_TOP = 60;
-const BUTTON_HEIGHT = 32;
+const BUTTON_HEIGHT = 44;
 /** One line of text plus spacing, for a label above a card. */
 const TEXT_ROW = 20;
 /**
@@ -128,22 +129,14 @@ export class BagScene extends Phaser.Scene {
     this.size = size;
     const { pad, slot, slotGap, gridWidth, panelHeight } = size;
     const dim = this.add.rectangle(0, 0, 1, 1, COLORS.shade, 0.55).setOrigin(0);
-    const panel = new Panel(
-      this,
-      0,
-      0,
-      size.panelWidth,
-      panelHeight,
-      'panel',
-      k,
-    );
-    const text = (value = '', tint: number = COLORS.text) =>
-      this.add
-        .bitmapText(0, 0, PIXEL_FONT, value, fontSize(8, k))
-        .setTint(tint);
+    const panel = this.add.graphics();
+    drawTicket(panel, 0, 0, size.panelWidth, panelHeight, k);
+    const font = bodyFontFor(10 * k);
+    const text = (value = '', tint: number = PAPER.value) =>
+      this.add.bitmapText(0, 0, font.font, value, font.size).setTint(tint);
 
     const title = this.choosing
-      ? text('BAG FULL! Drop one item or the new one', COLORS.gold)
+      ? text('BAG FULL! Drop one item or the new one', PAPER.red)
       : text(`BAG ${this.bag.items.length}/${this.bag.size}`);
     this.timeText = text().setOrigin(1, 0);
     if (this.choosing) this.timeText.setVisible(false);
@@ -154,25 +147,22 @@ export class BagScene extends Phaser.Scene {
     this.itemSlots = Array.from({ length: this.bag.size }, () =>
       new ItemSlot(this, 0, 0).setScale(itemSlotScale(k)),
     );
-    this.emptyText = text('Empty slot', COLORS.textDim);
-    const tooltipLabel = text(
-      this.choosing ? 'DROP THIS?' : '',
-      COLORS.textDim,
-    );
+    this.emptyText = text('Empty slot', PAPER.label);
+    const tooltipLabel = text(this.choosing ? 'DROP THIS?' : '', PAPER.label);
     const panelWidth = size.panelWidth;
 
     // The new item, shown above the tooltip during the full-bag choice.
     let newLabel: Phaser.GameObjects.BitmapText | null = null;
     let newCard: Phaser.GameObjects.Container | null = null;
     if (this.bagData.newItem) {
-      newLabel = text('NEW FIND', COLORS.gold);
+      newLabel = text('NEW FIND', PAPER.red);
       newCard = createItemCard(this, this.bagData.newItem, k);
-      this.discard = new Button(this, 0, 0, {
+      this.discard = createMenuButton(this, 0, 0, k, {
         label: 'Discard new',
-        width: gridWidth,
-        height: size.buttonHeight,
-        fontSize: fontSize(8, k),
-        k: k,
+        look: 'danger',
+        width: gridWidth / k,
+        height: BUTTON_HEIGHT,
+        cap: 12,
         onClick: () => this.choose(this.bag.size),
       });
       this.discard.on('hover', () => this.select(this.bag.size));
@@ -238,7 +228,7 @@ export class BagScene extends Phaser.Scene {
     const remaining = this.bagData.remainingMs();
     this.timeText
       .setText(`Time ${formatTime(remaining)}`)
-      .setTint(remaining <= WARNING_MS ? COLORS.danger : COLORS.text);
+      .setTint(remaining <= WARNING_MS ? PAPER.red : PAPER.value);
   }
 
   private createControls(): void {

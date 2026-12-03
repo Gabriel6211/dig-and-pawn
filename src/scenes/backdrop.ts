@@ -5,15 +5,23 @@ const BACKDROP = 'blurred-backdrop';
 
 /**
  * Takes a picture of the game as it is now and keeps it blurred, then calls
- * `done` (a frame later), unless the scene stopped or paused meanwhile.
+ * `done` (a frame later). Not if the scene stopped meanwhile; if it was paused,
+ * once it resumes.
  * Shrinking a picture and stretching it back smoothly blurs it, on every
  * browser.
  */
 export function captureBackdrop(scene: Phaser.Scene, done: () => void): void {
   scene.game.renderer.snapshot((picture) => {
-    if (!scene.scene.isActive()) return;
+    const paused = scene.scene.isPaused();
+    if (!scene.scene.isActive() && !paused) return;
     if (picture instanceof HTMLImageElement) setBackdrop(scene, picture);
-    done();
+    if (!paused) {
+      done();
+      return;
+    }
+    const { RESUME, SHUTDOWN } = Phaser.Scenes.Events;
+    scene.events.once(RESUME, done);
+    scene.events.once(SHUTDOWN, () => scene.events.off(RESUME, done));
   });
 }
 
