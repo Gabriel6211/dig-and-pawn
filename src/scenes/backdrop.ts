@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { SceneKey } from './sceneKeys';
 
 /** Texture key of the blurred screen behind the book and Detectors. */
 const BACKDROP = 'blurred-backdrop';
@@ -11,7 +12,11 @@ const BACKDROP = 'blurred-backdrop';
  * browser.
  */
 export function captureBackdrop(scene: Phaser.Scene, done: () => void): void {
+  // The tutorial's bubble (R2) belongs to this screen, not to what's next.
+  const { scene: scenes } = scene;
+  scenes.setVisible(false, SceneKey.Hint);
   scene.game.renderer.snapshot((picture) => {
+    scenes.setVisible(true, SceneKey.Hint);
     const paused = scene.scene.isPaused();
     if (!scene.scene.isActive() && !paused) return;
     if (picture instanceof HTMLImageElement) setBackdrop(scene, picture);
