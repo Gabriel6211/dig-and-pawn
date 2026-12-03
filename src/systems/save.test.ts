@@ -42,6 +42,7 @@ function playedGame(): GameState {
       musicVolume: 0.3,
       sfxVolume: 1,
       reduceMotion: false,
+      language: 'es',
     },
   };
 }
@@ -133,6 +134,7 @@ describe('migration', () => {
       musicVolume: DEFAULT_MUSIC_VOLUME,
       sfxVolume: DEFAULT_SFX_VOLUME,
       reduceMotion: true,
+      language: null,
     });
   });
 
@@ -216,6 +218,16 @@ describe('migration', () => {
     expect(migrate(JSON.parse(JSON.stringify(game)))?.settings).toEqual(
       game.settings,
     );
+  });
+
+  it('drops a language it does not know and keeps the rest of the save', () => {
+    const game = {
+      ...playedGame(),
+      settings: { ...playedGame().settings, language: 'xx' },
+    };
+    const state = migrate(JSON.parse(JSON.stringify(game)));
+    expect(state?.settings.language).toBeNull();
+    expect(state?.money).toBe(1234);
   });
 
   it('snaps a stored volume outside 0–1 back into range', () => {

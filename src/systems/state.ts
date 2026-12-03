@@ -17,6 +17,7 @@ import {
   STARTING_MONEY,
 } from '../data/balance';
 import { STARTING_DETECTOR_ID } from '../data/detectors';
+import type { Language } from '../i18n';
 import { DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME } from './audioSettings';
 
 /** The save format version. Bump it whenever GameState's shape changes. */
@@ -75,6 +76,8 @@ export interface Settings {
   sfxVolume: number;
   /** Turns off screen shake and flashes (A10). */
   reduceMotion: boolean;
+  /** null = not chosen yet: follow the browser's language (T1). */
+  language: Language | null;
 }
 
 export interface GameState {
@@ -129,6 +132,7 @@ export function createNewGame(): GameState {
       musicVolume: DEFAULT_MUSIC_VOLUME,
       sfxVolume: DEFAULT_SFX_VOLUME,
       reduceMotion: false,
+      language: null,
     },
   };
 }

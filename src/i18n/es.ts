@@ -1,0 +1,31 @@
+import type { Translation } from './types';
+
+/** Spanish. Neutral wording: infinitives rather than tú or vos. */
+export const es: Translation = {
+  'settings.title': 'AJUSTES',
+  'settings.music': 'Música',
+  'settings.effects': 'Efectos',
+  'settings.soundOn': 'Sonido: activado',
+  'settings.soundMuted': 'Sonido: silenciado',
+  'settings.motionFull': 'Animación: completa',
+  'settings.motionReduced': 'Animación: reducida',
+  'settings.fullscreenOn': 'Pantalla: completa',
+  'settings.fullscreenOff': 'Pantalla: ventana',
+  'settings.language': 'Idioma: {language}',
+  'settings.back': 'Volver',
+  'settings.controls': 'CONTROLES',
+  'controls.move': 'Moverse',
+  'controls.move.keys': 'WASD o flechas',
+  'controls.dig': 'Cavar',
+  'controls.dig.keys': 'Espacio o clic',
+  'controls.bag': 'Bolsa',
+  'controls.bag.keys': 'Tab o I',
+  'controls.endRun': 'Terminar',
+  'controls.endRun.keys': 'Esc',
+  'controls.mute': 'Silenciar',
+  'controls.mute.keys': 'M (al explorar)',
+  'controls.pause': 'Pausa',
+  'controls.pause.keys': 'P',
+  'controls.menus': 'Menús',
+  'controls.menus.keys': 'Flechas, Enter',
+};

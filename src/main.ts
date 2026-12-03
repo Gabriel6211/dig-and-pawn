@@ -20,6 +20,7 @@ import { TitleScene } from './scenes/TitleScene';
 import { UIScene } from './scenes/UIScene';
 import { UpgradesScene } from './scenes/UpgradesScene';
 import { MIN_HEIGHT, MIN_WIDTH } from './scenes/layout';
+import { browserLanguage, setLanguage } from './i18n';
 import { gameStore } from './systems/gameStore';
 import { computeViewport } from './systems/scaling';
 import { watchCursor } from './ui/clickable';
@@ -82,6 +83,13 @@ const game = new Phaser.Game({
     SettingsScene,
     new ConfirmScene(SceneKey.MenuConfirm),
   ],
+});
+
+// Text follows the saved language, or the browser's until one is chosen (T1).
+gameStore.subscribe(({ settings }) => {
+  const language = settings.language ?? browserLanguage(navigator.languages);
+  setLanguage(language);
+  document.documentElement.lang = language;
 });
 
 watchCursor(game); // the hand over clickable things

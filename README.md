@@ -9,7 +9,14 @@ Built with [Phaser 3](https://phaser.io), TypeScript and Vite.
 **Play it:** https://dig-and-pawn.vercel.app (updates on every merge to `main`; every pull request gets its own preview link)
 
 How the game works lives in the code: tunable numbers in `src/data/balance.ts`, content in
-`src/data/`. Design decisions are explained in each PR's description.
+`src/data/`. ### Adding text
+
+Put the English in `src/i18n/en.ts` and the Spanish in `src/i18n/es.ts` under the same key (the
+build fails if one is missing), then use `t('key')` while building the scene. `{name}` is a
+placeholder: `t('key', { name })`. For a new letter, add it to `CHARS` in `scripts/build-font.mjs`
+and run that script.
+
+Design decisions are explained in each PR's description.
 
 ## Run it
 
@@ -60,11 +67,19 @@ src/
   art/         Pixel art drawn in code: palette, item icons, rarity frames, UI kit + tests
   ui/          UI kit: Panel (9-slice), Button, Menu keyboard focus, font, cursor, item slots
   debug/       Hidden F9 debug panel (add money or items, export/import/reset the save)
+  i18n/        The game's text, one file per language (en.ts, es.ts) + tests
   types/       Shared TypeScript types
 public/assets/ Sprites, tile maps, audio and fonts, served as-is (see docs/ART.md)
 art/           Art source files (.aseprite, the palette)
 docs/          Design notes and playtests
 ```
+
+### Adding text
+
+Put the English in `src/i18n/en.ts` and the Spanish in `src/i18n/es.ts` under the same key (the
+build fails if one is missing), then use `t('key')` while building the scene. `{name}` is a
+placeholder: `t('key', { name })`. For a new letter, add it to `CHARS` in `scripts/build-font.mjs`
+and run that script.
 
 Design decisions are explained in each PR's description. Every asset's source
 and licence is in [CREDITS.md](CREDITS.md).
