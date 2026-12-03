@@ -410,6 +410,8 @@ export class HintScene extends Phaser.Scene {
         if (more) this.holes.push(around(more));
       }
       drawSpotlight(this.art, width, height, this.holes, DIM_ALPHA);
+      // A run takes any click as a dig: its bright places are only to look at.
+      if (hint.screen === 'Run') this.holes = [];
       this.letPause(source);
     }
     this.art.fillStyle(COLORS.gold);

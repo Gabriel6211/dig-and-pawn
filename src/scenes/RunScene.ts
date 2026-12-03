@@ -1036,7 +1036,7 @@ export class RunScene extends Phaser.Scene {
   }
 
   /** For the tutorial (R2): the player and the signal meter on screen. */
-  hintAnchor(name: string): Edges {
+  hintAnchor(name: string): Edges | null {
     if (name === 'player') return this.playerOnScreen();
     if (name === 'end') {
       const { x, y, width, height } = this.endButton;
@@ -1047,6 +1047,7 @@ export class RunScene extends Phaser.Scene {
         bottom: y + height / 2,
       };
     }
+    if (name !== 'meter') return null;
     const right = this.scale.width - HUD_MARGIN;
     const top = this.scale.height - HUD_MARGIN - 14;
     return {

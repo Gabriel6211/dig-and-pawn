@@ -120,6 +120,18 @@ export const HINTS: readonly HintDef[] = [
     done: (_s, f) => f.moved === true,
   },
   {
+    id: 'run-signal',
+    screen: 'Run',
+    text: 'This is your signal bar. The closer you are to something buried, the more it fills. When it turns gold, you can dig!',
+    anchor: 'meter',
+    side: 'above',
+    guided: true,
+    ok: true,
+    // First run only: the clock is held then, and old saves don't get it.
+    when: (s, f) => !ranOnce(s) && f.moved === true,
+    done: (s, f) => ranOnce(s) || f.screen === 'Dig',
+  },
+  {
     id: 'run-follow',
     screen: 'Run',
     text: 'Something is buried near you. Walk so the signal bar fills up and the beeps get faster.',
