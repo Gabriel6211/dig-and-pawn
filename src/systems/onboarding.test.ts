@@ -66,6 +66,8 @@ describe('hints', () => {
     expect(step(s, { screen: 'LocationSelect' })).toBe('map-beach');
     const run = { screen: 'Run', moved: false, canDig: false } as const;
     expect(step(s, run)).toBe('run-walk');
+    expect(step(s, { ...run, moved: true })).toBe('run-signal');
+    markSeen(s, ['run-signal']); // Got it
     expect(step(s, { ...run, moved: true })).toBe('run-follow');
     expect(step(s, { ...run, canDig: true })).toBe('run-dig');
     expect(step(s, { screen: 'Dig', hits: 0 })).toBe('dig-needle');
@@ -111,6 +113,22 @@ describe('hints', () => {
     expect(step(s, { screen: 'LocationSelect' })).toBe('map-unlocks');
     s.stats.runs = 2;
     expect(step(s, shop)).toBe('detectors');
+  });
+
+  it('explain the signal bar even when already on the find', () => {
+    const s = createNewGame();
+    const onFind = { screen: 'Run', moved: true, canDig: true } as const;
+    expect(step(s, onFind)).toBe('run-signal');
+    markSeen(s, ['run-signal']); // Got it
+    expect(step(s, onFind)).toBe('run-dig');
+  });
+
+  it("don't explain the signal bar after the first run", () => {
+    const s = createNewGame();
+    s.stats.runs = 1;
+    s.onboarding.seen = ['run-walk', 'run-follow'];
+    expect(step(s, { screen: 'Run', moved: true })).toBeNull();
+    expect(s.onboarding.seen).toContain('run-signal');
   });
 
   it('explain junk before the first shelf, and not as the first sale', () => {
@@ -241,6 +259,7 @@ describe('hints', () => {
   it('never come back once seen, and stop when skipped', () => {
     const s = createNewGame();
     step(s, { screen: 'Run', moved: true });
+    markSeen(s, ['run-signal']);
     expect(step(s, { screen: 'Run', moved: false })).toBe('run-follow');
     s.onboarding.skipped = true;
     expect(step(s, { screen: 'Run', moved: false })).toBeNull();
