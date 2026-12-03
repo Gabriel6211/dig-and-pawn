@@ -475,8 +475,10 @@ export class RunScene extends Phaser.Scene {
         pointer: Phaser.Input.Pointer,
         over: Phaser.GameObjects.GameObject[],
       ) => {
-        // A click on the End run button isn't a dig.
-        if (over.includes(this.endButton)) return;
+        // A click on the End run or bag button isn't a dig.
+        if (over.includes(this.endButton) || over.includes(this.bagPlaque)) {
+          return;
+        }
         if (free(pointer.event?.timeStamp ?? performance.now())) this.dig();
       },
     );
@@ -888,7 +890,10 @@ export class RunScene extends Phaser.Scene {
     // The top row's plaques bring their own background.
     this.timerPlaque = new HudPlaque(this, ICON_TIME, COLORS.text);
     this.showTime();
-    this.bagPlaque = new HudPlaque(this, ICON_BAG, COLORS.text);
+    this.bagPlaque = new HudPlaque(this, ICON_BAG, COLORS.text, true).onPress(
+      () => !this.ended && !this.overlayOpen,
+      () => this.openBag(),
+    );
     this.showBagCount();
     for (const plaque of [this.timerPlaque, this.bagPlaque]) {
       plaque.setScrollFactor(0, 0, true);

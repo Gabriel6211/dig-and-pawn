@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { px, uiScale } from '../scenes/layout';
+import { playSfx } from '../audio/audio';
+import { makeClickable } from './clickable';
 import { HUD_CENTRE_Y } from './hud';
 import { PIXEL_FONT_BLOCK, pixelFontSize } from './pixelFont';
 import { pauseButtonSize } from './pauseButton';
@@ -25,7 +27,16 @@ export class HudPlaque extends Phaser.GameObjects.Container {
   /** The well is as wide as the number with every digit at its widest. */
   private readonly measure: Phaser.GameObjects.BitmapText;
 
-  constructor(scene: Phaser.Scene, icon: string, tint: number) {
+  private hitBox: Phaser.Geom.Rectangle | null = null;
+  private lit = false;
+
+  constructor(
+    scene: Phaser.Scene,
+    icon: string,
+    tint: number,
+    /** A smaller number: 2x text where the others have 3x. */
+    private readonly small = false,
+  ) {
     super(scene, 0, HUD_CENTRE_Y);
     const text = () =>
       scene.make
@@ -52,13 +63,35 @@ export class HudPlaque extends Phaser.GameObjects.Container {
     return this;
   }
 
+  /** Makes it a button that works while `when` is true. */
+  onPress(when: () => boolean, act: () => void): this {
+    this.hitBox = new Phaser.Geom.Rectangle();
+    this.setInteractive(this.hitBox, Phaser.Geom.Rectangle.Contains);
+    makeClickable(this, {
+      when,
+      onClick: () => {
+        if (!when()) return;
+        playSfx('uiClick');
+        act();
+      },
+    });
+    const light = (lit: boolean) => {
+      this.lit = lit;
+      this.resize();
+    };
+    this.on('pointerover', () => light(true));
+    this.on('pointerout', () => light(false));
+    return this.resize();
+  }
+
   /** Fits it to the window: its box is exactly the pause button's height. */
   resize(): this {
     const { width: screenW, height: screenH } = this.scene.scale;
     const box = pauseButtonSize(screenW, screenH);
     const line = Math.max(2, px(2, uiScale(screenW, screenH)));
     const unit = box >= 36 ? 3 : 2;
-    const size = pixelFontSize(unit);
+    const textUnit = this.small ? 2 : unit;
+    const size = pixelFontSize(textUnit);
     this.label.setFontSize(size);
     this.measure.setFontSize(size);
     const icon = 8 * unit;
@@ -79,17 +112,26 @@ export class HudPlaque extends Phaser.GameObjects.Container {
       SHOP_THEME.wood,
       line,
     );
+    if (this.lit) {
+      this.frame.fillStyle(0xffffff, 0.14).fillRect(line, top, boxWidth, box);
+    }
     const wellTop = top + line + WELL_RIM;
     const wellHeight = box - 2 * (line + WELL_RIM);
     this.frame
-      .fillStyle(SHOP_THEME.ink)
+      .fillStyle(SHOP_THEME.ink, 1)
       .fillRect(wellX, wellTop, wellWidth, wellHeight)
       .fillStyle(0x000000, 0.5)
       .fillRect(wellX, wellTop, wellWidth, line);
     this.label.setPosition(
       wellX + Math.floor((wellWidth - this.label.width) / 2),
-      wellTop + Math.floor((wellHeight - 7 * unit) / 2),
+      wellTop + Math.floor((wellHeight - 7 * textUnit) / 2),
     );
-    return this.setSize(boxWidth + 2 * line, box + 2 * line);
+    const width = boxWidth + 2 * line;
+    const height = box + 2 * line;
+    this.setSize(width, height);
+    // Phaser measures a container's hit area from half its size to the left
+    // of x; our x is the left edge.
+    this.hitBox?.setTo(width / 2, height / 2 + top - line, width, height);
+    return this;
   }
 }
