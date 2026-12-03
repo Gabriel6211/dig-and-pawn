@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import type { HintDef } from '../data/hints';
+import { CUSTOMER_LESSON, type HintDef } from '../data/hints';
+import { CUSTOMER_TYPE_IDS, CUSTOMER_TYPE_NAMES } from '../systems/customers';
 import { gameStore } from '../systems/gameStore';
 import {
   currentHint,
@@ -33,6 +34,7 @@ import {
 import { fillRing } from '../ui/Panel';
 import { bodyFontFor } from '../ui/pixelFont';
 import { placeBeside, px, safeArea, uiScale, type Edges } from './layout';
+import { createPortrait, portraitSize } from './customerPortrait';
 import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
 
@@ -66,6 +68,8 @@ const SCREENS = [
 // Design pixels, scaled by k.
 const TEXT_WIDTH = 300;
 const NARROW_WIDTH = 204;
+/** The customers' ticket: a portrait and a few lines each. */
+const CUSTOMERS_WIDTH = 440;
 const PAD = 18;
 const GAP = 12;
 const BUTTON = { width: 96, height: 36 };
@@ -246,7 +250,11 @@ export class HintScene extends Phaser.Scene {
     const p = (length: number) => px(length, this.k);
     const body = bodyFontFor(9 * this.k);
     const pad = p(PAD);
-    const textWidth = hint.narrow ? NARROW_WIDTH : TEXT_WIDTH;
+    const textWidth = hint.customers
+      ? CUSTOMERS_WIDTH
+      : hint.narrow
+        ? NARROW_WIDTH
+        : TEXT_WIDTH;
     const inner = p(hint.choice ? CHOICE.textWidth : textWidth);
     const label = (value: string, x: number, y: number, tint: number) =>
       this.add.bitmapText(x, y, body.font, value, body.size).setTint(tint);
@@ -270,6 +278,30 @@ export class HintScene extends Phaser.Scene {
         y += body.height + p(8);
       }
       y += p(4);
+    }
+
+    if (hint.customers) {
+      const size = portraitSize(this.k);
+      const x = pad + size + p(12);
+      for (const type of CUSTOMER_TYPE_IDS) {
+        const { many } = CUSTOMER_TYPE_NAMES[type];
+        const name = many[0].toUpperCase() + many.slice(1);
+        const about = label(
+          CUSTOMER_LESSON[type],
+          x,
+          y + body.height + p(8),
+          PAPER.value,
+        )
+          .setMaxWidth(pad + inner - x)
+          .setLineSpacing(p(3));
+        parts.push(
+          createPortrait(this, pad, y, type, this.k),
+          label(name, x, y, PAPER.red),
+          about,
+        );
+        const bottom = about.y + Math.ceil(about.height);
+        y = Math.max(y + size, bottom) + p(12);
+      }
     }
 
     const button = (

@@ -1,4 +1,6 @@
+import type { CustomerType } from '../systems/customers';
 import type { HintFacts, HintScreen } from '../systems/onboarding';
+import { junkSale } from '../systems/dealer';
 import { canOpenShop, pricedSlots } from '../systems/shop';
 import type { GameState } from '../systems/state';
 import { nodeState } from '../systems/upgrades';
@@ -43,10 +45,24 @@ export interface HintDef {
   later?: boolean;
   /** Lists the five rarities in their colours under the text. */
   rarities?: boolean;
+  /** Lists the customer types with their portraits under the text. */
+  customers?: boolean;
   when: (state: Readonly<GameState>, facts: HintFacts) => boolean;
   /** The player did it, so it's never shown (again). */
   done?: (state: Readonly<GameState>, facts: HintFacts) => boolean;
 }
+
+/** How many customers have come in before the tutorial explains their kinds. */
+const CUSTOMERS_LESSON_AFTER = 3;
+
+/** What each kind of customer likes (CUSTOMER_TYPES in balance.ts), in the tutorial's words. */
+export const CUSTOMER_LESSON: Record<CustomerType, string> = {
+  tourist:
+    'Come most often. Pay a bit more for common and uncommon finds, and tip. Shy away from epic and legendary ones.',
+  collector:
+    'Pay the most for rare, epic and legendary finds. Not into common ones.',
+  bargainHunter: 'Like any find, but only at a low price.',
+};
 
 const stocked = (state: Readonly<GameState>) =>
   state.displaySlots.some((shelf) => shelf !== null);
@@ -56,6 +72,11 @@ const boughtUpgrade = (state: Readonly<GameState>) =>
   state.purchasedUpgradeIds.length > 0;
 const canBuyUpgrade = (state: Readonly<GameState>) =>
   UPGRADES.some((def) => nodeState(state, def.id) === 'affordable');
+/** A customer bought something. Money from the dealer (e.g. junk) doesn't count. */
+export const madeSale = (state: Readonly<GameState>) =>
+  Object.values(state.priceBook).some((page) => (page.sold ?? 0) > 0);
+const sawBook = (state: Readonly<GameState>) =>
+  state.onboarding.seen.includes('collections');
 /** The shop is quiet and today's customers have been. */
 const afterHours = (state: Readonly<GameState>, facts: HintFacts) =>
   !facts.busy && opened(state) && !canOpenShop(state as GameState);
@@ -154,6 +175,18 @@ export const HINTS: readonly HintDef[] = [
     when: (s, f) => ranOnce(s) && !f.busy && s.backroom.length > 0,
   },
   {
+    id: 'junk',
+    screen: 'Shop',
+    text: "Bottle caps, nails and other trash are junk: worth only a dollar or so, so don't waste a shelf on them. Press Sell junk and the dealer buys all of it at once.",
+    anchor: 'junk',
+    side: 'above',
+    guided: true,
+    ok: true,
+    // Before the first shelf is filled, so none is wasted on it.
+    when: (s, f) => ranOnce(s) && !f.busy && junkSale(s.backroom).count > 0,
+    done: (_s, f) => f.soldJunk === true,
+  },
+  {
     id: 'place-item',
     screen: 'Shop',
     text: 'Drag it onto a shelf to put it up for sale.',
@@ -165,6 +198,29 @@ export const HINTS: readonly HintDef[] = [
     guided: true,
     when: (s, f) => ranOnce(s) && !f.busy && s.backroom.length > 0,
     done: (s) => stocked(s) || opened(s),
+  },
+  // --- The rest of the shop: before the "later" lessons, so none can push them out ---
+  {
+    id: 'collections',
+    screen: 'Shop',
+    text: 'This is your collections book. It keeps every kind of item you find. Complete a set for a lasting bonus, like a bigger bag. Click it to look inside.',
+    anchor: 'book',
+    guided: true,
+    ok: true,
+    when: afterHours,
+    done: (_s, f) => f.screen === 'Book',
+  },
+  {
+    id: 'calendar',
+    screen: 'Shop',
+    text: "Some days are special, like a festival or low tide. Click the calendar to see what's coming and plan for it. Today's event shows under the day.",
+    anchor: 'calendar',
+    side: 'below', // clear of today's event, next to it
+    guided: true,
+    ok: true,
+    // Right after the book. Opening it before then doesn't count as seen.
+    when: (s, f) => !f.busy && sawBook(s),
+    done: (s, f) => sawBook(s) && f.calendar === true,
   },
   {
     id: 'rare-hidden',
@@ -207,8 +263,7 @@ export const HINTS: readonly HintDef[] = [
     anchor: 'item',
     side: 'above',
     ok: true,
-    when: (s, f) =>
-      !f.busy && f.selected?.damaged === true && s.stats.totalEarned > 0,
+    when: (s, f) => !f.busy && f.selected?.damaged === true && madeSale(s),
   },
   {
     id: 'set-price',
@@ -256,8 +311,20 @@ export const HINTS: readonly HintDef[] = [
     guided: true,
     pauses: true,
     ok: true,
-    when: (s, f) => (!f.busy || f.open === true) && s.stats.totalEarned > 0,
+    when: (s, f) => (!f.busy || f.open === true) && madeSale(s),
     done: (s, f) => s.stats.runs > 1 && f.screen === 'Run',
+  },
+  {
+    id: 'customers',
+    screen: 'Shop',
+    text: 'Three kinds of customers come in, and they like different things:',
+    centre: true,
+    guided: true,
+    pauses: true,
+    ok: true,
+    customers: true,
+    when: (_s, f) =>
+      f.open === true && (f.visitors ?? 0) >= CUSTOMERS_LESSON_AFTER,
   },
   {
     id: 'restock',
@@ -280,8 +347,8 @@ export const HINTS: readonly HintDef[] = [
     anchor: 'shelves',
     side: 'below',
     ok: true,
-    when: (s, f) => afterHours(s, f) && stocked(s) && s.stats.totalEarned === 0,
-    done: (s) => s.stats.totalEarned > 0,
+    when: (s, f) => afterHours(s, f) && stocked(s) && !madeSale(s),
+    done: (s) => madeSale(s),
   },
   // --- Spending it ---
   {
@@ -305,32 +372,11 @@ export const HINTS: readonly HintDef[] = [
   },
   // --- The rest of the game, one thing at a time ---
   {
-    id: 'collections',
-    screen: 'Shop',
-    later: true,
-    text: 'This book keeps every kind of item you find. Complete a set for a lasting bonus.',
-    anchor: 'book',
-    ok: true,
-    when: (s, f) => afterHours(s, f) && s.stats.totalEarned > 0,
-    done: (_s, f) => f.screen === 'Book',
-  },
-  {
     id: 'map-unlocks',
     screen: 'LocationSelect',
     text: 'New places hide better finds. They cost money, and some need a better detector. Click one to see.',
     ok: true,
     when: ranOnce,
-  },
-  {
-    id: 'calendar',
-    screen: 'Shop',
-    later: true,
-    text: "Some days are special, like a festival or low tide. Click the calendar to see what's coming and plan for it. Today's event shows under the day.",
-    anchor: 'calendar',
-    side: 'below', // clear of today's event, next to it
-    ok: true,
-    when: (s, f) => !f.busy && s.stats.runs >= 2,
-    done: (_s, f) => f.calendar === true,
   },
   {
     id: 'detectors',
@@ -362,5 +408,5 @@ export const FIRST_DAY_TASKS: readonly {
   { text: 'Go back to the shop', done: ranOnce },
   { text: 'Put it on a shelf', done: (s) => stocked(s) || opened(s) },
   { text: 'Open the shop', done: opened },
-  { text: 'Sell it', done: (s) => s.stats.totalEarned > 0 },
+  { text: 'Sell it', done: (s) => madeSale(s) },
 ];

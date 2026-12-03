@@ -13,6 +13,7 @@ import { calendarDays, todaysEvent } from '../systems/dailyEvents';
 import { gameStore } from '../systems/gameStore';
 import { moneyChangeText } from '../systems/juice';
 import type { DisplayedItem } from '../systems/state';
+import { totalVisitors } from '../systems/dayReport';
 import type { HintFacts } from '../systems/onboarding';
 import {
   isValueKnown,
@@ -206,6 +207,10 @@ const TODAY_X = TODAY_PANEL.x + TODAY_PANEL.width / 2;
 const TODAY_WIDTH = TODAY_PANEL.width - 2 * PANEL_PAD;
 const TODAY_BUTTON_HEIGHT = 82;
 const OPEN_Y = TRAY_Y + 34 + TODAY_BUTTON_HEIGHT / 2;
+/** Close shop: the red of the Sell now button's family. */
+const CLOSE_FILL = 0xa22633;
+/** How long Close shop waits for the second press. */
+const CLOSE_ASK_MS = 4_000;
 const GO_Y = OPEN_Y + TODAY_BUTTON_HEIGHT + 8;
 
 // The item inspector (brief §4b), inside the Item panel.
@@ -310,6 +315,12 @@ export class ShopScene extends Phaser.Scene {
   /** Opens the calendar (P8). */
   private wallCalendar!: WallCalendar;
   private goButton!: Button;
+  /** In its place while customers are in. */
+  private closeButton!: Button;
+  /** Close shop was pressed once with things still to sell. */
+  private closeAsked = false;
+  /** Sell junk was pressed on this visit (R2). */
+  private soldJunk = false;
   private shelvesStocked!: Phaser.GameObjects.BitmapText;
   // The floor hint ribbon (brief §3).
   private ribbon!: Phaser.GameObjects.Graphics;
@@ -367,6 +378,8 @@ export class ShopScene extends Phaser.Scene {
     this.status = kept?.status ?? '';
     this.relayoutPending = false;
     this.reacted = false;
+    this.soldJunk = false;
+    this.closeAsked = false;
     this.hintPaused = false;
     this.reportPanel = null;
     this.calendarPanel = null;
@@ -425,6 +438,7 @@ export class ShopScene extends Phaser.Scene {
         this.junkButton,
         this.openButton,
         this.goButton,
+        this.closeButton,
       ],
       { arrowKeys: false },
     );
@@ -504,6 +518,8 @@ export class ShopScene extends Phaser.Scene {
         this.calendarPanel !== null,
       open: this.customers.isOpen && this.calendarPanel === null,
       reacted: this.reacted,
+      soldJunk: this.soldJunk,
+      visitors: totalVisitors(this.customers.report),
       calendar: this.calendarPanel !== null,
       selected: item
         ? {
@@ -580,6 +596,8 @@ export class ShopScene extends Phaser.Scene {
         return button(detector);
       case 'pause':
         return button(pause);
+      case 'junk':
+        return button(this.junkButton);
       case 'book':
         return prop(this.lectern);
       case 'calendar':
@@ -1204,6 +1222,16 @@ export class ShopScene extends Phaser.Scene {
       0xcfe2f7,
       () => this.leaveTo(SceneKey.LocationSelect),
     );
+    this.closeButton = big(
+      GO_Y,
+      CLOSE_FILL,
+      0xf3f7ff,
+      SHOP_ICONS.door,
+      'Close shop',
+      'End the day now',
+      0xf7d2c4,
+      () => this.pressClose(),
+    ).setVisible(false);
   }
 
   /**
@@ -1896,6 +1924,7 @@ export class ShopScene extends Phaser.Scene {
     gameStore.update((state) => {
       const { count, earned } = sellAllJunk(state);
       if (count > 0) {
+        this.soldJunk = true;
         this.status = `Dealer took ${count} junk: +$${earned}`;
         playSfx('cashRegister');
       }
@@ -1989,10 +2018,30 @@ export class ShopScene extends Phaser.Scene {
     this.redraw();
   }
 
+  /**
+   * Ends the shop day early. The day's customers can't be had back, so it
+   * asks once more while there's still something to sell.
+   */
+  private pressClose(): void {
+    if (!this.customers.isOpen || this.customers.isClosing) return;
+    const state = gameStore.get();
+    const toSell = pricedSlots(state).length > 0 || state.backroom.length > 0;
+    if (toSell && !this.closeAsked) {
+      this.closeAsked = true;
+      // Not the scene's clock: that one runs at the customers' speed.
+      window.setTimeout(() => (this.closeAsked = false), CLOSE_ASK_MS);
+      this.updateOpenButton();
+      return;
+    }
+    this.closeAsked = false;
+    this.customers.closeEarly();
+    this.updateOpenButton();
+  }
+
   /** Go detecting or to the upgrades, but not while customers are in. */
   private leaveTo(scene: SceneKey): void {
     if (this.customers.isOpen) {
-      this.status = 'Wait until the shop closes.';
+      this.status = 'Close the shop first.';
       this.redraw();
       return;
     }
@@ -2048,7 +2097,25 @@ export class ShopScene extends Phaser.Scene {
 
   private updateOpenButton(): void {
     const state = gameStore.get();
-    this.room.setOpen(this.customers.isOpen);
+    const { isOpen, isClosing } = this.customers;
+    this.room.setOpen(isOpen && !isClosing);
+    this.goButton.setVisible(!isOpen);
+    this.closeButton.setVisible(isOpen);
+    if (isOpen) {
+      if (this.closeButton.isEnabled === isClosing) {
+        this.closeButton.setEnabled(!isClosing);
+      }
+      this.closeButton.setLabel(
+        isClosing ? 'Closing' : this.closeAsked ? 'Sure?' : 'Close shop',
+      );
+      this.closeButton.setSubtitle(
+        isClosing
+          ? 'Last customers...'
+          : this.closeAsked
+            ? 'Press again to close'
+            : 'End the day now',
+      );
+    }
     if (this.customers.isOpen) {
       const speed = this.customers.currentSpeed;
       this.openButton.setLabel(`Speed: x${speed}`);

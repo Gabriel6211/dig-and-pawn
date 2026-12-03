@@ -22,7 +22,8 @@ import {
   rollFirstFind,
   type HintFacts,
 } from './onboarding';
-import { isAutoPriced } from './pricing';
+import { isAutoPriced, recordReaction } from './pricing';
+import { sellAllJunk } from './dealer';
 import { createRng } from './rng';
 import { migrate } from './save';
 import { placeOnShelf, setShelfPrice } from './shop';
@@ -35,6 +36,12 @@ const item = (uid: string, defId = 'silver-ring') => ({
   foundAt: 'beach',
   foundDay: 1,
 });
+
+/** A customer bought a silver ring. */
+function sell(state: GameState): void {
+  const book = state.priceBook;
+  book['silver-ring'] = { ...recordReaction(undefined, 'fair', 1), sold: 1 };
+}
 
 /** What HintScene does each frame: marks what's finished, returns what shows. */
 function step(state: GameState, facts: HintFacts): string | null {
@@ -84,28 +91,72 @@ describe('hints', () => {
     expect(step(s, { ...open, reacted: true })).toBe('reaction');
     markSeen(s, ['reaction']);
     expect(left()).toBe(1);
-    s.money = s.stats.totalEarned = 24;
+    s.money = 24;
+    sell(s);
     expect(left()).toBeUndefined();
     expect(step(s, open)).toBe('first-sale');
     markSeen(s, ['first-sale']);
-    expect(step(s, shop)).toBe('collections');
+    expect(step(s, { ...open, visitors: 2 })).toBeNull();
+    expect(step(s, { ...open, visitors: 3 })).toBe('customers');
+    markSeen(s, ['customers']);
     s.money = 60;
+    expect(step(s, shop)).toBe('collections'); // before the skill tree
+    expect(step(s, { screen: 'Book' })).toBeNull();
+    expect(step(s, shop)).toBe('calendar');
+    expect(step(s, { ...shop, busy: true, calendar: true })).toBeNull();
     expect(step(s, shop)).toBe('skill-tree');
     expect(step(s, { screen: 'Upgrades' })).toBe('tree-buy');
     s.purchasedUpgradeIds.push('bag-1');
     expect(step(s, { screen: 'Upgrades' })).toBeNull();
-    markSeen(s, ['collections']);
     expect(step(s, { screen: 'LocationSelect' })).toBe('map-unlocks');
     s.stats.runs = 2;
-    expect(step(s, shop)).toBe('calendar');
-    expect(step(s, { ...shop, busy: true, calendar: true })).toBeNull();
     expect(step(s, shop)).toBe('detectors');
+  });
+
+  it('explain junk before the first shelf, and not as the first sale', () => {
+    const s = createNewGame();
+    s.stats.runs = 1;
+    s.backroom.push(item('ring'), item('cap', 'bottle-cap'));
+    s.onboarding.seen = ['welcome', 'rarity'];
+    const shop = { screen: 'Shop' } as const;
+    expect(step(s, shop)).toBe('junk');
+    sellAllJunk(s);
+    expect(s.stats.totalEarned).toBeGreaterThan(0);
+    expect(step(s, { ...shop, soldJunk: true })).toBe('place-item');
+    expect(s.onboarding.seen).toContain('junk');
+    const tasks = firstDayTasks(s, shop);
+    expect(tasks?.at(-1)).toEqual({ text: 'Sell it', done: false });
+    sell(s);
+    expect(firstDayTasks(s, shop)).toBeNull();
+  });
+
+  it('wait for junk if there is none on the first day', () => {
+    const s = createNewGame();
+    s.stats.runs = 2;
+    s.lastShopDay = s.day;
+    s.onboarding.seen = ['rarity', 'collections', 'calendar'];
+    const shop = { screen: 'Shop' } as const;
+    expect(step(s, shop)).not.toBe('junk');
+    s.backroom.push(item('cap', 'bottle-cap'));
+    expect(step(s, shop)).toBe('junk');
+  });
+
+  it('show the calendar even if it was opened before', () => {
+    const s = createNewGame();
+    s.stats.runs = 1;
+    s.lastShopDay = s.day;
+    const shop = { screen: 'Shop' } as const;
+    step(s, { ...shop, busy: true, calendar: true });
+    expect(step(s, shop)).toBe('collections');
+    markSeen(s, ['collections']);
+    expect(step(s, shop)).toBe('calendar');
   });
 
   it('explain hidden prices when a rare item is selected', () => {
     const s = createNewGame();
     s.stats.runs = 3;
     s.lastShopDay = 3;
+    s.onboarding.seen = ['collections', 'calendar'];
     const facts: HintFacts = {
       screen: 'Shop',
       selected: { onShelf: false, hidden: true },
@@ -121,8 +172,8 @@ describe('hints', () => {
     const s = createNewGame();
     s.stats.runs = 1;
     s.lastShopDay = 1;
-    s.stats.totalEarned = 20;
-    s.onboarding.seen = ['first-sale', 'collections'];
+    sell(s);
+    s.onboarding.seen = ['first-sale', 'collections', 'calendar'];
     const selected = { onShelf: false, hidden: false };
     const facts = { screen: 'Shop', selected } as const;
     expect(step(s, facts)).toBeNull();
@@ -160,14 +211,31 @@ describe('hints', () => {
     const s = createNewGame();
     s.stats.runs = 2;
     s.lastShopDay = s.day;
-    s.stats.totalEarned = 10;
-    s.onboarding.seen = ['first-sale'];
+    sell(s);
+    s.onboarding.seen = ['first-sale', 'collections', 'calendar'];
+    s.money = 60;
     const shown = (lesson: string | null) =>
       currentHint(s, { screen: 'Shop' }, hintsThisVisit(lesson))?.id ?? null;
-    expect(shown(null)).toBe('collections');
+    expect(shown(null)).toBe('skill-tree');
+    s.onboarding.seen.push('skill-tree');
+    expect(shown('skill-tree')).toBeNull();
+    expect(shown(null)).toBe('detectors'); // after the next run
+  });
+
+  it('show the book and the calendar before any later lesson', () => {
+    const s = createNewGame();
+    s.stats.runs = 2;
+    s.lastShopDay = s.day;
+    s.onboarding.seen = ['first-sale'];
+    const facts = {
+      screen: 'Shop',
+      selected: { onShelf: false, hidden: false, damaged: true },
+    } as const;
+    const shown = () => currentHint(s, facts, hintsThisVisit(null))?.id ?? null;
+    sell(s);
+    expect(shown()).toBe('collections');
     s.onboarding.seen.push('collections');
-    expect(shown('collections')).toBeNull();
-    expect(shown(null)).toBe('calendar'); // after the next run
+    expect(shown()).toBe('calendar');
   });
 
   it('never come back once seen, and stop when skipped', () => {

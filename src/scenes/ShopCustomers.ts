@@ -68,20 +68,20 @@ const BUBBLE_MARGIN = 24;
  * idle-right, walk-right (mirrored to walk left), idle-up / walk-up (from
  * behind, e.g. looking into a case) and idle-down / walk-down (facing you).
  */
-const CUSTOMER_SHEETS: Record<CustomerType, SpriteSheetKey> = {
+export const CUSTOMER_SHEETS: Record<CustomerType, SpriteSheetKey> = {
   tourist: 'char-tourist',
   collector: 'char-collector',
   bargainHunter: 'char-bargain-hunter',
 };
-/** Each customer type's colour, in the day report's counts. */
+/** Each customer type's colour, behind their portrait. */
 export const CUSTOMER_COLORS: Record<CustomerType, number> = {
   tourist: 0xd08c5a,
   collector: 0xc77dba,
   bargainHunter: 0x6f9fd8,
 };
 
-/** The "+$X tip" popup and the report's tips (E7): light teal, apart from the sale's gold. */
-export const TIP_COLOR = 0x7fd8d0;
+/** The "+$X tip" popup (E7): light teal, apart from the sale's gold. */
+const TIP_COLOR = 0x7fd8d0;
 /** How long after the sale's "+$X" the tip pops up (day-clock ms). */
 const TIP_DELAY_MS = 450;
 
@@ -140,6 +140,11 @@ export class ShopCustomers {
     return this.state === 'open' || this.state === 'closing';
   }
 
+  /** The door is shut and the last customers are finishing. */
+  get isClosing(): boolean {
+    return this.state === 'closing';
+  }
+
   /** Day-clock ms left (the clock runs faster on fast-forward). */
   get remainingMs(): number {
     return Math.max(0, SHOP_DAY_MS - this.elapsed);
@@ -176,6 +181,14 @@ export class ShopCustomers {
     );
     this.state = 'open';
     return true;
+  }
+
+  /** Closes early: nobody else comes in, and those inside finish their visit. */
+  closeEarly(): void {
+    if (this.state !== 'open') return;
+    this.arrivals = [];
+    this.elapsed = SHOP_DAY_MS;
+    this.state = 'closing';
   }
 
   /** Stops and restarts everyone (R2: while the tutorial explains something). */

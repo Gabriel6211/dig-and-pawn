@@ -8,7 +8,7 @@ import {
   FIRST_FIND_RARITY,
   TARGET_MIN_SPACING_PX,
 } from '../data/balance';
-import { FIRST_DAY_TASKS, HINTS, type HintDef } from '../data/hints';
+import { FIRST_DAY_TASKS, HINTS, madeSale, type HintDef } from '../data/hints';
 import { ITEMS } from '../data/items';
 import type { ItemDef } from '../types/items';
 import type { LocationDef } from '../types/locations';
@@ -40,6 +40,10 @@ export interface HintFacts {
   open?: boolean;
   /** Shop: a customer said what they think of a price today. */
   reacted?: boolean;
+  /** Shop: customers who came in today. */
+  visitors?: number;
+  /** Shop: the player pressed Sell junk. */
+  soldJunk?: boolean;
   /** Shop: the calendar (P8) is open. */
   calendar?: boolean;
 }
@@ -95,7 +99,7 @@ export function firstDayTasks(
   facts: HintFacts,
 ): { text: string; done: boolean }[] | null {
   const { seen, skipped } = state.onboarding;
-  if (skipped || !seen.includes('welcome') || state.stats.totalEarned > 0) {
+  if (skipped || !seen.includes('welcome') || madeSale(state)) {
     return null;
   }
   return FIRST_DAY_TASKS.map(({ text, done }) => ({
