@@ -7,6 +7,8 @@ describe('computeViewport', () => {
       zoom: 4,
       width: 480,
       height: 270,
+      left: 0,
+      top: 0,
     });
   });
 
@@ -15,7 +17,9 @@ describe('computeViewport', () => {
     expect(computeViewport(1920, 950, 480, 270)).toEqual({
       zoom: 3,
       width: 640,
-      height: 316,
+      height: 317, // 316.67 rounded up
+      left: 0,
+      top: 0,
     });
   });
 
@@ -24,6 +28,8 @@ describe('computeViewport', () => {
       zoom: 1,
       width: 480,
       height: 270,
+      left: -90, // centred: 180 px too wide
+      top: -35,
     });
   });
 
@@ -33,7 +39,32 @@ describe('computeViewport', () => {
       zoom: 2.5,
       width: 576,
       height: 320,
+      left: 0,
+      top: 0,
     });
+  });
+
+  it('covers every window, with less than one game pixel hanging off', () => {
+    for (const dpr of [1, 1.1, 1.25, 1.5, 1.8, 2, 3]) {
+      for (let w = 960 * dpr; w < 960 * dpr + 60; w += 7) {
+        for (let h = 540; h < 1700; h++) {
+          // Physical sizes; browsers report CSS sizes in 1/64 px steps.
+          const css = (n: number) => Math.floor((n / dpr) * 64) / 64;
+          const sw = Math.round(w);
+          const v = computeViewport(css(sw), css(h), 960, 540, dpr);
+          const scale = Math.round(v.zoom * dpr);
+          const [overX, overY] = [v.width * scale - sw, v.height * scale - h];
+          if (
+            Math.min(overX, overY) < 0 ||
+            Math.max(overX, overY) >= scale ||
+            v.left !== 0 ||
+            v.top !== 0
+          ) {
+            expect.fail(`${sw}x${h} @${dpr}: ${JSON.stringify(v)}`);
+          }
+        }
+      }
+    }
   });
 });
 
@@ -43,7 +74,7 @@ describe('integerZoom', () => {
   });
 
   it('rounds down to the largest whole scale that fits', () => {
-    // 1000x700 would allow 2.08x; we use 2x and leave a border.
+    // 1000x700 would allow 2.08x; we use 2x.
     expect(integerZoom(1000, 700, 480, 270)).toBe(2);
   });
 

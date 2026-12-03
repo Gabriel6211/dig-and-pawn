@@ -255,10 +255,9 @@ export class ShopRoom {
         g.fillRect(Math.round(x), y0, Math.max(1, Math.round(thick)), y1 - y0);
       }
     };
-    // Wallpaper: dark green with thin lighter stripes, a darker band on top.
+    // Wallpaper: dark green with thin lighter stripes. No darker band on top: it read as a gap above the game.
     band(top, p(WALL_BOTTOM), 0x1c3832);
     stripes(top, p(WALL_BOTTOM), 8.4 * k, 1.8 * k, 0, 0x234339);
-    band(top, p(6), 0x13251f);
     // Wainscot: a rail, wood panels, a dark line at the bottom.
     band(p(WALL_BOTTOM - 0.4), p(WALL_BOTTOM + 4.4), 0x8a4a36);
     band(p(WALL_BOTTOM + 4.4), p(FLOOR_TOP), 0x57291f);

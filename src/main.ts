@@ -31,14 +31,18 @@ import { applyPixelCursor } from './ui/cursor';
 // is the same size (see systems/scaling.ts). 960x540 is the MINIMUM area: when
 // the window has extra room, the game area grows to fill it instead of leaving
 // black borders. On a fullscreen 1080p monitor it's exactly 960x540 at 2x (F8: half-size pixels, like Graveyard Keeper).
-const currentViewport = () =>
-  computeViewport(
-    window.innerWidth,
-    window.innerHeight,
+const currentViewport = () => {
+  // Not window.innerWidth/Height: those drop fractions, which browser zoom and
+  // Windows display scaling cause, and would leave a thin line uncovered.
+  const { width, height } = document.documentElement.getBoundingClientRect();
+  return computeViewport(
+    width,
+    height,
     MIN_WIDTH,
     MIN_HEIGHT,
     window.devicePixelRatio,
   );
+};
 
 const start = currentViewport();
 const game = new Phaser.Game({
@@ -53,7 +57,9 @@ const game = new Phaser.Game({
     // NONE = Phaser doesn't pick the size; we set size and zoom ourselves.
     mode: Phaser.Scale.NONE,
     zoom: start.zoom,
-    autoCenter: Phaser.Scale.CENTER_BOTH,
+    // We place the canvas too (placeCanvas). Phaser's centring would split the
+    // sliver that hangs off the window and can uncover a line along an edge.
+    autoCenter: Phaser.Scale.NO_CENTER,
   },
   // Arcade Physics: simple box collisions (the player against water and
   // rocks in the Run scene). fixedStep false = move by the real frame time,
@@ -96,13 +102,23 @@ gameStore.subscribe(({ settings }) => {
 
 watchCursor(game); // the hand over clickable things
 
+const placeCanvas = ({ left, top }: { left: number; top: number }) => {
+  game.canvas.style.marginLeft = `${left}px`;
+  game.canvas.style.marginTop = `${top}px`;
+};
+game.events.once(Phaser.Core.Events.READY, () => {
+  placeCanvas(start);
+  game.scale.refresh(); // clicks are mapped from where the canvas is now
+});
+
 // On window resize (or moving to a screen with a different pixel density):
-// resize the game area, then set the zoom. setZoom must come second because it
+// resize the game area, then set the zoom. setZoom must come last because it
 // recalculates the canvas's on-screen size; resize alone sometimes doesn't.
 window.addEventListener('resize', () => {
-  const { width, height, zoom } = currentViewport();
-  game.scale.resize(width, height);
-  game.scale.setZoom(zoom);
+  const viewport = currentViewport();
+  placeCanvas(viewport);
+  game.scale.resize(viewport.width, viewport.height);
+  game.scale.setZoom(viewport.zoom);
   applyPixelCursor(game); // keep the cursor's pixels the game's size
 });
 

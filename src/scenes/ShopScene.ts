@@ -63,7 +63,14 @@ import {
   PIXEL_FONT,
   TEXT_HEIGHT,
 } from '../ui/pixelFont';
-import { type Edges, MIN_WIDTH, px, safeArea, uiScale } from './layout';
+import {
+  type Edges,
+  MIN_HEIGHT,
+  MIN_WIDTH,
+  px,
+  safeArea,
+  uiScale,
+} from './layout';
 import { onLayout } from './resize';
 import { captureBackdrop } from './backdrop';
 import { CalendarPanel } from './CalendarPanel';
@@ -134,13 +141,14 @@ const PLAQUE = {
   eventGap: 4,
   eventHeight: 18,
 };
-/** Sign: 300x60 at left 650 top 32, chains from top 10; text 34 bold, 3 spacing. */
+/** Sign: 300x60 at left 650 top 32, chains from the top edge; text 34 bold, 3 spacing. */
 const SIGN = {
   x: 390,
   y: 19.2,
   width: 180,
   height: 36,
-  chainTop: 6,
+  // Far above the safe area, so tall windows still reach the screen's edge.
+  chainTop: -4 * MIN_HEIGHT,
   size: 34,
   spacing: 1.8,
 };
@@ -964,7 +972,7 @@ export class ShopScene extends Phaser.Scene {
       eventFont.font,
     );
 
-    // The sign: wood on two gold chains from near the top of the screen,
+    // The sign: wood on two gold chains from the top of the screen,
     // gold letters with a dark shadow (text-shadow 3px 3px 0 #2a120c).
     const g = this.add.graphics();
     const line = Math.max(2, this.p(2));
