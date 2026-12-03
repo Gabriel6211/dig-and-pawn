@@ -34,6 +34,7 @@ import {
   type NodeState,
 } from '../systems/upgrades';
 import type { UpgradeBranch, UpgradeDef } from '../types/upgrades';
+import type { Button } from '../ui/Button';
 import { makeClickable } from '../ui/clickable';
 import { COLORS, paletteColor } from '../ui/colors';
 import {
@@ -62,6 +63,10 @@ const BACK = { y: 205, width: 200, height: 44, cap: 13 };
 const TAG = { border: 2, band: 4, strip: 14 };
 const ROOT = 64;
 const LINE = 4;
+/** Drag further than this (with the button down) to pan instead of click. */
+const DRAG_THRESHOLD = 4;
+/** How far the tree can be dragged from the middle. */
+const PAN_LIMIT = { x: 320, y: 180 };
 const LIFT = 4; // a hovered tag rises this much
 const POPUP = { width: 290, pad: 16, gap: 9, footer: 30 };
 
@@ -211,8 +216,8 @@ interface TreeEdge {
  * The upgrade tree (P1; A11), a sheet of paper in A15's style over a blurred
  * picture of the shop. START sits in the middle and six arms go out like a
  * star, one price tag per upgrade level, joined to the tags it needs. It all
- * fits on the sheet, so nothing scrolls. Hover a tag for its ticket; click it
- * to buy it; Esc goes back to the shop.
+ * fits on the sheet; drag or scroll to move it around. Hover a tag for its
+ * ticket; click it to buy it; Esc goes back to the shop.
  *
  * Rules live in systems/upgrades.ts; this scene only draws and handles input.
  */
@@ -228,6 +233,15 @@ export class UpgradesScene extends Phaser.Scene {
   /** The hovered (or keyboard-selected) item, -1 for none. */
   private hovered = -1;
   private screen = { width: 0, height: 0 };
+  /** How far the tree is moved from the middle of the sheet, in screen px. */
+  private pan = { x: 0, y: 0 };
+  private drag: {
+    x: number;
+    y: number;
+    pan: { x: number; y: number };
+    moved: boolean;
+  } | null = null;
+  private back!: Button;
 
   constructor() {
     super(SceneKey.Upgrades);
@@ -239,6 +253,8 @@ export class UpgradesScene extends Phaser.Scene {
     this.edges = [];
     this.edgesDrawnFor = null;
     this.hovered = -1;
+    this.pan = { x: 0, y: 0 };
+    this.drag = null;
   }
 
   create(): void {
@@ -260,6 +276,11 @@ export class UpgradesScene extends Phaser.Scene {
     this.content.add(sheet);
     this.buildTree();
     this.popup = this.add.container();
+    // The sheet's edges cut off the tree; a mask isn't drawn itself.
+    const window = this.make.graphics({}, false);
+    this.tree.setMask(window.createGeometryMask());
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => window.destroy());
+    this.setUpPointer();
 
     const keyboard = this.input.keyboard;
     if (keyboard) {
@@ -281,6 +302,8 @@ export class UpgradesScene extends Phaser.Scene {
       this.screen = { width, height };
       const safe = safeArea(width, height, this.k);
       this.content.setPosition(safe.x, safe.y);
+      const inside = this.sheetInside();
+      window.clear().fillStyle(0xffffff).fillRectShape(inside);
       backdrop?.setDisplaySize(width, height);
       dim.setSize(width, height);
       this.redraw();
@@ -395,24 +418,39 @@ export class UpgradesScene extends Phaser.Scene {
         p(item.height),
       );
       makeClickable(zone, {
-        when: () => this.canBuy(item),
-        onClick: () => this.tryBuy(i),
+        when: () =>
+          !this.drag?.moved &&
+          this.onSheet(this.input.activePointer) &&
+          this.canBuy(item),
       });
-      zone.on('pointerover', () => this.setHover(i));
+      zone.on('pointerover', (pointer: Phaser.Input.Pointer) => {
+        if (!this.drag?.moved && this.onSheet(pointer)) this.setHover(i);
+      });
+      zone.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+        // A drag is not a click.
+        if (this.drag && !this.drag.moved && this.onSheet(pointer))
+          this.tryBuy(i);
+      });
       zone.on('pointerout', () => {
         if (this.hovered === i) this.setHover(-1);
       });
       this.tree.add(zone);
     });
 
-    this.tree.add(
-      createMenuButton(this, 0, p(BACK.y), this.k, {
+    // Stays put while the tree moves under it.
+    this.back = createMenuButton(
+      this,
+      p(CENTRE.x),
+      p(CENTRE.y + BACK.y),
+      this.k,
+      {
         ...BACK,
         label: 'Back to shop',
         look: 'paper',
         onClick: () => fadeTo(this, SceneKey.Shop),
-      }),
+      },
     );
+    this.content.add(this.back);
   }
 
   private makeItem(
@@ -865,6 +903,7 @@ export class UpgradesScene extends Phaser.Scene {
       // The nearest node that way, starting from START.
       const from = this.hovered >= 0 ? this.hovered : 0;
       const to = nextNode(this.items, from, direction);
+      this.scrollIntoView(this.items[to]);
       this.setHover(to);
       return;
     }
@@ -873,6 +912,92 @@ export class UpgradesScene extends Phaser.Scene {
     } else if (event.key === 'Escape') {
       fadeTo(this, SceneKey.Shop);
     }
+  }
+
+  // ----------------------------------------------------------------- pointer
+
+  /** Drag the paper to move the tree; the wheel or trackpad moves it too. */
+  private setUpPointer(): void {
+    this.input.on(
+      'pointerdown',
+      (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+        if (over.includes(this.back) || !this.onSheet(p)) return;
+        this.drag = { x: p.x, y: p.y, pan: { ...this.pan }, moved: false };
+      },
+    );
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (!this.drag) return;
+      if (!p.isDown) {
+        this.drag = null; // let go outside the game, or while paused
+        return;
+      }
+      const dx = p.x - this.drag.x;
+      const dy = p.y - this.drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > this.p(DRAG_THRESHOLD)) {
+        this.drag.moved = true;
+      }
+      if (!this.drag.moved) return;
+      this.setHover(-1); // no ticket while dragging
+      this.setPan(this.drag.pan.x + dx, this.drag.pan.y + dy);
+    });
+    // Tags hear pointerup before the scene, so they still see the drag.
+    const release = () => (this.drag = null);
+    this.input.on('pointerup', release);
+    this.input.on('pointerupoutside', release);
+    this.input.on(
+      'wheel',
+      (_p: unknown, _o: unknown, dx: number, dy: number) => {
+        this.setHover(-1);
+        this.setPan(this.pan.x - dx, this.pan.y - dy);
+      },
+    );
+  }
+
+  /** Moves the tree, on whole pixels and not too far. */
+  private setPan(x: number, y: number): void {
+    const limitX = this.p(PAN_LIMIT.x);
+    const limitY = this.p(PAN_LIMIT.y);
+    this.pan = {
+      x: Phaser.Math.Clamp(Math.round(x), -limitX, limitX),
+      y: Phaser.Math.Clamp(Math.round(y), -limitY, limitY),
+    };
+    this.tree.setPosition(
+      this.p(CENTRE.x) + this.pan.x,
+      this.p(CENTRE.y) + this.pan.y,
+    );
+  }
+
+  /** Pans so a keyboard-selected tag is fully on the sheet. */
+  private scrollIntoView(item: TreeItem): void {
+    const inside = this.sheetInside();
+    const sx = this.content.x + this.tree.x + this.p(item.x);
+    const sy = this.content.y + this.tree.y + this.p(item.y);
+    const mx = this.p(item.width / 2 + 8);
+    const my = this.p(item.height / 2 + 8);
+    this.setPan(
+      this.pan.x +
+        Phaser.Math.Clamp(sx, inside.left + mx, inside.right - mx) -
+        sx,
+      this.pan.y +
+        Phaser.Math.Clamp(sy, inside.top + my, inside.bottom - my) -
+        sy,
+    );
+  }
+
+  /** The sheet inside its border, on screen. */
+  private sheetInside(): Phaser.Geom.Rectangle {
+    const line = this.p(4);
+    return new Phaser.Geom.Rectangle(
+      this.content.x + this.p(SHEET.x) + line,
+      this.content.y + this.p(SHEET.y) + line,
+      this.p(SHEET.width) - 2 * line,
+      this.p(SHEET.height) - 2 * line,
+    );
+  }
+
+  /** Tags past the sheet's edge are cut off, so they don't react either. */
+  private onSheet(pointer: Phaser.Input.Pointer): boolean {
+    return this.sheetInside().contains(pointer.x, pointer.y);
   }
 
   // ----------------------------------------------------------------- helpers
