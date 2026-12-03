@@ -844,7 +844,12 @@ export class UpgradesScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- keyboard
 
+  /** Key events already acted on (Phaser can repeat one; see ui/Menu.ts). */
+  private readonly handled = new WeakSet<KeyboardEvent>();
+
   private onKey(event: KeyboardEvent): void {
+    if (this.handled.has(event)) return;
+    this.handled.add(event);
     const arrows: Record<string, Direction | undefined> = {
       ArrowLeft: 'left',
       ArrowRight: 'right',
