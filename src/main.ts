@@ -22,6 +22,7 @@ import { UpgradesScene } from './scenes/UpgradesScene';
 import { MIN_HEIGHT, MIN_WIDTH } from './scenes/layout';
 import { gameStore } from './systems/gameStore';
 import { computeViewport } from './systems/scaling';
+import { watchCursor } from './ui/clickable';
 import { applyPixelCursor } from './ui/cursor';
 
 // The game is drawn small and scaled up by a whole number so every game pixel
@@ -82,6 +83,8 @@ const game = new Phaser.Game({
     new ConfirmScene(SceneKey.MenuConfirm),
   ],
 });
+
+watchCursor(game); // the hand over clickable things
 
 // On window resize (or moving to a screen with a different pixel density):
 // resize the game area, then set the zoom. setZoom must come second because it

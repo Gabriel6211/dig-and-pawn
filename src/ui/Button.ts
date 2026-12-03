@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { playSfx } from '../audio/audio';
 import { fontSize, px } from '../scenes/layout';
+import { makeClickable } from './clickable';
 import { COLORS } from './colors';
 import { Panel } from './Panel';
 import { PIXEL_FONT, PIXEL_FONT_SIZE, TEXT_HEIGHT } from './pixelFont';
@@ -204,10 +205,9 @@ export class Button extends Phaser.GameObjects.Container {
     }
 
     // The clickable area is the box. For a Container, setSize + setInteractive
-    // makes a hit area centred on x/y. No hand cursor: the pixel cursor
-    // (cursor.ts) stays, and the button's hover look shows it's clickable.
+    // makes a hit area centred on x/y.
     this.setSize(this.boxWidth, this.boxHeight);
-    this.setInteractive();
+    makeClickable(this, { when: () => this.enabled });
     this.on('pointerover', () => {
       this.hovered = true;
       this.emit('hover');

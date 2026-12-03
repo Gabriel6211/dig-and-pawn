@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { playSfx } from '../audio/audio';
+import { makeClickable } from '../ui/clickable';
 import type { MenuItem } from '../ui/Menu';
 
 /** The book's colours (owner's design handoff), all Endesga 32 but `gap`. */
@@ -135,6 +136,7 @@ export class BookButton
       new Phaser.Geom.Rectangle(width / 2, height / 2, width, height),
       Phaser.Geom.Rectangle.Contains,
     );
+    makeClickable(this);
     this.on('pointerover', () => {
       this.hovered = true;
       this.emit('hover');

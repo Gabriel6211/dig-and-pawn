@@ -1,5 +1,17 @@
 import type Phaser from 'phaser';
-import { CURSOR } from './uiKit';
+import { HAND_TIP } from '../art/uiIcons';
+import { CURSOR, CURSOR_HAND } from './uiKit';
+
+/**
+ * Every cursor: its texture, and the art pixel that does the clicking. To
+ * change one, swap its picture here. Which one shows is up to clickable.ts.
+ */
+export const CURSORS = {
+  arrow: { key: CURSOR, tip: { x: 0, y: 0 } },
+  hand: { key: CURSOR_HAND, tip: HAND_TIP },
+} as const;
+
+export type CursorName = keyof typeof CURSORS;
 
 /** Biggest cursor we make, in CSS pixels. Browsers ignore much bigger ones. */
 const MAX_CSS_SIZE = 32;
@@ -22,7 +34,7 @@ export function cursorScale(
   return scale;
 }
 
-/** The ui-cursor image enlarged by `scale` with hard pixel edges, as a data URL. */
+/** A cursor image enlarged by `scale` with hard pixel edges, as a data URL. */
 function scaledCursorUrl(source: HTMLCanvasElement, scale: number): string {
   const canvas = document.createElement('canvas');
   canvas.width = source.width * scale;
@@ -34,8 +46,12 @@ function scaledCursorUrl(source: HTMLCanvasElement, scale: number): string {
   return canvas.toDataURL();
 }
 
+/** Each cursor as a CSS value, once its image is made. */
+const css: Partial<Record<CursorName, string>> = {};
+let current: CursorName = 'arrow';
+
 /**
- * Replaces the mouse pointer over the game with the pixel-art ui-cursor
+ * Replaces the mouse pointer over the game with the pixel-art cursors
  * (src/art/uiIcons.ts), drawn at the game's own pixel size.
  *
  * Browsers show a cursor image at 1 image pixel per CSS pixel. On a Retina
@@ -43,20 +59,38 @@ function scaledCursorUrl(source: HTMLCanvasElement, scale: number): string {
  * physical size and tell the browser its density with image-set(). Browsers
  * that don't understand that get a plain url() version instead.
  *
- * Call it once the image has loaded, and again when the zoom changes.
+ * Call it once the images have loaded, and again when the zoom changes.
  */
 export function applyPixelCursor(game: Phaser.Game): void {
-  if (!game.textures.exists(CURSOR)) return; // not loaded yet
+  for (const name of Object.keys(CURSORS) as CursorName[]) {
+    const value = cursorCss(game, name);
+    if (value) css[name] = value;
+  }
+  const value = css[current];
+  if (value) game.input.setDefaultCursor(value);
+}
+
+/** Shows this cursor from now on. Cheap to call every frame. */
+export function applyCursor(game: Phaser.Game, name: CursorName): void {
+  const value = css[name];
+  if (name === current || !value) return;
+  current = name;
+  game.input.setDefaultCursor(value);
+}
+
+function cursorCss(game: Phaser.Game, name: CursorName): string | null {
+  const { key, tip } = CURSORS[name];
+  if (!game.textures.exists(key)) return null; // not loaded yet
   // Made in code (uiKit.ts), so its source is a canvas.
-  const source = game.textures
-    .get(CURSOR)
-    .getSourceImage() as HTMLCanvasElement;
+  const source = game.textures.get(key).getSourceImage() as HTMLCanvasElement;
   const dpr = window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
   const scale = cursorScale(game.scale.zoom, dpr, source.height);
 
-  // The tip of the arrow is the top-left pixel, so the hotspot is 0 0.
-  const crisp = `image-set(url("${scaledCursorUrl(source, scale)}") ${dpr}x) 0 0, auto`;
+  // The click point ("hotspot") is in CSS pixels.
+  const hotspot = (perArtPixel: number) =>
+    `${Math.floor(tip.x * perArtPixel)} ${Math.floor(tip.y * perArtPixel)}`;
+  const crisp = `image-set(url("${scaledCursorUrl(source, scale)}") ${dpr}x) ${hotspot(scale / dpr)}, auto`;
   const plainScale = Math.max(1, Math.round(scale / dpr));
-  const plain = `url("${scaledCursorUrl(source, plainScale)}") 0 0, auto`;
-  game.input.setDefaultCursor(CSS.supports('cursor', crisp) ? crisp : plain);
+  const plain = `url("${scaledCursorUrl(source, plainScale)}") ${hotspot(plainScale)}, auto`;
+  return CSS.supports('cursor', crisp) ? crisp : plain;
 }

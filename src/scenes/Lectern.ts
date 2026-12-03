@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { playSfx } from '../audio/audio';
+import { makeClickable } from '../ui/clickable';
 import { drawPixelIcon } from '../ui/Button';
 import { Panel } from '../ui/Panel';
 import { type PixelIcon, SHOP_THEME } from '../ui/shopTheme';
@@ -226,6 +227,7 @@ export class Lectern extends Phaser.GameObjects.Container {
       new Phaser.Geom.Rectangle(0, -(HEIGHT / 2) * s, WIDTH * s, HEIGHT * s),
       Phaser.Geom.Rectangle.Contains,
     );
+    makeClickable(this);
     this.on('pointerover', () => {
       this.hovered = true;
       this.emit('hover');

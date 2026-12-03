@@ -3,6 +3,7 @@ import { replaceItem, type Bag } from '../systems/bag';
 import { formatTime } from '../systems/run';
 import { estimateFor, estimateGuess } from '../systems/appraisal';
 import { gameStore } from '../systems/gameStore';
+import { makeClickable } from '../ui/clickable';
 import { Button } from '../ui/Button';
 import { COLORS } from '../ui/colors';
 import { ITEM_SLOT_SIZE, ItemSlot, itemSlotScale } from '../ui/itemArt';
@@ -180,14 +181,14 @@ export class BagScene extends Phaser.Scene {
     // One invisible hit box per slot for the mouse: hover selects (and shows
     // the tooltip), click picks it in the full-bag choice.
     const zones = Array.from({ length: this.bag.size }, (_, i) => {
-      const zone = this.add
-        .zone(0, 0, slot, slot)
-        .setOrigin(0)
-        .setInteractive();
-      zone.on('pointerover', () => this.select(i));
-      zone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-        if (this.isFresh(pointer.event?.timeStamp)) this.choose(i);
+      const zone = this.add.zone(0, 0, slot, slot).setOrigin(0);
+      makeClickable(zone, {
+        when: () => this.choosing && i < this.bag.items.length,
+        onClick: (pointer) => {
+          if (this.isFresh(pointer.event?.timeStamp)) this.choose(i);
+        },
       });
+      zone.on('pointerover', () => this.select(i));
       return zone;
     });
 

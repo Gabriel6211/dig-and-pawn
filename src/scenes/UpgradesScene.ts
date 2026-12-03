@@ -32,6 +32,7 @@ import {
   type NodeState,
 } from '../systems/upgrades';
 import type { UpgradeBranch, UpgradeDef } from '../types/upgrades';
+import { makeClickable } from '../ui/clickable';
 import { paletteColor } from '../ui/colors';
 import { PIXEL_FONT } from '../ui/pixelFont';
 import {
@@ -359,9 +360,10 @@ export class UpgradesScene extends Phaser.Scene {
     // Hit boxes on top of everything in the tree.
     this.items.forEach((item, i) => {
       const size = this.s(item.size);
-      const zone = this.add
-        .zone(this.s(item.x), this.s(item.y), size, size)
-        .setInteractive();
+      const zone = this.add.zone(this.s(item.x), this.s(item.y), size, size);
+      makeClickable(zone, {
+        when: () => !this.drag?.moved && this.canBuy(item),
+      });
       zone.on('pointerover', () => {
         if (!this.drag?.moved) this.setHover(i);
       });
@@ -767,11 +769,15 @@ export class UpgradesScene extends Phaser.Scene {
     this.redraw();
   }
 
+  private canBuy({ def }: TreeItem): boolean {
+    return !!def && nodeState(gameStore.get(), def.id) === 'affordable';
+  }
+
   /** Clicking an available node buys it; anything else does nothing. */
   private tryBuy(index: number): void {
     const item = this.items[index];
     const def = item?.def;
-    if (!def || nodeState(gameStore.get(), def.id) !== 'affordable') return;
+    if (!def || !this.canBuy(item)) return;
     let bought = false;
     gameStore.update((state) => {
       bought = buyUpgrade(state, def.id) === null;

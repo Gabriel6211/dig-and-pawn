@@ -23,6 +23,7 @@ import {
 } from '../systems/locations';
 import type { ItemDef } from '../types/items';
 import type { LocationDef } from '../types/locations';
+import { makeClickable } from '../ui/clickable';
 import { Button } from '../ui/Button';
 import { COLORS, paletteColor, RARITY_COLORS } from '../ui/colors';
 import { HUD_BAND_HEIGHT, HUD_MARGIN, HUD_TEXT_SIZE } from '../ui/hud';
@@ -312,10 +313,11 @@ export class LocationSelectScene extends Phaser.Scene {
     object: T,
     location: LocationDef,
   ): T {
-    object.setInteractive();
-    object.on('pointerdown', () => {
-      this.tabbing = false;
-      this.select(location);
+    makeClickable(object, {
+      onClick: () => {
+        this.tabbing = false;
+        this.select(location);
+      },
     });
     object.on('pointerover', () => this.hover(location));
     object.on('pointerout', () => {

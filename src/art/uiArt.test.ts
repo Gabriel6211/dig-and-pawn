@@ -16,7 +16,7 @@ import {
   fromRects,
   LOCK_BADGE,
 } from './treeArt';
-import { CURSOR_MAP, UI_ICONS } from './uiIcons';
+import { CURSOR_MAP, HAND_MAP, HAND_TIP, UI_ICONS } from './uiIcons';
 import { UPGRADE_ICONS } from './upgradeIcons';
 
 function expectPaletteOnly(map: PixelMap): void {
@@ -112,6 +112,15 @@ describe('UI icons', () => {
     expect(CURSOR_MAP[0][0]).toBe('o');
     const width = CURSOR_MAP[0].length;
     for (const row of CURSOR_MAP) expect(row).toHaveLength(width);
+  });
+
+  it('the hand is palette-only, outlined, and as tall as the arrow', () => {
+    expectPaletteOnly(HAND_MAP);
+    expectClosedOutline(HAND_MAP);
+    expect(HAND_MAP).toHaveLength(CURSOR_MAP.length);
+    expect(HAND_MAP[HAND_TIP.y][HAND_TIP.x]).toBe('o');
+    const width = HAND_MAP[0].length;
+    for (const row of HAND_MAP) expect(row).toHaveLength(width);
   });
 });
 

@@ -4,10 +4,15 @@ import { Beeper } from '../audio/beeper';
 import { DETECTORS } from '../data/detectors';
 import { detectorVoice } from '../data/sounds';
 import { channelVolume } from '../systems/audioSettings';
-import { buyDetector, equipDetector } from '../systems/detectors';
+import {
+  buyDetector,
+  detectorBuyProblem,
+  equipDetector,
+} from '../systems/detectors';
 import { gameStore } from '../systems/gameStore';
 import type { DetectorDef } from '../types/detectors';
 import { Button } from '../ui/Button';
+import { makeClickable } from '../ui/clickable';
 import { COLORS, paletteColor } from '../ui/colors';
 import { Menu } from '../ui/Menu';
 import { Panel } from '../ui/Panel';
@@ -108,6 +113,8 @@ export class DetectorsScene extends Phaser.Scene {
           onClick: () => this.choose(detector),
         },
       );
+      // The button is never greyed out, but a click can still do nothing.
+      makeClickable(button, { when: () => this.canChoose(detector) });
       content.add([well, name, ...lines, button]);
       this.rows.push({ detector, name, button });
     });
@@ -157,6 +164,16 @@ export class DetectorsScene extends Phaser.Scene {
 
   private get mapData(): MapData {
     return { mapLocationId: this.mapLocationId };
+  }
+
+  /** Whether a click buys or equips it: not equipped yet, and owned or affordable. */
+  private canChoose({ id }: DetectorDef): boolean {
+    const state = gameStore.get();
+    if (state.equippedDetectorId === id) return false;
+    return (
+      state.ownedDetectorIds.includes(id) ||
+      detectorBuyProblem(state, id) === null
+    );
   }
 
   private leave(): void {
