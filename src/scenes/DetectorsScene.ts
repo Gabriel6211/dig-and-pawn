@@ -84,7 +84,7 @@ export class DetectorsScene extends Phaser.Scene {
     this.k = uiScale(this.scale.width, this.scale.height);
     const p = (length: number) => px(length, this.k);
     const backdrop = addBackdrop(this);
-    const dim = this.add.rectangle(0, 0, 1, 1, COLORS.shade, 0.6).setOrigin(0);
+    const dim = this.add.rectangle(0, 0, 1, 1, COLORS.shade, 0.45).setOrigin(0);
     const content = this.add.container();
     const art = this.add.graphics();
     content.add(art);

@@ -22,7 +22,6 @@ const LOGO_TOP = 48;
 const LOGO_SCALE = 10;
 /** The logo's copies: offset and colour, bottom one first. */
 const LOGO_LAYERS = [
-  [8, 12, 'o'],
   [8, 8, 'e'],
   [4, 4, 'r'],
   [0, 0, 'Y'],
@@ -30,7 +29,7 @@ const LOGO_LAYERS = [
 const PRIMARY = { y: 386, width: 340, height: 68, cap: 18, edge: 8, drop: 6 };
 const SECONDARY = {
   y: 460,
-  width: 162,
+  width: 186,
   height: 52,
   gap: 16,
   cap: 13,
