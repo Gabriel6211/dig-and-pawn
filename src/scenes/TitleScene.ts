@@ -3,6 +3,7 @@ import { version } from '../../package.json';
 import { drawDuskBeach } from '../art/duskBeach';
 import { playMusic } from '../audio/audio';
 import { SHOP_MUSIC } from '../data/sounds';
+import { t } from '../i18n';
 import { gameStore } from '../systems/gameStore';
 import { hasProgress } from '../systems/state';
 import { drawPixelIcon } from '../ui/Button';
@@ -36,6 +37,8 @@ const SECONDARY = {
   edge: 6,
   drop: 4,
   iconPixel: 2,
+  /** Icon, its gap and the padding around the label. */
+  extra: 60,
 };
 const STATUS_Y = 498;
 
@@ -96,7 +99,7 @@ export class TitleScene extends Phaser.Scene {
     ] as const) {
       const layer = centred(
         s(LOGO_TOP) + 7 * logoScale + s(30) + drop,
-        'DETECT - DIG - HAGGLE',
+        t('title.tagline'),
         paletteColor(color),
         tag.size,
         tag.font,
@@ -111,7 +114,7 @@ export class TitleScene extends Phaser.Scene {
     const small = blockFontFor(10 * k);
     const status = centred(
       s(STATUS_Y),
-      recovered ? "Your save couldn't be read. A copy of it was kept." : '',
+      recovered ? t('title.saveUnreadable') : '',
       paletteColor('R'),
       small.size,
       small.font,
@@ -122,19 +125,33 @@ export class TitleScene extends Phaser.Scene {
     const newGame = () => this.askNewGame(status);
     const primary = createMenuButton(this, s(MIN_WIDTH / 2), s(PRIMARY.y), k, {
       ...PRIMARY,
-      label: progress ? 'Continue' : 'New game',
-      subtitle: progress ? `Day ${day}   $${money}` : undefined,
+      label: t(progress ? 'title.continue' : 'title.newGame'),
+      subtitle: progress ? t('title.progress', { day, money }) : undefined,
       look: 'orange',
       block: true,
       icon: progress ? 'play' : 'shovel',
       onClick: progress ? () => this.leave(SceneKey.Shop, {}) : newGame,
     });
     const row: [string, MenuIcon, () => void][] = [
-      ['Settings', 'gear', () => this.openSettings()],
-      ['Credits', 'star', () => this.leave(SceneKey.Credits)],
+      [t('title.settings'), 'gear', () => this.openSettings()],
+      [t('title.credits'), 'star', () => this.leave(SceneKey.Credits)],
     ];
-    if (progress) row.unshift(['New game', 'shovel', newGame]);
-    const step = SECONDARY.width + SECONDARY.gap;
+    if (progress) row.unshift([t('title.newGame'), 'shovel', newGame]);
+    // As wide as the mockup, or wider when a translation needs it.
+    const rowFont = blockFontFor(SECONDARY.cap * k);
+    const measure = this.make.bitmapText(
+      { font: rowFont.font, size: rowFont.size },
+      false,
+    );
+    const widest = Math.max(
+      ...row.map(([label]) => measure.setText(label).width),
+    );
+    measure.destroy();
+    const width = Math.max(
+      SECONDARY.width,
+      2 * Math.ceil((widest / k + SECONDARY.extra) / 2),
+    );
+    const step = width + SECONDARY.gap;
     const buttons = [
       primary,
       ...row.map(([label, icon, onClick], i) =>
@@ -143,7 +160,15 @@ export class TitleScene extends Phaser.Scene {
           s(MIN_WIDTH / 2 + (i - (row.length - 1) / 2) * step),
           s(SECONDARY.y),
           k,
-          { ...SECONDARY, label, icon, look: 'wood', block: true, onClick },
+          {
+            ...SECONDARY,
+            width,
+            label,
+            icon,
+            look: 'wood',
+            block: true,
+            onClick,
+          },
         ),
       ),
     ];
@@ -172,7 +197,7 @@ export class TitleScene extends Phaser.Scene {
         .bitmapText(0, 0, small.font, value, small.size)
         .setTint(paletteColor('o'));
     const versionText = corner(`v${version}`);
-    const hintText = corner('Arrows select - Enter confirm');
+    const hintText = corner(t('title.hint'));
 
     // The F9 debug panel can import or reset a save while this is open.
     const unsubscribe = gameStore.subscribe(() => {
@@ -206,10 +231,10 @@ export class TitleScene extends Phaser.Scene {
     askOverMenu(
       this,
       {
-        title: 'Start a new game?',
-        message: `You will lose day ${state.day} and $${state.money}.`,
-        yesLabel: 'Start over',
-        noLabel: 'Keep my game',
+        title: t('newGame.title'),
+        message: t('newGame.message', { day: state.day, money: state.money }),
+        yesLabel: t('newGame.yes'),
+        noLabel: t('newGame.no'),
         destructive: true,
       },
       () => this.newGame(status),
@@ -226,9 +251,7 @@ export class TitleScene extends Phaser.Scene {
     }
     this.leaving = false;
     if (!status.active) return;
-    status
-      .setText("Couldn't back up your game, so nothing was changed.")
-      .setTint(paletteColor('R'));
+    status.setText(t('title.backupFailed')).setTint(paletteColor('R'));
     status.x = Math.floor((this.scaledWidth() - status.width) / 2);
   }
 
