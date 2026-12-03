@@ -76,3 +76,30 @@ export const CURSOR_MAP: PixelMap = [
   '.....otto..',
   '......oo...',
 ];
+
+/**
+ * The pointer over anything clickable (A13): a pointing hand in the arrow's
+ * colours and height. Its fingertip is at HAND_TIP.
+ */
+export const HAND_MAP: PixelMap = [
+  '....oo.........',
+  '...oWso........',
+  '...osso........',
+  '...osso........',
+  '...ossooo......',
+  '...ossossooo...',
+  '...ossossossoo.',
+  '.ooossossossoso',
+  'ossosssssssssso',
+  'ossssssssssstto',
+  '.osssssssssstto',
+  '.osssssssssstto',
+  '..osssssssstto.',
+  '..osssssssstto.',
+  '...ossssssstto.',
+  '...otttttttto..',
+  '...oooooooooo..',
+];
+
+/** The hand's click point, in art pixels. */
+export const HAND_TIP = { x: 4, y: 0 };

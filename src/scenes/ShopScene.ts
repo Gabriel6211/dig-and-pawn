@@ -34,6 +34,7 @@ import { getModifiers } from '../systems/upgrades';
 import { conditionLabel } from '../systems/value';
 import { RARITIES, type ItemInstance, type Rarity } from '../types/items';
 import { formatTime } from '../systems/run';
+import { makeClickable } from '../ui/clickable';
 import { Button, drawPixelIcon } from '../ui/Button';
 import {
   type PixelIcon,
@@ -676,16 +677,18 @@ export class ShopScene extends Phaser.Scene {
         .setData('slot', slot);
       if (slot >= shelves) {
         // The locked case: more shelves come from the skill tree.
-        zone.on('pointerdown', () => this.leaveTo(SceneKey.Upgrades));
+        makeClickable(zone, { onClick: () => this.leaveTo(SceneKey.Upgrades) });
         box.setCase({ kind: 'locked' });
         this.content.add(zone);
         continue;
       }
-      zone.on('pointerdown', () => {
-        // With a storage item selected, clicking an empty shelf puts it there.
-        const empty = gameStore.get().displaySlots[slot] === null;
-        if (empty && this.selectedBackroomItem()) this.toShelf(slot);
-        else this.select({ kind: 'shelf', slot });
+      makeClickable(zone, {
+        onClick: () => {
+          // With a storage item selected, clicking an empty shelf puts it there.
+          const empty = gameStore.get().displaySlots[slot] === null;
+          if (empty && this.selectedBackroomItem()) this.toShelf(slot);
+          else this.select({ kind: 'shelf', slot });
+        },
       });
       zone.on('pointerover', () => {
         this.hoveredShelf = slot;
@@ -1134,9 +1137,13 @@ export class ShopScene extends Phaser.Scene {
         .zone(x, y, size, size)
         .setOrigin(0)
         .setInteractive({ draggable: true });
-      zone.on('pointerdown', () => {
-        const index = this.scrollRow * COLUMNS + i;
-        if (index < this.items.length) this.select({ kind: 'backroom', index });
+      const itemIndex = () => this.scrollRow * COLUMNS + i;
+      const hasItem = () => itemIndex() < this.items.length;
+      makeClickable(zone, {
+        when: hasItem,
+        onClick: () => {
+          if (hasItem()) this.select({ kind: 'backroom', index: itemIndex() });
+        },
       });
       // Drag and drop (E1): drag a storage item onto a shelf.
       zone.on('dragstart', () => {
@@ -1353,6 +1360,12 @@ export class ShopScene extends Phaser.Scene {
       () => this.appraise(),
       { style: body },
     );
+    makeClickable(this.appraiseButton, {
+      when: () => {
+        const item = this.selectedBackroomItem();
+        return !!item && gameStore.get().money >= expertFee(item);
+      },
+    });
 
     // A shelf item: - [price] + (typing works too), and back to storage.
     const rowY = this.p(I.boxY + 30);
@@ -1367,13 +1380,15 @@ export class ShopScene extends Phaser.Scene {
     );
     this.priceZone = this.add
       .zone(priceLeft, rowY - this.p(10), priceWidth, this.p(20))
-      .setOrigin(0)
-      .setInteractive();
-    this.priceZone.on('pointerdown', () => {
-      if (this.selectedShelfItem()) {
-        this.draft = '';
-        this.redraw();
-      }
+      .setOrigin(0);
+    makeClickable(this.priceZone, {
+      when: () => this.selectedShelfItem() !== undefined,
+      onClick: () => {
+        if (this.selectedShelfItem()) {
+          this.draft = '';
+          this.redraw();
+        }
+      },
     });
     this.content.add(this.priceZone);
     this.shelfButtons = [

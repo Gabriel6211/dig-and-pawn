@@ -20,6 +20,7 @@ import {
 import { gameStore } from '../systems/gameStore';
 import { findJuice } from '../systems/juice';
 import { createRng, type Rng } from '../systems/rng';
+import { makeSceneClickable } from '../ui/clickable';
 import { paletteColor as color, RARITY_COLORS } from '../ui/colors';
 import { HUD_BAND_HEIGHT, HUD_BOTTOM_HEIGHT } from '../ui/hud';
 import {
@@ -211,6 +212,7 @@ export class DigScene extends Phaser.Scene {
       abandon(this.dig);
       this.close();
     });
+    makeSceneClickable(this, () => !this.done);
     this.input.on(
       Phaser.Input.Events.POINTER_DOWN,
       (pointer: Phaser.Input.Pointer) =>

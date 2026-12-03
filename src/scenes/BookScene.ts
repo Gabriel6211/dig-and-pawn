@@ -11,6 +11,7 @@ import { gameStore } from '../systems/gameStore';
 import { conditionLabel } from '../systems/value';
 import type { CollectionSetDef } from '../types/collections';
 import type { ItemDef, Rarity } from '../types/items';
+import { makeClickable } from '../ui/clickable';
 import { drawPixelIcon } from '../ui/Button';
 import { RARITY_COLORS } from '../ui/colors';
 import { claimKey, Menu } from '../ui/Menu';
@@ -152,9 +153,8 @@ export class BookScene extends Phaser.Scene {
       const { x, y } = this.cellPosition(i);
       const zone = this.add
         .zone(x, y, this.p(GRID.cell), this.p(GRID.cell))
-        .setOrigin(0)
-        .setInteractive();
-      zone.on('pointerdown', () => this.select(i));
+        .setOrigin(0);
+      makeClickable(zone, { onClick: () => this.select(i) });
       this.book.add(zone);
     }
     const rows = this.sets.map((set, i) => {
