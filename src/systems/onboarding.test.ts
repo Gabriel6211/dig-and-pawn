@@ -287,7 +287,7 @@ describe('the first find', () => {
   it('is buried within earshot of the start, clear of everything else', () => {
     for (let seed = 1; seed <= 100; seed++) {
       const rng = createRng(seed);
-      const before = spawnTargets(beach, area, {}, rng);
+      const before = spawnTargets(beach, area, {}, DETECTORS[0], rng);
       const { targets, find } = addFirstFind(before, beach, area, rng);
       if (!find) throw new Error('no spot');
       expect(targets).toContain(find);

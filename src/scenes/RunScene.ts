@@ -24,6 +24,7 @@ import {
   detectorStats,
   readDetector,
   spawnTargets,
+  canHear,
   targetIdGuess,
   type DetectorStats,
   type Reading,
@@ -545,6 +546,7 @@ export class RunScene extends Phaser.Scene {
       this.location,
       area,
       getModifiers(gameStore.get()),
+      this.detector,
       rng,
     );
     if (getsFirstFind(gameStore.get())) {
@@ -569,9 +571,7 @@ export class RunScene extends Phaser.Scene {
     // Debug markers: a dot per target and its depth. Dim when the detector
     // can't hear it: deeper than it reaches, or junk with discrimination.
     for (const target of this.targets) {
-      const reachable =
-        target.depthCm <= this.detector.maxDepthCm &&
-        !(this.detector.discrimination && target.item.junk);
+      const reachable = canHear(target, this.detector);
       const colour = reachable ? RARITY_COLORS[target.item.rarity] : 0x555555;
       const dot = this.add.rectangle(target.x, target.y, 8, 8, colour);
       const label = this.add

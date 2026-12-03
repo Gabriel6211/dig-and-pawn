@@ -7,7 +7,7 @@ export const STARTING_DETECTOR_ID = 'rusty';
  * Every detector model (P2), cheapest first. Starting values for the
  * playtest; tune freely. Each has a trade-off so switching changes how a run
  * plays, not just a number: the wide coil is a clear step up from
- * the starter (more range, no junk beeps, nothing worse) but no deeper; the
+ * the starter (more range and depth, no junk beeps, nothing worse); the
  * deep probe reaches rarer finds and has a long battery for its slow,
  * careful sweeps, but hears only nearby targets.
  * Each model's beep voice is in DETECTOR_VOICES (src/data/sounds.ts).
@@ -29,10 +29,10 @@ export const DETECTORS: readonly DetectorDef[] = [
   {
     id: 'wide',
     name: 'Wide Sweep',
-    description: 'Bigger coil: hears further. Ignores junk.',
+    description: 'Bigger coil: further and deeper. Ignores junk.',
     cost: 170,
     radiusPx: 240,
-    maxDepthCm: 30,
+    maxDepthCm: 40,
     runSeconds: 60,
     discrimination: true,
     targetId: false,
