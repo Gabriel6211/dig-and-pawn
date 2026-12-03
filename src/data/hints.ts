@@ -71,6 +71,8 @@ const boughtUpgrade = (state: Readonly<GameState>) =>
   state.purchasedUpgradeIds.length > 0;
 const canBuyUpgrade = (state: Readonly<GameState>) =>
   UPGRADES.some((def) => nodeState(state, def.id) === 'affordable');
+const sawBook = (state: Readonly<GameState>) =>
+  state.onboarding.seen.includes('collections');
 /** The shop is quiet and today's customers have been. */
 const afterHours = (state: Readonly<GameState>, facts: HintFacts) =>
   !facts.busy && opened(state) && !canOpenShop(state as GameState);
@@ -200,8 +202,9 @@ export const HINTS: readonly HintDef[] = [
     side: 'below', // clear of today's event, next to it
     guided: true,
     ok: true,
-    when: (s, f) => !f.busy && s.stats.runs >= 2,
-    done: (_s, f) => f.calendar === true,
+    // Right after the book. Opening it before then doesn't count as seen.
+    when: (s, f) => !f.busy && sawBook(s),
+    done: (s, f) => sawBook(s) && f.calendar === true,
   },
   {
     id: 'rare-hidden',

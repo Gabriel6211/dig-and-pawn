@@ -140,6 +140,11 @@ export class ShopCustomers {
     return this.state === 'open' || this.state === 'closing';
   }
 
+  /** The door is shut and the last customers are finishing. */
+  get isClosing(): boolean {
+    return this.state === 'closing';
+  }
+
   /** Day-clock ms left (the clock runs faster on fast-forward). */
   get remainingMs(): number {
     return Math.max(0, SHOP_DAY_MS - this.elapsed);
@@ -176,6 +181,14 @@ export class ShopCustomers {
     );
     this.state = 'open';
     return true;
+  }
+
+  /** Closes early: nobody else comes in, and those inside finish their visit. */
+  closeEarly(): void {
+    if (this.state !== 'open') return;
+    this.arrivals = [];
+    this.elapsed = SHOP_DAY_MS;
+    this.state = 'closing';
   }
 
   /** Stops and restarts everyone (R2: while the tutorial explains something). */

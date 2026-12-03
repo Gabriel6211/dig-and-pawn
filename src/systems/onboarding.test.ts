@@ -94,15 +94,26 @@ describe('hints', () => {
     s.money = 60;
     expect(step(s, shop)).toBe('collections'); // before the skill tree
     expect(step(s, { screen: 'Book' })).toBeNull();
+    expect(step(s, shop)).toBe('calendar');
+    expect(step(s, { ...shop, busy: true, calendar: true })).toBeNull();
     expect(step(s, shop)).toBe('skill-tree');
     expect(step(s, { screen: 'Upgrades' })).toBe('tree-buy');
     s.purchasedUpgradeIds.push('bag-1');
     expect(step(s, { screen: 'Upgrades' })).toBeNull();
     expect(step(s, { screen: 'LocationSelect' })).toBe('map-unlocks');
     s.stats.runs = 2;
-    expect(step(s, shop)).toBe('calendar');
-    expect(step(s, { ...shop, busy: true, calendar: true })).toBeNull();
     expect(step(s, shop)).toBe('detectors');
+  });
+
+  it('show the calendar even if it was opened before', () => {
+    const s = createNewGame();
+    s.stats.runs = 1;
+    s.lastShopDay = s.day;
+    const shop = { screen: 'Shop' } as const;
+    step(s, { ...shop, busy: true, calendar: true });
+    expect(step(s, shop)).toBe('collections');
+    markSeen(s, ['collections']);
+    expect(step(s, shop)).toBe('calendar');
   });
 
   it('explain hidden prices when a rare item is selected', () => {
@@ -126,7 +137,7 @@ describe('hints', () => {
     s.stats.runs = 1;
     s.lastShopDay = 1;
     s.stats.totalEarned = 20;
-    s.onboarding.seen = ['first-sale', 'collections'];
+    s.onboarding.seen = ['first-sale', 'collections', 'calendar'];
     const selected = { onShelf: false, hidden: false };
     const facts = { screen: 'Shop', selected } as const;
     expect(step(s, facts)).toBeNull();
