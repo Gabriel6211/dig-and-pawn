@@ -65,6 +65,7 @@ const SCREENS = [
 
 // Design pixels, scaled by k.
 const TEXT_WIDTH = 300;
+const NARROW_WIDTH = 204;
 const PAD = 18;
 const GAP = 12;
 const BUTTON = { width: 96, height: 36 };
@@ -245,7 +246,8 @@ export class HintScene extends Phaser.Scene {
     const p = (length: number) => px(length, this.k);
     const body = bodyFontFor(9 * this.k);
     const pad = p(PAD);
-    const inner = p(hint.choice ? CHOICE.textWidth : TEXT_WIDTH);
+    const textWidth = hint.narrow ? NARROW_WIDTH : TEXT_WIDTH;
+    const inner = p(hint.choice ? CHOICE.textWidth : textWidth);
     const label = (value: string, x: number, y: number, tint: number) =>
       this.add.bitmapText(x, y, body.font, value, body.size).setTint(tint);
     const text = label(hint.text, pad, pad, PAPER.value)
@@ -388,8 +390,8 @@ export class HintScene extends Phaser.Scene {
       u,
     );
     // The arrow: above what it points at, or below it near the top.
-    const reach = (ARROW_HEIGHT + 6) * u;
-    const below = hint.side === 'below' || hole.top < 2 * reach;
+    const reach = (ARROW_HEIGHT + 12) * u;
+    const below = hint.side === 'below' || hole.top < reach + gap;
     const tip = u * 3 + Math.round(this.bounce(time) * 4) * u;
     if (hint.drag) {
       this.dragHand(source, hint.drag, time);

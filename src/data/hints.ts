@@ -31,6 +31,8 @@ export interface HintDef {
   drag?: { from: string; to: string };
   /** The ticket covers this place, instead of going beside the anchor. */
   over?: string;
+  /** A narrow ticket, as wide as the shop's Today panel. */
+  narrow?: boolean;
   /** In the middle of the screen, everything dark. */
   centre?: boolean;
   /** The keyboard works while guided (typing a price). */
@@ -159,6 +161,7 @@ export const HINTS: readonly HintDef[] = [
     also: ['shelves', 'item'],
     drag: { from: 'item-icon', to: 'free-shelf' },
     over: 'today',
+    narrow: true,
     guided: true,
     when: (s, f) => ranOnce(s) && !f.busy && s.backroom.length > 0,
     done: (s) => stocked(s) || opened(s),
@@ -213,6 +216,7 @@ export const HINTS: readonly HintDef[] = [
     text: 'You choose the price. Bargain sells fast, Fair is a good start, High may not sell. Or type your own.',
     anchor: 'item',
     over: 'today',
+    narrow: true,
     guided: true,
     keyboard: true,
     ok: true,
@@ -236,7 +240,7 @@ export const HINTS: readonly HintDef[] = [
     id: 'reaction',
     screen: 'Shop',
     text: 'Customers look at the price and say what they think. Happy with it? They may buy. Too pricey? Lower it, also while they are in.',
-    anchor: 'shelves',
+    anchor: 'reactions',
     side: 'below',
     guided: true,
     pauses: true,

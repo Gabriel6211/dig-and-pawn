@@ -29,7 +29,7 @@ export function drawArrow(
   rows.forEach((w, i) => row(w, i, 0, COLORS.gold));
 }
 
-/** A pixel arrow head going from (x, y) along the unit vector `way`. */
+/** An arrow going from (x, y) along the unit vector `way`. */
 export function drawWay(
   g: Phaser.GameObjects.Graphics,
   x: number,
@@ -37,28 +37,25 @@ export function drawWay(
   way: { x: number; y: number },
   u: number,
 ): void {
-  const dot = (along: number, across: number, size: number, color: number) => {
-    const px = Math.round(x + way.x * along - way.y * across);
-    const py = Math.round(y + way.y * along + way.x * across);
-    const half = Math.floor(size / 2);
-    g.fillStyle(color).fillRect(px - half, py - half, size, size);
+  const shape = (color: number, grow: number) => {
+    const g2 = grow * u;
+    const parts: [number, number][] = [
+      [-g2, -2 * u - g2],
+      [11 * u - g2, -2 * u - g2],
+      [11 * u - g2, -7 * u - 2 * g2],
+      [20 * u + 1.6 * g2, 0],
+      [11 * u - g2, 7 * u + 2 * g2],
+      [11 * u - g2, 2 * u + g2],
+      [-g2, 2 * u + g2],
+    ];
+    const points = parts.map(([along, across]) => ({
+      x: x + way.x * along - way.y * across,
+      y: y + way.y * along + way.x * across,
+    }));
+    g.fillStyle(color).fillPoints(points, true);
   };
-  const parts: [number, number][] = [
-    [0, 0],
-    [4, 0],
-    [8, 0],
-    [12, 0],
-    [16, 0],
-    [20, 0],
-    [17, 3],
-    [17, -3],
-    [14, 6],
-    [14, -6],
-    [11, 9],
-    [11, -9],
-  ];
-  for (const [a, c] of parts) dot(a * u, c * u, 5 * u, PAPER.border);
-  for (const [a, c] of parts) dot(a * u, c * u, 3 * u, COLORS.gold);
+  shape(PAPER.border, 1);
+  shape(COLORS.gold, 0);
 }
 
 /** Darkens the screen except the holes. */

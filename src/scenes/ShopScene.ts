@@ -551,6 +551,12 @@ export class ShopScene extends Phaser.Scene {
         const { x, y } = this.slotPosition(i);
         return at(x, y, this.gridSlot, this.gridSlot);
       }
+      case 'reactions': {
+        // The shelves and what customers say over them.
+        const shelves = this.hintAnchor('shelves');
+        const top = this.content.y + this.p(BUBBLE_Y - 14);
+        return shelves && { ...shelves, top };
+      }
       case 'free-shelf':
       case 'shelves': {
         const shelves = gameStore.get().displaySlots;
