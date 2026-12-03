@@ -6,7 +6,13 @@ import {
 } from '../data/balance';
 import { LOCATIONS } from '../data/locations';
 import { HUD_BAND_HEIGHT } from '../ui/hud';
-import { readDetector, spawnTargets, type Point, type Rect } from './detector';
+import {
+  detectorStats,
+  readDetector,
+  spawnTargets,
+  type Point,
+  type Rect,
+} from './detector';
 import { addFirstFind } from './onboarding';
 import { createRng } from './rng';
 import { createNewGame } from './state';
