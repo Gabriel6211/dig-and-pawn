@@ -42,6 +42,8 @@ export interface HintFacts {
   reacted?: boolean;
   /** Shop: customers who came in today. */
   visitors?: number;
+  /** Shop: the player pressed Sell junk. */
+  soldJunk?: boolean;
   /** Shop: the calendar (P8) is open. */
   calendar?: boolean;
 }

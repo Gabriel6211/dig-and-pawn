@@ -105,6 +105,26 @@ describe('hints', () => {
     expect(step(s, shop)).toBe('detectors');
   });
 
+  it('explain junk after the first sale, once there is some', () => {
+    const s = createNewGame();
+    s.stats.runs = 1;
+    s.lastShopDay = s.day;
+    s.onboarding.seen = ['rarity', 'place-item', 'collections', 'calendar'];
+    s.backroom.push(item('cap', 'bottle-cap'));
+    const shop = { screen: 'Shop' } as const;
+    expect(step(s, shop)).not.toBe('junk');
+    s.stats.totalEarned = 20;
+    s.onboarding.seen.push('first-sale', 'detectors');
+    expect(step(s, shop)).toBe('junk');
+    s.backroom = [];
+    expect(step(s, shop)).toBeNull(); // waits for the next junk
+    s.backroom.push(item('ring'));
+    expect(step(s, shop)).toBeNull();
+    s.backroom.push(item('cap', 'bottle-cap'));
+    expect(step(s, { ...shop, soldJunk: true })).not.toBe('junk');
+    expect(s.onboarding.seen).toContain('junk');
+  });
+
   it('show the calendar even if it was opened before', () => {
     const s = createNewGame();
     s.stats.runs = 1;

@@ -1,5 +1,6 @@
 import type { CustomerType } from '../systems/customers';
 import type { HintFacts, HintScreen } from '../systems/onboarding';
+import { junkSale } from '../systems/dealer';
 import { canOpenShop, pricedSlots } from '../systems/shop';
 import type { GameState } from '../systems/state';
 import { nodeState } from '../systems/upgrades';
@@ -205,6 +206,21 @@ export const HINTS: readonly HintDef[] = [
     // Right after the book. Opening it before then doesn't count as seen.
     when: (s, f) => !f.busy && sawBook(s),
     done: (s, f) => sawBook(s) && f.calendar === true,
+  },
+  {
+    id: 'junk',
+    screen: 'Shop',
+    text: "Bottle caps, nails and other trash are junk: worth only a dollar or so, so don't waste a shelf on them. Press Sell junk and the dealer buys all of it at once.",
+    anchor: 'junk',
+    side: 'above',
+    guided: true,
+    ok: true,
+    // Not before the first real sale: junk money would count as that sale.
+    when: (s, f) =>
+      !f.busy &&
+      s.onboarding.seen.includes('first-sale') &&
+      junkSale(s.backroom).count > 0,
+    done: (_s, f) => f.soldJunk === true,
   },
   {
     id: 'rare-hidden',

@@ -319,6 +319,8 @@ export class ShopScene extends Phaser.Scene {
   private closeButton!: Button;
   /** Close shop was pressed once with things still to sell. */
   private closeAsked = false;
+  /** Sell junk was pressed on this visit (R2). */
+  private soldJunk = false;
   private shelvesStocked!: Phaser.GameObjects.BitmapText;
   // The floor hint ribbon (brief §3).
   private ribbon!: Phaser.GameObjects.Graphics;
@@ -376,6 +378,7 @@ export class ShopScene extends Phaser.Scene {
     this.status = kept?.status ?? '';
     this.relayoutPending = false;
     this.reacted = false;
+    this.soldJunk = false;
     this.closeAsked = false;
     this.hintPaused = false;
     this.reportPanel = null;
@@ -515,6 +518,7 @@ export class ShopScene extends Phaser.Scene {
         this.calendarPanel !== null,
       open: this.customers.isOpen && this.calendarPanel === null,
       reacted: this.reacted,
+      soldJunk: this.soldJunk,
       visitors: totalVisitors(this.customers.report),
       calendar: this.calendarPanel !== null,
       selected: item
@@ -592,6 +596,8 @@ export class ShopScene extends Phaser.Scene {
         return button(detector);
       case 'pause':
         return button(pause);
+      case 'junk':
+        return button(this.junkButton);
       case 'book':
         return prop(this.lectern);
       case 'calendar':
@@ -1918,6 +1924,7 @@ export class ShopScene extends Phaser.Scene {
     gameStore.update((state) => {
       const { count, earned } = sellAllJunk(state);
       if (count > 0) {
+        this.soldJunk = true;
         this.status = `Dealer took ${count} junk: +$${earned}`;
         playSfx('cashRegister');
       }
