@@ -1925,7 +1925,6 @@ export class ShopScene extends Phaser.Scene {
     this.calendarPanel = new CalendarPanel(this, this.content, {
       days: calendarDays(gameStore.get()),
       k: this.k,
-      body: this.body,
       onClose: () => (this.calendarPanel = null),
     });
   }
