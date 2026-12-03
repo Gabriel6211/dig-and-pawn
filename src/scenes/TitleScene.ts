@@ -38,16 +38,21 @@ const SECONDARY = {
   iconPixel: 2,
 };
 const STATUS_Y = 498;
+/** The beach is redrawn this often: slow steps suit the pixel art. */
+const BEACH_STEP_MS = 66;
 
 /**
  * The title screen (R1): Continue, New game, Settings, Credits, over a
- * beach at dusk (A15, the owner's mockup).
+ * beach at dusk (A15, the owner's mockup) that gently moves, unless "reduce
+ * motion" is on.
  *
  * New game never wipes progress by accident: it asks first (No comes first),
  * and gameStore.newGame() copies the old game before replacing it.
  */
 export class TitleScene extends Phaser.Scene {
   private leaving = false;
+  private drawBeach: (time: number) => void = () => {};
+  private beachDrawnAt = 0;
 
   constructor() {
     super(SceneKey.Title);
@@ -180,6 +185,12 @@ export class TitleScene extends Phaser.Scene {
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, unsubscribe);
 
+    this.drawBeach = (time) => {
+      this.beachDrawnAt = time;
+      const still = gameStore.get().settings.reduceMotion;
+      const { width, height } = this.scale;
+      drawDuskBeach(beach, width, height, k, still ? null : time);
+    };
     onLayout(this, (width, height) => {
       if (Math.abs(uiScale(width, height) - k) > 0.001) {
         // Not while fading out: a restart would cancel the fade.
@@ -188,12 +199,18 @@ export class TitleScene extends Phaser.Scene {
       }
       const safe = safeArea(width, height, k);
       content.setPosition(safe.x, safe.y);
-      drawDuskBeach(beach, width, height, k);
+      this.drawBeach(this.game.loop.time);
       const cornerY = height - s(10) - small.height;
       versionText.setPosition(s(20), cornerY);
       hintText.setPosition(width - s(20) - Math.ceil(hintText.width), cornerY);
     });
     fadeIn(this);
+  }
+
+  update(time: number): void {
+    if (time - this.beachDrawnAt < BEACH_STEP_MS) return;
+    if (gameStore.get().settings.reduceMotion) return;
+    this.drawBeach(time);
   }
 
   private askNewGame(status: Phaser.GameObjects.BitmapText): void {
