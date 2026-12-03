@@ -42,7 +42,7 @@ const CREAM = 0xf1e4c8;
  */
 export class DisplayCase extends Phaser.GameObjects.Container {
   private readonly k: number;
-  private readonly smallFont: number;
+  private readonly label: { font: string; size: number; height: number };
   private readonly tagFont: number;
   private readonly itemScale: number;
   private readonly g: Phaser.GameObjects.Graphics;
@@ -59,13 +59,13 @@ export class DisplayCase extends Phaser.GameObjects.Container {
     x: number,
     y: number,
     k: number,
-    smallFont: number,
+    label: { font: string; size: number; height: number },
     tagFont: number,
     itemScale: number,
   ) {
     super(scene, x, y);
     this.k = k;
-    this.smallFont = smallFont;
+    this.label = label;
     this.tagFont = tagFont;
     this.itemScale = itemScale;
     this.g = scene.make.graphics({}, false);
@@ -79,7 +79,7 @@ export class DisplayCase extends Phaser.GameObjects.Container {
     this.tag.add([this.tagBack, this.tagText]);
     this.tag.setRotation(Phaser.Math.DegToRad(-6));
     this.plate = [0, 1].map(() =>
-      scene.make.bitmapText({ font: PIXEL_FONT_BOLD, size: smallFont }, false),
+      scene.make.bitmapText({ font: label.font, size: label.size }, false),
     );
     this.add([this.g, this.itemImage, ...this.plate, this.tag]);
     scene.add.existing(this);
@@ -295,7 +295,7 @@ export class DisplayCase extends Phaser.GameObjects.Container {
     this.fillBox(x, y, w, h, BRASS, OUTLINE, 3);
     this.fillBox(x + 3, y + 3, w - 6, h - 6, SHOP_THEME.ink, null);
     const gap = Math.max(2, d(4));
-    const textH = (TEXT_HEIGHT * this.smallFont) / PIXEL_FONT_SIZE;
+    const textH = this.label.height;
     const total = lines.length * textH + (lines.length - 1) * gap;
     lines.forEach((line, i) => {
       const t = this.plate[i];
