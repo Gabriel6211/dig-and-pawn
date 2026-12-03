@@ -29,15 +29,17 @@ export class HudPlaque extends Phaser.GameObjects.Container {
 
   private hitBox: Phaser.Geom.Rectangle | null = null;
   private lit = false;
+  private readonly small: boolean;
 
   constructor(
     scene: Phaser.Scene,
     icon: string,
     tint: number,
     /** A smaller number: 2x text where the others have 3x. */
-    private readonly small = false,
+    small = false,
   ) {
     super(scene, 0, HUD_CENTRE_Y);
+    this.small = small;
     const text = () =>
       scene.make
         .bitmapText({ font: PIXEL_FONT_BLOCK, text: '' }, false)
