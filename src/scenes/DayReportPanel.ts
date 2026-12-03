@@ -23,7 +23,7 @@ import { createPortrait, portraitSize } from './customerPortrait';
 import { MIN_HEIGHT, MIN_WIDTH, px } from './layout';
 
 // Design pixels of the 960x540 safe area, scaled by the UI scale k.
-const TICKET = { x: 120, y: 30, width: 720, height: 480 };
+const TICKET = { x: 120, y: 30, width: 720 };
 /** The till roll on the left, the customers on the right. */
 const LEFT = 156;
 const LEFT_END = 530;
@@ -31,12 +31,13 @@ const RIGHT = 572;
 const RIGHT_END = 804;
 const DIVIDER_X = 550;
 const COLUMN_TOP = 122;
-const COLUMN_END = 436;
 const ROW = 22;
 const PORTRAIT_ROW = 66;
 const MAX_SALES = 5;
 const MAX_UNSOLD = 3;
-const BUTTON_Y = 472;
+/** Below the longer column: the button's middle, then the ticket's end. */
+const BUTTON_GAP = 40;
+const BOTTOM_GAP = 38;
 
 /** Dark enough to read on paper, unlike REACTION_COLORS. */
 const VERDICT_INK: Record<Reaction, number> = {
@@ -94,9 +95,8 @@ export class DayReportPanel {
       .setOrigin(0)
       .setInteractive();
     this.paper = scene.add.graphics();
-    this.root.add([shade, this.paper]);
-    const { x, y, width, height } = TICKET;
-    drawTicket(this.paper, p(x), p(y), p(width), p(height), k);
+    const ticket = scene.add.graphics();
+    this.root.add([shade, ticket, this.paper]);
 
     this.root.add(
       createHeading(
@@ -113,22 +113,26 @@ export class DayReportPanel {
     const subtitle = this.text(0, 84, `Day ${day}${event}`, PAPER.label);
     subtitle.x = Math.floor((p(MIN_WIDTH) - subtitle.width) / 2);
     this.dashes(LEFT, 106, RIGHT_END);
+
+    // As tall as the longer column, and in the middle of the screen.
+    const end = Math.max(this.drawSales(report), this.drawCustomers(report));
     this.paper
       .fillStyle(PAPER.dashes)
-      .fillRect(p(DIVIDER_X), p(COLUMN_TOP), p(2), p(COLUMN_END - COLUMN_TOP));
-
-    this.drawSales(report);
-    this.drawCustomers(report);
+      .fillRect(p(DIVIDER_X), p(COLUMN_TOP), p(2), p(end - COLUMN_TOP));
+    const buttonY = end + BUTTON_GAP;
+    const height = buttonY + BOTTOM_GAP - TICKET.y;
+    drawTicket(ticket, p(TICKET.x), p(TICKET.y), p(TICKET.width), p(height), k);
+    this.root.y = p((MIN_HEIGHT - height) / 2 - TICKET.y);
 
     drawBarcode(
       this.paper,
       p(LEFT),
-      p(BUTTON_Y - 12),
+      p(buttonY - 12),
       p(24),
       Math.max(1, Math.round(2 * k)),
     );
     this.root.add(
-      createMenuButton(scene, p(MIN_WIDTH / 2), p(BUTTON_Y), k, {
+      createMenuButton(scene, p(MIN_WIDTH / 2), p(buttonY), k, {
         label: 'Back to shop',
         look: 'orange',
         width: 240,
@@ -153,8 +157,8 @@ export class DayReportPanel {
     this.onClose();
   }
 
-  /** Left: the till roll, its total, and what only got looks. */
-  private drawSales(report: DayReport): void {
+  /** Left: the till roll, its total, and what only got looks. Returns its end. */
+  private drawSales(report: DayReport): number {
     const { sales } = report;
     let y = COLUMN_TOP;
     this.text(LEFT, y, `SOLD (${sales.length})`, PAPER.red);
@@ -184,7 +188,7 @@ export class DayReportPanel {
     y += 34;
 
     const unsold = lookedButUnsold(report);
-    if (unsold.length === 0) return;
+    if (unsold.length === 0) return y;
     this.text(LEFT, y, 'LOOKED AT, NOT SOLD', PAPER.red);
     y += ROW;
     for (const entry of unsold.slice(0, MAX_UNSOLD)) {
@@ -193,10 +197,11 @@ export class DayReportPanel {
       this.itemRow(y, entry.item, verdict, VERDICT_INK[reaction]);
       y += ROW;
     }
+    return y;
   }
 
   /** Right: who came, with their portraits, and what the shop's bonuses did. */
-  private drawCustomers(report: DayReport): void {
+  private drawCustomers(report: DayReport): number {
     const p = (length: number) => px(length, this.k);
     const visitors = totalVisitors(report);
     this.text(RIGHT, COLUMN_TOP, `CUSTOMERS (${visitors})`, PAPER.red);
@@ -216,7 +221,7 @@ export class DayReportPanel {
       this.text(x, middle + 4, name, tint);
       y += PORTRAIT_ROW;
     }
-    if (report.upgrades.length === 0) return;
+    if (report.upgrades.length === 0) return y;
     y += 2;
     this.dashes(RIGHT, y, RIGHT_END);
     y += 10;
@@ -224,6 +229,7 @@ export class DayReportPanel {
       this.text(RIGHT, y, effect, PAPER.label);
       y += 18;
     }
+    return y;
   }
 
   /** A square in the rarity's colour (coloured names fade on paper) and a row. */

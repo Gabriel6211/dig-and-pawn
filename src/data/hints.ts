@@ -181,6 +181,28 @@ export const HINTS: readonly HintDef[] = [
     when: (s, f) => ranOnce(s) && !f.busy && s.backroom.length > 0,
     done: (s) => stocked(s) || opened(s),
   },
+  // --- The rest of the shop: before the "later" lessons, so none can push them out ---
+  {
+    id: 'collections',
+    screen: 'Shop',
+    text: 'This is your collections book. It keeps every kind of item you find. Complete a set for a lasting bonus, like a bigger bag. Click it to look inside.',
+    anchor: 'book',
+    guided: true,
+    ok: true,
+    when: afterHours,
+    done: (_s, f) => f.screen === 'Book',
+  },
+  {
+    id: 'calendar',
+    screen: 'Shop',
+    text: "Some days are special, like a festival or low tide. Click the calendar to see what's coming and plan for it. Today's event shows under the day.",
+    anchor: 'calendar',
+    side: 'below', // clear of today's event, next to it
+    guided: true,
+    ok: true,
+    when: (s, f) => !f.busy && s.stats.runs >= 2,
+    done: (_s, f) => f.calendar === true,
+  },
   {
     id: 'rare-hidden',
     screen: 'Shop',
@@ -275,6 +297,18 @@ export const HINTS: readonly HintDef[] = [
     done: (s, f) => s.stats.runs > 1 && f.screen === 'Run',
   },
   {
+    id: 'customers',
+    screen: 'Shop',
+    text: 'Three kinds of customers come in, and they like different things:',
+    centre: true,
+    guided: true,
+    pauses: true,
+    ok: true,
+    customers: true,
+    when: (_s, f) =>
+      f.open === true && (f.visitors ?? 0) >= CUSTOMERS_LESSON_AFTER,
+  },
+  {
     id: 'restock',
     screen: 'Shop',
     text: 'You can restock while customers are in: drag an item from storage onto a free shelf.',
@@ -297,40 +331,6 @@ export const HINTS: readonly HintDef[] = [
     ok: true,
     when: (s, f) => afterHours(s, f) && stocked(s) && s.stats.totalEarned === 0,
     done: (s) => s.stats.totalEarned > 0,
-  },
-  // --- The rest of the shop: not "later" ones, so nothing can push them out ---
-  {
-    id: 'customers',
-    screen: 'Shop',
-    text: 'Three kinds of customers come in, and they like different things:',
-    centre: true,
-    guided: true,
-    pauses: true,
-    ok: true,
-    customers: true,
-    when: (_s, f) =>
-      f.open === true && (f.visitors ?? 0) >= CUSTOMERS_LESSON_AFTER,
-  },
-  {
-    id: 'collections',
-    screen: 'Shop',
-    text: 'This is your collections book. It keeps every kind of item you find. Complete a set for a lasting bonus, like a bigger bag. Click it to look inside.',
-    anchor: 'book',
-    guided: true,
-    ok: true,
-    when: afterHours,
-    done: (_s, f) => f.screen === 'Book',
-  },
-  {
-    id: 'calendar',
-    screen: 'Shop',
-    text: "Some days are special, like a festival or low tide. Click the calendar to see what's coming and plan for it. Today's event shows under the day.",
-    anchor: 'calendar',
-    side: 'below', // clear of today's event, next to it
-    guided: true,
-    ok: true,
-    when: (s, f) => !f.busy && s.stats.runs >= 2,
-    done: (_s, f) => f.calendar === true,
   },
   // --- Spending it ---
   {

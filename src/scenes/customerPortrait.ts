@@ -5,7 +5,7 @@ import { px } from './layout';
 import { CUSTOMER_COLORS, CUSTOMER_SHEETS } from './ShopCustomers';
 
 /** The head and shoulders inside a 72x72 customer frame. */
-const CROP = { x: 14, y: 3, size: 44 };
+const CROP = { x: 18, y: 4, size: 36 };
 /** Never bigger than this in design pixels, without the border. */
 const MAX_SIZE = 62;
 

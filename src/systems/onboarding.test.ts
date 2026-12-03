@@ -109,6 +109,7 @@ describe('hints', () => {
     const s = createNewGame();
     s.stats.runs = 3;
     s.lastShopDay = 3;
+    s.onboarding.seen = ['collections', 'calendar'];
     const facts: HintFacts = {
       screen: 'Shop',
       selected: { onShelf: false, hidden: true },
@@ -174,7 +175,7 @@ describe('hints', () => {
     expect(shown(null)).toBe('detectors'); // after the next run
   });
 
-  it('show the book and the calendar even after a later lesson', () => {
+  it('show the book and the calendar before any later lesson', () => {
     const s = createNewGame();
     s.stats.runs = 2;
     s.lastShopDay = s.day;
@@ -183,10 +184,8 @@ describe('hints', () => {
       screen: 'Shop',
       selected: { onShelf: false, hidden: false, damaged: true },
     } as const;
-    const shown = () =>
-      currentHint(s, facts, hintsThisVisit('damaged'))?.id ?? null;
+    const shown = () => currentHint(s, facts, hintsThisVisit(null))?.id ?? null;
     s.stats.totalEarned = 10;
-    s.onboarding.seen.push('damaged');
     expect(shown()).toBe('collections');
     s.onboarding.seen.push('collections');
     expect(shown()).toBe('calendar');
