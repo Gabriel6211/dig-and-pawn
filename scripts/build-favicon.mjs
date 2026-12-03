@@ -1,5 +1,5 @@
-// Draws the browser-tab icon, public/favicon.png: a gold coin half buried in
-// sand ("dig" and "pawn"). Drawn at 16x16, the size of a tab icon, and saved at
+// Draws the browser-tab icon, public/favicon.png: a digging shovel.
+// Drawn at 16x16, the size of a tab icon, and saved at
 // exactly 2x so it stays crisp on both normal (16 px) and Retina (32 px) screens.
 //
 // Run: npx tsx scripts/build-favicon.mjs (tsx, because the palette is TypeScript)
@@ -12,21 +12,21 @@ const OUT = 'public/favicon.png';
 const SCALE = 2;
 const ICON = [
   '.....oooooo.....',
-  '...ooyyyyyyoo...',
-  '..oWyyyddyyyYo..',
-  '..oyyyddddyyYo..',
-  '.oyyyYddYYYYYOo.',
-  '.oyyYYddddYYYOo.',
-  '.oyyYYYYddYYYOo.',
-  '.oyyYYddddYYYOo.',
-  '.oyYYYYddYYYYOo.',
-  '.oyYYooooooYYOo.',
-  '.ooossssssssooo.',
-  'oossssssssssttoo',
-  'osssstssssssttto',
-  'ostsssssstssttbo',
-  'otttttttttttbbbo',
-  '.oooooooooooooo.',
+  '....orrrrrro....',
+  '....orrrrrro....',
+  '.....ootboo.....',
+  '......otbo......',
+  '......otbo......',
+  '......otbo......',
+  '....oootbooo....',
+  '...o55555444o...',
+  '...o5W554443o...',
+  '...o5W554443o...',
+  '...o55554433o...',
+  '....o555443o....',
+  '.....o5543o.....',
+  '......o43o......',
+  '.......oo.......',
 ];
 
 const size = ICON.length * SCALE;
