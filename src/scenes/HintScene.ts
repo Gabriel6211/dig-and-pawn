@@ -37,9 +37,11 @@ const SCREENS = [
 
 // Design pixels, scaled by k.
 const TEXT_WIDTH = 270;
-const PAD = 12;
+const PAD = 14;
 const GAP = 10;
 const BUTTON_HEIGHT = 22;
+/** Room kept above the player's head for the dig dial and "Dig here!". */
+const DIAL_REACH = 70;
 /** The ring round what the hint points at blinks this often. */
 const BLINK_MS = 500;
 
@@ -103,6 +105,13 @@ export class HintScene extends Phaser.Scene {
     if (!key) return null;
     const scene = this.scene.get(key) as HintSource;
     return scene.cameras.main?.fadeEffect.isRunning ? null : scene;
+  }
+
+  /** Where the player is drawn during a run, else null. */
+  private playerOnScreen(): Edges | null {
+    if (!this.scene.isActive(SceneKey.Run)) return null;
+    const run = this.scene.get(SceneKey.Run) as HintSource;
+    return run.hintAnchor?.('player') ?? null;
   }
 
   private finish(ids: readonly string[]): void {
@@ -196,10 +205,18 @@ export class HintScene extends Phaser.Scene {
       : null;
     this.ring.clear();
     if (!anchor) {
-      // Out of the way: bottom centre, above the run's signal meter.
+      // Top centre, or bottom centre (above the run's signal meter) if the
+      // player, or the dig dial beside them, would be under it.
+      const player = this.playerOnScreen();
+      const top = HUD_BAND_HEIGHT + gap;
+      const reach = px(DIAL_REACH, this.k);
+      const covers =
+        player !== null && player.top - reach < top + this.size.height;
       this.bubble.setPosition(
         Math.round((width - this.size.width) / 2),
-        Math.round(height - HUD_BOTTOM_HEIGHT - this.size.height - gap),
+        covers
+          ? Math.round(height - HUD_BOTTOM_HEIGHT - this.size.height - gap)
+          : top,
       );
       return;
     }

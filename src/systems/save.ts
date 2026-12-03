@@ -78,11 +78,9 @@ export const MIGRATIONS: Record<number, Migration> = {
   // v8 (P8): dailyEventId and upcomingEvents. Nothing to change: today is a
   // plain day (unless it's day 1), and gameStore plans the days to come.
   7: (save) => save,
-  // v9 (R2): onboarding. A game already under way gets no tutorial.
-  8: (save) => {
-    const started = save.day !== 1 || (isNumber(save.money) && save.money > 0);
-    return { onboarding: { seen: [], skipped: started }, ...save };
-  },
+  // v9 (R2): onboarding. Nothing to change: readState() works out whether a
+  // save without it needs the tutorial.
+  8: (save) => save,
 };
 
 /** The text we store: plain JSON. */
@@ -309,6 +307,7 @@ function readState(raw: Record<string, unknown>): GameState {
     fresh.displaySlots,
   );
   const priceBook = read(raw, 'priceBook', isPriceBook, fresh.priceBook);
+  const money = read(raw, 'money', isNumber, fresh.money);
   const day = read(raw, 'day', isNumber, fresh.day);
   const unlockedLocationIds = read(
     raw,
@@ -318,7 +317,7 @@ function readState(raw: Record<string, unknown>): GameState {
   );
   return {
     version: SAVE_VERSION,
-    money: read(raw, 'money', isNumber, fresh.money),
+    money,
     day,
     // An event that's no longer in the game becomes a plain day.
     dailyEventId:
@@ -371,7 +370,12 @@ function readState(raw: Record<string, unknown>): GameState {
     },
     onboarding: {
       seen: read(onboarding, 'seen', isStringArray, fresh.onboarding.seen),
-      skipped: read(onboarding, 'skipped', isBoolean, fresh.onboarding.skipped),
+      skipped: read(
+        onboarding,
+        'skipped',
+        isBoolean, // A game already under way when R2 came needs no tutorial.
+        raw.onboarding === undefined && (day !== 1 || money > 0),
+      ),
     },
     settings: {
       muted: read(settings, 'muted', isBoolean, fresh.settings.muted),

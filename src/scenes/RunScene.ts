@@ -93,7 +93,7 @@ import { HudPlaque } from '../ui/hudPlaque';
 import { SHOP_THEME } from '../ui/shopTheme';
 import { ICON_BAG, ICON_TIME } from '../ui/uiKit';
 import { captureBackdrop } from './backdrop';
-import { px, uiScale } from './layout';
+import { px, uiScale, type Edges } from './layout';
 import { onLayout } from './resize';
 import {
   SceneKey,
@@ -652,19 +652,7 @@ export class RunScene extends Phaser.Scene {
       groundHardness: this.location.groundHardness,
       minCondition: target === this.firstFind ? FIRST_FIND_MIN_CONDITION : 0,
       remainingMs: () => this.remainingMs,
-      playerOnScreen: () => {
-        // The sprite's origin is its feet; the camera's view is in world px.
-        const view = this.cameras.main.worldView;
-        const bottom = Math.round(this.player.y - view.y);
-        const x = Math.round(this.player.x - view.x);
-        const half = PLAYER_SHAPE.halfWidth;
-        return {
-          left: x - half,
-          top: bottom - PLAYER_HEIGHT,
-          right: x + half,
-          bottom,
-        };
-      },
+      playerOnScreen: () => this.playerOnScreen(),
       onReveal: () => {
         this.revealing = true;
       },
@@ -1022,6 +1010,26 @@ export class RunScene extends Phaser.Scene {
 
   get findCount(): number {
     return this.bag.items.length;
+  }
+
+  /** Where the player is drawn on screen. */
+  private playerOnScreen(): Edges {
+    // The sprite's origin is its feet; the camera's view is in world px.
+    const view = this.cameras.main.worldView;
+    const bottom = Math.round(this.player.y - view.y);
+    const x = Math.round(this.player.x - view.x);
+    const half = PLAYER_SHAPE.halfWidth;
+    return {
+      left: x - half,
+      top: bottom - PLAYER_HEIGHT,
+      right: x + half,
+      bottom,
+    };
+  }
+
+  /** Hints keep clear of the player (R2). */
+  hintAnchor(): Edges {
+    return this.playerOnScreen();
   }
 
   /** For the tutorial's hints (R2); null while another overlay is open. */

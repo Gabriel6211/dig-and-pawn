@@ -9,7 +9,7 @@ export interface HintDef {
   id: string;
   screen: HintScreen;
   text: string;
-  /** Part of the screen it points at (the scene's hintAnchor()). Missing: bottom centre. */
+  /** Part of the screen it points at (the scene's hintAnchor()). Missing: top centre. */
   anchor?: string;
   /** Where the bubble goes; default beside the anchor. */
   side?: 'above' | 'below';
@@ -44,7 +44,6 @@ export const HINTS: readonly HintDef[] = [
     screen: 'Shop',
     text: 'Your shop has nothing to sell yet. Go detecting!',
     anchor: 'go',
-    side: 'above',
     when: (s) => !ranOnce(s),
     done: (s, f) => ranOnce(s) || f.screen === 'Run',
   },
@@ -147,7 +146,7 @@ export const HINTS: readonly HintDef[] = [
   {
     id: 'open-shop',
     screen: 'Shop',
-    text: 'Fill your other shelves too, then open the shop to let customers in.',
+    text: 'Stock more shelves if you can, then open the shop to let customers in.',
     anchor: 'open',
     side: 'above',
     when: (s, f) => !f.busy && pricedSlots(s as GameState).length > 0,
