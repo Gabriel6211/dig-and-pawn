@@ -45,6 +45,8 @@ export class DisplayCase extends Phaser.GameObjects.Container {
   private readonly label: { font: string; size: number; height: number };
   private readonly tagFont: number;
   private readonly itemScale: number;
+  /** The price tag ends before this x: the next case would cover it. */
+  private readonly tagRight: number;
   private readonly g: Phaser.GameObjects.Graphics;
   private readonly itemImage: Phaser.GameObjects.Image;
   private readonly tag: Phaser.GameObjects.Container;
@@ -62,12 +64,14 @@ export class DisplayCase extends Phaser.GameObjects.Container {
     label: { font: string; size: number; height: number },
     tagFont: number,
     itemScale: number,
+    tagRight: number,
   ) {
     super(scene, x, y);
     this.k = k;
     this.label = label;
     this.tagFont = tagFont;
     this.itemScale = itemScale;
+    this.tagRight = tagRight;
     this.g = scene.make.graphics({}, false);
     this.itemImage = scene.make.image({}, false).setOrigin(0.5, 1);
     this.tagBack = scene.make.graphics({}, false);
@@ -334,6 +338,7 @@ export class DisplayCase extends Phaser.GameObjects.Container {
       padX + dotSize + d(4),
       Math.round((h - textH) / 2),
     );
-    this.tag.setPosition(d(92), d(136)).setVisible(true);
+    const x = Math.min(d(92), Math.floor(this.tagRight - w));
+    this.tag.setPosition(x, d(136)).setVisible(true);
   }
 }

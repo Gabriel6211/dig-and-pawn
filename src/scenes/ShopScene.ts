@@ -686,6 +686,7 @@ export class ShopScene extends Phaser.Scene {
         this.plateLabel,
         this.floorFontPx,
         itemScale,
+        this.shelfX(1) - this.shelfX(0) - this.p(4),
       );
       this.content.add(box);
       this.cases.push(box);
