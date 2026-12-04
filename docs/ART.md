@@ -276,12 +276,17 @@ big shopkeeper (`art/sprites/detectorist-female-ai-sheet.png` and `-male-`).
 
 - **Cut out:** white joined to the picture's edge is background, and so are enclosed white gaps.
 - **Shrunk to true pixels:** the source has no exact grid and each row is drawn at its own size,
-  so each row is shrunk by its own amount to the same 66 px height, then reduced to 64 colours.
+  so each row is shrunk by its own amount to the same 66 px height.
 - **96x72 frames** (the detector needs the width), boots 2 px above the bottom edge because the
   coil reaches lower from the front. Figures are lined up by head and shoulders.
+- **Recoloured:** each pixel is sorted into a material (skin, hair, jacket, jeans...) and shaded
+  in the shop customers' colours: black outline, peach skin, soft shading. Not Endesga 32, like
+  the customers. Her jacket is red and his navy (owner's choice).
+- **Loops are built, not played as drawn:** the AI redraws everything in every figure, so each
+  direction keeps one head, body and detector and only swaps the legs (`POSES`), with a 1 px bob.
+  Up and down mirror one step to get the other foot's. The sweep swings just the detector.
 - **Tags:** `idle-`, `walk-` and `sweep-` for `down`, `down-right`, `right`, `up-right` and `up`
-  (left is right mirrored, with `flipX`), and `dig-right`. The sweep (standing over a signal) reuses
-  walk figures; only `idle-down` is animated, the other idles are one figure.
+  (left is right mirrored, with `flipX`), and `dig-right`.
 - **The shopkeeper** is 100 px tall, the belt 88 px down, where the counter's top edge goes.
 
 ### Shop customers (A6)

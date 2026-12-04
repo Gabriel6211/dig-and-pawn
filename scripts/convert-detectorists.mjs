@@ -13,8 +13,10 @@
 // 2. Shrunk to true pixels, each row by its own amount, so the character is
 //    equally tall in every row. Each pixel is the average of its block, left
 //    out where the block is mostly background; blurry rim pixels don't count,
-//    so there's no pale halo. Then the colours are reduced to one palette.
-// 3. Placed in its frame: boots just above the bottom edge, head and shoulders lined
+//    so there's no pale halo.
+// 3. Recoloured: every pixel is sorted into a material (skin, jacket...) and
+//    shaded in the shop customers' own colours, so they look like one game.
+// 4. Placed in its frame: boots just above the bottom edge, head and shoulders lined
 //    up with the row's first figure, as the AI doesn't space them evenly.
 //
 // Run: node scripts/convert-detectorists.mjs
@@ -32,7 +34,6 @@ const SHEET_COLS = 8;
 const GROUND = 2;
 /** How tall a standing character is, in pixels. */
 const HEIGHT = 66;
-const COLORS = 64;
 /** Darker than this (lowest channel) is never background. */
 const WHITE = 190;
 
@@ -61,6 +62,9 @@ const CHARACTERS = {
           [560, 680],
           [690, 800],
         ],
+        // The laid-down detector, drawn somewhere else each time: figure 4's
+        // touches the sand. The others are loose shapes (see findFigures).
+        erase: [[428, 466, 806, 850]],
       },
     },
     keeper: { box: [1225, 1520, 45, 395], belt: 355 },
@@ -92,35 +96,399 @@ const CHARACTERS = {
 /** The shopkeeper's height from hair to belt, in pixels. */
 const KEEPER_HEIGHT = 88;
 
-const WALK = [0, 1, 2, 3, 4, 5];
-/** A slow breath; the fourth is her hand to the headphones. */
-const IDLE_MS = [1200, 500, 500, 700, 500, 500];
-const SWEEP_MS = 320;
-const WALK_MS = 80;
 /**
- * The sheet's tags: which figures of which row, and ms per frame. Standing
- * facing anywhere but down is one steady figure of that direction's row.
+ * Each direction's loops are built from one steady upper body (figure `base`)
+ * and other figures' legs: the AI redraws everything in every figure, so
+ * playing them as drawn jitters. `split` is the row the legs start at; hand and
+ * coil say where the detector is, as it stays with the upper body. 'm' legs are
+ * mirrored, which gives the other foot's step where the AI drew only one.
  */
-const TAGS = [
-  ['idle-down', 'idle', WALK, IDLE_MS],
-  ['idle-down-right', 'down-right', [4], 1000],
-  ['idle-right', 'right', [2], 1000],
-  ['idle-up-right', 'up-right', [0], 1000],
-  ['idle-up', 'up', [0], 1000],
-  ['walk-down', 'down', WALK, WALK_MS],
-  ['walk-down-right', 'down-right', WALK, WALK_MS],
-  ['walk-right', 'right', WALK, WALK_MS],
-  ['walk-up-right', 'up-right', WALK, WALK_MS],
-  ['walk-up', 'up', WALK, WALK_MS],
-  // Standing over a signal: the row's figures that differ most in the coil
-  // and least in the legs.
-  ['sweep-down', 'down', [2, 4, 5, 4], SWEEP_MS],
-  ['sweep-down-right', 'down-right', [0, 5], SWEEP_MS],
-  ['sweep-right', 'right', [0, 1], SWEEP_MS],
-  ['sweep-up-right', 'up-right', [1, 2], SWEEP_MS],
-  ['sweep-up', 'up', [0, 2], SWEEP_MS],
-  ['dig-right', 'dig', [1, 2, 3, 4], 200],
-];
+const POSES = {
+  female: {
+    down: {
+      base: 1,
+      split: 48,
+      hand: [33, 45],
+      coil: [23, 65],
+      legs: ['1', '0', '1m', '0'],
+    },
+    'down-right': {
+      base: 3,
+      split: 52,
+      hand: [58, 51],
+      coil: [77, 68],
+      legs: ['4', '5', '3', '2'],
+    },
+    right: {
+      base: 1,
+      split: 52,
+      hand: [58, 47],
+      coil: [76, 67],
+      legs: ['5', '1', '3', '2'],
+    },
+    'up-right': {
+      base: 0,
+      split: 50,
+      hand: [63, 45],
+      coil: [80, 63],
+      legs: ['3', '0', '4', '2'],
+    },
+    up: {
+      base: 0,
+      split: 48,
+      hand: [63, 42],
+      coil: [73, 58],
+      legs: ['1', '3', '1m', '3'],
+    },
+  },
+  male: {
+    down: {
+      base: 1,
+      split: 48,
+      hand: [30, 43],
+      coil: [22, 65],
+      legs: ['1', '0', '1m', '0'],
+    },
+    'down-right': {
+      base: 3,
+      split: 50,
+      hand: [55, 49],
+      coil: [75, 66],
+      legs: ['4', '5', '3', '5'],
+    },
+    right: {
+      base: 1,
+      split: 50,
+      hand: [57, 46],
+      coil: [75, 65],
+      legs: ['5', '1', '3', '2'],
+    },
+    'up-right': {
+      base: 0,
+      split: 49,
+      hand: [64, 44],
+      coil: [79, 60],
+      legs: ['1', '0', '4', '2'],
+    },
+    up: {
+      base: 0,
+      split: 49,
+      hand: [63, 45],
+      coil: [69, 59],
+      legs: ['1', '2', '1m', '2'],
+    },
+  },
+};
+const IDLE_HAND = { female: [35, 46], male: [34, 45] };
+const WALK_MS = 110;
+const SWEEP_MS = 160;
+const SWEEP = [0, 1, 2, 3, 2, 1];
+
+/**
+ * Each material's shades, darkest first, in the customers' own colours
+ * (char-tourist and the rest): black outline, peach skin, soft shading.
+ */
+const hex = (list) =>
+  list
+    .split(' ')
+    .map((h) => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)));
+const INK = hex('080808')[0];
+const RAMPS = {
+  skin: hex('8a4a30 d08455 f8a878 fcbe90'),
+  leather: hex('482818 784830 a86a42'),
+  hair: hex('180c0a 3a2620 684432'),
+  jeans: hex('283c58 486c90 7898b4'),
+  metal: hex('181818 505458 a8acb0 e0e4e4'),
+  shirt: hex('34363c 585c64 7c8088'),
+  jacket: {
+    female: hex('602020 a83028 d85040'),
+    male: hex('1c2c48 34547c 5c80a4'),
+  },
+};
+const KEEPER_RAMPS = {
+  skin: { ramp: RAMPS.skin },
+  gold: { ramp: hex('885820 e8b040 f8e080') },
+  knit: { ramp: hex('481818 882828 b84038') },
+  cloth: { ramp: hex('a89078 e8d8b8 f8f4e8') },
+  blue: { ramp: hex('283448 4c5c78 8494a8') },
+  brown: { ramp: hex('201410 483028 785038') },
+};
+/** How many steps a material's shading has. */
+const LEVELS = 7;
+
+/** A shade for light `l` within the sorted lights of the same material. */
+function shade(ramp, l, sorted) {
+  const lo = sorted[Math.floor(0.04 * (sorted.length - 1))];
+  const hi = sorted[Math.floor(0.97 * (sorted.length - 1))];
+  const t = Math.min(1, Math.max(0, (l - lo) / Math.max(1, hi - lo)));
+  const at = (Math.round(t * (LEVELS - 1)) / (LEVELS - 1)) * (ramp.length - 1);
+  const i = Math.min(ramp.length - 2, Math.floor(at));
+  return ramp[i].map((c, n) => Math.round(c + (ramp[i + 1][n] - c) * (at - i)));
+}
+
+const lum = ([r, g, b]) => 0.3 * r + 0.59 * g + 0.11 * b;
+
+/** True for the rows that show the front of the jacket. */
+const front = (name) => ['down', 'down-right', 'idle', 'dig'].includes(name);
+
+/** Guesses what a pixel is made of, from its colour and its place. */
+function material(p, who, top, waist, name) {
+  const [r, g, b] = p.rgb;
+  const max = Math.max(r, g, b);
+  const sat = max ? (max - Math.min(r, g, b)) / max : 0;
+  const row = p.y - top;
+  const l = lum(p.rgb);
+  if (l < 24) return 'ink';
+  const side = Math.abs(p.x - FRAME_W / 2);
+  // The detector's neutral black, where it passes close to the body.
+  if (row > waist && side > 9 && Math.abs(r - b) < 8 && l < 70) return 'metal';
+  if (
+    name === 'dig' &&
+    p.x < 49 &&
+    p.y > 65 &&
+    l < 80 &&
+    Math.abs(r - b) < 18
+  ) {
+    return 'metal';
+  }
+  if (who === 'female' && row >= 15 && row < waist + 5) {
+    const olive = r - b >= 15 && r < 1.35 * g && l < 150;
+    const belt = row >= (name.startsWith('up') ? waist - 3 : waist - 1);
+    const face = name === 'dig' && row < 25 && p.x > 47;
+    const overHead = row < 21;
+    if (belt && side < 9 && name !== 'dig') {
+      if (l > 105 && sat < 0.45) return 'metal'; // the buckle
+      if ((name.startsWith('up') || row > waist) && r > b + 6) return 'leather';
+    }
+    const sand = name === 'dig' && row > 37;
+    if (
+      olive &&
+      !face &&
+      !sand &&
+      r - b > 18 &&
+      l > 48 &&
+      (!overHead || name === 'dig')
+    ) {
+      return 'jacket';
+    }
+    if (!overHead && front(name) && side < 7) {
+      if (row < 31 && r > 1.3 * g && r - b > 14) return 'skin'; // the shadow of her chin
+      if (row > 34 && l > 110 && sat < 0.5) return 'metal'; // the buckle
+      if (r > 1.55 * g) return l > 88 ? 'skin' : 'leather';
+      if (r - b < 15 && row < waist + 1) return 'shirt';
+    }
+  }
+  const warm = r > g && g >= b && sat > 0.42 && r - b > 26;
+  if (warm) {
+    if (row < waist + 14 && l > 88 && r - b > 55) return 'skin';
+    if (row < 21) return 'hair';
+    // A sleeve reaching down to dig.
+    if (name === 'dig' && who === 'female' && r - b < 48 && p.x > 44)
+      return 'jacket';
+    // The beard and chin, from the front, reach below the rest of the head.
+    if (who === 'male' && row < 28 && Math.abs(p.x - FRAME_W / 2) < 8)
+      return 'skin';
+    return row < waist - 3 ? 'jacket' : 'leather';
+  }
+  if (row < 21) {
+    return l < 66 ? 'hair' : r > b + 18 ? 'skin' : 'metal';
+  }
+  // Wider than the body: the detector.
+  if (row > waist && Math.abs(p.x - FRAME_W / 2) > 13) return 'metal';
+  // The shirt only shows in the middle, and not from behind or the side.
+  if (row < waist && !(front(name) && Math.abs(p.x - FRAME_W / 2) < 8))
+    return 'jacket';
+  if (row < waist) {
+    if (who === 'female') return r >= b ? 'jacket' : 'shirt';
+    return sat > 0.24 || l < 70 ? 'jacket' : 'shirt';
+  }
+  if (name === 'dig' && l > 125) return 'metal';
+  return b >= r - 4 ? 'jeans' : 'leather';
+}
+
+/** Pixels with no neighbour of their material take the most common one's. */
+function joinLone(figure) {
+  const at = new Map(figure.map((p) => [p.x + p.y * 1000, p]));
+  const next = figure.map((p) => {
+    if (p.mat === 'ink') return p.mat;
+    const count = {};
+    for (const d of [1, -1, 1000, -1000, 999, 1001, -999, -1001]) {
+      const mat = at.get(p.x + p.y * 1000 + d)?.mat;
+      if (mat && mat !== 'ink') count[mat] = (count[mat] ?? 0) + 1;
+    }
+    if ((count[p.mat] ?? 0) > 1) return p.mat;
+    const best = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
+    return best?.[0] ?? p.mat;
+  });
+  figure.forEach((p, i) => (p.mat = next[i]));
+}
+
+/** Recolours every figure of a character with the game's palette. */
+function recolor(placed, who) {
+  const groups = {};
+  for (const [name, figures] of Object.entries(placed)) {
+    for (const figure of figures) {
+      const top = Math.min(...figure.map((p) => p.y));
+      const waist = name === 'dig' ? 34 : 40;
+      for (const p of figure) {
+        p.mat = material(p, who, top, waist, name);
+        p.l = lum(p.rgb);
+      }
+      joinLone(figure);
+      for (const p of figure) (groups[p.mat] ??= []).push(p.l);
+    }
+  }
+  for (const list of Object.values(groups)) list.sort((a, b) => a - b);
+  const pick = (p) => {
+    if (p.mat === 'ink') return INK;
+    const ramp = p.mat === 'jacket' ? RAMPS.jacket[who] : RAMPS[p.mat];
+    const list = groups[p.mat];
+    return shade(ramp, p.l, list);
+  };
+  for (const figures of Object.values(placed)) {
+    for (const figure of figures) {
+      for (const p of figure) p.rgb = pick(p);
+      outline(figure);
+    }
+  }
+}
+
+/** Draws the outer edge in the outline colour. */
+function outline(figure) {
+  const at = new Map(figure.map((p) => [p.x + p.y * 1000, p]));
+  const around = (p) =>
+    [1, -1, 1000, -1000].map((d) => at.get(p.x + p.y * 1000 + d));
+  const next = figure.map((p) => {
+    const near = around(p).filter(Boolean);
+    if (near.length < 4)
+      return p.y < FRAME_H - 3 || near.length < 3 ? INK : p.rgb;
+    return p.rgb;
+  });
+  figure.forEach((p, i) => (p.rgb = next[i]));
+}
+
+/** Splits a figure into its legs, its detector and the rest. */
+function parts(figure, { split, hand, coil }) {
+  const side = Math.sign(coil[0] - hand[0]);
+  const slope = (coil[0] - hand[0]) / (coil[1] - hand[1]);
+  const isDetector = (p) => {
+    if (p.y < hand[1] - 1) return false;
+    if (Math.abs(p.x - coil[0]) < 11 && Math.abs(p.y - coil[1]) < 6)
+      return true;
+    const line = hand[0] + (p.y - hand[1]) * slope;
+    return side * (p.x - line) > -3;
+  };
+  const detector = figure.filter(isDetector);
+  const body = figure.filter((p) => !isDetector(p));
+  // Arms hang beside the legs: only the middle is legs until the hands end.
+  const isLegs = (p) =>
+    p.y >= split && (p.y > split + 6 || Math.abs(p.x - FRAME_W / 2) < 12);
+  return {
+    detector,
+    legs: biggest(body.filter(isLegs)),
+    upper: biggest(body.filter((p) => !isLegs(p))),
+  };
+}
+
+/** The biggest joined-up group of pixels, without loose bits. */
+function biggest(pixels) {
+  const left = new Map(pixels.map((p) => [p.x + p.y * 1000, p]));
+  let best = [];
+  while (left.size) {
+    const group = [left.values().next().value];
+    left.delete(group[0].x + group[0].y * 1000);
+    for (let i = 0; i < group.length; i++) {
+      const at = group[i].x + group[i].y * 1000;
+      for (const d of [1, -1, 1000, -1000, 999, 1001, -999, -1001]) {
+        const p = left.get(at + d);
+        if (!p) continue;
+        left.delete(at + d);
+        group.push(p);
+      }
+    }
+    if (group.length > best.length) best = group;
+  }
+  return best;
+}
+
+const moved = (pixels, dx, dy) =>
+  pixels.map((p) => ({ ...p, x: p.x + dx, y: p.y + dy }));
+
+function mirrored(pixels) {
+  // Around the hips, so they stay under the jacket.
+  const hips = Math.min(...pixels.map((p) => p.y)) + 4;
+  const xs = pixels.filter((p) => p.y <= hips).map((p) => p.x);
+  const sum = Math.min(...xs) + Math.max(...xs);
+  return pixels.map((p) => ({ ...p, x: sum - p.x }));
+}
+
+/** The detector leaning by `by` px at the coil, the hand staying put. */
+function swung(detector, { hand, coil }, by) {
+  const across = Math.abs(coil[0] - hand[0]) < 13;
+  return detector.map((p) => {
+    const t = Math.min(1, Math.max(0, (p.y - hand[1]) / (coil[1] - hand[1])));
+    const d = Math.round(by * t);
+    return across ? { ...p, x: p.x + d } : { ...p, y: p.y - d };
+  });
+}
+
+/** The dig with the laid-down detector of its first figure in all of them. */
+function steadyDetector(digs) {
+  const loose = (figure) => {
+    const body = new Set(biggest(figure).map((p) => p.x + p.y * 1000));
+    return figure.filter((p) => !body.has(p.x + p.y * 1000) && p.x < 44);
+  };
+  const detector = loose(digs[1]);
+  return digs.map((figure, i) => (i < 2 ? figure : [...detector, ...figure]));
+}
+
+/** Every tag's frames: [tag, [pixels, ms][]]. Later pixels cover earlier. */
+function buildTags(placed, who) {
+  const tags = [];
+  const idle = placed.idle[0];
+  const top = (p) => p.y < IDLE_HAND[who][1] - 2;
+  const breath = [
+    ...idle.filter((p) => !top(p)),
+    ...moved(idle.filter(top), 0, 1),
+  ];
+  tags.push([
+    'idle-down',
+    [
+      [idle, 700],
+      [breath, 700],
+    ],
+  ]);
+  for (const [dir, pose] of Object.entries(POSES[who])) {
+    const figures = placed[dir];
+    const { upper, detector } = parts(figures[pose.base], pose);
+    // Standing: the passing pose, where the feet are closest together.
+    const standLegs = parts(figures[+pose.legs[1][0]], pose).legs;
+    const stand = [...standLegs, ...upper, ...detector];
+    if (dir !== 'down') tags.push([`idle-${dir}`, [[stand, 1000]]]);
+    tags.push([
+      `walk-${dir}`,
+      pose.legs.map((code, i) => {
+        const own = parts(figures[+code[0]], pose).legs;
+        const step = code.endsWith('m') ? mirrored(own) : own;
+        const dy = i % 2 === 0 ? 1 : 0; // low on the step, up as feet pass
+        return [
+          [...step, ...moved(upper, 0, dy), ...moved(detector, 0, dy)],
+          WALK_MS,
+        ];
+      }),
+    ]);
+    tags.push([
+      `sweep-${dir}`,
+      SWEEP.map((by) => [
+        [...standLegs, ...upper, ...swung(detector, pose, by * 1.5)],
+        SWEEP_MS,
+      ]),
+    ]);
+  }
+  const digs = who === 'female' ? steadyDetector(placed.dig) : placed.dig;
+  tags.push(['dig-right', digs.slice(1, 5).map((f) => [f, 200])]);
+  return tags;
+}
 
 /** True background pixels: white joined to the edge, plus enclosed gaps. */
 function findBackground({ width: W, height: H, rgba }) {
@@ -156,7 +524,7 @@ function findBackground({ width: W, height: H, rgba }) {
 }
 
 /** Figures in a row, each a list of source pixel indexes, left to right. */
-function findFigures(src, bg, { box, cells }) {
+function findFigures(src, bg, { box, cells, erase = [] }) {
   const { width: W } = src;
   const [x0, x1, y0, y1] = box;
   const seen = new Set();
@@ -188,12 +556,24 @@ function findFigures(src, bg, { box, cells }) {
     return figures.sort((a, b) => minX(a, W) - minX(b, W));
   }
   // Every blob in the cell: the detector on the ground, flying sand.
-  return cells.map(([a, b]) =>
+  return cells.map(([a, b], n) =>
     blobs
       .filter(
-        (blob) => blob.length > 2 && minX(blob, W) >= a && minX(blob, W) < b,
+        (blob) =>
+          blob.length > 2 &&
+          // A loose detector after the first kneeling figure.
+          !(n > 1 && blob.length > 500 && blob.length < 1000) &&
+          minX(blob, W) >= a &&
+          minX(blob, W) < b,
       )
-      .flat(),
+      .flat()
+      .filter((i) => {
+        const x = i % W;
+        const y = Math.floor(i / W);
+        return !erase.some(
+          ([x0, x1, y0, y1]) => x >= x0 && x < x1 && y >= y0 && y < y1,
+        );
+      }),
   );
 }
 
@@ -255,54 +635,62 @@ function shrink(src, bg, pixels, block) {
   return { pixels: out, width: cols, height: rows };
 }
 
-/** A palette of `count` colours by splitting the widest box (median cut). */
-function makePalette(colors, count) {
-  const boxes = [colors];
-  const spread = (box) => {
-    let best = { size: -1, c: 0 };
-    for (let c = 0; c < 3; c++) {
-      let lo = 255;
-      let hi = 0;
-      for (const p of box) {
-        lo = Math.min(lo, p[c]);
-        hi = Math.max(hi, p[c]);
-      }
-      if (hi - lo > best.size) best = { size: hi - lo, c };
-    }
-    return best;
+/** Recolours the shopkeeper with the palette, by kind of colour. */
+function recolorKeeper(pixels, who) {
+  const at = new Map(pixels.map((p) => [p.x + p.y * 1000, p]));
+  const kind = ({ x, y, rgb: [r, g, b] }) => {
+    const l = lum([r, g, b]);
+    const sat = (Math.max(r, g, b) - Math.min(r, g, b)) / Math.max(1, r, g, b);
+    if (l < 22) return 'ink';
+    const inCardigan = who === 'female' && y > 38 && (y < 82 || x < 27);
+    const inShirt = who === 'female' && y > 44 && y < 84 && x > 29 && x < 49;
+    if (inShirt && l > 105 && g > r * 0.74) return 'cloth';
+    if (r - b > 60 && r > 125)
+      return g > r * 0.68 && b < r * 0.45 ? 'gold' : 'skin';
+    if (inCardigan && r > 1.35 * g && b > 0.7 * g && l < 75) return 'knit';
+    if (inCardigan && y > 48 && y < 82 && x > 27 && !inShirt && l < 80)
+      return 'knit';
+    if (sat < 0.3 && l > 130) return 'cloth';
+    if (b > r + 4) return 'blue';
+    if (who === 'male' && y > 35 && sat < 0.22) return 'blue';
+    return 'brown';
   };
-  while (boxes.length < count) {
-    const ranked = boxes
-      .map((box, i) => ({ i, box, ...spread(box) }))
-      .filter((b) => b.box.length > 1 && b.size > 0)
-      .sort(
-        (a, b) =>
-          b.size * Math.cbrt(b.box.length) - a.size * Math.cbrt(a.box.length),
-      );
-    if (!ranked.length) break;
-    const { i, box, c } = ranked[0];
-    box.sort((a, b) => a[c] - b[c]);
-    const half = box.length >> 1;
-    boxes.splice(i, 1, box.slice(0, half), box.slice(half));
+  for (const p of pixels) p.kind = kind(p);
+  // Lone pixels of another kind join the ones around them.
+  const around = (p) =>
+    [1, -1, 1000, -1000]
+      .map((d) => at.get(p.x + p.y * 1000 + d))
+      .filter(Boolean);
+  const kinds = pixels.map((p) => {
+    const near = around(p);
+    if (p.kind === 'ink' || near.some((n) => n.kind === p.kind)) return p.kind;
+    return near.find((n) => n.kind !== 'ink')?.kind ?? p.kind;
+  });
+  pixels.forEach((p, i) => (p.kind = kinds[i]));
+  // Wool is drawn as a fine pattern: its light is smoothed into folds.
+  const light = (p) => {
+    if (p.kind !== 'knit') return lum(p.rgb);
+    let sum = 0;
+    let n = 0;
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        const q = at.get(p.x + dx + (p.y + dy) * 1000);
+        if (q?.kind !== 'knit') continue;
+        sum += lum(q.rgb);
+        n++;
+      }
+    }
+    return sum / n;
+  };
+  for (const p of pixels) p.l = light(p);
+  for (const [name, { ramp }] of Object.entries(KEEPER_RAMPS)) {
+    const mine = pixels.filter((p) => p.kind === name);
+    const sorted = mine.map((p) => p.l).sort((a, b) => a - b);
+    for (const p of mine) {
+      p.out = shade(ramp, p.l, sorted);
+    }
   }
-  return boxes.map((box) =>
-    [0, 1, 2].map((c) =>
-      Math.round(box.reduce((sum, p) => sum + p[c], 0) / box.length),
-    ),
-  );
-}
-
-function nearest(palette, rgb) {
-  let best = palette[0];
-  let bestD = Infinity;
-  for (const p of palette) {
-    const d =
-      2 * (p[0] - rgb[0]) ** 2 +
-      4 * (p[1] - rgb[1]) ** 2 +
-      3 * (p[2] - rgb[2]) ** 2;
-    if (d < bestD) [best, bestD] = [p, d];
-  }
-  return best;
+  for (const p of pixels) p.rgb = around(p).length < 4 ? INK : (p.out ?? INK);
 }
 
 /** How far to move `figure` sideways so its top half best covers `base`'s. */
@@ -375,19 +763,12 @@ for (const [who, { rows, keeper }] of Object.entries(CHARACTERS)) {
         });
     });
   }
-  const palette = makePalette(
-    Object.values(placed)
-      .flat(2)
-      .map((p) => p.rgb),
-    COLORS,
-  );
-
+  recolor(placed, who);
   const frames = [];
   const frameTags = [];
-  for (const [name, row, list, ms] of TAGS) {
+  for (const [name, list] of buildTags(placed, who)) {
     const from = frames.length;
-    for (const n of list)
-      frames.push({ pixels: placed[row][n], ms: ms[n] ?? ms });
+    for (const [pixels, ms] of list) frames.push({ pixels, ms });
     frameTags.push({ name, from, to: frames.length - 1, direction: 'forward' });
   }
   const width = SHEET_COLS * FRAME_W;
@@ -398,7 +779,8 @@ for (const [who, { rows, keeper }] of Object.entries(CHARACTERS)) {
   frames.forEach(({ pixels }, f) => {
     for (const { x, y, rgb } of pixels) {
       const at = ((frameY(f) + y) * width + frameX(f) + x) * 4;
-      rgba.set([...nearest(palette, rgb), 255], at);
+      if (x >= 0 && x < FRAME_W && y >= 0 && y < FRAME_H)
+        rgba.set([...rgb, 255], at);
     }
   });
   const key = `char-player-${who}`;
@@ -442,13 +824,10 @@ for (const [who, { rows, keeper }] of Object.entries(CHARACTERS)) {
   }
   const top = Math.floor(inBox[0] / src.width);
   const figure = shrink(src, bg, inBox, (keeper.belt - top) / KEEPER_HEIGHT);
-  const keeperPalette = makePalette(
-    figure.pixels.map((p) => p.rgb),
-    COLORS,
-  );
+  recolorKeeper(figure.pixels, who);
   const big = Buffer.alloc(figure.width * figure.height * 4);
   for (const { x, y, rgb } of figure.pixels) {
-    big.set([...nearest(keeperPalette, rgb), 255], (y * figure.width + x) * 4);
+    big.set([...rgb, 255], (y * figure.width + x) * 4);
   }
   writeFileSync(
     `${OUT}/keeper-${who}.png`,
