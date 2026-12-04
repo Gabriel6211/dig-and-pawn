@@ -46,9 +46,10 @@ describe('save safety (R1)', () => {
 
   it('keeps settings and a copy of the old game on New game', () => {
     const { storage, store } = loadedStore();
-    expect(store.newGame()).toBe(true);
+    expect(store.newGame('female')).toBe(true);
     expect(store.get()).toEqual({
       ...createNewGame(),
+      character: 'female',
       upcomingEvents: store.get().upcomingEvents, // random (P8)
       settings: played().settings,
     });
@@ -60,15 +61,15 @@ describe('save safety (R1)', () => {
     const { storage, store } = loadedStore();
     const write = storage.save.bind(storage);
     storage.save = (key, data) => key !== PREVIOUS_KEY && write(key, data);
-    expect(store.newGame()).toBe(false);
+    expect(store.newGame('female')).toBe(false);
     expect(store.get()).toEqual(played());
     expect(deserialize(storage.load(SAVE_KEY)!)).toEqual(played());
   });
 
   it('does not replace the copy with an empty game', () => {
     const { storage, store } = loadedStore();
-    store.newGame();
-    store.newGame();
+    store.newGame('female');
+    store.newGame('female');
     expect(deserialize(storage.load(PREVIOUS_KEY)!)).toEqual(played());
   });
 

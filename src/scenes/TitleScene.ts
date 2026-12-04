@@ -47,7 +47,7 @@ const BEACH_STEP_MS = 66;
  * motion" is on.
  *
  * New game never wipes progress by accident: it asks first (No comes first),
- * and gameStore.newGame() copies the old game before replacing it.
+ * and the old game is only replaced once a character is chosen (CharacterScene).
  */
 export class TitleScene extends Phaser.Scene {
   private leaving = false;
@@ -114,7 +114,7 @@ export class TitleScene extends Phaser.Scene {
     const progress = hasProgress(gameStore.get());
     const recovered = gameStore.loadStatus === 'recovered' && !progress;
     const small = blockFontFor(10 * k);
-    const status = centred(
+    centred(
       s(STATUS_Y),
       recovered ? "Your save couldn't be read. A copy of it was kept." : '',
       paletteColor('R'),
@@ -124,7 +124,7 @@ export class TitleScene extends Phaser.Scene {
 
     // The mockup shows a first visit; with a game saved, Continue is the big
     // button and New game joins the row below it.
-    const newGame = () => this.askNewGame(status);
+    const newGame = () => this.askNewGame();
     const primary = createMenuButton(this, s(MIN_WIDTH / 2), s(PRIMARY.y), k, {
       ...PRIMARY,
       label: progress ? 'Continue' : 'New game',
@@ -213,11 +213,11 @@ export class TitleScene extends Phaser.Scene {
     this.drawBeach(time);
   }
 
-  private askNewGame(status: Phaser.GameObjects.BitmapText): void {
+  private askNewGame(): void {
     if (this.leaving) return;
     const state = gameStore.get();
     if (!hasProgress(state)) {
-      this.newGame(status);
+      this.leave(SceneKey.Character);
       return;
     }
     askOverMenu(
@@ -229,28 +229,8 @@ export class TitleScene extends Phaser.Scene {
         noLabel: 'Keep my game',
         destructive: true,
       },
-      () => this.newGame(status),
+      () => this.leave(SceneKey.Character),
     );
-  }
-
-  private newGame(status: Phaser.GameObjects.BitmapText): void {
-    if (this.leaving) return;
-    this.leaving = true; // so the store's change doesn't restart this screen
-    if (gameStore.newGame()) {
-      // Empty data, or Phaser reuses the last (the old game's selection).
-      fadeTo(this, SceneKey.Shop, {});
-      return;
-    }
-    this.leaving = false;
-    if (!status.active) return;
-    status
-      .setText("Couldn't back up your game, so nothing was changed.")
-      .setTint(paletteColor('R'));
-    status.x = Math.floor((this.scaledWidth() - status.width) / 2);
-  }
-
-  private scaledWidth(): number {
-    return px(MIN_WIDTH, uiScale(this.scale.width, this.scale.height));
   }
 
   private openSettings(): void {

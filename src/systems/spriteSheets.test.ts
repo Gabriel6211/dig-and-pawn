@@ -98,7 +98,7 @@ describe('checkSpriteSheet', () => {
 
 describe('spriteOrigin', () => {
   it('stands characters on their feet', () => {
-    expect(spriteOrigin('char-player')).toEqual({ x: 0.5, y: 1 });
+    expect(spriteOrigin('char-player-male')).toEqual({ x: 0.5, y: 1 });
   });
 
   it('centres effects', () => {

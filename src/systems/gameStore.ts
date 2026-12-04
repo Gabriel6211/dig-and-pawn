@@ -16,6 +16,7 @@ import {
   serialize,
   type LoadStatus,
 } from './save';
+import type { CharacterId } from '../data/characters';
 import { planEvents } from './dailyEvents';
 import { createRng } from './rng';
 import { createNewGame, hasProgress, type GameState } from './state';
@@ -75,16 +76,20 @@ export class GameStore {
   }
 
   /**
-   * The title screen's New game (R1): starts over but keeps the settings. The
+   * New game (R1), as the chosen character: keeps the settings. The
    * old game is copied to PREVIOUS_KEY first; if that fails, nothing changes
    * and this returns false.
    */
-  newGame(): boolean {
+  newGame(character: CharacterId): boolean {
     const old = this.state;
     if (hasProgress(old) && !this.storage.save(PREVIOUS_KEY, serialize(old))) {
       return false;
     }
-    this.replace({ ...createNewGame(), settings: { ...old.settings } });
+    this.replace({
+      ...createNewGame(),
+      character,
+      settings: { ...old.settings },
+    });
     this.save();
     return true;
   }

@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
 import { SHOP_INTERIOR } from '../art/shopInterior';
+import { CHARACTERS } from '../data/characters';
+import { gameStore } from '../systems/gameStore';
 import { drawPixelIcon } from '../ui/Button';
 import { generatePixelTexture } from '../ui/itemArt';
 import type { PixelIcon } from '../ui/shopTheme';
-import { keeperPlacement, px, shopSpriteScale } from './layout';
+import { keeperPlacement, px } from './layout';
 
 /*
  * The shop room, as in the owner's redesign mockup
@@ -152,19 +154,18 @@ export class ShopRoom {
     this.behindCounter = scene.add.container();
     content.add(this.behindCounter);
 
-    // You, behind the counter: the player's idle frame, big like the
-    // customers, legs hidden by the counter.
-    const scale = shopSpriteScale(k);
-    const keeper = keeperPlacement(
-      p(COUNTER.y - 3.6),
-      p(COUNTER.y + COUNTER.height),
-      scale,
+    // You, behind the counter, legs hidden by it.
+    const keeper = keeperPlacement(p(COUNTER.y - 3.6), k);
+    content.add(
+      scene.add
+        .image(
+          p(KEEPER_X),
+          keeper.top,
+          CHARACTERS[gameStore.get().character].keeper,
+        )
+        .setOrigin(0.5, 0)
+        .setScale(keeper.scale),
     );
-    const image = scene.add
-      .image(p(KEEPER_X), keeper.top, 'char-player', 0)
-      .setOrigin(0.5, 0)
-      .setScale(scale);
-    content.add(image.setCrop(0, 0, image.width, keeper.rows));
 
     // The counter: dark front with two panels and a lip on top; a green
     // banker's lamp on it, left of you, and the register right of you.

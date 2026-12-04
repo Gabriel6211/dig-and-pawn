@@ -6,6 +6,7 @@ import {
   TARGET_SOLID_PADDING_PX,
   TARGET_START_CLEAR_PX,
 } from '../data/balance';
+import { CHARACTERS } from '../data/characters';
 import { LOCATIONS } from '../data/locations';
 import { mapFor } from '../data/maps';
 import { detectorVoice, LOCATION_MUSIC } from '../data/sounds';
@@ -80,6 +81,7 @@ import {
   DIG_TAG,
   type Facing,
   facingFor,
+  sideOf,
   playerAnim,
 } from '../systems/playerAnim';
 import {
@@ -114,15 +116,13 @@ import { fadeIn } from './transition';
 const PLAYER_SPEED = 240;
 /**
  * The player's collision box: just the feet, in the sprite's own pixels
- * (a 72x72 frame, docs/ART.md). PLAYER_SHAPE (systems/walkArea.ts) holds
+ * (a 96x72 frame, docs/ART.md). PLAYER_SHAPE (systems/walkArea.ts) holds
  * its on-screen size, so the head can overlap a rock you're standing
  * below, like in most top-down games. The sprite's origin is its feet, so
  * player.x/y is where you stand.
  */
 const FEET_WIDTH = PLAYER_SHAPE.feetWidth / PLAYER_SCALE;
 const FEET_HEIGHT = PLAYER_SHAPE.feetHeight / PLAYER_SCALE;
-/** The player sheet's texture key (src/data/spriteSheets.ts). */
-const PLAYER_KEY = 'char-player';
 /** How tall the drawn character is, for things shown above its head. */
 const PLAYER_HEIGHT = PLAYER_SHAPE.height;
 /** Room kept between the character and the top band or the screen edges. */
@@ -175,7 +175,7 @@ export class RunScene extends Phaser.Scene {
   private lastDir: Direction = { x: 0, y: 0 };
   /** Which way the player sprite faces. */
   private facing: Facing = 'down';
-  /** The last way he faced sideways (walking and sweeping are side-on). */
+  /** The last way they faced sideways (digging is side-on). */
   private side: 'left' | 'right' = 'right';
   /** What's still buried this run. Dug targets are removed. */
   private targets: Target[] = [];
@@ -354,9 +354,7 @@ export class RunScene extends Phaser.Scene {
    */
   private animatePlayer(dir: Direction): void {
     this.facing = facingFor(dir, this.facing);
-    if (this.facing === 'left' || this.facing === 'right') {
-      this.side = this.facing;
-    }
+    this.side = sideOf(this.facing) ?? this.side;
     const anim = playerAnim({
       facing: this.facing,
       side: this.side,
@@ -438,17 +436,18 @@ export class RunScene extends Phaser.Scene {
     // The player sheet (loaded in Preload), standing on its feet: the origin
     // is the bottom-centre of the frame.
     const { x, y } = this.map.playerStart;
+    const { sheet } = CHARACTERS[gameStore.get().character];
     const player = this.physics.add
-      .sprite(x, y, PLAYER_KEY)
+      .sprite(x, y, sheet)
       .setOrigin(0.5, 1)
       .setScale(PLAYER_SCALE);
     // One animation per tag in the sheet, on this sprite only.
-    player.anims.createFromAseprite(PLAYER_KEY);
+    player.anims.createFromAseprite(sheet);
     // The dig tag split in two (A12, see playerAnim): dig while the dig is
     // open, then hold up the find on its last frame.
     const dig = player.anims.get(DIG_TAG);
     const frames = dig.frames.map((f) => ({
-      key: PLAYER_KEY,
+      key: sheet,
       frame: f.textureFrame,
     }));
     player.anims.create({

@@ -24,11 +24,11 @@ export interface PlayerShape {
  */
 export const PLAYER_SCALE = 1;
 
-/** The run's player: an 18x6 feet box and 66 px tall in the sprite's own pixels, times the scale. */
+/** The run's player: an 18x6 feet box and 68 px tall in the sprite's own pixels, times the scale. */
 export const PLAYER_SHAPE: PlayerShape = {
   feetWidth: 18 * PLAYER_SCALE,
   feetHeight: 6 * PLAYER_SCALE,
-  height: 66 * PLAYER_SCALE,
+  height: 68 * PLAYER_SCALE,
   halfWidth: 16 * PLAYER_SCALE,
 };
 

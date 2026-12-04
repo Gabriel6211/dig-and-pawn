@@ -9,9 +9,10 @@
 export const SPRITE_SHEETS = [
   // Placeholder for A2's pipeline test; not exported from Aseprite. Redraw it.
   'fx-coin-spin',
-  // The player, made with Meshy AI and converted to clean pixel art (see
-  // CREDITS.md and docs/ART.md).
-  'char-player',
+  // The two player characters, made by the owner and converted by
+  // scripts/convert-detectorists.mjs (see CREDITS.md and docs/ART.md).
+  'char-player-female',
+  'char-player-male',
   // Shop customers (A6), made by the owner with an image AI and converted by
   // scripts/convert-customers.mjs (see CREDITS.md and docs/ART.md).
   'char-tourist',

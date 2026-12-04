@@ -55,7 +55,7 @@ Hosting is Vercel's free Hobby plan (static files only, no server).
 src/
   main.ts      Phaser game config (960x540, pixel-perfect scaling)
   scenes/      Phaser scenes: draw things and handle input only
-               Boot -> Preload -> Title -> Shop -> LocationSelect -> Run ->
+               Boot -> Preload -> Title -> (Character) -> Shop -> LocationSelect -> Run ->
                RunSummary -> Shop,
                plus SettingsScene (from Title or Pause), CreditsScene (from CREDITS.md),
                UIScene (the HUD overlay), HintScene (tutorial hints), DigScene (the dig, over Run) and
