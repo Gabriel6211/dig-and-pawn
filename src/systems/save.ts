@@ -391,6 +391,12 @@ function readState(raw: Record<string, unknown>): GameState {
         isBoolean,
         fresh.settings.reduceMotion,
       ),
+      confirmPurchases: read(
+        settings,
+        'confirmPurchases',
+        isBoolean,
+        fresh.settings.confirmPurchases,
+      ),
       // A language this version doesn't have mustn't cost the whole save.
       language: isLanguage(settings.language) ? settings.language : null,
     },
