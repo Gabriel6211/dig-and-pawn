@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { FIND_JUICE } from '../data/juice';
+import { DIG_PRESSURE, FIND_JUICE } from '../data/juice';
 import { RARITIES } from '../types/items';
-import { countedMoney, findJuice, moneyChangeText } from './juice';
+import { countedMoney, digPressure, findJuice, moneyChangeText } from './juice';
 
 describe('findJuice', () => {
   it('never gets weaker for a rarer item', () => {
@@ -67,5 +67,51 @@ describe('moneyChangeText', () => {
     expect(moneyChangeText(12)).toBe('+$12');
     expect(moneyChangeText(-40)).toBe('-$40');
     expect(moneyChangeText(0)).toBe('');
+  });
+});
+
+describe('digPressure', () => {
+  it('never eases off for a rarer item', () => {
+    const more = [
+      'vignette',
+      'openShakeMs',
+      'openShakeIntensity',
+      'hitShakeMs',
+      'hitShakeIntensity',
+    ] as const;
+    for (let i = 1; i < RARITIES.length; i++) {
+      const lower = DIG_PRESSURE[RARITIES[i - 1]];
+      const higher = DIG_PRESSURE[RARITIES[i]];
+      for (const key of more) {
+        expect(higher[key]).toBeGreaterThanOrEqual(lower[key]);
+      }
+      // Quieter music and a faster aura and heartbeat mean more pressure.
+      expect(higher.musicLevel).toBeLessThanOrEqual(lower.musicLevel);
+      expect(higher.auraMs).toBeLessThanOrEqual(lower.auraMs);
+      if (lower.heartbeatMs > 0) {
+        expect(higher.heartbeatMs).toBeLessThan(lower.heartbeatMs);
+      }
+    }
+  });
+
+  it('gives every item a heartbeat and red edges when one miss would break it', () => {
+    for (const rarity of RARITIES) {
+      const calm = digPressure(rarity, false, false);
+      const danger = digPressure(rarity, true, false);
+      expect(danger.danger).toBe(true);
+      expect(danger.heartbeatMs).toBeGreaterThan(0);
+      if (calm.heartbeatMs > 0) {
+        expect(danger.heartbeatMs).toBeLessThan(calm.heartbeatMs);
+      }
+      expect(danger.vignette).toBeGreaterThanOrEqual(calm.vignette);
+    }
+  });
+
+  it('drops the shakes with reduce motion, keeps the sound and edges', () => {
+    const calm = digPressure('legendary', false, true);
+    expect(calm.openShakeMs).toBe(0);
+    expect(calm.hitShakeIntensity).toBe(0);
+    expect(calm.heartbeatMs).toBe(DIG_PRESSURE.legendary.heartbeatMs);
+    expect(calm.vignette).toBe(DIG_PRESSURE.legendary.vignette);
   });
 });

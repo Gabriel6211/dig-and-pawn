@@ -34,4 +34,9 @@ export const es: Translation = {
   'character.back': 'Volver',
   'character.backupFailed':
     'No se pudo guardar una copia de la partida: no se cambió nada.',
+  'dig.tier.common': 'COMÚN',
+  'dig.tier.uncommon': 'POCO COMÚN',
+  'dig.tier.rare': 'RARO',
+  'dig.tier.epic': 'ÉPICO',
+  'dig.tier.legendary': 'LEGENDARIO',
 };

@@ -1,6 +1,11 @@
 /**
  * Every text in English, the source language (T1). Values can hold
- * {placeholders}; text that depends on a number is { one, other } and uses
+ * {placeholders  'dig.tier.common': 'COMMON',
+  'dig.tier.uncommon': 'UNCOMMON',
+  'dig.tier.rare': 'RARE',
+  'dig.tier.epic': 'EPIC',
+  'dig.tier.legendary': 'LEGENDARY',
+}; text that depends on a number is { one, other } and uses
  * {count}. Write whole sentences: other languages order words differently.
  * TypeScript fails the build until es.ts has the same keys.
  */
@@ -37,4 +42,9 @@ export const en = {
   'character.back': 'Back',
   'character.backupFailed':
     "Couldn't back up your game, so nothing was changed.",
+  'dig.tier.common': 'COMMON',
+  'dig.tier.uncommon': 'UNCOMMON',
+  'dig.tier.rare': 'RARE',
+  'dig.tier.epic': 'EPIC',
+  'dig.tier.legendary': 'LEGENDARY',
 } as const;

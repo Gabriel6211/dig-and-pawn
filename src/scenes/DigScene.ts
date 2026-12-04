@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
-import { playSfx } from '../audio/audio';
+import { duckMusic, playSfx } from '../audio/audio';
 import { CRACKS, MYSTERY_KEY, MYSTERY_MAP } from '../art/digArt';
 import type { PaletteKey } from '../art/palette';
 import { FRAME_BORDER, RARITY_RAMP } from '../art/rarityFrames';
 import { DIG_HIT_DIRT } from '../data/juice';
-import { REVEAL_SOUNDS } from '../data/sounds';
+import { DIG_OPEN_SOUNDS, REVEAL_SOUNDS } from '../data/sounds';
+import { t } from '../i18n';
 import {
   abandon,
   advance,
@@ -18,7 +19,7 @@ import {
   type StepOutcome,
 } from '../systems/dig';
 import { gameStore } from '../systems/gameStore';
-import { findJuice } from '../systems/juice';
+import { digPressure, findJuice } from '../systems/juice';
 import type { HintFacts } from '../systems/onboarding';
 import { createRng, type Rng } from '../systems/rng';
 import { makeSceneClickable } from '../ui/clickable';
@@ -39,7 +40,7 @@ import { SceneKey, type DigData } from './sceneKeys';
 
 /**
  * The dial, in 960x540 design pixels (multiplied by the UI scale k). From
- * the outside in: the step ring (one piece per step), a thin copper rim,
+ * the outside in: the step ring (one piece per step), a rim in the tier colour,
  * the dark track with the gold target arc, and the item in the middle. The
  * needle sweeps over the track.
  */
@@ -48,8 +49,8 @@ const STEP_RADIUS = 70;
 const STEP_WIDTH = 5;
 /** Gap between two step pieces, in degrees. */
 const STEP_GAP_DEG = 6;
-const RIM_RADIUS = 63;
-const RIM_WIDTH = 2;
+const RIM_RADIUS = 64;
+const RIM_WIDTH = 4;
 const TRACK_RADIUS = 52;
 const TRACK_WIDTH = 14;
 /** The ink outline around the track. */
@@ -73,6 +74,17 @@ const POP_HOLD_MS = 250;
 const POP_MS = 700;
 /** How long the found item takes to rise out of the hole. */
 const RISE_MS = 500;
+
+/** The tier banner over the dial (DIGTIER): padding around its text. */
+const BANNER_PAD_X = 8;
+const BANNER_PAD_Y = 4;
+/** Space between the banner and the dial. */
+const BANNER_GAP = 4;
+/** The darkened screen edges: this many steps, each this wide (design px). */
+const VIGNETTE_STEPS = 5;
+const VIGNETTE_STEP = 14;
+/** Between heartbeats the edges rest at this much of their darkness. */
+const VIGNETTE_REST = 0.7;
 
 const TAU = Math.PI * 2;
 /** The angle of cursor position `at` (0–1): 0 and 1 are both at the top. */
@@ -121,6 +133,16 @@ export class DigScene extends Phaser.Scene {
   private glow!: Phaser.GameObjects.Graphics;
   private found!: ItemSlot;
   private word!: Phaser.GameObjects.BitmapText;
+  /** Where popped words start: just above the tier banner. */
+  private wordY = 0;
+  /** The item's tier, named in its colour above the dial (DIGTIER). */
+  private banner!: Phaser.GameObjects.Container;
+  /** A glow in the tier's colour that breathes behind the "?". */
+  private aura!: Phaser.GameObjects.Graphics;
+  /** The screen's darkened edges; red when one miss would break the item. */
+  private vignette!: Phaser.GameObjects.Graphics;
+  /** Time until the next heartbeat. */
+  private beatInMs = 0;
 
   constructor() {
     super(SceneKey.Dig);
@@ -142,6 +164,7 @@ export class DigScene extends Phaser.Scene {
     this.flash = null;
     this.done = false;
     this.openedAt = performance.now();
+    this.beatInMs = 0;
   }
 
   create(): void {
@@ -150,14 +173,18 @@ export class DigScene extends Phaser.Scene {
     this.k = k;
     this.a = uiArtScale(k);
 
+    // First, so it's drawn under everything else.
+    this.vignette = this.add.graphics().setAlpha(VIGNETTE_REST);
     this.rings = this.add.graphics();
     this.needle = this.add.graphics();
+    this.aura = this.add.graphics();
     this.drawNeedle();
     this.createSlot();
     this.glow = this.add.graphics().setVisible(false);
     this.found = new ItemSlot(this, 0, 0).setScale(itemSlotScale(k));
     this.dial = this.add.container(0, 0, [
       this.rings,
+      this.aura,
       this.glow,
       this.slot,
       this.found,
@@ -167,11 +194,16 @@ export class DigScene extends Phaser.Scene {
       .bitmapText(0, 0, PIXEL_FONT, '', fontSize(16, k))
       .setOrigin(0.5, 1)
       .setAlpha(0);
+    this.banner = this.createBanner();
 
     // Beside the player (right if it fits, else left, else above or below),
     // between the run's HUD bands.
     onLayout(this, (width, height) => {
       const size = 2 * px(DIAL_RADIUS, k);
+      // The banner sits on top of the dial; both must fit beside the player.
+      const bannerHeight = this.banner.height;
+      const above = bannerHeight + px(BANNER_GAP, k);
+      const boxWidth = Math.max(size, this.banner.width);
       const area = {
         left: CLEAR_GAP,
         top: HUD_BAND_HEIGHT + CLEAR_GAP,
@@ -179,22 +211,184 @@ export class DigScene extends Phaser.Scene {
         bottom: height - HUD_BOTTOM_HEIGHT - CLEAR_GAP,
       };
       const box = placeBeside(
-        size,
-        size,
+        boxWidth,
+        above + size,
         this.digData.playerOnScreen(),
         area,
         px(CLEAR_GAP, k),
       );
-      this.centre = { x: box.x + size / 2, y: box.y + size / 2 };
-      this.tweens.killTweensOf(this.dial);
+      this.centre = {
+        x: Math.round(box.x + boxWidth / 2),
+        y: Math.round(box.y + above + size / 2),
+      };
+      this.tweens.killTweensOf([this.dial, this.banner]);
       this.dial.setPosition(this.centre.x, this.centre.y);
-      this.word.setPosition(this.centre.x, box.y - px(2, k));
+      this.banner
+        .setPosition(Math.round(this.centre.x - this.banner.width / 2), box.y)
+        .setAlpha(1);
+      this.wordY = box.y - px(2, k);
+      this.word.setPosition(this.centre.x, this.wordY);
+      this.drawVignette(width, height);
     });
 
     this.drawRings();
     this.drawCracks();
     this.placeNeedle();
     this.createControls();
+    this.startPressure();
+  }
+
+  /** The pressure for this dig right now (DIGTIER, data/juice.ts). */
+  private get pressure() {
+    return digPressure(
+      this.digData.item.rarity,
+      this.inDanger,
+      gameStore.get().settings.reduceMotion,
+    );
+  }
+
+  /** One more miss would break the item. */
+  private get inDanger(): boolean {
+    return (
+      this.dig.misses === MISSES_TO_BREAK - 1 && this.dig.minCondition <= 0
+    );
+  }
+
+  /**
+   * As the dig opens: the banner drops in, the music dips, rare and up play
+   * a sting and jolt the camera, the aura starts breathing. The rarer the
+   * item, the more of each (DIG_PRESSURE in data/juice.ts).
+   */
+  private startPressure(): void {
+    const { rarity } = this.digData.item;
+    const pressure = this.pressure;
+    const reduceMotion = gameStore.get().settings.reduceMotion;
+    duckMusic(pressure.musicLevel);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => duckMusic(1));
+    const sting = DIG_OPEN_SOUNDS[rarity];
+    if (sting) playSfx(sting);
+    this.shakeBoth(pressure.openShakeMs, pressure.openShakeIntensity);
+    // The first heartbeat comes half a beat in.
+    this.beatInMs = pressure.heartbeatMs / 2;
+
+    this.drawAura();
+    if (reduceMotion) {
+      this.aura.setAlpha(0.7);
+      return;
+    }
+    this.aura.setAlpha(0.35);
+    this.tweens.add({
+      targets: this.aura,
+      alpha: 1,
+      duration: pressure.auraMs / 2,
+      ease: 'Sine.easeInOut',
+      yoyo: true,
+      repeat: -1,
+    });
+    const restY = this.banner.y;
+    this.banner.setY(restY - px(10, this.k)).setAlpha(0);
+    this.tweens.add({
+      targets: this.banner,
+      y: restY,
+      alpha: 1,
+      duration: 260,
+      ease: 'Back.easeOut',
+      onUpdate: () => this.banner.setY(Math.round(this.banner.y)),
+    });
+  }
+
+  /** Shakes this overlay and the beach behind it together. */
+  private shakeBoth(durationMs: number, intensity: number): void {
+    shake(this.cameras.main, durationMs, intensity);
+    shake(this.scene.get(SceneKey.Run).cameras.main, durationMs, intensity);
+  }
+
+  /** A heartbeat: the thump, and the edges darken for a moment. */
+  private heartbeat(): void {
+    playSfx('heartbeat');
+    if (gameStore.get().settings.reduceMotion) return;
+    this.tweens.killTweensOf(this.vignette);
+    this.vignette.setAlpha(1);
+    this.tweens.add({
+      targets: this.vignette,
+      alpha: VIGNETTE_REST,
+      duration: 350,
+      ease: 'Quad.easeOut',
+    });
+  }
+
+  /**
+   * The tier's name on a ribbon in its colour, with a dark drop shadow so the
+   * light text reads on every tier.
+   */
+  private createBanner(): Phaser.GameObjects.Container {
+    const { k, a } = this;
+    const { rarity } = this.digData.item;
+    const ramp = RARITY_RAMP[rarity];
+    const label = t(`dig.tier.${rarity}`);
+    const size = fontSize(16, k);
+    const shadow = this.add
+      .bitmapText(0, 0, PIXEL_FONT, label, size)
+      .setTint(color('o'));
+    const text = this.add
+      .bitmapText(0, 0, PIXEL_FONT, label, size)
+      .setTint(color('W'));
+    const padX = px(BANNER_PAD_X, k);
+    const padY = px(BANNER_PAD_Y, k);
+    const width = Math.ceil(text.width) + 2 * padX;
+    const height = Math.ceil(text.height) + 2 * padY;
+    text.setPosition(padX, padY);
+    shadow.setPosition(padX, padY + a);
+    const back = this.add
+      .graphics()
+      .fillStyle(color('o'))
+      .fillRect(0, 0, width, height)
+      .fillStyle(color(ramp.base))
+      .fillRect(a, a, width - 2 * a, height - 2 * a)
+      .fillStyle(color(ramp.light))
+      .fillRect(a, a, width - 2 * a, a)
+      .fillStyle(color(ramp.dark))
+      .fillRect(a, height - 2 * a, width - 2 * a, a);
+    return this.add
+      .container(0, 0, [back, shadow, text])
+      .setSize(width, height);
+  }
+
+  /** The glow behind the "?" in the tier's colours. */
+  private drawAura(): void {
+    const s = itemSlotScale(this.k);
+    const size = ITEM_SLOT_SIZE * s;
+    const ramp = RARITY_RAMP[this.digData.item.rarity];
+    this.aura
+      .clear()
+      .fillStyle(color(ramp.base), 0.3)
+      .fillCircle(0, 0, size * 0.78)
+      .fillStyle(color(ramp.light), 0.3)
+      .fillCircle(0, 0, size * 0.62);
+  }
+
+  /**
+   * Darkens the screen's edges in steps (pixel art, no soft gradient): the
+   * outermost step is the darkest. Red when one miss would break the item.
+   */
+  private drawVignette(width: number, height: number): void {
+    const { vignette, danger } = this.pressure;
+    this.vignette.clear();
+    if (vignette <= 0) return;
+    const step = px(VIGNETTE_STEP, this.k);
+    const fill = color(danger ? 'E' : 'o');
+    for (let i = 0; i < VIGNETTE_STEPS; i++) {
+      const alpha = vignette * (1 - i / VIGNETTE_STEPS);
+      const inset = i * step;
+      const w = width - 2 * inset;
+      const h = height - 2 * inset;
+      this.vignette
+        .fillStyle(fill, alpha)
+        .fillRect(inset, inset, w, step)
+        .fillRect(inset, height - inset - step, w, step)
+        .fillRect(inset, inset + step, step, h - 2 * step)
+        .fillRect(width - inset - step, inset + step, step, h - 2 * step);
+    }
   }
 
   /** For the tutorial's hints (R2). */
@@ -230,6 +424,12 @@ export class DigScene extends Phaser.Scene {
     const slow = this.digData.slowStart && this.hits === 0;
     advance(this.dig, slow ? delta * TUTORIAL_DIG_SPEED : delta);
     this.placeNeedle();
+    const { heartbeatMs } = this.pressure;
+    if (heartbeatMs <= 0) return;
+    this.beatInMs -= delta;
+    if (this.beatInMs > 0) return;
+    this.heartbeat();
+    this.beatInMs = heartbeatMs;
   }
 
   private createControls(): void {
@@ -281,12 +481,17 @@ export class DigScene extends Phaser.Scene {
       this.showFlash({ kind: 'hit', ...target });
       this.pop('Nice!', 'y');
       this.puffSand();
+      const { hitShakeMs, hitShakeIntensity } = this.pressure;
+      if (!last) this.shakeBoth(hitShakeMs, hitShakeIntensity);
     } else {
       if (!last) playSfx('digMiss');
       this.showFlash({ kind: 'miss' });
       this.pop('Crack!', 'k');
       this.drawCracks();
       if (!gameStore.get().settings.reduceMotion) this.shake();
+      // Maybe in danger now: red edges, and the next heartbeat comes sooner.
+      this.drawVignette(this.scale.width, this.scale.height);
+      this.beatInMs = Math.min(this.beatInMs, this.pressure.heartbeatMs);
     }
 
     if (last) this.showResult();
@@ -346,8 +551,12 @@ export class DigScene extends Phaser.Scene {
       this.arc(stepRadius, stepWidth, key, from, to);
     });
 
+    // The rim is in the tier's colour (DIGTIER), so the dial says how rare.
     this.rings
-      .lineStyle(px(RIM_WIDTH, k), color('b'))
+      .lineStyle(
+        px(RIM_WIDTH, k),
+        color(RARITY_RAMP[this.digData.item.rarity].base),
+      )
       .strokeCircle(0, 0, px(RIM_RADIUS, k));
 
     const trackRadius = px(TRACK_RADIUS, k);
@@ -439,7 +648,7 @@ export class DigScene extends Phaser.Scene {
       }
     }
     this.warn.clear();
-    if (this.dig.misses === MISSES_TO_BREAK - 1 && this.dig.minCondition <= 0) {
+    if (this.inDanger) {
       const size = ITEM_SLOT_SIZE * s;
       this.warn
         .lineStyle(FRAME_BORDER * s, color('O'))
@@ -449,7 +658,7 @@ export class DigScene extends Phaser.Scene {
 
   /** A word pops up above the dial and fades. Reduce motion: it only fades. */
   private pop(text: string, key: PaletteKey): void {
-    const y = this.centre.y - px(DIAL_RADIUS + 2, this.k);
+    const y = this.wordY;
     this.tweens.killTweensOf(this.word);
     this.word.setText(text).setTint(color(key)).setAlpha(1).setY(y);
     const still = gameStore.get().settings.reduceMotion;
@@ -518,6 +727,11 @@ export class DigScene extends Phaser.Scene {
     this.done = true;
     this.needle.setVisible(false);
     this.drawRings();
+    // The pressure lets go: the edges clear, the aura gives way to the find.
+    this.tweens.killTweensOf([this.vignette, this.aura]);
+    this.aura.setVisible(false);
+    this.tweens.add({ targets: this.vignette, alpha: 0, duration: 300 });
+    duckMusic(1);
     const reduceMotion = gameStore.get().settings.reduceMotion;
     if (this.dig.status === 'broken') {
       playSfx('itemBreak');
