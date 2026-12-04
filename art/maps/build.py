@@ -9,6 +9,7 @@ the painting's own pixels pushed up and down the sand; nothing is redrawn.
 """
 import json
 import os
+import subprocess
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -18,8 +19,10 @@ import shapes
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "../../public/assets/maps")
+# Shapes are traced on a 1536x864 grid; a bigger picture (the beach is
+# 3840x2160) has them scaled up to its own pixels.
 W, H = 1536, 864
-TILE = 16  # Tiled's grid in the picture; the game draws it at 2x
+TILE = 16  # Tiled's grid
 CELL = 4  # collision detail, in picture pixels
 BLOCK = 8  # dig area detail
 COLS, ROWS = W // CELL, H // CELL
@@ -27,10 +30,17 @@ COLS, ROWS = W // CELL, H // CELL
 WALK = (12, 69, W - 12, H - 4)
 EDGE = 32  # targets stay this far from the picture's edge
 
-SHORE_H = 288
-FRAMES = 20
-SHEET_COLS = 2
+SHORE_H = 288  # on the 1536 grid
+FRAMES = 16
+PER_SHEET = 4  # frames stacked in each sheet, so each stays under 4096 px
 GAP = 2
+
+
+def small(img):
+    """The picture on the 1536x864 grid the shapes were traced on."""
+    if img.shape[1] == W:
+        return img
+    return np.array(Image.fromarray(img).resize((W, H), Image.LANCZOS))
 
 
 def load(name):
@@ -108,7 +118,8 @@ def reachable(solid, start):
 
 
 def write_map(name, spec, img):
-    solid = solid_mask(name, spec, img)
+    k = img.shape[1] / W  # picture pixels per grid pixel
+    solid = solid_mask(name, spec, small(img))
     ok = reachable(solid, spec["start"])
     ok &= ~nd.binary_dilation(solid, np.ones((7, 7), bool))
     for x0, y0, x1, y1 in spec["no_dig"]:
@@ -117,13 +128,14 @@ def write_map(name, spec, img):
     ok[:e] = ok[-e:] = False
     ok[:, :e] = ok[:, -e:] = False
     # Coarser blocks than the walls: far fewer rectangles.
-    k = BLOCK // CELL
-    blocks = ok.reshape(ROWS // k, k, COLS // k, k).all((1, 3))
+    b = BLOCK // CELL
+    blocks = ok.reshape(ROWS // b, b, COLS // b, b).all((1, 3))
     blocks = rects(blocks, BLOCK)
     walls = rects(solid, CELL)
     oid = iter(range(1, 100000))
     obj = lambda x, y, w, h, n="", **kw: dict(
-        id=next(oid), name=n, type="", x=x, y=y, width=w, height=h,
+        id=next(oid), name=n, type="", x=round(x * k), y=round(y * k),
+        width=round(w * k), height=round(h * k),
         rotation=0, visible=True, **kw)
     group = lambda i, n, color, o: dict(
         id=i, name=n, type="objectgroup", draworder="topdown", color=color,
@@ -137,7 +149,10 @@ def write_map(name, spec, img):
     ]
     tmj = dict(type="map", version="1.10", tiledversion="1.10.2", infinite=False,
                orientation="orthogonal", renderorder="right-down",
-               width=W // TILE, height=H // TILE, tilewidth=TILE, tileheight=TILE,
+               width=img.shape[1] // TILE, height=img.shape[0] // TILE,
+               tilewidth=TILE, tileheight=TILE,
+               # World pixels per picture pixel (src/systems/tiledMap.ts).
+               properties=[dict(name="scale", type="float", value=spec["scale"])],
                nextlayerid=4, nextobjectid=next(oid), layers=layers, tilesets=[])
     with open(f"{OUT}/{name}.tmj", "w") as f:
         json.dump(tmj, f, separators=(",", ":"))
@@ -150,39 +165,42 @@ def write_map(name, spec, img):
 
 
 def shore_frames(img):
-    """The sea strip, FRAMES times: water and foam slide up the sand and back."""
-    still = Image.new("L", (W, SHORE_H))
+    """The sea strip, FRAMES times: water and foam slide up the sand and back.
+    Distances are on the 1536 grid, times k in the picture's own pixels."""
+    k = img.shape[1] / W
+    w, sh = img.shape[1], round(SHORE_H * k)
+    still = Image.new("L", (w, sh))
     d = ImageDraw.Draw(still)
     for x0, y0, x1, y1 in shapes.BEACH_STILL:
-        d.rectangle((x0, y0, x1 - 1, y1 - 1), fill=1)
+        d.rectangle((x0 * k, y0 * k, x1 * k - 1, y1 * k - 1), fill=1)
     for e in shapes.BEACH_ROCKS:
-        d.ellipse(e, fill=1)
+        d.ellipse([v * k for v in e], fill=1)
     still = np.array(still, bool)
-    src = img[:SHORE_H]
+    src = img[:sh]
     # What's behind the still things: the nearest water or sand.
     idx = nd.distance_transform_edt(still, return_distances=False, return_indices=True)
     plate = src[idx[0], idx[1]]
 
-    line = shoreline(img)
-    xs, ys = np.meshgrid(np.arange(W), np.arange(SHORE_H))
+    line = np.interp(np.arange(w) / k, np.arange(W), shoreline(small(img))) * k
+    xs, ys = np.meshgrid(np.arange(w), np.arange(sh))
     depth = line[None, :] - ys  # > 0 in the sea
     # Full push at the foam; gone 24 px up the sand, so dry sand never moves,
     # and gentler out at sea.
-    push = np.where(depth >= 0, 0.25 + 0.75 * np.exp(-np.maximum(depth, 0) / 55),
-                    np.clip(1 + depth / 24, 0, 1))
-    sway = np.clip(depth / 30, 0, 1)
+    push = np.where(depth >= 0, 0.25 + 0.75 * np.exp(-np.maximum(depth, 0) / (55 * k)),
+                    np.clip(1 + depth / (24 * k), 0, 1))
+    sway = np.clip(depth / (30 * k), 0, 1)
     frames = []
     for f in range(FRAMES):
         t = 2 * np.pi * f / FRAMES
-        x = 2 * np.pi * xs / W
+        x = 2 * np.pi * xs / w
         # Whole waves across the picture and whole turns of t, so it loops.
         wave = 0.7 * np.sin(t + 3 * x) + 0.3 * np.sin(t - 7 * x + 1)
-        dy = np.rint(6 * wave * push).astype(int)
-        dx = np.rint(1.4 * sway * np.sin(t + ys / 9)).astype(int)
-        out = plate[np.clip(ys - dy, 0, SHORE_H - 1), np.clip(xs + dx, 0, W - 1)].copy()
+        dy = np.rint(6 * k * wave * push).astype(int)
+        dx = np.rint(1.4 * k * sway * np.sin(t + ys / (9 * k))).astype(int)
+        out = plate[np.clip(ys - dy, 0, sh - 1), np.clip(xs + dx, 0, w - 1)].copy()
         out[still] = src[still]
         # The strip's last rows must match the picture under it.
-        out[-4:] = src[-4:]
+        out[-round(4 * k):] = src[-round(4 * k):]
         frames.append(out)
     return frames
 
@@ -194,14 +212,18 @@ def main():
         write_map(name, spec, img)
     frames = shore_frames(load("beach"))
     # Each frame's edge repeats into the gap after it, or a line of the next
-    # frame shows at the strip's bottom.
-    rows = -(-FRAMES // SHEET_COLS)
-    sheet = np.vstack([
-        np.hstack([np.pad(f, ((0, GAP), (0, GAP), (0, 0)), mode="edge")
-                   for f in frames[r * SHEET_COLS:(r + 1) * SHEET_COLS]])
-        for r in range(rows)])
-    Image.fromarray(sheet).save(f"{OUT}/beach-shore.webp", lossless=True, method=6)
-    print("shore", sheet.shape, os.path.getsize(f"{OUT}/beach-shore.webp") // 1024, "KB")
+    # frame shows at the strip's bottom. Lossy at high quality with sharp
+    # colour edges: lossless is about 1.5 MB a frame.
+    for i in range(0, FRAMES, PER_SHEET):
+        sheet = np.vstack([np.pad(f, ((0, GAP), (0, GAP), (0, 0)), mode="edge")
+                           for f in frames[i:i + PER_SHEET]])
+        tmp = f"{OUT}/shore.png"
+        Image.fromarray(sheet).save(tmp)
+        out = f"{OUT}/beach-shore-{i // PER_SHEET}.webp"
+        subprocess.run(["cwebp", "-quiet", "-q", "82", "-sharp_yuv", "-m", "6", tmp, "-o", out],
+                       check=True)
+        os.remove(tmp)
+        print(out, sheet.shape, os.path.getsize(out) // 1024, "KB")
 
 
 if __name__ == "__main__":

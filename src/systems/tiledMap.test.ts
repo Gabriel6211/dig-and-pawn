@@ -69,6 +69,7 @@ const inside = (r: Rect, x: number, y: number) =>
 describe('readRunMap', () => {
   it('reads the size, collision, spawn areas and start, at 2x', () => {
     expect(readRunMap(tinyMap())).toEqual({
+      scale: 2,
       width: 640,
       height: 320,
       collision: [{ x: 0, y: 0, width: 200, height: 100 }],
@@ -113,12 +114,13 @@ describe.each(LOCATIONS.map((l) => l.id))('the %s map', (id) => {
   const tiled = JSON.parse(json ?? '{}') as TiledMap;
   const map = readRunMap(tiled);
 
-  it('is the picture itself, 3072x1728 in the world', () => {
+  it('is the picture itself, 16:9 and at least 3072 wide', () => {
     expect(tiled.layers.find((l) => l.type === 'imagelayer')).toMatchObject({
       name: BACKGROUND_LAYER,
       image: `${id}.webp`,
     });
-    expect([map.width, map.height]).toEqual([3072, 1728]);
+    expect(map.width).toBeGreaterThanOrEqual(3072);
+    expect(map.width / map.height).toBeCloseTo(16 / 9);
   });
 
   it('keeps spawn areas inside the map, away from the edges', () => {

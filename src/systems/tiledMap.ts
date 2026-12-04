@@ -41,10 +41,14 @@ export interface TiledMap {
   tilewidth: number;
   tileheight: number;
   layers: TiledLayer[];
+  /** Custom properties; `scale` = world pixels per picture pixel. */
+  properties?: { name: string; value: unknown }[];
 }
 
 /** What a run needs from its map, in world pixels. */
 export interface RunMap {
+  /** World pixels per picture pixel (the map's `scale` property). */
+  scale: number;
   width: number;
   height: number;
   /** Walls: the player can't enter these and no target is buried in them. */
@@ -55,11 +59,18 @@ export interface RunMap {
 }
 
 /**
- * The painted maps are drawn at 2x: one pixel of the picture covers 2x2 game
- * pixels. Shapes in the .tmj are in the picture's pixels, so in Tiled they
- * line up with it; readRunMap scales them to world pixels.
+ * How much a painted map is enlarged when the map doesn't say (its `scale`
+ * property): 2 = one pixel of the picture covers 2x2 game pixels. Shapes in
+ * the .tmj are in the picture's pixels, so in Tiled they line up with it;
+ * readRunMap scales them to world pixels.
  */
 export const MAP_SCALE = 2;
+
+/** The map's `scale` property, or MAP_SCALE. */
+export function mapScale(map: TiledMap): number {
+  const value = map.properties?.find((p) => p.name === 'scale')?.value;
+  return typeof value === 'number' && value > 0 ? value : MAP_SCALE;
+}
 
 export const BACKGROUND_LAYER = 'background';
 export const COLLISION_LAYER = 'collision';
@@ -72,6 +83,7 @@ export const PLAYER_START = 'player-start';
  * starting a run with nowhere to dig.
  */
 export function readRunMap(map: TiledMap): RunMap {
+  const scale = mapScale(map);
   const objects = (name: string) => {
     const layer = map.layers.find((l) => l.name === name);
     if (!layer || layer.type !== 'objectgroup') {
@@ -86,10 +98,10 @@ export function readRunMap(map: TiledMap): RunMap {
       );
     }
     return {
-      x: o.x * MAP_SCALE,
-      y: o.y * MAP_SCALE,
-      width: o.width * MAP_SCALE,
-      height: o.height * MAP_SCALE,
+      x: o.x * scale,
+      y: o.y * scale,
+      width: o.width * scale,
+      height: o.height * scale,
     };
   };
 
@@ -104,13 +116,14 @@ export function readRunMap(map: TiledMap): RunMap {
   }
 
   return {
-    width: map.width * map.tilewidth * MAP_SCALE,
-    height: map.height * map.tileheight * MAP_SCALE,
+    scale,
+    width: map.width * map.tilewidth * scale,
+    height: map.height * map.tileheight * scale,
     collision: objects(COLLISION_LAYER).map((o) => toRect(o, COLLISION_LAYER)),
     spawnAreas,
     playerStart: {
-      x: Math.round(start.x * MAP_SCALE),
-      y: Math.round(start.y * MAP_SCALE),
+      x: Math.round(start.x * scale),
+      y: Math.round(start.y * scale),
     },
   };
 }

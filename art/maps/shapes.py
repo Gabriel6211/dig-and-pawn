@@ -17,7 +17,8 @@ def around(points, w, h):
 
 
 BEACH = {
-    "start": (768, 820),
+    "scale": 1,  # its picture is 3840x2160
+    "start": (768, 728),
     "solid": [
         (93, 300, 188, 348),  # boat
         (180, 294, 208, 310),  # oar
@@ -45,6 +46,7 @@ BEACH = {
 }
 
 BATTLEFIELD = {
+    "scale": 2,
     "start": (57, 768),
     "solid": [
         # Barbed wire.
@@ -143,6 +145,7 @@ BATTLEFIELD = {
 BATTLEFIELD["no_dig"] = BATTLEFIELD["open"]
 
 RUINS = {
+    "scale": 2,
     "start": (768, 832),
     "solid": [
         (565, 52, 973, 328), (743, 328, 796, 348),  # temple, foot of its stairs

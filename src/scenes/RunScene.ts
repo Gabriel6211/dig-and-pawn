@@ -60,7 +60,6 @@ import { locationToday } from '../systems/dailyEvents';
 import { completedSets, newlyCompletedSets } from '../systems/collection';
 import { finishRun, type RunStats } from '../systems/runSummary';
 import {
-  MAP_SCALE,
   readRunMap,
   spawnAreaFor,
   type RunMap,
@@ -379,17 +378,21 @@ export class RunScene extends Phaser.Scene {
   private buildMap(): Phaser.Physics.Arcade.StaticGroup {
     const def = mapFor(this.location.id);
     this.map = readRunMap(this.cache.json.get(def.key) as TiledMap);
-    this.add.image(0, 0, def.imageKey).setOrigin(0, 0).setScale(MAP_SCALE);
+    const { scale } = this.map;
+    this.add.image(0, 0, def.imageKey).setOrigin(0, 0).setScale(scale);
     this.strip = null;
     if (def.strip) {
-      const { key, frameMs } = def.strip;
+      const { key, files, frameMs } = def.strip;
+      const sheets = files.map((_, i) => `${key}-${i}`);
       this.strip = this.add
-        .sprite(0, 0, key, 0)
+        .sprite(0, 0, sheets[0], 0)
         .setOrigin(0, 0)
-        .setScale(MAP_SCALE);
+        .setScale(scale);
       this.strip.anims.create({
         key: 'loop',
-        frames: this.anims.generateFrameNumbers(key),
+        frames: sheets.flatMap((sheet) =>
+          this.anims.generateFrameNumbers(sheet),
+        ),
         frameRate: 1000 / frameMs,
         repeat: -1,
       });

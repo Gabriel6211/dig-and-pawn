@@ -19,8 +19,9 @@ export interface MapDef {
 
 /** A looping animation as wide as the map, from its top-left corner. */
 export interface MapStrip {
+  /** One sprite sheet per file, keyed `<key>-<index>`; frames play in order. */
   key: string;
-  file: string;
+  files: string[];
   /** Frame size, in the picture's pixels. */
   frameWidth: number;
   frameHeight: number;
@@ -46,11 +47,11 @@ function mapOf(id: string, strip?: MapStrip): MapDef {
 export const MAPS: Readonly<Record<string, MapDef>> = {
   beach: mapOf('beach', {
     key: 'map-strip-beach',
-    file: `${MAP_PATH}beach-shore.webp`,
-    frameWidth: 1536,
-    frameHeight: 288,
+    files: [0, 1, 2, 3].map((i) => `${MAP_PATH}beach-shore-${i}.webp`),
+    frameWidth: 3840,
+    frameHeight: 720,
     spacing: 2,
-    frameMs: 180, // 20 frames: a wave every 3.6 s
+    frameMs: 225, // 16 frames: a wave every 3.6 s
   }),
   battlefield: mapOf('battlefield'),
   ruins: mapOf('ruins'),
