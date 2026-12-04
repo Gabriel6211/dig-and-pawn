@@ -141,7 +141,7 @@ def write_map(name, spec, img):
                nextlayerid=4, nextobjectid=next(oid), layers=layers, tilesets=[])
     with open(f"{OUT}/{name}.tmj", "w") as f:
         json.dump(tmj, f, separators=(",", ":"))
-    # Lossless: 256 colours lost the purple umbrella, and lossy webp blurs edges.
+    # Lossless: lossy webp blurs the edges.
     Image.fromarray(img).save(f"{OUT}/{name}.webp", lossless=True, method=6)
     print(name, len(walls), "walls", len(blocks), "spawns",
           f"{sum(w * h for _, _, w, h in blocks) / W / H:.0%} diggable",
@@ -200,7 +200,7 @@ def main():
         np.hstack([np.pad(f, ((0, GAP), (0, GAP), (0, 0)), mode="edge")
                    for f in frames[r * SHEET_COLS:(r + 1) * SHEET_COLS]])
         for r in range(rows)])
-    Image.fromarray(sheet).save(f"{OUT}/beach-shore.webp", quality=78, method=6)
+    Image.fromarray(sheet).save(f"{OUT}/beach-shore.webp", lossless=True, method=6)
     print("shore", sheet.shape, os.path.getsize(f"{OUT}/beach-shore.webp") // 1024, "KB")
 
 

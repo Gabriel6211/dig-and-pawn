@@ -17,7 +17,7 @@ def around(points, w, h):
 
 
 BEACH = {
-    "start": (768, 712),
+    "start": (768, 820),
     "solid": [
         (93, 300, 188, 348),  # boat
         (180, 294, 208, 310),  # oar
@@ -45,7 +45,7 @@ BEACH = {
 }
 
 BATTLEFIELD = {
-    "start": (790, 418),
+    "start": (57, 768),
     "solid": [
         # Barbed wire.
         *[(a, 284, b, 291) for a, b in [(0, 88), (148, 344), (400, 664), (716, 926),
@@ -143,7 +143,7 @@ BATTLEFIELD = {
 BATTLEFIELD["no_dig"] = BATTLEFIELD["open"]
 
 RUINS = {
-    "start": (880, 660),
+    "start": (768, 832),
     "solid": [
         (565, 52, 973, 328), (743, 328, 796, 348),  # temple, foot of its stairs
         (697, 320, 720, 361), (817, 320, 840, 361),  # statues
@@ -211,8 +211,9 @@ RUINS = {
     ],
     "polygons": [],
     "open": [],
-    # Stone floors: nothing can be buried under the plaza or the path.
-    "no_dig": [(484, 0, 1052, 412), (714, 408, 820, 864)],
+    # Nothing under the plaza. The path stays diggable: the run starts on it,
+    # and the tutorial's first find has to be close by.
+    "no_dig": [(484, 0, 1052, 412)],
 }
 
 # Drawn on top of the moving water: the pier and anything the waves reach.
