@@ -34,6 +34,8 @@ SHORE_H = 288  # on the 1536 grid
 FRAMES = 16
 PER_SHEET = 4  # frames stacked in each sheet, so each stays under 4096 px
 GAP = 2
+# The beach is pixel art in 6x6 blocks: the waves move whole blocks only.
+GRID = 6
 
 
 def small(img):
@@ -195,8 +197,8 @@ def shore_frames(img):
         x = 2 * np.pi * xs / w
         # Whole waves across the picture and whole turns of t, so it loops.
         wave = 0.7 * np.sin(t + 3 * x) + 0.3 * np.sin(t - 7 * x + 1)
-        dy = np.rint(6 * k * wave * push).astype(int)
-        dx = np.rint(1.4 * k * sway * np.sin(t + ys / (9 * k))).astype(int)
+        dy = (np.rint(6 * k * wave * push / GRID) * GRID).astype(int)
+        dx = np.zeros_like(dy)  # sideways moves are under one art pixel
         out = plate[np.clip(ys - dy, 0, sh - 1), np.clip(xs + dx, 0, w - 1)].copy()
         out[still] = src[still]
         # The strip's last rows must match the picture under it.
@@ -212,15 +214,14 @@ def main():
         write_map(name, spec, img)
     frames = shore_frames(load("beach"))
     # Each frame's edge repeats into the gap after it, or a line of the next
-    # frame shows at the strip's bottom. Lossy at high quality with sharp
-    # colour edges: lossless is about 1.5 MB a frame.
+    # frame shows at the strip's bottom. Lossless: the pixel art has few colours.
     for i in range(0, FRAMES, PER_SHEET):
         sheet = np.vstack([np.pad(f, ((0, GAP), (0, GAP), (0, 0)), mode="edge")
                            for f in frames[i:i + PER_SHEET]])
         tmp = f"{OUT}/shore.png"
         Image.fromarray(sheet).save(tmp)
         out = f"{OUT}/beach-shore-{i // PER_SHEET}.webp"
-        subprocess.run(["cwebp", "-quiet", "-q", "82", "-sharp_yuv", "-m", "6", tmp, "-o", out],
+        subprocess.run(["cwebp", "-quiet", "-lossless", "-m", "6", tmp, "-o", out],
                        check=True)
         os.remove(tmp)
         print(out, sheet.shape, os.path.getsize(out) // 1024, "KB")
