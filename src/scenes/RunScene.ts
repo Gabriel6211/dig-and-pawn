@@ -60,14 +60,10 @@ import { locationToday } from '../systems/dailyEvents';
 import { completedSets, newlyCompletedSets } from '../systems/collection';
 import { finishRun, type RunStats } from '../systems/runSummary';
 import {
-  animationFrame,
-  DECORATION_LAYER,
-  GROUND_LAYER,
+  MAP_SCALE,
   readRunMap,
   spawnAreaFor,
-  tileAnimations,
   type RunMap,
-  type TileAnimation,
   type TiledMap,
 } from '../systems/tiledMap';
 import { Button } from '../ui/Button';
@@ -156,7 +152,7 @@ interface DirectionKeys {
  * (or end it early with the "End run" button or Esc, C10), then go to the
  * run summary.
  *
- * The ground comes from the location's Tiled map (A4, src/data/maps.ts).
+ * The ground is the location's painted map (src/data/maps.ts).
  * Collisions use Phaser's Arcade Physics: simple axis-aligned boxes. The
  * player is a moving body; the map's collision rectangles (sea, rocks,
  * driftwood) are static bodies (solid, never move), and the edge of the world
@@ -166,6 +162,8 @@ export class RunScene extends Phaser.Scene {
   private location: LocationDef = LOCATIONS[0];
   /** The map's walls, spawn areas and start, read in create(). */
   private map!: RunMap;
+  /** The moving sea, on maps that have one. */
+  private strip: Phaser.GameObjects.Sprite | null = null;
   private player!: Phaser.Physics.Arcade.Sprite;
   private playerBody!: Phaser.Physics.Arcade.Body;
   private keys!: DirectionKeys;
@@ -310,6 +308,7 @@ export class RunScene extends Phaser.Scene {
     const { skipped } = gameStore.get().onboarding;
     if (!this.clockHeld || skipped) this.remainingMs -= delta;
     this.showTime();
+    this.showStrip();
     if (timeIsUp(this.remainingMs, this.digging || this.choosingDrop)) {
       this.endRun();
       return;
@@ -373,25 +372,30 @@ export class RunScene extends Phaser.Scene {
   }
 
   /**
-   * Draws the location's Tiled map and returns its walls. The ground and
-   * decoration layers are drawn as tiles; each rectangle on the collision
-   * layer becomes an invisible static body (the tiles are only paint).
+   * Draws the location's picture, with its moving strip (the sea) on top, and
+   * returns its walls: each rectangle on the map's collision layer becomes an
+   * invisible static body (the picture is only paint).
    */
   private buildMap(): Phaser.Physics.Arcade.StaticGroup {
     const def = mapFor(this.location.id);
-    const tilemap = this.make.tilemap({ key: def.key });
-    const tileset = tilemap.addTilesetImage(def.tileset, def.tilesetKey);
-    if (!tileset) throw new Error(`${def.file} has no tileset ${def.tileset}`);
-    const layers = [GROUND_LAYER, DECORATION_LAYER].map((name) => {
-      const layer = tilemap.createLayer(name, tileset);
-      if (!layer) throw new Error(`${def.file} has no tile layer ${name}`);
-      return layer;
-    });
-
-    // The map's JSON as Tiled saved it, for the pure helpers in tiledMap.ts.
-    const json = this.cache.tilemap.get(def.key).data as TiledMap;
-    this.map = readRunMap(json);
-    this.animateTiles(layers, tileAnimations(json));
+    this.map = readRunMap(this.cache.json.get(def.key) as TiledMap);
+    this.add.image(0, 0, def.imageKey).setOrigin(0, 0).setScale(MAP_SCALE);
+    this.strip = null;
+    if (def.strip) {
+      const { key, frameMs } = def.strip;
+      this.strip = this.add
+        .sprite(0, 0, key, 0)
+        .setOrigin(0, 0)
+        .setScale(MAP_SCALE);
+      this.strip.anims.create({
+        key: 'loop',
+        frames: this.anims.generateFrameNumbers(key),
+        frameRate: 1000 / frameMs,
+        repeat: -1,
+      });
+      this.strip.play('loop');
+      this.showStrip();
+    }
 
     const solids = this.physics.add.staticGroup();
     for (const r of this.map.collision) {
@@ -400,39 +404,9 @@ export class RunScene extends Phaser.Scene {
     return solids;
   }
 
-  /**
-   * Plays the map's tile animations (the waves). Phaser 3 draws Tiled maps
-   * but ignores their animations, so each frame this switches every animated
-   * cell to the frame for the time since the run began. The scene's clock
-   * stops while the game is paused, so the waves freeze too.
-   */
-  private animateTiles(
-    layers: Phaser.Tilemaps.TilemapLayer[],
-    animations: TileAnimation[],
-  ): void {
-    const cells = animations.map((animation) => ({
-      animation,
-      shown: animation.tile,
-      tiles: layers.flatMap((layer) =>
-        layer.filterTiles(
-          (tile: Phaser.Tilemaps.Tile) => tile.index === animation.tile,
-        ),
-      ),
-    }));
-    let elapsed = 0;
-    const step = (_time: number, delta: number) => {
-      elapsed += delta;
-      for (const cell of cells) {
-        const frame = animationFrame(cell.animation, elapsed);
-        if (frame === cell.shown) continue;
-        cell.shown = frame;
-        for (const tile of cell.tiles) tile.index = frame;
-      }
-    };
-    this.events.on(Phaser.Scenes.Events.UPDATE, step);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () =>
-      this.events.off(Phaser.Scenes.Events.UPDATE, step),
-    );
+  /** With "reduce motion" the still picture underneath shows instead. */
+  private showStrip(): void {
+    this.strip?.setVisible(!gameStore.get().settings.reduceMotion);
   }
 
   private createPlayer(

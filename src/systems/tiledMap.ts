@@ -2,8 +2,8 @@
  * Reads what the game needs out of a Tiled map (A4). Pure: works on the map's
  * JSON, so tests can check the real beach map without Phaser.
  *
- * Tiled saves a map as JSON (.tmj): tile layers are grids of tile numbers,
- * object layers are lists of shapes. The run uses two object layers:
+ * Tiled saves a map as JSON (.tmj). Ours are one image layer (the painted
+ * picture) with two object layers, lists of shapes, over it:
  * - `collision`: rectangles you can't walk through (sea, rocks, driftwood).
  * - `spawns`: rectangles where targets may be buried, plus a point named
  *   `player-start` where the run begins.
@@ -27,23 +27,11 @@ export interface TiledObject {
 
 export interface TiledLayer {
   name: string;
-  /** 'tilelayer' or 'objectgroup' (also 'imagelayer', 'group'; not used). */
+  /** 'imagelayer' (the picture) or 'objectgroup' (shapes). */
   type: string;
-  /** Tile layers: one tile number per cell, row by row; 0 = empty. */
-  data?: number[];
+  /** Image layers: the picture's file, next to the map. */
+  image?: string;
   objects?: TiledObject[];
-}
-
-/** A tile with an animation: frames are tile ids in the same tileset. */
-export interface TiledTileData {
-  id: number;
-  animation?: { tileid: number; duration: number }[];
-}
-
-export interface TiledTileset {
-  firstgid: number;
-  name: string;
-  tiles?: TiledTileData[];
 }
 
 /** The parts of a Tiled JSON map this game reads. */
@@ -53,7 +41,6 @@ export interface TiledMap {
   tilewidth: number;
   tileheight: number;
   layers: TiledLayer[];
-  tilesets: TiledTileset[];
 }
 
 /** What a run needs from its map, in world pixels. */
@@ -67,9 +54,14 @@ export interface RunMap {
   playerStart: Point;
 }
 
-/** Tile layers, drawn in this order (the player walks on top of both). */
-export const GROUND_LAYER = 'ground';
-export const DECORATION_LAYER = 'decoration';
+/**
+ * The painted maps are drawn at 2x: one pixel of the picture covers 2x2 game
+ * pixels. Shapes in the .tmj are in the picture's pixels, so in Tiled they
+ * line up with it; readRunMap scales them to world pixels.
+ */
+export const MAP_SCALE = 2;
+
+export const BACKGROUND_LAYER = 'background';
 export const COLLISION_LAYER = 'collision';
 export const SPAWNS_LAYER = 'spawns';
 export const PLAYER_START = 'player-start';
@@ -93,7 +85,12 @@ export function readRunMap(map: TiledMap): RunMap {
         `"${layer}" object ${o.id} (${o.name}) must be a rectangle`,
       );
     }
-    return { x: o.x, y: o.y, width: o.width, height: o.height };
+    return {
+      x: o.x * MAP_SCALE,
+      y: o.y * MAP_SCALE,
+      width: o.width * MAP_SCALE,
+      height: o.height * MAP_SCALE,
+    };
   };
 
   const spawnObjects = objects(SPAWNS_LAYER);
@@ -107,11 +104,14 @@ export function readRunMap(map: TiledMap): RunMap {
   }
 
   return {
-    width: map.width * map.tilewidth,
-    height: map.height * map.tileheight,
+    width: map.width * map.tilewidth * MAP_SCALE,
+    height: map.height * map.tileheight * MAP_SCALE,
     collision: objects(COLLISION_LAYER).map((o) => toRect(o, COLLISION_LAYER)),
     spawnAreas,
-    playerStart: { x: Math.round(start.x), y: Math.round(start.y) },
+    playerStart: {
+      x: Math.round(start.x * MAP_SCALE),
+      y: Math.round(start.y * MAP_SCALE),
+    },
   };
 }
 
@@ -136,48 +136,4 @@ export function spawnAreaFor(
     keepClear: map.playerStart,
     keepClearRadius,
   };
-}
-
-/**
- * An animated tile: while the map runs, every cell showing `tile` cycles
- * through `frames`. Tile numbers here are Phaser's tile indexes (Tiled's tile
- * id + the tileset's firstgid), the numbers a tile layer stores.
- */
-export interface TileAnimation {
-  tile: number;
-  frames: { tile: number; durationMs: number }[];
-}
-
-/**
- * The tile animations defined in the map's tilesets. Phaser 3 draws a Tiled
- * map but doesn't play its tile animations, so the run scene does that with
- * these and animationFrame().
- */
-export function tileAnimations(map: TiledMap): TileAnimation[] {
-  return map.tilesets.flatMap((tileset) =>
-    (tileset.tiles ?? [])
-      .filter((tile) => (tile.animation?.length ?? 0) > 0)
-      .map((tile) => ({
-        tile: tileset.firstgid + tile.id,
-        frames: (tile.animation ?? []).map((frame) => ({
-          tile: tileset.firstgid + frame.tileid,
-          durationMs: frame.duration,
-        })),
-      })),
-  );
-}
-
-/** The frame (tile index) an animation shows `elapsedMs` after it started. It loops. */
-export function animationFrame(
-  animation: TileAnimation,
-  elapsedMs: number,
-): number {
-  const total = animation.frames.reduce((sum, f) => sum + f.durationMs, 0);
-  if (total <= 0) return animation.tile;
-  let t = elapsedMs % total;
-  for (const frame of animation.frames) {
-    if (t < frame.durationMs) return frame.tile;
-    t -= frame.durationMs;
-  }
-  return animation.frames[animation.frames.length - 1].tile;
 }

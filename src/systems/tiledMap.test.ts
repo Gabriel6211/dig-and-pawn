@@ -12,15 +12,11 @@ import { locationToday } from './dailyEvents';
 import { createRng } from './rng';
 import { createNewGame } from './state';
 import {
-  animationFrame,
-  DECORATION_LAYER,
-  GROUND_LAYER,
+  BACKGROUND_LAYER,
   readRunMap,
   spawnAreaFor,
-  tileAnimations,
   type TiledMap,
   type TiledObject,
-  type TileAnimation,
 } from './tiledMap';
 
 // The real map files, read at test time by Vite as text.
@@ -65,20 +61,19 @@ const tinyMap = (): TiledMap => ({
       ],
     },
   ],
-  tilesets: [],
 });
 
 const inside = (r: Rect, x: number, y: number) =>
   x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
 
 describe('readRunMap', () => {
-  it('reads the size, collision, spawn areas and start', () => {
+  it('reads the size, collision, spawn areas and start, at 2x', () => {
     expect(readRunMap(tinyMap())).toEqual({
-      width: 320,
-      height: 160,
-      collision: [{ x: 0, y: 0, width: 100, height: 50 }],
-      spawnAreas: [{ x: 64, y: 64, width: 100, height: 50 }],
-      playerStart: { x: 150, y: 40 },
+      width: 640,
+      height: 320,
+      collision: [{ x: 0, y: 0, width: 200, height: 100 }],
+      spawnAreas: [{ x: 128, y: 128, width: 200, height: 100 }],
+      playerStart: { x: 300, y: 80 },
     });
   });
 
@@ -100,56 +95,9 @@ describe('readRunMap', () => {
 describe('spawnAreaFor', () => {
   it('pads every solid rectangle and keeps the start clear', () => {
     const area = spawnAreaFor(readRunMap(tinyMap()), 10, 99);
-    expect(area.blocked).toEqual([{ x: -10, y: -10, width: 120, height: 70 }]);
-    expect(area.keepClear).toEqual({ x: 150, y: 40 });
+    expect(area.blocked).toEqual([{ x: -10, y: -10, width: 220, height: 120 }]);
+    expect(area.keepClear).toEqual({ x: 300, y: 80 });
     expect(area.keepClearRadius).toBe(99);
-  });
-});
-
-describe('tile animations', () => {
-  const map = tinyMap();
-  map.tilesets = [
-    {
-      firstgid: 1,
-      name: 'tiles',
-      tiles: [
-        { id: 4 }, // not animated
-        {
-          id: 8,
-          animation: [
-            { tileid: 8, duration: 100 },
-            { tileid: 9, duration: 200 },
-          ],
-        },
-      ],
-    },
-  ];
-  const [wave] = tileAnimations(map);
-
-  it('lists animated tiles as Phaser tile indexes (id + firstgid)', () => {
-    expect(tileAnimations(map)).toEqual([
-      {
-        tile: 9,
-        frames: [
-          { tile: 9, durationMs: 100 },
-          { tile: 10, durationMs: 200 },
-        ],
-      },
-    ]);
-  });
-
-  it('picks the frame for the time, and loops', () => {
-    expect(animationFrame(wave, 0)).toBe(9);
-    expect(animationFrame(wave, 99)).toBe(9);
-    expect(animationFrame(wave, 100)).toBe(10);
-    expect(animationFrame(wave, 299)).toBe(10);
-    expect(animationFrame(wave, 300)).toBe(9);
-    expect(animationFrame(wave, 3_000_150)).toBe(10);
-  });
-
-  it('shows the first tile if the frames have no length', () => {
-    const still: TileAnimation = { tile: 5, frames: [] };
-    expect(animationFrame(still, 1234)).toBe(5);
   });
 });
 
@@ -164,28 +112,13 @@ describe.each(LOCATIONS.map((l) => l.id))('the %s map', (id) => {
   });
   const tiled = JSON.parse(json ?? '{}') as TiledMap;
   const map = readRunMap(tiled);
-  const layer = (name: string) => tiled.layers.find((l) => l.name === name);
 
-  it('uses 32x32 tiles and its own tileset, embedded', () => {
-    expect(tiled.tilewidth).toBe(32);
-    expect(tiled.tileheight).toBe(32);
-    expect(tiled.tilesets).toHaveLength(1);
-    // Phaser can't load a tileset saved in its own file (.tsx/.tsj).
-    expect(tiled.tilesets[0]).toMatchObject({
-      name: MAPS[id].tileset,
-      image: `tiles-${id}.png`,
-      firstgid: 1,
+  it('is the picture itself, 3072x1728 in the world', () => {
+    expect(tiled.layers.find((l) => l.type === 'imagelayer')).toMatchObject({
+      name: BACKGROUND_LAYER,
+      image: `${id}.png`,
     });
-  });
-
-  it('has a full ground layer and a decoration layer using only real tiles', () => {
-    const count = (tiled.tilesets[0] as { tilecount?: number }).tilecount ?? 0;
-    const ground = layer(GROUND_LAYER)?.data ?? [];
-    expect(ground).toHaveLength(tiled.width * tiled.height);
-    expect(ground.every((gid) => gid >= 1 && gid <= count)).toBe(true);
-    const decoration = layer(DECORATION_LAYER)?.data ?? [];
-    expect(decoration).toHaveLength(tiled.width * tiled.height);
-    expect(decoration.every((gid) => gid >= 0 && gid <= count)).toBe(true);
+    expect([map.width, map.height]).toEqual([3072, 1728]);
   });
 
   it('keeps spawn areas inside the map, away from the edges', () => {

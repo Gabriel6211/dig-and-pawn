@@ -66,7 +66,7 @@ export interface DetectorStats {
 }
 
 /** Spawning tries this many random spots per target before giving up. */
-const TRIES_PER_TARGET = 200;
+const TRIES_PER_TARGET = 400;
 
 /** Random spots tried for each target near the start (TARGET_TRAIL_COUNT). */
 const TRAIL_TRIES = 60;
