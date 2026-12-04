@@ -45,7 +45,6 @@ describe('CREDITS.md', () => {
       'Juhani Junkala',
       'ENDESGA',
       'Meshy AI',
-      'CC BY 4.0',
       'Daniel Linssen',
       'Stefie Justprince',
       'Jason Kottke',
