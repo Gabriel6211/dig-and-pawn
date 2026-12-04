@@ -24,18 +24,20 @@ export interface MapStrip {
   /** Frame size, in the picture's pixels. */
   frameWidth: number;
   frameHeight: number;
+  /** Pixels between frames in the sheet. */
+  spacing: number;
   frameMs: number;
 }
 
 const MAP_PATH = 'assets/maps/';
 
-/** A location's map: `<id>.tmj` and `<id>.png`, named after the location id. */
+/** A location's map: `<id>.tmj` and `<id>.webp`, named after the location id. */
 function mapOf(id: string, strip?: MapStrip): MapDef {
   return {
     key: `map-${id}`,
     file: `${MAP_PATH}${id}.tmj`,
     imageKey: `map-image-${id}`,
-    image: `${MAP_PATH}${id}.png`,
+    image: `${MAP_PATH}${id}.webp`,
     strip,
   };
 }
@@ -47,6 +49,7 @@ export const MAPS: Readonly<Record<string, MapDef>> = {
     file: `${MAP_PATH}beach-shore.webp`,
     frameWidth: 1536,
     frameHeight: 288,
+    spacing: 2,
     frameMs: 180, // 20 frames: a wave every 3.6 s
   }),
   battlefield: mapOf('battlefield'),

@@ -30,6 +30,7 @@ EDGE = 32  # targets stay this far from the picture's edge
 SHORE_H = 288
 FRAMES = 20
 SHEET_COLS = 2
+GAP = 2
 
 
 def load(name):
@@ -128,7 +129,7 @@ def write_map(name, spec, img):
         id=i, name=n, type="objectgroup", draworder="topdown", color=color,
         objects=o, opacity=0.5, visible=True, x=0, y=0)
     layers = [
-        dict(id=1, name="background", type="imagelayer", image=f"{name}.png",
+        dict(id=1, name="background", type="imagelayer", image=f"{name}.webp",
              opacity=1, visible=True, x=0, y=0),
         group(2, "collision", "#ff0044", [obj(*r) for r in walls]),
         group(3, "spawns", "#63c74d", [obj(*r) for r in blocks]
@@ -140,11 +141,11 @@ def write_map(name, spec, img):
                nextlayerid=4, nextobjectid=next(oid), layers=layers, tilesets=[])
     with open(f"{OUT}/{name}.tmj", "w") as f:
         json.dump(tmj, f, separators=(",", ":"))
-    Image.fromarray(img).quantize(256, Image.Quantize.MEDIANCUT, dither=0).save(
-        f"{OUT}/{name}.png", optimize=True)
+    # Lossless: 256 colours lost the purple umbrella, and lossy webp blurs edges.
+    Image.fromarray(img).save(f"{OUT}/{name}.webp", lossless=True, method=6)
     print(name, len(walls), "walls", len(blocks), "spawns",
           f"{sum(w * h for _, _, w, h in blocks) / W / H:.0%} diggable",
-          os.path.getsize(f"{OUT}/{name}.png") // 1024, "KB")
+          os.path.getsize(f"{OUT}/{name}.webp") // 1024, "KB")
     return solid, blocks
 
 
@@ -192,11 +193,13 @@ def main():
         img = load(name)
         write_map(name, spec, img)
     frames = shore_frames(load("beach"))
+    # Each frame's edge repeats into the gap after it, or a line of the next
+    # frame shows at the strip's bottom.
     rows = -(-FRAMES // SHEET_COLS)
-    sheet = np.zeros((rows * SHORE_H, SHEET_COLS * W, 3), np.uint8)
-    for i, fr in enumerate(frames):
-        r, c = divmod(i, SHEET_COLS)
-        sheet[r * SHORE_H:(r + 1) * SHORE_H, c * W:(c + 1) * W] = fr
+    sheet = np.vstack([
+        np.hstack([np.pad(f, ((0, GAP), (0, GAP), (0, 0)), mode="edge")
+                   for f in frames[r * SHEET_COLS:(r + 1) * SHEET_COLS]])
+        for r in range(rows)])
     Image.fromarray(sheet).save(f"{OUT}/beach-shore.webp", quality=78, method=6)
     print("shore", sheet.shape, os.path.getsize(f"{OUT}/beach-shore.webp") // 1024, "KB")
 

@@ -116,7 +116,7 @@ describe.each(LOCATIONS.map((l) => l.id))('the %s map', (id) => {
   it('is the picture itself, 3072x1728 in the world', () => {
     expect(tiled.layers.find((l) => l.type === 'imagelayer')).toMatchObject({
       name: BACKGROUND_LAYER,
-      image: `${id}.png`,
+      image: `${id}.webp`,
     });
     expect([map.width, map.height]).toEqual([3072, 1728]);
   });

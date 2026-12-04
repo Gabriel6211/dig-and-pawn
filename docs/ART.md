@@ -447,7 +447,7 @@ Each run map is **one painted picture** by the owner, drawn at 2x, with invisibl
 | `art/maps/<location id>.png`           | The owner's original, 1536x864 (3072x1728 in the world).               |
 | `art/maps/shapes.py`                   | What's solid, the start, and where nothing is buried, in its pixels.   |
 | `art/maps/build.py`                    | Builds everything below from those (Python with pillow, numpy, scipy). |
-| `public/assets/maps/<id>.png`          | The picture the game loads, reduced to 256 colours.                    |
+| `public/assets/maps/<id>.webp`         | The picture the game loads, as lossless WebP.                          |
 | `public/assets/maps/<id>.tmj`          | `background`, `collision` and `spawns` layers.                         |
 | `public/assets/maps/beach-shore.webp`  | The moving sea: 20 frames, 1536x288, two per row.                      |
 | `src/data/maps.ts`, `systems/tiledMap` | The list of maps; reads the shapes and scales them by `MAP_SCALE`.     |

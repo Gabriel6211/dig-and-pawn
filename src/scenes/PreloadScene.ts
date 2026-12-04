@@ -86,8 +86,8 @@ export class PreloadScene extends Phaser.Scene {
       this.load.json(map.key, map.file);
       this.load.image(map.imageKey, map.image);
       if (map.strip) {
-        const { key, file, frameWidth, frameHeight } = map.strip;
-        this.load.spritesheet(key, file, { frameWidth, frameHeight });
+        const { key, file, frameWidth, frameHeight, spacing } = map.strip;
+        this.load.spritesheet(key, file, { frameWidth, frameHeight, spacing });
       }
     }
 
