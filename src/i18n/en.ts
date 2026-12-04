@@ -14,6 +14,8 @@ export const en = {
   'settings.motionReduced': 'Motion: reduced',
   'settings.fullscreenOn': 'Fullscreen: on',
   'settings.fullscreenOff': 'Fullscreen: off',
+  'settings.purchasesAsk': 'Confirm buying: on',
+  'settings.purchasesDontAsk': 'Confirm buying: off',
   'settings.language': 'Language: {language}',
   'settings.back': 'Back',
   'settings.controls': 'CONTROLS',
@@ -37,4 +39,10 @@ export const en = {
   'character.back': 'Back',
   'character.backupFailed':
     "Couldn't back up your game, so nothing was changed.",
+  'purchase.title': 'CONFIRM PURCHASE',
+  'purchase.question': '{name} for ${cost}?',
+  'purchase.buy': 'Buy',
+  'purchase.unlock': 'Unlock',
+  'purchase.cancel': 'Cancel',
+  'purchase.dontAsk': "Don't ask again",
 } as const;

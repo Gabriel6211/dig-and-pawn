@@ -59,7 +59,7 @@ const CONTROLS: readonly (readonly [PlainKey, PlainKey])[] = [
 
 /**
  * The settings screen (R1), opened from the title or the pause menu: volumes,
- * mute, reduce motion (A10), fullscreen and the controls. Everything but
+ * mute, reduce motion (A10), asking before buying, fullscreen and the controls. Everything but
  * fullscreen is kept in GameState.settings; browsers only allow fullscreen
  * right after a click or key press, so it can't be restored on load.
  *
@@ -72,6 +72,7 @@ export class SettingsScene extends Phaser.Scene {
   private labels!: Record<AudioChannel, Phaser.GameObjects.BitmapText>;
   private muteButton!: Button;
   private motionButton!: Button;
+  private purchaseButton!: Button;
   private fullscreenButton!: Button;
   /** UI scale (see uiScale in layout.ts); rebuilt when it changes. */
   private k = 1;
@@ -153,8 +154,8 @@ export class SettingsScene extends Phaser.Scene {
 
     // One row per channel: name, −, a bar of squares, +, the percentage.
     const rows: [AudioChannel, string, number][] = [
-      ['music', t('settings.music'), 98],
-      ['sfx', t('settings.effects'), 150],
+      ['music', t('settings.music'), 88],
+      ['sfx', t('settings.effects'), 134],
     ];
     const buttons: Button[] = [];
     const bars = {} as Record<AudioChannel, Phaser.GameObjects.Graphics>;
@@ -174,18 +175,21 @@ export class SettingsScene extends Phaser.Scene {
     this.bars = bars;
     this.labels = labels;
 
-    this.muteButton = button(LEFT_CENTRE, 208, '', WIDE_BUTTON, () =>
+    this.muteButton = button(LEFT_CENTRE, 186, '', WIDE_BUTTON, () =>
       this.toggleMute(),
     );
-    this.motionButton = button(LEFT_CENTRE, 262, '', WIDE_BUTTON, () =>
+    this.motionButton = button(LEFT_CENTRE, 235, '', WIDE_BUTTON, () =>
       this.toggleMotion(),
     );
-    this.fullscreenButton = button(LEFT_CENTRE, 316, '', WIDE_BUTTON, () =>
+    this.purchaseButton = button(LEFT_CENTRE, 284, '', WIDE_BUTTON, () =>
+      this.togglePurchases(),
+    );
+    this.fullscreenButton = button(LEFT_CENTRE, 333, '', WIDE_BUTTON, () =>
       this.toggleFullscreen(),
     );
     const language = button(
       LEFT_CENTRE,
-      370,
+      382,
       t('settings.language', { language: LANGUAGES[getLanguage()] }),
       WIDE_BUTTON,
       () => this.nextLanguage(),
@@ -202,6 +206,7 @@ export class SettingsScene extends Phaser.Scene {
     buttons.push(
       this.muteButton,
       this.motionButton,
+      this.purchaseButton,
       this.fullscreenButton,
       language,
       done,
@@ -279,6 +284,14 @@ export class SettingsScene extends Phaser.Scene {
     this.show();
   }
 
+  /** Undoes the purchase question's "Don't ask again". */
+  private togglePurchases(): void {
+    gameStore.update((state) => {
+      state.settings.confirmPurchases = !state.settings.confirmPurchases;
+    });
+    this.show();
+  }
+
   /** Text is set when a scene is built, so switching rebuilds this one. */
   private nextLanguage(): void {
     const all = Object.keys(LANGUAGES) as Language[];
@@ -328,6 +341,13 @@ export class SettingsScene extends Phaser.Scene {
         settings.reduceMotion
           ? 'settings.motionReduced'
           : 'settings.motionFull',
+      ),
+    );
+    this.purchaseButton.setLabel(
+      t(
+        settings.confirmPurchases
+          ? 'settings.purchasesAsk'
+          : 'settings.purchasesDontAsk',
       ),
     );
     this.fullscreenButton

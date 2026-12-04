@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { Checkbox } from '../ui/Checkbox';
 import { COLORS } from '../ui/colors';
 import { claimKey, Menu } from '../ui/Menu';
 import {
@@ -17,6 +18,8 @@ import { SceneKey, type ConfirmData } from './sceneKeys';
 /** Layout in 960x540 design pixels, multiplied by the UI scale when it opens. */
 const PANEL_WIDTH = 480;
 const PANEL_HEIGHT = 196;
+/** Room for the checkbox under the buttons. */
+const CHECKBOX_HEIGHT = 40;
 const PAD = 24;
 const BUTTON_WIDTH = 208;
 const BUTTON_HEIGHT = 52;
@@ -39,6 +42,7 @@ export class ConfirmScene extends Phaser.Scene {
   /** performance.now() when it opened; older key presses and clicks are ignored. */
   private openedAt = 0;
   private closed = false;
+  private checkbox: Checkbox | null = null;
 
   constructor(key: SceneKey = SceneKey.Confirm) {
     super(key);
@@ -54,7 +58,9 @@ export class ConfirmScene extends Phaser.Scene {
   create(): void {
     const k = uiScale(this.scale.width, this.scale.height);
     const s = (n: number) => px(n, k);
-    const { title, message, yesLabel, noLabel, destructive } = this.confirmData;
+    const { title, message, yesLabel, noLabel, destructive, checkboxLabel } =
+      this.confirmData;
+    const panelHeight = s(PANEL_HEIGHT + (checkboxLabel ? CHECKBOX_HEIGHT : 0));
 
     const dim = this.add.rectangle(0, 0, 1, 1, COLORS.shade, 0.55).setOrigin(0);
     dim.setInteractive(); // clicks outside the panel don't reach the HUD
@@ -105,7 +111,12 @@ export class ConfirmScene extends Phaser.Scene {
     const no = button(noLabel, false, destructive ? 'orange' : 'paper');
     // Yes is always on the right (owner's choice).
     const buttons = [no, yes];
-    new Menu(this, buttons);
+    const checkbox = checkboxLabel
+      ? new Checkbox(this, checkboxLabel, k)
+      : null;
+    this.checkbox = checkbox;
+    if (checkbox) panel.add(checkbox);
+    new Menu(this, checkbox ? [...buttons, checkbox] : buttons);
 
     // A resize only re-centres the panel; it keeps the UI scale it opened with.
     onLayout(this, (width, height) => {
@@ -117,12 +128,12 @@ export class ConfirmScene extends Phaser.Scene {
           2 * s(PAD),
       );
       ticket.clear();
-      drawTicket(ticket, 0, 0, panelWidth, s(PANEL_HEIGHT), k);
+      drawTicket(ticket, 0, 0, panelWidth, panelHeight, k);
       drawDashes(ticket, s(PAD), s(58), panelWidth - 2 * s(PAD), s(8), s(4));
       const centreX = Math.floor(panelWidth / 2);
       panel.setPosition(
         safe.x + Math.floor((safe.width - panelWidth) / 2),
-        safe.y + Math.floor((safe.height - s(PANEL_HEIGHT)) / 2),
+        safe.y + Math.floor((safe.height - panelHeight) / 2),
       );
       titleText.x = centreX - Math.floor(titleText.width / 2);
       if (messageText)
@@ -131,6 +142,10 @@ export class ConfirmScene extends Phaser.Scene {
       const offset = s(BUTTON_WIDTH / 2 + BUTTON_GAP / 2);
       buttons[0].setPosition(centreX - offset, buttonY);
       buttons[1].setPosition(centreX + offset, buttonY);
+      checkbox?.setPosition(
+        centreX,
+        s(PANEL_HEIGHT - 2 + CHECKBOX_HEIGHT / 2 - PAD / 2),
+      );
     });
   }
 
@@ -143,26 +158,27 @@ export class ConfirmScene extends Phaser.Scene {
     if (this.closed) return;
     this.closed = true;
     this.scene.stop();
-    this.confirmData.onDone(yes);
+    this.confirmData.onDone(yes, this.checkbox?.isTicked ?? false);
   }
 }
 
 /**
  * Asks a question over a menu (R1). The menu is paused while it's open, so it
  * gets no keys, and resumes at the start of the next frame, when the key press
- * that answered is gone; then `onYes` runs if the answer was yes.
+ * that answered is gone; then `onYes` runs if the answer was yes, with whether
+ * the question's box was ticked.
  */
 export function askOverMenu(
   menu: Phaser.Scene,
   question: Omit<ConfirmData, 'onDone'>,
-  onYes: () => void,
+  onYes: (ticked: boolean) => void,
 ): void {
   if (menu.scene.isActive(SceneKey.MenuConfirm)) return;
   const data: ConfirmData = {
     ...question,
-    onDone: (yes) => {
+    onDone: (yes, ticked) => {
       if (yes) {
-        menu.events.once(Phaser.Scenes.Events.RESUME, onYes);
+        menu.events.once(Phaser.Scenes.Events.RESUME, () => onYes(ticked));
       }
       menu.game.events.once(Phaser.Core.Events.PRE_STEP, () =>
         menu.scene.resume(),

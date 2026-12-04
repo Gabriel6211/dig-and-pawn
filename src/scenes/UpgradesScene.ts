@@ -47,6 +47,7 @@ import {
 import { bodyFontFor } from '../ui/pixelFont';
 import { TREE_COIN, TREE_LOCK, TREE_QUESTION } from '../ui/uiKit';
 import { addBackdrop } from './backdrop';
+import { confirmPurchase } from './confirmPurchase';
 import { MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
@@ -798,11 +799,15 @@ export class UpgradesScene extends Phaser.Scene {
     return !!def && nodeState(gameStore.get(), def.id) === 'affordable';
   }
 
-  /** Clicking an available node buys it; anything else does nothing. */
+  /** Clicking an available node asks to buy it; anything else does nothing. */
   private tryBuy(index: number): void {
     const item = this.items[index];
     const def = item?.def;
     if (!def || !this.canBuy(item)) return;
+    confirmPurchase(this, def, () => this.buy(item, def));
+  }
+
+  private buy(item: TreeItem, def: UpgradeDef): void {
     let bought = false;
     gameStore.update((state) => {
       bought = buyUpgrade(state, def.id) === null;

@@ -39,6 +39,7 @@ import { fontSize, px, uiScale, type Edges } from './layout';
 import { onLayout } from './resize';
 import { SceneKey, type MapData, type RunData } from './sceneKeys';
 import { captureBackdrop } from './backdrop';
+import { confirmPurchase } from './confirmPurchase';
 import { fadeIn, fadeTo } from './transition';
 
 // The details panel in the 960x540 design; px() scales it by the UI scale k.
@@ -487,14 +488,25 @@ export class LocationSelectScene extends Phaser.Scene {
         break;
       }
       case 'unlock':
-        gameStore.update((s) => {
-          unlockLocation(s, location.id);
-        });
-        gameStore.save();
-        playSfx('upgradeBought');
-        this.celebrate(location);
+        confirmPurchase(
+          this,
+          { name: location.name, cost: location.unlockCost },
+          () => this.unlock(location),
+          'purchase.unlock',
+        );
         break;
     }
+  }
+
+  private unlock(location: LocationDef): void {
+    // Money can change while the question is open (F9 debug panel).
+    if (locationAction(gameStore.get(), location) !== 'unlock') return;
+    gameStore.update((s) => {
+      unlockLocation(s, location.id);
+    });
+    gameStore.save();
+    playSfx('upgradeBought');
+    this.celebrate(location);
   }
 
   /** Gold sparks round a place that was just unlocked. */
