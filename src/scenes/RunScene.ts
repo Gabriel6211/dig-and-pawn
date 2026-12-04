@@ -50,6 +50,7 @@ import {
   formatTime,
   moveDirection,
   runDurationMs,
+  timeIsUp,
   type Direction,
 } from '../systems/run';
 import type { LocationDef } from '../types/locations';
@@ -202,6 +203,8 @@ export class RunScene extends Phaser.Scene {
   private revealing = false;
   /** True while the bag overlay is open: no walking, but the clock runs. */
   private bagOpen = false;
+  /** The bag is open to choose what to drop for a find that doesn't fit. */
+  private choosingDrop = false;
   /** True while a yes/no question is open (C10): no walking, the clock runs. */
   private confirmOpen = false;
   /**
@@ -256,6 +259,7 @@ export class RunScene extends Phaser.Scene {
     this.stats = { targetsDug: 0, itemsBroken: 0 };
     this.digging = false;
     this.bagOpen = false;
+    this.choosingDrop = false;
     this.confirmOpen = false;
     this.overlayClosedAt = 0;
     this.foundCard = null;
@@ -301,11 +305,12 @@ export class RunScene extends Phaser.Scene {
     if (this.ended) return;
 
     // The run's clock keeps ticking during a dig: speed vs care. Only the
-    // tutorial's first dig waits for the player (R2).
+    // tutorial's first dig waits for the player (R2). At 0:00 an open dig may
+    // still be finished; then the run ends.
     const { skipped } = gameStore.get().onboarding;
     if (!this.clockHeld || skipped) this.remainingMs -= delta;
     this.showTime();
-    if (this.remainingMs <= 0) {
+    if (timeIsUp(this.remainingMs, this.digging || this.choosingDrop)) {
       this.endRun();
       return;
     }
@@ -706,7 +711,8 @@ export class RunScene extends Phaser.Scene {
       this.showFoundCard(found);
       // The last slot just filled: offer to head back (C10). The player may
       // keep looking to swap items for better finds.
-      if (filled) {
+      // Not after 0:00: the run is ending anyway.
+      if (filled && this.remainingMs > 0) {
         this.ask({
           title: 'Bag full - head back?',
           message: 'You can keep looking and swap items.',
@@ -781,12 +787,14 @@ export class RunScene extends Phaser.Scene {
     if (this.ended || this.overlayOpen) return;
     this.stopForOverlay();
     this.bagOpen = true;
+    this.choosingDrop = newItem !== undefined;
     const data: BagData = {
       bag: this.bag,
       newItem,
       remainingMs: () => this.remainingMs,
       onDone: (bag) => {
         this.bagOpen = false;
+        this.choosingDrop = false;
         this.overlayClosedAt = performance.now();
         this.lastDir = { x: Number.NaN, y: Number.NaN };
         if (this.ended) return;
@@ -1089,12 +1097,8 @@ export class RunScene extends Phaser.Scene {
   private endRun(): void {
     if (this.ended) return;
     this.ended = true;
-    // Time ran out mid-dig: the dig is lost with the run.
-    if (this.digging) {
-      this.scene.stop(SceneKey.Dig);
-      this.digging = false;
-    }
-    // Same for the bag: an undecided new find is left behind.
+    // A dig or a full-bag choice is never open here: the run waits for both
+    // (timeIsUp). Time can run out while just looking in the bag.
     if (this.bagOpen) {
       this.scene.stop(SceneKey.Bag);
       this.bagOpen = false;

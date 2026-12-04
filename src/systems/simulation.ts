@@ -230,7 +230,7 @@ export function simulateGame({
 /**
  * One detecting run: the player finds the targets the detector hears, one
  * after another, and digs each until the clock runs out. A dig still going
- * at the end is lost. A full bag drops its cheapest item for a better find.
+ * then is finished first (timeIsUp in run.ts). A full bag drops its cheapest item for a better find.
  */
 export function playRun(
   state: GameState,
@@ -257,6 +257,7 @@ export function playRun(
 
   let bag = createBag(bagSize(state));
   let time = 0;
+  let lastDigEnd = 0;
   for (const [i, def] of heard.entries()) {
     time += searchTime;
     if (time >= duration) break;
@@ -269,7 +270,7 @@ export function playRun(
       firstFind && i === 0 ? FIRST_FIND_MIN_CONDITION : 0,
     );
     time += dig.seconds;
-    if (time >= duration) break;
+    lastDigEnd = time;
     if (dig.condition <= 0) continue; // broke: nothing to keep
     const found = createItemInstance(
       def,
@@ -280,7 +281,7 @@ export function playRun(
     );
     bag = addItem(bag, found) ?? swapForCheapest(bag, found);
   }
-  return { items: [...bag.items], seconds: duration };
+  return { items: [...bag.items], seconds: Math.max(duration, lastDigEnd) };
 }
 
 /** Bag full: drops the cheapest item for the new find, if the find is worth more. */
