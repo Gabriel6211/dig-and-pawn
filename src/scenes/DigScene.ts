@@ -31,7 +31,7 @@ import {
   ItemSlot,
   itemSlotScale,
 } from '../ui/itemArt';
-import { PIXEL_FONT } from '../ui/pixelFont';
+import { bodyFontFor, PIXEL_FONT } from '../ui/pixelFont';
 import { generatePixelTexture, uiArtScale } from '../ui/uiKit';
 import { burst, flash, shake } from './effects';
 import { fontSize, placeBeside, px, uiScale } from './layout';
@@ -318,27 +318,23 @@ export class DigScene extends Phaser.Scene {
   }
 
   /**
-   * The tier's name on a ribbon in its colour, with a dark drop shadow so the
-   * light text reads on every tier.
+   * The tier's name on a ribbon in its colour, in dark ink: every tier
+   * colour is light enough to read it (bevelled like the rarity frames).
    */
   private createBanner(): Phaser.GameObjects.Container {
     const { k, a } = this;
     const { rarity } = this.digData.item;
     const ramp = RARITY_RAMP[rarity];
-    const label = t(`dig.tier.${rarity}`);
-    const size = fontSize(16, k);
-    const shadow = this.add
-      .bitmapText(0, 0, PIXEL_FONT, label, size)
-      .setTint(color('o'));
+    // Body-text size (10 px at 960x540, 14 px at 1440x778), not a heading.
+    const font = bodyFontFor(px(10, k));
     const text = this.add
-      .bitmapText(0, 0, PIXEL_FONT, label, size)
-      .setTint(color('W'));
+      .bitmapText(0, 0, font.font, t(`dig.tier.${rarity}`), font.size)
+      .setTint(color('o'));
     const padX = px(BANNER_PAD_X, k);
     const padY = px(BANNER_PAD_Y, k);
     const width = Math.ceil(text.width) + 2 * padX;
-    const height = Math.ceil(text.height) + 2 * padY;
+    const height = font.height + 2 * padY;
     text.setPosition(padX, padY);
-    shadow.setPosition(padX, padY + a);
     const back = this.add
       .graphics()
       .fillStyle(color('o'))
@@ -349,9 +345,7 @@ export class DigScene extends Phaser.Scene {
       .fillRect(a, a, width - 2 * a, a)
       .fillStyle(color(ramp.dark))
       .fillRect(a, height - 2 * a, width - 2 * a, a);
-    return this.add
-      .container(0, 0, [back, shadow, text])
-      .setSize(width, height);
+    return this.add.container(0, 0, [back, text]).setSize(width, height);
   }
 
   /** The glow behind the "?" in the tier's colours. */
