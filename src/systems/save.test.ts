@@ -43,6 +43,7 @@ function playedGame(): GameState {
       musicVolume: 0.3,
       sfxVolume: 1,
       reduceMotion: false,
+      confirmPurchases: false,
       language: 'es',
     },
   };
@@ -136,6 +137,7 @@ describe('migration', () => {
       musicVolume: DEFAULT_MUSIC_VOLUME,
       sfxVolume: DEFAULT_SFX_VOLUME,
       reduceMotion: true,
+      confirmPurchases: true, // newer saves without it ask too
       language: null,
     });
   });

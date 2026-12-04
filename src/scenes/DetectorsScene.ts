@@ -26,6 +26,7 @@ import {
 } from '../ui/menuStyle';
 import { bodyFontFor } from '../ui/pixelFont';
 import { addBackdrop } from './backdrop';
+import { confirmPurchase } from './confirmPurchase';
 import { MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
 import { SceneKey, type MapData } from './sceneKeys';
@@ -184,14 +185,21 @@ export class DetectorsScene extends Phaser.Scene {
       gameStore.update((s) => {
         equipDetector(s, detector.id);
       });
-    } else {
-      let bought = false;
-      gameStore.update((s) => {
-        bought = buyDetector(s, detector.id) === null;
-      });
-      if (!bought) return; // the red price already says why
-      playSfx('upgradeBought');
+      this.previewBeep(detector.id);
+      return;
     }
+    // The red price already says why it can't be bought.
+    if (detectorBuyProblem(state, detector.id) !== null) return;
+    confirmPurchase(this, detector, () => this.buy(detector));
+  }
+
+  private buy(detector: DetectorDef): void {
+    let bought = false;
+    gameStore.update((s) => {
+      bought = buyDetector(s, detector.id) === null;
+    });
+    if (!bought) return;
+    playSfx('upgradeBought');
     this.previewBeep(detector.id);
   }
 
