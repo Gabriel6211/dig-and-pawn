@@ -103,21 +103,17 @@ export function shopSpriteScale(k: number): number {
   return Math.max(1, Math.round(1.6 * k));
 }
 
-/** Rows of the shopkeeper's picture from hair to belt; the rest is below. */
-const KEEPER_VISIBLE = 88;
-/** The most design pixels the keeper stands above the counter (HUD above). */
-const KEEPER_ROOM = 98;
+/** Rows of the keeper picture above the counter: hair to waist. */
+const KEEPER_VISIBLE = 44;
+/** Rows in the keeper picture: a few more hide behind the counter. */
+export const KEEPER_ROWS = KEEPER_VISIBLE + 6;
 
 /**
- * The shopkeeper behind the counter: the belt at the counter's top edge, at
- * the biggest whole-number scale that fits under the HUD.
+ * The shopkeeper behind the counter: the keeper picture at the
+ * customers' scale, the waist at the counter's top edge.
  */
-export function keeperPlacement(
-  counterTop: number,
-  k: number,
-): { top: number; scale: number } {
-  const scale = Math.max(1, Math.floor((KEEPER_ROOM * k) / KEEPER_VISIBLE));
-  return { top: counterTop - KEEPER_VISIBLE * scale, scale };
+export function keeperTop(counterTop: number, k: number): number {
+  return counterTop - KEEPER_VISIBLE * shopSpriteScale(k);
 }
 
 /** A box on screen by its edges. */

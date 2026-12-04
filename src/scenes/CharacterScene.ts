@@ -26,10 +26,8 @@ import { fadeIn, fadeTo } from './transition';
 // Sizes in pixels of the 960x540 design, scaled by the UI scale k (layout.ts).
 const TITLE_Y = 56;
 const CARD = { y: 92, width: 360, height: 324, gap: 32 };
-/** Inside a card: where the pictures stand, and the button's middle. */
-const PICTURES_BOTTOM = 232;
-const KEEPER_X = 108;
-const WALKER_X = 262;
+/** Inside a card: where the character stands, and the button's middle. */
+const FEET_Y = 232;
 const BUTTON = { y: 276, width: 220, height: 52, cap: 14 };
 const BACK = { y: 466, width: 186, height: 52, cap: 13, edge: 6, drop: 4 };
 const STATUS_Y = 518;
@@ -37,9 +35,8 @@ const BEACH_STEP_MS = 66;
 
 /**
  * Who to play as, after New game on the title screen: a card for each
- * character, as the shopkeeper and as the detectorist, who walks while the
- * card is selected. The old game is only replaced when one is chosen, so
- * Back (or Esc) keeps it.
+ * character, who walks while the card is selected. The old game is only
+ * replaced when one is chosen, so Back (or Esc) keeps it.
  */
 export class CharacterScene extends Phaser.Scene {
   private leaving = false;
@@ -118,20 +115,16 @@ export class CharacterScene extends Phaser.Scene {
     id: CharacterId,
   ): Button {
     const s = (n: number) => px(n, k);
-    const { sheet, keeper } = CHARACTERS[id];
+    const { sheet } = CHARACTERS[id];
     const y = s(CARD.y);
-    const bottom = y + s(PICTURES_BOTTOM);
+    const bottom = y + s(FEET_Y);
     const ticket = this.add.graphics();
     drawTicket(ticket, x, y, s(CARD.width), s(CARD.height), k);
     drawDashes(ticket, x + s(24), bottom, s(CARD.width - 48), s(8), s(4));
-    const scale = Math.max(1, Math.floor(2 * k));
-    const portrait = this.add
-      .image(x + s(KEEPER_X), bottom, keeper)
-      .setOrigin(0.5, 1)
-      .setScale(scale);
+    const scale = Math.max(1, Math.floor(3 * k));
     const walker = addAsepriteSprite(
       this,
-      x + s(WALKER_X),
+      x + s(CARD.width / 2),
       bottom,
       sheet,
       'idle-down',
@@ -159,7 +152,7 @@ export class CharacterScene extends Phaser.Scene {
       const tag = button.isFocused ? 'walk-down' : 'idle-down';
       walker.play({ key: tag, repeat: -1 }, true);
     });
-    content.add([ticket, portrait, walker, area, button]);
+    content.add([ticket, walker, area, button]);
     return button;
   }
 

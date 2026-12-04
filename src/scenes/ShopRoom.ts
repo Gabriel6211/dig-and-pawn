@@ -5,7 +5,7 @@ import { gameStore } from '../systems/gameStore';
 import { drawPixelIcon } from '../ui/Button';
 import { generatePixelTexture } from '../ui/itemArt';
 import type { PixelIcon } from '../ui/shopTheme';
-import { keeperPlacement, px } from './layout';
+import { keeperTop, px, shopSpriteScale } from './layout';
 
 /*
  * The shop room, as in the owner's redesign mockup
@@ -78,6 +78,66 @@ const REGISTER_BACK: PixelIcon = {
     [1, 11, 14, 1, 0xf0a63a],
   ],
 };
+
+/** The dollar sign on the desk's brass plate. */
+const DOLLAR = ['..#..', '.####', '#.#..', '.###.', '..#.#', '####.', '..#..'];
+
+/**
+ * The shop's desk: warm planks like the door's wood, a lighter top and a
+ * brass plate. Drawn in pixels of `unit`, the characters' pixel size.
+ * `top` is the desk top's upper edge; `width` and `height` are in units.
+ */
+function drawDesk(
+  g: Phaser.GameObjects.Graphics,
+  left: number,
+  top: number,
+  width: number,
+  height: number,
+  unit: number,
+): void {
+  const box = (x: number, y: number, w: number, h: number, color: number) =>
+    g
+      .fillStyle(color)
+      .fillRect(left + x * unit, top + y * unit, w * unit, h * unit);
+  const outlined = (
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    color: number,
+    outline = 0x080808,
+  ) => {
+    box(x - 1, y - 1, w + 2, h + 2, outline);
+    box(x, y, w, h, color);
+  };
+  const base = height - 8;
+  outlined(0, 4, width, height - 4, 0x6b3a2c);
+  for (let x = 9; x < width - 3; x += 9) {
+    box(x, 6, 1, base - 6, 0x4f281e);
+    box(x + 1, 6, 1, base - 6, 0x7d4836);
+  }
+  for (const x of [0, width - 3]) {
+    box(x, 6, 3, base - 6, 0x8a5238);
+    box(x, 6, 1, base - 6, 0xa86a48);
+  }
+  box(0, base, width, 8, 0x4a2a20);
+  box(0, base, width, 1, 0x8a5238);
+  outlined(-4, 0, width + 8, 5, 0x9a5e3c);
+  box(-4, 0, width + 8, 1, 0xc98a58);
+  box(-4, 4, width + 8, 1, 0x6b3a2c);
+  box(0, 6, width, 1, 0x3a1912);
+
+  const plate = Math.floor((width - 27) / 2);
+  const plateTop = Math.floor((base + 6 - 13) / 2);
+  outlined(plate - 1, plateTop - 1, 29, 15, 0x7a4a14);
+  box(plate, plateTop, 27, 13, 0xc9902f);
+  box(plate, plateTop, 27, 1, 0xf5c542);
+  DOLLAR.forEach((row, y) => {
+    [...row].forEach((cell, x) => {
+      if (cell === '#') box(plate + 11 + x, plateTop + 3 + y, 1, 1, 0x4a2a10);
+    });
+  });
+}
 
 /**
  * The shop room: wall, wainscot and floor across the whole window (layout),
@@ -154,42 +214,35 @@ export class ShopRoom {
     this.behindCounter = scene.add.container();
     content.add(this.behindCounter);
 
-    // You, behind the counter, legs hidden by it.
-    const keeper = keeperPlacement(p(COUNTER.y - 3.6), k);
+    // You, behind the counter, at the customers' scale (the same pixel size
+    // as them), legs hidden by the counter.
     content.add(
       scene.add
         .image(
           p(KEEPER_X),
-          keeper.top,
+          keeperTop(p(COUNTER.y - 3.6), k),
           CHARACTERS[gameStore.get().character].keeper,
         )
         .setOrigin(0.5, 0)
-        .setScale(keeper.scale),
+        .setScale(shopSpriteScale(k)),
     );
 
-    // The counter: dark front with two panels and a lip on top; a green
-    // banker's lamp on it, left of you, and the register right of you.
+    // The counter; a green banker's lamp on it, left of you, and the register
+    // right of you.
     const c = COUNTER;
     const counter = scene.add.graphics();
     content.add(counter);
     const cbox = (x: number, y: number, w: number, h: number, col: number) =>
       counter.fillStyle(col).fillRect(p(x), p(y), p(w), p(h));
-    const outline = Math.max(1, p(1.8));
-    counter
-      .fillStyle(0x0a0d18)
-      .fillRect(
-        p(c.x) - outline,
-        p(c.y) - outline,
-        p(c.width) + 2 * outline,
-        p(c.height) + 2 * outline,
-      );
-    cbox(c.x, c.y, c.width, c.height, 0x3c2230);
-    cbox(c.x + 4.8, c.y + 4, 64.8, c.height - 8, 0x4a2a3a);
-    cbox(c.x + 79.2, c.y + 4, 64.8, c.height - 8, 0x4a2a3a);
-    counter
-      .fillStyle(0x000000, 0.3)
-      .fillRect(p(c.x), p(c.y + c.height) - p(2), p(c.width), p(2));
-    cbox(c.x - 4.8, c.y - 3.6, c.width + 9.6, 6, 0x2a1520);
+    const unit = shopSpriteScale(k);
+    drawDesk(
+      counter,
+      p(c.x),
+      p(c.y - 3.6),
+      Math.round(p(c.width) / unit),
+      Math.round(p(c.height + 3.6) / unit),
+      unit,
+    );
     cbox(70, c.y - 6, 12, 3, 0xb8681f);
     cbox(75, c.y - 20, 2.4, 14, 0xd9a441);
     cbox(66, c.y - 26, 20, 7, 0x3e8948);

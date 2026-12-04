@@ -3,7 +3,8 @@
 //
 // - public/assets/sprites/char-player-<who>.png/json: the run's sprite sheet,
 //   96x72 frames (72 is too narrow for the detector held out to one side).
-// - public/assets/sprites/keeper-<who>.png: the shopkeeper, waist-up.
+// - public/assets/sprites/keeper-<who>.png: the standing figure's top half
+//   without headphones, for the shop's counter.
 //
 // The source is "fake" pixel art: soft edges, no real pixel grid, each row of
 // figures at its own size. Each figure is:
@@ -67,7 +68,6 @@ const CHARACTERS = {
         erase: [[428, 466, 806, 850]],
       },
     },
-    keeper: { box: [1225, 1520, 45, 395], belt: 355 },
   },
   male: {
     rows: {
@@ -90,12 +90,8 @@ const CHARACTERS = {
         ],
       },
     },
-    keeper: { box: [1155, 1520, 222, 690], belt: 637 },
   },
 };
-/** The shopkeeper's height from hair to belt, in pixels. */
-const KEEPER_HEIGHT = 88;
-
 /**
  * Each direction's loops are built from one steady upper body (figure `base`)
  * and other figures' legs: the AI redraws everything in every figure, so
@@ -204,14 +200,6 @@ const RAMPS = {
     female: hex('602020 a83028 d85040'),
     male: hex('1c2c48 34547c 5c80a4'),
   },
-};
-const KEEPER_RAMPS = {
-  skin: { ramp: RAMPS.skin },
-  gold: { ramp: hex('885820 e8b040 f8e080') },
-  knit: { ramp: hex('481818 882828 b84038') },
-  cloth: { ramp: hex('a89078 e8d8b8 f8f4e8') },
-  blue: { ramp: hex('283448 4c5c78 8494a8') },
-  brown: { ramp: hex('201410 483028 785038') },
 };
 /** How many steps a material's shading has. */
 const LEVELS = 7;
@@ -635,64 +623,6 @@ function shrink(src, bg, pixels, block) {
   return { pixels: out, width: cols, height: rows };
 }
 
-/** Recolours the shopkeeper with the palette, by kind of colour. */
-function recolorKeeper(pixels, who) {
-  const at = new Map(pixels.map((p) => [p.x + p.y * 1000, p]));
-  const kind = ({ x, y, rgb: [r, g, b] }) => {
-    const l = lum([r, g, b]);
-    const sat = (Math.max(r, g, b) - Math.min(r, g, b)) / Math.max(1, r, g, b);
-    if (l < 22) return 'ink';
-    const inCardigan = who === 'female' && y > 38 && (y < 82 || x < 27);
-    const inShirt = who === 'female' && y > 44 && y < 84 && x > 29 && x < 49;
-    if (inShirt && l > 105 && g > r * 0.74) return 'cloth';
-    if (r - b > 60 && r > 125)
-      return g > r * 0.68 && b < r * 0.45 ? 'gold' : 'skin';
-    if (inCardigan && r > 1.35 * g && b > 0.7 * g && l < 75) return 'knit';
-    if (inCardigan && y > 48 && y < 82 && x > 27 && !inShirt && l < 80)
-      return 'knit';
-    if (sat < 0.3 && l > 130) return 'cloth';
-    if (b > r + 4) return 'blue';
-    if (who === 'male' && y > 35 && sat < 0.22) return 'blue';
-    return 'brown';
-  };
-  for (const p of pixels) p.kind = kind(p);
-  // Lone pixels of another kind join the ones around them.
-  const around = (p) =>
-    [1, -1, 1000, -1000]
-      .map((d) => at.get(p.x + p.y * 1000 + d))
-      .filter(Boolean);
-  const kinds = pixels.map((p) => {
-    const near = around(p);
-    if (p.kind === 'ink' || near.some((n) => n.kind === p.kind)) return p.kind;
-    return near.find((n) => n.kind !== 'ink')?.kind ?? p.kind;
-  });
-  pixels.forEach((p, i) => (p.kind = kinds[i]));
-  // Wool is drawn as a fine pattern: its light is smoothed into folds.
-  const light = (p) => {
-    if (p.kind !== 'knit') return lum(p.rgb);
-    let sum = 0;
-    let n = 0;
-    for (let dy = -2; dy <= 2; dy++) {
-      for (let dx = -2; dx <= 2; dx++) {
-        const q = at.get(p.x + dx + (p.y + dy) * 1000);
-        if (q?.kind !== 'knit') continue;
-        sum += lum(q.rgb);
-        n++;
-      }
-    }
-    return sum / n;
-  };
-  for (const p of pixels) p.l = light(p);
-  for (const [name, { ramp }] of Object.entries(KEEPER_RAMPS)) {
-    const mine = pixels.filter((p) => p.kind === name);
-    const sorted = mine.map((p) => p.l).sort((a, b) => a - b);
-    for (const p of mine) {
-      p.out = shade(ramp, p.l, sorted);
-    }
-  }
-  for (const p of pixels) p.rgb = around(p).length < 4 ? INK : (p.out ?? INK);
-}
-
 /** How far to move `figure` sideways so its top half best covers `base`'s. */
 function lineUp(figure, base) {
   const luma = ({ rgb }) => rgb[0] + rgb[1] + rgb[2];
@@ -732,7 +662,99 @@ function bootsBottom(figure, centre) {
   );
 }
 
-for (const [who, { rows, keeper }] of Object.entries(CHARACTERS)) {
+/**
+ * The shopkeeper wears no headphones (owner's choice): hair strands painted
+ * over them in the standing figure, '.' meaning keep. `face` is where the
+ * face starts; from FACE_TOP down, nothing is painted from there on.
+ */
+const HAIR = {
+  k: 0x080808,
+  d: 0x180c0a,
+  n: 0x2a1a16,
+  m: 0x3a2620,
+  l: 0x4c3328,
+};
+const FACE_TOP = 13;
+const BARE_HEAD = {
+  female: {
+    face: 46,
+    x: 40,
+    y: 6,
+    rows: [
+      '......nmlm',
+      '....dnmllmn',
+      '...dnmllmnd',
+      '...nmllmnnm',
+      '..dnmlmnnml',
+      '..nmlmnnmlm',
+      '.dnmlmnnmlm',
+      '.dnmmnnmllm',
+      '.knmmnnmlmn',
+      'ddnmmnnmlmn',
+      'dknmmnmmlmn',
+      'dknnmnmlmnn',
+      'dkdnmnmlmnd',
+      'dkdnmnmlmnd',
+      'ddkdnmnmmnd',
+      'kdkdnmnmnd',
+      '.kkkdnnmnd',
+      '...kkdnnd',
+    ],
+  },
+  male: {
+    face: 43,
+    x: 36,
+    y: 6,
+    rows: [
+      '.........nmll',
+      '.......dnmllm',
+      '......dnmllmn',
+      '....kdnmllmnn',
+      '...kdnmlmnnml',
+      '..kdnmlmnnmlm',
+      '.kdnmlmnnmlmn',
+      '.kdnmmnnmlmnn',
+      'kdnmmnnmmlmn',
+      'kdnmlnnmlmnd',
+      'kdnmlnmmlmnd',
+      'kdnmmnmlmnnd',
+      'kddnmnmlmnd',
+      '.kdnnnmlmnd',
+      '.kkdnnmmnnd',
+      '..kkdnnmnd',
+    ],
+  },
+};
+
+/** The standing frame's top 50 rows with the headphones turned into hair. */
+function keeperPicture(sheet, sheetWidth, who) {
+  const rows = 50;
+  const out = Buffer.alloc(FRAME_W * rows * 4);
+  const at = (x, y) => (y * sheetWidth + x) * 4;
+  const { face, x: left, y: top, rows: strands } = BARE_HEAD[who];
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < FRAME_W; x++) {
+      const i = at(x, y);
+      if (!sheet[i + 3]) continue;
+      let rgb = [...sheet.subarray(i, i + 3)];
+      const edge = [at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y + 1)];
+      const inside = edge.every((n) => n >= 0 && sheet[n + 3]);
+      const grey = Math.abs(rgb[0] - rgb[2]) < 26 && lum(rgb) > 28;
+      const strand = strands[y - top]?.[x - left];
+      const overFace = y >= FACE_TOP && x >= face;
+      if (inside && !overFace && HAIR[strand] !== undefined) {
+        const hair = HAIR[strand];
+        rgb = [hair >> 16, (hair >> 8) & 255, hair & 255];
+      } else if (y < 22 && grey) {
+        rgb = [0x2a, 0x1a, 0x16];
+      }
+      out.set([...rgb, 255], (y * FRAME_W + x) * 4);
+    }
+  }
+  return encodePng(FRAME_W, rows, out);
+}
+
+for (const [who, { rows }] of Object.entries(CHARACTERS)) {
   const src = decodePng(`art/sprites/detectorist-${who}-ai-sheet.png`);
   const bg = findBackground(src);
   const placed = {}; // row -> figures as [{x, y, rgb}] in frame coordinates
@@ -785,6 +807,7 @@ for (const [who, { rows, keeper }] of Object.entries(CHARACTERS)) {
   });
   const key = `char-player-${who}`;
   writeFileSync(`${OUT}/${key}.png`, encodePng(width, height, rgba));
+  writeFileSync(`${OUT}/keeper-${who}.png`, keeperPicture(rgba, width, who));
   const box = { x: 0, y: 0, w: FRAME_W, h: FRAME_H };
   const json = {
     frames: Object.fromEntries(
@@ -814,29 +837,7 @@ for (const [who, { rows, keeper }] of Object.entries(CHARACTERS)) {
   };
   writeFileSync(`${OUT}/${key}.json`, JSON.stringify(json, null, 1) + '\n');
 
-  // The shopkeeper: one big figure, cut off below the belt.
-  const [kx0, kx1, ky0, ky1] = keeper.box;
-  const inBox = [];
-  for (let y = ky0; y < ky1; y++) {
-    for (let x = kx0; x < kx1; x++) {
-      if (!bg[y * src.width + x]) inBox.push(y * src.width + x);
-    }
-  }
-  const top = Math.floor(inBox[0] / src.width);
-  const figure = shrink(src, bg, inBox, (keeper.belt - top) / KEEPER_HEIGHT);
-  recolorKeeper(figure.pixels, who);
-  const big = Buffer.alloc(figure.width * figure.height * 4);
-  for (const { x, y, rgb } of figure.pixels) {
-    big.set([...rgb, 255], (y * figure.width + x) * 4);
-  }
-  writeFileSync(
-    `${OUT}/keeper-${who}.png`,
-    encodePng(figure.width, figure.height, big),
-  );
-  console.log(
-    who,
-    `${frames.length} frames, keeper ${figure.width}x${figure.height}`,
-  );
+  console.log(who, `${frames.length} frames`);
 }
 
 /** A digging figure's middle: its head's, where the laid-down detector isn't. */

@@ -3,10 +3,12 @@ import {
   artScale,
   floorX,
   fontSize,
-  keeperPlacement,
+  KEEPER_ROWS,
+  keeperTop,
   placeBeside,
   px,
   safeArea,
+  shopSpriteScale,
   uiScale,
 } from './layout';
 
@@ -124,15 +126,15 @@ describe('placeBeside', () => {
   });
 });
 
-describe('keeperPlacement', () => {
+describe('keeperTop', () => {
   it('stands under the HUD, the legs hidden by the counter', () => {
     for (let k = 1; k <= 4; k += 0.01) {
       const counterTop = px(182.4, k);
-      const { top, scale } = keeperPlacement(counterTop, k);
+      const top = keeperTop(counterTop, k);
       expect(top).toBeGreaterThanOrEqual(px(84, k) - 1);
-      expect(top + 88 * scale).toBe(counterTop);
-      // The picture is 100 px tall.
-      expect(top + 100 * scale).toBeLessThanOrEqual(px(244.8, k));
+      expect(top + KEEPER_ROWS * shopSpriteScale(k)).toBeLessThanOrEqual(
+        px(244.8, k),
+      );
     }
   });
 });

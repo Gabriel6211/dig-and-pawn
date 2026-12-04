@@ -271,8 +271,7 @@ The player is one of two detectorists, chosen when a new game starts (`src/data/
 The owner made a sheet of each with [Meshy AI](https://www.meshy.ai): five walking directions, a dig, an idle and a
 big shopkeeper (`art/sprites/detectorist-female-ai-sheet.png` and `-male-`).
 `node scripts/convert-detectorists.mjs` turns them into `char-player-female` / `char-player-male`
-(runs) and `keeper-female.png` / `keeper-male.png` (behind the shop's counter) in
-`public/assets/sprites`:
+in `public/assets/sprites`, for runs and behind the shop's counter:
 
 - **Cut out:** white joined to the picture's edge is background, and so are enclosed white gaps.
 - **Shrunk to true pixels:** the source has no exact grid and each row is drawn at its own size,
@@ -287,7 +286,9 @@ big shopkeeper (`art/sprites/detectorist-female-ai-sheet.png` and `-male-`).
   Up and down mirror one step to get the other foot's. The sweep swings just the detector.
 - **Tags:** `idle-`, `walk-` and `sweep-` for `down`, `down-right`, `right`, `up-right` and `up`
   (left is right mirrored, with `flipX`), and `dig-right`.
-- **The shopkeeper** is 100 px tall, the belt 88 px down, where the counter's top edge goes.
+- **The shopkeeper** (`keeper-*.png`) is the standing figure's top half at the customers' scale,
+  with hair painted over the headphones. The sheets' big portrait was tried; its finer pixels
+  didn't match the rest (owner's choice).
 
 ### Shop customers (A6)
 

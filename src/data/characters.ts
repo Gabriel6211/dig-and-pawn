@@ -11,7 +11,7 @@ export const DEFAULT_CHARACTER: CharacterId = 'male';
 export interface CharacterArt {
   /** The sprite sheet used on runs. */
   sheet: SpriteSheetKey;
-  /** The shopkeeper's picture: texture key, and the file it's loaded from. */
+  /** The shopkeeper (no headphones): texture key, and its file. */
   keeper: string;
   keeperFile: string;
 }
