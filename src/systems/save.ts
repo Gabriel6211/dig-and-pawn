@@ -11,6 +11,7 @@
  * copied to BACKUP_KEY so it isn't lost for good.
  */
 import { CALENDAR_DAYS } from '../data/balance';
+import { DEFAULT_CHARACTER, isCharacterId } from '../data/characters';
 import { dailyEventById } from './dailyEvents';
 import {
   createNewGame,
@@ -81,6 +82,9 @@ export const MIGRATIONS: Record<number, Migration> = {
   // v9 (R2): onboarding. Nothing to change: readState() works out whether a
   // save without it needs the tutorial.
   8: (save) => save,
+  // v10: character. Nothing to change: readState() gives a save without it
+  // the default one.
+  9: (save) => save,
 };
 
 /** The text we store: plain JSON. */
@@ -317,6 +321,8 @@ function readState(raw: Record<string, unknown>): GameState {
   );
   return {
     version: SAVE_VERSION,
+    // A character this version doesn't have mustn't cost the whole save.
+    character: isCharacterId(raw.character) ? raw.character : DEFAULT_CHARACTER,
     money,
     day,
     // An event that's no longer in the game becomes a plain day.

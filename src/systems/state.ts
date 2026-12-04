@@ -19,11 +19,12 @@ import {
 } from '../data/balance';
 import { FIRST_DAY_EVENT_ID } from '../data/dailyEvents';
 import { STARTING_DETECTOR_ID } from '../data/detectors';
+import { DEFAULT_CHARACTER, type CharacterId } from '../data/characters';
 import type { Language } from '../i18n';
 import { DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME } from './audioSettings';
 
 /** The save format version. Bump it whenever GameState's shape changes. */
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 
 /** An item on a shop shelf, with the price the player chose. */
 export interface DisplayedItem {
@@ -92,6 +93,8 @@ export interface Onboarding {
 
 export interface GameState {
   version: number;
+  /** Who the player is, chosen when the game starts. */
+  character: CharacterId;
   money: number;
   day: number;
   /** What's special about today (P8). null = a plain day. */
@@ -129,6 +132,7 @@ export const STARTING_LOCATION_ID = 'beach';
 export function createNewGame(): GameState {
   return {
     version: SAVE_VERSION,
+    character: DEFAULT_CHARACTER,
     money: STARTING_MONEY,
     day: 1,
     dailyEventId: FIRST_DAY_EVENT_ID,

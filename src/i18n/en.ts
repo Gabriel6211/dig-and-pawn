@@ -31,4 +31,10 @@ export const en = {
   'controls.pause.keys': 'P',
   'controls.menus': 'Menus',
   'controls.menus.keys': 'Arrows, Enter',
+  'character.title': 'CHOOSE YOUR DETECTORIST',
+  'character.female': 'Female',
+  'character.male': 'Male',
+  'character.back': 'Back',
+  'character.backupFailed':
+    "Couldn't back up your game, so nothing was changed.",
 } as const;

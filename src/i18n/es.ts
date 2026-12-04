@@ -28,4 +28,10 @@ export const es: Translation = {
   'controls.pause.keys': 'P',
   'controls.menus': 'Menús',
   'controls.menus.keys': 'Flechas, Enter',
+  'character.title': 'ELEGIR DETECTORISTA',
+  'character.female': 'Mujer',
+  'character.male': 'Hombre',
+  'character.back': 'Volver',
+  'character.backupFailed':
+    'No se pudo guardar una copia de la partida: no se cambió nada.',
 };

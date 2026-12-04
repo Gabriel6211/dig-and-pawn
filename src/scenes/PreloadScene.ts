@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { initAudio } from '../audio/audio';
+import { CHARACTERS } from '../data/characters';
 import { LOCATIONS } from '../data/locations';
 import {
   MAP_ANIMATIONS,
@@ -103,6 +104,10 @@ export class PreloadScene extends Phaser.Scene {
         frameWidth: anim.frameWidth,
         frameHeight: anim.frameHeight,
       });
+    }
+
+    for (const { keeper, keeperFile } of Object.values(CHARACTERS)) {
+      this.load.image(keeper, keeperFile);
     }
 
     // Each sheet is a PNG plus Aseprite's JSON (frames and animation tags).

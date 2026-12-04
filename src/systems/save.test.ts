@@ -382,6 +382,14 @@ describe('game store', () => {
     expect(loadGame(storage).state).toEqual(fresh);
   });
 
+  it('keeps the chosen character, and gives older saves the default', () => {
+    const game = { ...createNewGame(), character: 'female' as const };
+    expect(migrate(game)?.character).toBe('female');
+    const old = { ...game, version: 9, character: undefined };
+    expect(migrate(old)?.character).toBe('male');
+    expect(migrate({ ...game, character: 'robot' })?.character).toBe('male');
+  });
+
   it('new games use the current save version', () => {
     expect(createNewGame().version).toBe(SAVE_VERSION);
   });

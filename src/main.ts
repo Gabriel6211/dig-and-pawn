@@ -4,6 +4,7 @@ import { installDebugPanel } from './debug/debugPanel';
 import { BagScene } from './scenes/BagScene';
 import { BookScene } from './scenes/BookScene';
 import { BootScene } from './scenes/BootScene';
+import { CharacterScene } from './scenes/CharacterScene';
 import { ConfirmScene } from './scenes/ConfirmScene';
 import { CreditsScene } from './scenes/CreditsScene';
 import { DetectorsScene } from './scenes/DetectorsScene';
@@ -75,6 +76,7 @@ const game = new Phaser.Game({
     PreloadScene,
     TitleScene,
     CreditsScene,
+    CharacterScene,
     ShopScene,
     UpgradesScene,
     DetectorsScene,

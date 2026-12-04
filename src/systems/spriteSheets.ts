@@ -29,13 +29,18 @@ const KINDS = [
 ] as const;
 type Kind = (typeof KINDS)[number];
 
-/** Frame size each kind must have (docs/ART.md › Sizes). Others are free. */
+/**
+ * Frame size each kind must have (docs/ART.md › Sizes). Others are free. The
+ * player's is wider, for the detector held out to one side.
+ */
 const FRAME_SIZES: Partial<Record<Kind, number>> = {
   item: 24,
   char: 72,
   icon: 8,
   portrait: 48,
 };
+
+const PLAYER_FRAME_WIDTH = 96;
 
 const KEY_PATTERN = new RegExp(`^(${KINDS.join('|')})(-[a-z0-9]+)+$`);
 const TAG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -88,9 +93,10 @@ export function checkSpriteSheet(key: string, json: AsepriteJson): string[] {
   });
 
   const size = FRAME_SIZES[kindOf(key) as Kind];
+  const width = key.startsWith('char-player-') ? PLAYER_FRAME_WIDTH : size;
   Object.entries(json.frames).forEach(([name, { frame, duration }]) => {
-    if (size !== undefined && (frame.w !== size || frame.h !== size)) {
-      bad(`frame ${name} is ${frame.w}x${frame.h}, expected ${size}x${size}`);
+    if (size !== undefined && (frame.w !== width || frame.h !== size)) {
+      bad(`frame ${name} is ${frame.w}x${frame.h}, expected ${width}x${size}`);
     }
     if (!(duration > 0)) bad(`frame ${name} has no duration`);
   });
