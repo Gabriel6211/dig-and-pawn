@@ -21,8 +21,8 @@ const FLOOR_TOP = 218.4;
 const FLOOR_BOTTOM = 282;
 /** The counter (left), from the mockup. */
 const COUNTER = { x: 57.6, y: 186, width: 148.8, height: 58.8 };
-/** The shopkeeper's centre, from the mockup's keeper picture. */
-const KEEPER_X = 101;
+/** The shopkeeper's centre: between the wall calendar and lamp, and the register. */
+const KEEPER_X = 118;
 /** The register (16x15 art), on the counter right of the keeper. */
 const REGISTER = { x: 149, width: 38 };
 const CLOCK = { x: 141.6, y: 84, size: 29 };
