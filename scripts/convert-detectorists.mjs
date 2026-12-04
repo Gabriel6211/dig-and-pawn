@@ -239,6 +239,16 @@ function material(p, who, top, waist, name) {
   ) {
     return 'metal';
   }
+  // His shoulders and collar come up beside his head. Only his clothes are
+  // blue: hair is warm or neutral, headphones are grey.
+  const blue = b - r >= 9 && b > 1.2 * r;
+  if (who === 'male' && blue && l > 24) {
+    if (row >= (name === 'dig' ? 8 : 18) && row < 21) return 'jacket';
+    // Kneeling, his knees and the cuff of the arm on the ground.
+    if (name === 'dig' && row >= waist && p.x > 29) {
+      return p.x > 54 ? 'jacket' : 'jeans';
+    }
+  }
   if (who === 'female' && row >= 15 && row < waist + 5) {
     const olive = r - b >= 15 && r < 1.35 * g && l < 150;
     const belt = row >= (name.startsWith('up') ? waist - 3 : waist - 1);
@@ -255,7 +265,7 @@ function material(p, who, top, waist, name) {
       !sand &&
       r - b > 18 &&
       l > 48 &&
-      (!overHead || name === 'dig')
+      (row >= 18 || name === 'dig')
     ) {
       return 'jacket';
     }
@@ -266,12 +276,22 @@ function material(p, who, top, waist, name) {
       if (r - b < 15 && row < waist + 1) return 'shirt';
     }
   }
+  // A brown lock in her fringe.
+  if (who === 'female' && name === 'down' && row < 11 && r > b + 18) {
+    return 'hair';
+  }
   const warm = r > g && g >= b && sat > 0.42 && r - b > 26;
   if (warm) {
     if (row < waist + 14 && l > 88 && r - b > 55) return 'skin';
     if (row < 21) return 'hair';
     // A sleeve reaching down to dig.
-    if (name === 'dig' && who === 'female' && r - b < 48 && p.x > 44)
+    if (
+      name === 'dig' &&
+      who === 'female' &&
+      r - b < 48 &&
+      p.x > 44 &&
+      row < 34
+    )
       return 'jacket';
     // The beard and chin, from the front, reach below the rest of the head.
     if (who === 'male' && row < 28 && Math.abs(p.x - FRAME_W / 2) < 8)
