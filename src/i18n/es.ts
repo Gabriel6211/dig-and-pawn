@@ -76,4 +76,9 @@ export const es: Translation = {
   'quit.no': 'Seguir jugando',
   'quit.losesFinds': 'Se perderán los hallazgos de esta salida.',
   'quit.losesCustomers': 'Se perderán los clientes que faltan hoy.',
+  'dig.tier.common': 'COMÚN',
+  'dig.tier.uncommon': 'POCO COMÚN',
+  'dig.tier.rare': 'RARO',
+  'dig.tier.epic': 'ÉPICO',
+  'dig.tier.legendary': 'LEGENDARIO',
 };
