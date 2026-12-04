@@ -15,6 +15,15 @@ export function runDurationMs(state: Readonly<GameState>): number {
   return (seconds + getModifiers(state).runSeconds) * 1000;
 }
 
+/**
+ * Whether the run ends now. When the time runs out mid-dig, the run waits for
+ * the dig to finish, and for the choice of what to drop if its find doesn't
+ * fit in the bag, so a dig you started is never cut off.
+ */
+export function timeIsUp(remainingMs: number, finishingDig: boolean): boolean {
+  return remainingMs <= 0 && !finishingDig;
+}
+
 /** Time left as "m:ss", rounded up so the clock shows 0:00 only at the end. */
 export function formatTime(ms: number): string {
   const totalSeconds = Math.max(0, Math.ceil(ms / 1000));

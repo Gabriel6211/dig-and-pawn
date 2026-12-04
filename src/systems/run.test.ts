@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatTime, moveDirection, runDurationMs } from './run';
+import { formatTime, moveDirection, runDurationMs, timeIsUp } from './run';
 import { createNewGame } from './state';
 
 describe('runDurationMs', () => {
@@ -14,6 +14,19 @@ describe('runDurationMs', () => {
     expect(runDurationMs(state)).toBe(90_000);
     state.purchasedUpgradeIds = ['battery-1'];
     expect(runDurationMs(state)).toBe(105_000);
+  });
+});
+
+describe('timeIsUp', () => {
+  it('ends the run when the time runs out', () => {
+    expect(timeIsUp(1, false)).toBe(false);
+    expect(timeIsUp(0, false)).toBe(true);
+    expect(timeIsUp(-5, false)).toBe(true);
+  });
+
+  it('waits for a dig that is still going', () => {
+    expect(timeIsUp(0, true)).toBe(false);
+    expect(timeIsUp(-60_000, true)).toBe(false);
   });
 });
 

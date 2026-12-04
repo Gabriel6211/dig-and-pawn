@@ -239,8 +239,8 @@ export function abandon(dig: Dig): void {
 }
 
 /**
- * The result handed back to the run. A dig closed before it finished
- * (abandoned, or the run's time ran out) counts as abandoned.
+ * The result handed back to the run. A dig closed before it finished counts
+ * as abandoned.
  */
 export function digResult(dig: Dig): DigResult {
   const finished = dig.status === 'found' || dig.status === 'broken';
