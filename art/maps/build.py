@@ -22,7 +22,7 @@ OUT = os.path.join(HERE, "../../public/assets/maps")
 # Shapes are traced on a 1536x864 grid; a bigger picture (the beach is
 # 3840x2160) has them scaled up to its own pixels.
 W, H = 1536, 864
-TILE = 16  # Tiled's grid
+TILE = 8  # Tiled's grid (divides 864 and 1080)
 CELL = 4  # collision detail, in picture pixels
 BLOCK = 8  # dig area detail
 COLS, ROWS = W // CELL, H // CELL
@@ -34,8 +34,8 @@ SHORE_H = 288  # on the 1536 grid
 FRAMES = 16
 PER_SHEET = 4  # frames stacked in each sheet, so each stays under 4096 px
 GAP = 2
-# The beach is pixel art in 6x6 blocks: the waves move whole blocks only.
-GRID = 6
+# The beach picture's pixel size: the waves move whole art pixels only.
+GRID = 1
 
 
 def small(img):

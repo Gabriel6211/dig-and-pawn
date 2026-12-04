@@ -48,8 +48,8 @@ export const MAPS: Readonly<Record<string, MapDef>> = {
   beach: mapOf('beach', {
     key: 'map-strip-beach',
     files: [0, 1, 2, 3].map((i) => `${MAP_PATH}beach-shore-${i}.webp`),
-    frameWidth: 3840,
-    frameHeight: 720,
+    frameWidth: 1920,
+    frameHeight: 360,
     spacing: 2,
     frameMs: 225, // 16 frames: a wave every 3.6 s
   }),

@@ -89,7 +89,7 @@ mismatched pixel sizes next to the rest.
 
 | What                 | Size                              | Notes                                                                                                                                 |
 | -------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Run maps             | **one picture per location**      | Beach 3840x2160 at 1x; battlefield and ruins 1536x864 at 2x. See [Maps](#maps-tiled).                                                 |
+| Run maps             | **one picture per location**      | Beach 1920x1080 at 2x; battlefield and ruins 1536x864 at 2x. See [Maps](#maps-tiled).                                                 |
 | Characters           | **frame 72x72, about 65 px tall** | The player is 96x72 (AI sheets, converted; see [The player sprite](#the-player-sprite)). Customers: same size, from an AI sheet (A6). |
 | Item icons           | **24x24 art, drawn at 2x**        | A5's icons, drawn at a whole 2x since F8 (48x48 on screen). New or redrawn icons may use 48x48 art at 1x for finer detail.            |
 | Upgrade icons        | **24x24 art, drawn at 2x**        | One per upgrade track (all levels share it), 48x48 in the upgrade tree's slots. Same rules as item icons (A7).                        |
@@ -444,12 +444,12 @@ Each run map is **one painted picture** by the owner, drawn at 2x, with invisibl
 
 | Where                                   | What                                                                   |
 | --------------------------------------- | ---------------------------------------------------------------------- |
-| `art/maps/<location id>.png`            | The owner's original: beach 3840x2160, the others 1536x864.            |
+| `art/maps/<location id>.png`            | The owner's original: beach 1920x1080, the others 1536x864.            |
 | `art/maps/shapes.py`                    | What's solid, the start, no-dig areas, on a 1536x864 grid; `scale`.    |
 | `art/maps/build.py`                     | Builds everything below from those (Python with pillow, numpy, scipy). |
 | `public/assets/maps/<id>.webp`          | The picture the game loads, as lossless WebP.                          |
 | `public/assets/maps/<id>.tmj`           | `background`, `collision` and `spawns` layers.                         |
-| `public/assets/maps/beach-shore-*.webp` | The moving sea: 16 frames of 3840x720, four per file.                  |
+| `public/assets/maps/beach-shore-*.webp` | The moving sea: 16 frames of 1920x360, four per file.                  |
 | `src/data/maps.ts`, `systems/tiledMap`  | The list of maps; reads the shapes, scaled by the map's `scale`.       |
 
 Change shapes in `shapes.py` and rebuild: building overwrites edits made in Tiled.

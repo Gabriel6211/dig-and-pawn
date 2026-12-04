@@ -17,7 +17,7 @@ def around(points, w, h):
 
 
 BEACH = {
-    "scale": 1,  # its picture is 3840x2160
+    "scale": 2,  # 1920x1080 pixel art, drawn at 2x
     "start": (768, 728),
     "solid": [
         (93, 300, 188, 348),  # boat
