@@ -3,7 +3,7 @@ import { playSfx } from '../audio/audio';
 import { CRACKS, MYSTERY_KEY, MYSTERY_MAP } from '../art/digArt';
 import type { PaletteKey } from '../art/palette';
 import { FRAME_BORDER, RARITY_RAMP } from '../art/rarityFrames';
-import { DIG_HIT_DIRT } from '../data/juice';
+import { DIG_PRESS_JUICE } from '../data/juice';
 import { REVEAL_SOUNDS } from '../data/sounds';
 import { t } from '../i18n';
 import {
@@ -344,6 +344,17 @@ export class DigScene extends Phaser.Scene {
       if (!gameStore.get().settings.reduceMotion) this.shake();
     }
 
+    // Every strike shakes the screen, harder for rarer items (DIGTIER). The
+    // result (reveal or break) brings its own shake.
+    if (!last) {
+      const juice = DIG_PRESS_JUICE[this.digData.item.rarity];
+      shake(this.cameras.main, juice.shakeMs, juice.shakeIntensity);
+      shake(
+        this.scene.get(SceneKey.Run).cameras.main,
+        juice.shakeMs,
+        juice.shakeIntensity,
+      );
+    }
     if (last) this.showResult();
   }
 
@@ -551,7 +562,7 @@ export class DigScene extends Phaser.Scene {
       this.centre.x + Math.cos(angle) * r,
       this.centre.y + Math.sin(angle) * r,
       {
-        count: DIG_HIT_DIRT,
+        count: DIG_PRESS_JUICE[this.digData.item.rarity].dirt,
         colors: ['t', 'b', 's', 'd'],
         size: this.particleSize(),
         speed: [px(80, this.k), px(200, this.k)],

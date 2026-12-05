@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FIND_JUICE } from '../data/juice';
+import { DIG_PRESS_JUICE, FIND_JUICE } from '../data/juice';
 import { RARITIES } from '../types/items';
 import { countedMoney, findJuice, moneyChangeText } from './juice';
 
@@ -67,5 +67,17 @@ describe('moneyChangeText', () => {
     expect(moneyChangeText(12)).toBe('+$12');
     expect(moneyChangeText(-40)).toBe('-$40');
     expect(moneyChangeText(0)).toBe('');
+  });
+});
+
+describe('DIG_PRESS_JUICE', () => {
+  it('never hits softer for a rarer item', () => {
+    for (let i = 1; i < RARITIES.length; i++) {
+      const lower = DIG_PRESS_JUICE[RARITIES[i - 1]];
+      const higher = DIG_PRESS_JUICE[RARITIES[i]];
+      for (const key of ['dirt', 'shakeMs', 'shakeIntensity'] as const) {
+        expect(higher[key]).toBeGreaterThanOrEqual(lower[key]);
+      }
+    }
   });
 });
