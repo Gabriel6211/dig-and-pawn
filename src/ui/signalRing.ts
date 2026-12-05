@@ -75,7 +75,7 @@ export class SignalRing extends Phaser.GameObjects.Container {
   }
 }
 
-/** The ring, two pixels thick, over a dark copy one pixel lower. */
+/** The ring, three pixels thick, over a dark copy one pixel lower. */
 function drawRing(
   scene: Phaser.Scene,
   color: number,
@@ -83,6 +83,7 @@ function drawRing(
   const pixels = [
     ...ringPixels(RING_RX, RING_RY),
     ...ringPixels(RING_RX - 1, RING_RY - 1),
+    ...ringPixels(RING_RX - 2, RING_RY - 2),
   ];
   const g = new Phaser.GameObjects.Graphics(scene);
   g.fillStyle(COLORS.ink);

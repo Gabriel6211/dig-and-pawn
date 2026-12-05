@@ -8,8 +8,8 @@
  */
 
 /** Half-width and half-height of the ring, in game pixels (seen from above at an angle). */
-export const RING_RX = 26;
-export const RING_RY = 10;
+export const RING_RX = 34;
+export const RING_RY = 13;
 
 /**
  * The pixels of a one-pixel ellipse outline centred on 0,0, with no gaps and
@@ -53,7 +53,7 @@ export function ringAlpha(
 ): number {
   if (canDig) return 1;
   if (strength <= 0) return 0;
-  const floor = 0.15 + 0.5 * Math.min(1, strength);
+  const floor = 0.35 + 0.45 * Math.min(1, strength);
   const phase = periodMs > 0 ? (timeMs % periodMs) / periodMs : 0;
   // Bright right on the beep, then fades to the floor.
   const glow = 1 - phase;
