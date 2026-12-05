@@ -102,7 +102,9 @@ def solid_mask(name, spec, img):
     if spec.get("trench_bands"):
         a = np.asarray(img, int)[..., :3]
         assert a.shape[:2] == (H, W)
-        dark = a.mean(2) < 60
+        # Trenches are brown and black; the darkest grass speckles (3f4e25)
+        # are as dark but green, and a patch of them made a wall over grass.
+        dark = (a.mean(2) < 60) & (a[..., 1] <= a[..., 0] + 4)
         # A bush's or a dead tree's dark outline beside a trench isn't trench
         # (it stretched columns up into tall walls).
         for prop in spec.get("props", []):
