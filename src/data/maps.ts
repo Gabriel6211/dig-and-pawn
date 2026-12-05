@@ -80,8 +80,8 @@ export const MAPS: Readonly<Record<string, MapDef>> = {
     },
     true,
   ),
-  battlefield: mapOf('battlefield'),
-  ruins: mapOf('ruins'),
+  battlefield: mapOf('battlefield', undefined, true),
+  ruins: mapOf('ruins', undefined, true),
 };
 
 /** A location without its own map would use the beach's (a test checks every location has one). */

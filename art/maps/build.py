@@ -44,6 +44,11 @@ SPECK = 24
 NEAR = 3
 # Around a crown's centre: what's connected to this disc is the crown.
 CROWN_CORE = 6
+# A crown's holes are filled only up to this size (picture px): bigger ones
+# are grass showing between its leaves, which mustn't cover the player.
+CROWN_HOLE = 24
+# A "ring" prop's ground: the colours covering this much of its box's edge.
+RING_SHARE = 0.03
 ATLAS_W = 1024
 
 
@@ -84,6 +89,8 @@ def solid_mask(name, spec, img):
             d.line((x, 0, x, int(line[x]) - 6), fill=1)
     for x0, y0, x1, y1 in spec["solid"]:
         d.rectangle((x0, y0, x1 - 1, y1 - 1), fill=1)
+    for bitmap in spec.get("solid_bitmaps", []):
+        im.paste(1, mask=Image.fromarray(bitmap.astype(np.uint8) * 255))
     # Trenches: in each band, every column is solid from the trench's
     # first dark pixel to its last. Bridges have none, so they stay open.
     if spec.get("trench_bands"):
@@ -153,7 +160,32 @@ def cut_props(spec, img):
             y1 = min(img.shape[0], round(cy + r))
         else:
             x0, y0, x1, y1 = (round(v * k) for v in p["box"])
-        m = thing[y0:y1, x0:x1].copy()
+            x0, y0 = max(0, x0), max(0, y0)
+            x1, y1 = min(img.shape[1], x1), min(img.shape[0], y1)
+        if "colours" in p:
+            # Painted in a few colours of its own that the ground also uses
+            # (a dead tree's trunk, like the trenches): those colours, and
+            # only the biggest shape, joined corner to corner like branches.
+            m = np.isin(key[y0:y1, x0:x1], [int(c, 16) for c in p["colours"]])
+            labels, n = nd.label(m, np.ones((3, 3)))
+            assert n, f"prop {p['name']} is empty"
+            sizes = nd.sum(m, labels, range(1, n + 1))
+            tree = labels == 1 + np.argmax(sizes)
+            for _ in range(3):  # and the twigs a pixel or two off it
+                near = nd.binary_dilation(tree, iterations=NEAR)
+                tree = np.isin(labels, np.unique(labels[near & m]))
+            m = tree
+        elif p.get("ground") == "ring":
+            # Painted in the ground's own colours (a dead tree in dirt browns):
+            # the ground here is whatever colours ring its box.
+            box = key[y0:y1, x0:x1]
+            ring = np.concatenate([box[:2].ravel(), box[-2:].ravel(),
+                                   box[:, :2].ravel(), box[:, -2:].ravel()])
+            # Specks on the ring don't count: only colours that cover RING_SHARE of it.
+            u, c = np.unique(ring, return_counts=True)
+            m = ~np.isin(box, u[c >= RING_SHARE * ring.size])
+        else:
+            m = thing[y0:y1, x0:x1].copy()
         ys, xs = np.mgrid[y0:y1, x0:x1]
         if "circle" in p:
             m &= (xs - cx) ** 2 + (ys - cy) ** 2 < r * r
@@ -165,7 +197,13 @@ def cut_props(spec, img):
         if "circle" in p:
             core = (xs - cx) ** 2 + (ys - cy) ** 2 < CROWN_CORE ** 2
             keep = np.intersect1d(keep, labels[core & m])
-        m = nd.binary_fill_holes(np.isin(labels, keep))
+        m = np.isin(labels, keep)
+        holes = nd.binary_fill_holes(m) & ~m
+        if "circle" in p:
+            hl, hn = nd.label(holes)
+            small_holes = 1 + np.nonzero(nd.sum(holes, hl, range(1, hn + 1)) <= CROWN_HOLE)[0]
+            holes = np.isin(hl, small_holes)
+        m |= holes
         rows, cols = np.nonzero(m.any(1))[0], np.nonzero(m.any(0))[0]
         assert len(rows), f"prop {p['name']} is empty"
         top, bottom = rows[0], rows[-1] + 1
@@ -179,11 +217,17 @@ def cut_props(spec, img):
             # The base is where it touches the ground: its lowest pixel. Its
             # lowest `foot` px are solid, on the grid like the other shapes.
             prop["base"] = int(y0 + bottom)
-            f = round(p["foot"] * k)
-            fc = np.nonzero(m[-f:].any(0))[0]
-            prop["foot"] = ((x0 + left + fc[0]) / k, (y0 + bottom - f) / k,
-                            (x0 + left + fc[-1] + 1) / k, (y0 + bottom) / k)
             prop["box"] = p["box"]
+            if p["foot"] == "all":
+                # Its own pixels, on the 1536 grid.
+                full = np.zeros(img.shape[:2], np.uint8)
+                full[y0 + top:y0 + bottom, x0 + left:x0 + right] = m * 255
+                prop["bitmap"] = np.array(Image.fromarray(full).resize((W, H), Image.NEAREST)) > 0
+            else:
+                f = round(p["foot"] * k)
+                fc = np.nonzero(m[-f:].any(0))[0]
+                prop["foot"] = ((x0 + left + fc[0]) / k, (y0 + bottom - f) / k,
+                                (x0 + left + fc[-1] + 1) / k, (y0 + bottom) / k)
         props.append(prop)
     return props
 
@@ -231,7 +275,8 @@ def write_map(name, spec, img):
     sorted_props = [p for p in props if not p["overhead"]]
     # Only a prop's foot is solid; no target is buried anywhere in its box,
     # where the player would dig hidden behind it.
-    spec = dict(spec, solid=spec["solid"] + [p["foot"] for p in sorted_props],
+    spec = dict(spec, solid=spec["solid"] + [p["foot"] for p in sorted_props if "foot" in p],
+                solid_bitmaps=[p["bitmap"] for p in sorted_props if "bitmap" in p],
                 no_dig=spec["no_dig"] + [p["box"] for p in sorted_props])
     solid = solid_mask(name, spec, small(img))
     ok = reachable(solid, spec["start"])
