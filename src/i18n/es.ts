@@ -363,4 +363,6 @@ export const es: Translation = {
   'estimate.range': 'Est. ${low}-${high}',
   'estimate.auto': 'Valor ~${value}',
   'estimate.exact': 'Valor ${value}',
+  'rotate.title': 'Gira el móvil',
+  'rotate.body': 'El juego se juega en horizontal.',
 };

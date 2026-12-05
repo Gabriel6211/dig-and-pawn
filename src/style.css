@@ -6,6 +6,20 @@ body,
   height: 100%;
   overflow: hidden;
   background: #0b0d0f; /* letterbox colour around the 16:9 game */
+  /* Phones and tablets (M1): no pull-to-refresh or rubber-band scrolling. */
+  overscroll-behavior: none;
+}
+
+#app {
+  /* The game handles every touch itself: no browser pinch zoom, double-tap
+     zoom or page scrolling over it. */
+  touch-action: none;
+  /* A long press neither selects anything nor opens iOS's callout menu, and a
+     tap doesn't flash the browser's grey highlight. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 canvas {

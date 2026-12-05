@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeViewport, integerZoom } from './scaling';
+import { beachZoom, computeViewport, integerZoom } from './scaling';
 
 describe('computeViewport', () => {
   it('is exactly 480x270 at 4x on a fullscreen 1080p monitor', () => {
@@ -99,5 +99,30 @@ describe('integerZoom', () => {
 
   it('treats a missing or invalid devicePixelRatio as 1', () => {
     expect(integerZoom(1920, 1080, 480, 270, 0)).toBe(4);
+  });
+});
+
+describe('beachZoom (M1)', () => {
+  /** The beach zoom for a window, through the same viewport the game uses. */
+  const zoomFor = (width: number, height: number, dpr: number) =>
+    beachZoom(computeViewport(width, height, 960, 540, dpr).zoom);
+
+  it('doubles the beach on phones in landscape', () => {
+    expect(zoomFor(734, 343, 3)).toBe(2); // iPhone 15, Safari
+    expect(zoomFor(780, 310, 3)).toBe(2); // Galaxy S24, Chrome
+    expect(zoomFor(892, 360, 2.625)).toBe(2); // Pixel, Chrome
+  });
+
+  it('leaves tablets and desktop unchanged', () => {
+    expect(zoomFor(1180, 750, 2)).toBe(1); // iPad, landscape
+    expect(zoomFor(1440, 778, 2)).toBe(1); // MacBook Air browser window
+    expect(zoomFor(1920, 950, 1)).toBe(1); // 1080p browser tab
+    expect(zoomFor(1366, 650, 1)).toBe(1); // small Windows laptop
+    expect(zoomFor(700, 400, 2)).toBe(1); // tiny Retina window: 0.5
+  });
+
+  it('treats a missing zoom as 1', () => {
+    expect(beachZoom(0)).toBe(1);
+    expect(beachZoom(Number.NaN)).toBe(1);
   });
 });

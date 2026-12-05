@@ -363,4 +363,6 @@ export const en = {
   'estimate.range': 'Est. ${low}-${high}',
   'estimate.auto': 'Value ~${value}',
   'estimate.exact': 'Value ${value}',
+  'rotate.title': 'Turn your phone sideways',
+  'rotate.body': 'The game plays in landscape.',
 } as const;

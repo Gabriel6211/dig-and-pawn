@@ -95,6 +95,7 @@ import { SignalBar } from '../ui/signalBar';
 import { SHOP_THEME } from '../ui/shopTheme';
 import { ICON_BAG, ICON_TIME } from '../ui/uiKit';
 import { captureBackdrop } from './backdrop';
+import { installBeachZoom } from './beachCamera';
 import { px, uiScale, type Edges } from './layout';
 import { onLayout } from './resize';
 import {
@@ -226,6 +227,8 @@ export class RunScene extends Phaser.Scene {
   >();
   /** The signal meter: a bar under the player's feet (SIGNAL), with the target ID (P2). */
   private signalBar!: SignalBar;
+  /** The beach camera's zoom: 2 on phones, 1 elsewhere (M1). */
+  private beachZoom: () => number = () => 1;
 
   constructor() {
     super(SceneKey.Run);
@@ -296,6 +299,7 @@ export class RunScene extends Phaser.Scene {
     const camera = this.cameras.main;
     camera.setBounds(0, 0, this.map.width, this.map.height);
     camera.startFollow(target, true);
+    this.beachZoom = installBeachZoom(this); // bigger on phones (M1)
 
     this.createHud();
     fadeIn(this);
@@ -972,13 +976,15 @@ export class RunScene extends Phaser.Scene {
   /** Where the player is drawn on screen. */
   private playerOnScreen(): Edges {
     // The sprite's origin is its feet; the camera's view is in world px.
+    // On phones the beach is zoomed (M1): world px times the zoom.
     const view = this.cameras.main.worldView;
-    const bottom = Math.round(this.player.y - view.y);
-    const x = Math.round(this.player.x - view.x);
-    const half = PLAYER_SHAPE.halfWidth;
+    const zoom = this.beachZoom();
+    const bottom = Math.round((this.player.y - view.y) * zoom);
+    const x = Math.round((this.player.x - view.x) * zoom);
+    const half = PLAYER_SHAPE.halfWidth * zoom;
     return {
       left: x - half,
-      top: bottom - PLAYER_HEIGHT,
+      top: bottom - PLAYER_HEIGHT * zoom,
       right: x + half,
       bottom,
     };
@@ -999,12 +1005,13 @@ export class RunScene extends Phaser.Scene {
     if (name !== 'meter') return null;
     // The tag lives in the world; the hint needs it on screen.
     const view = this.cameras.main.worldView;
+    const zoom = this.beachZoom();
     const box = this.signalBar.box;
     return {
-      left: Math.round(box.left - view.x),
-      top: Math.round(box.top - view.y),
-      right: Math.round(box.right - view.x),
-      bottom: Math.round(box.bottom - view.y),
+      left: Math.round((box.left - view.x) * zoom),
+      top: Math.round((box.top - view.y) * zoom),
+      right: Math.round((box.right - view.x) * zoom),
+      bottom: Math.round((box.bottom - view.y) * zoom),
     };
   }
 

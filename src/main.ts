@@ -21,12 +21,15 @@ import { TitleScene } from './scenes/TitleScene';
 import { HintScene } from './scenes/HintScene';
 import { UIScene } from './scenes/UIScene';
 import { UpgradesScene } from './scenes/UpgradesScene';
+import { RotateScene } from './scenes/RotateScene';
+import { watchBrowser } from './scenes/browserWatch';
 import { MIN_HEIGHT, MIN_WIDTH } from './scenes/layout';
 import { setLanguage } from './i18n';
 import { gameStore } from './systems/gameStore';
 import { computeViewport } from './systems/scaling';
 import { watchCursor } from './ui/clickable';
 import { applyPixelCursor } from './ui/cursor';
+import { watchPointerType } from './ui/touch';
 
 // The game is drawn small and scaled up by a whole number so every game pixel
 // is the same size (see systems/scaling.ts). 960x540 is the MINIMUM area: when
@@ -92,6 +95,7 @@ const game = new Phaser.Game({
     PauseScene, // over everything, the HUD included
     SettingsScene,
     new ConfirmScene(SceneKey.MenuConfirm),
+    RotateScene, // "turn your phone sideways", over everything (M1)
   ],
 });
 
@@ -117,13 +121,21 @@ game.events.once(Phaser.Core.Events.READY, () => {
 // On window resize (or moving to a screen with a different pixel density):
 // resize the game area, then set the zoom. setZoom must come last because it
 // recalculates the canvas's on-screen size; resize alone sometimes doesn't.
-window.addEventListener('resize', () => {
+const fitWindow = () => {
   const viewport = currentViewport();
   placeCanvas(viewport);
   game.scale.resize(viewport.width, viewport.height);
   game.scale.setZoom(viewport.zoom);
   applyPixelCursor(game); // keep the cursor's pixels the game's size
-});
+};
+window.addEventListener('resize', fitWindow);
+// Phones (M1): turning the phone, or the address bar sliding in or out,
+// doesn't always fire 'resize' on iOS. Fitting again at the same size is
+// harmless: Phaser skips a resize that changes nothing.
+window.addEventListener('orientationchange', fitWindow);
+window.visualViewport?.addEventListener('resize', fitWindow);
+watchPointerType(); // touch or mouse? (M1, see ui/touch.ts)
+watchBrowser(game); // rotate screen, pause when hidden, iPhone audio (M1)
 
 // Autosave (scene changes also save, see scenes/transition.ts):
 // - blur: the player switched to another window or tab.
