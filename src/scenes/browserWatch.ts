@@ -23,7 +23,10 @@ export function watchBrowser(game: Phaser.Game): void {
   const checkOrientation = () => {
     const { width, height } = document.documentElement.getBoundingClientRect();
     const upright = needsRotate(width, height, isTouchDevice());
-    const showing = game.scene.isActive(SceneKey.Rotate);
+    // Paused counts too: a paused scene is still drawn.
+    const showing =
+      game.scene.isActive(SceneKey.Rotate) ||
+      game.scene.isPaused(SceneKey.Rotate);
     if (upright && !showing) {
       pauseGame(game);
       game.scene.start(SceneKey.Rotate);
