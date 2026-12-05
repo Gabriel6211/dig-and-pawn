@@ -15,6 +15,19 @@ export interface MapDef {
   image: string;
   /** A moving strip drawn over the top of the picture (the beach's sea). */
   strip?: MapStrip;
+  /**
+   * The atlas of the map's props (`<id>-props.webp` and `.json`, from
+   * build.py): tall things drawn sorted against the player. Its frames are
+   * named by the .tmj's `props` layer.
+   */
+  props?: MapAtlas;
+}
+
+/** A Phaser texture atlas: a picture plus its JSON frame list. */
+export interface MapAtlas {
+  key: string;
+  image: string;
+  atlas: string;
 }
 
 /** A looping animation as wide as the map, from its top-left corner. */
@@ -32,29 +45,43 @@ export interface MapStrip {
 
 const MAP_PATH = 'assets/maps/';
 
-/** A location's map: `<id>.tmj` and `<id>.webp`, named after the location id. */
-function mapOf(id: string, strip?: MapStrip): MapDef {
+/**
+ * A location's map: `<id>.tmj` and `<id>.webp`, named after the location id,
+ * plus `<id>-props.webp/.json` when it has props.
+ */
+function mapOf(id: string, strip?: MapStrip, props = false): MapDef {
   return {
     key: `map-${id}`,
     file: `${MAP_PATH}${id}.tmj`,
     imageKey: `map-image-${id}`,
     image: `${MAP_PATH}${id}.webp`,
     strip,
+    props: props
+      ? {
+          key: `map-props-${id}`,
+          image: `${MAP_PATH}${id}-props.webp`,
+          atlas: `${MAP_PATH}${id}-props.json`,
+        }
+      : undefined,
   };
 }
 
 /** Maps by location id. */
 export const MAPS: Readonly<Record<string, MapDef>> = {
-  beach: mapOf('beach', {
-    key: 'map-strip-beach',
-    files: [0, 1, 2, 3].map((i) => `${MAP_PATH}beach-shore-${i}.webp`),
-    frameWidth: 1920,
-    frameHeight: 360,
-    spacing: 2,
-    frameMs: 225, // 16 frames: a wave every 3.6 s
-  }),
-  battlefield: mapOf('battlefield'),
-  ruins: mapOf('ruins'),
+  beach: mapOf(
+    'beach',
+    {
+      key: 'map-strip-beach',
+      files: [0, 1, 2, 3].map((i) => `${MAP_PATH}beach-shore-${i}.webp`),
+      frameWidth: 1920,
+      frameHeight: 360,
+      spacing: 2,
+      frameMs: 225, // 16 frames: a wave every 3.6 s
+    },
+    true,
+  ),
+  battlefield: mapOf('battlefield', undefined, true),
+  ruins: mapOf('ruins', undefined, true),
 };
 
 /** A location without its own map would use the beach's (a test checks every location has one). */

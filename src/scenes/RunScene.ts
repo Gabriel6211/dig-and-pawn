@@ -65,6 +65,7 @@ import {
   type RunMap,
   type TiledMap,
 } from '../systems/tiledMap';
+import { playerDepth, propDepth } from '../systems/depthSort';
 import { Button } from '../ui/Button';
 import { COLORS, RARITY_COLORS } from '../ui/colors';
 import { cardSize, createItemCard } from '../ui/itemCard';
@@ -163,6 +164,12 @@ export class RunScene extends Phaser.Scene {
   private map!: RunMap;
   /** The moving sea, on maps that have one. */
   private strip: Phaser.GameObjects.Sprite | null = null;
+  /**
+   * The player and the map's props (umbrellas, palm crowns), drawn in depth
+   * order (systems/depthSort.ts) so the player can walk behind things. Only
+   * this layer is sorted: the HUD and effects keep the order they're added.
+   */
+  private world!: Phaser.GameObjects.Layer;
   private player!: Phaser.Physics.Arcade.Sprite;
   private playerBody!: Phaser.Physics.Arcade.Body;
   private keys!: DirectionKeys;
@@ -281,9 +288,12 @@ export class RunScene extends Phaser.Scene {
     // the nearest pixel, so following the exact position could leave the
     // player shaking by 1 px against the screen. POST_UPDATE runs after the
     // physics step has moved the player, just before drawing.
+    // The player's depth follows its feet at the same moment.
     const target = new Phaser.Math.Vector2();
-    const snapTarget = () =>
+    const snapTarget = () => {
       target.set(Math.round(player.x), Math.round(player.y));
+      player.setDepth(playerDepth(target.y));
+    };
     snapTarget();
     this.events.on(Phaser.Scenes.Events.POST_UPDATE, snapTarget);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () =>
@@ -400,6 +410,20 @@ export class RunScene extends Phaser.Scene {
       this.showStrip();
     }
 
+    // Props: sprites cut from the picture, over the same pixels, so they
+    // only show when the player is behind them.
+    this.world = this.add.layer();
+    for (const prop of this.map.props) {
+      if (!def.props) throw new Error(`map ${def.key} has props but no atlas`);
+      this.world.add(
+        this.add
+          .image(prop.x, prop.y, def.props.key, prop.frame)
+          .setOrigin(0, 0)
+          .setScale(scale)
+          .setDepth(propDepth(prop)),
+      );
+    }
+
     const solids = this.physics.add.staticGroup();
     for (const r of this.map.collision) {
       solids.add(this.add.zone(r.x, r.y, r.width, r.height).setOrigin(0, 0));
@@ -440,6 +464,8 @@ export class RunScene extends Phaser.Scene {
     });
     player.anims.create({ key: 'dig-hold', frames: frames.slice(-1) });
     player.play({ key: 'idle-down', repeat: -1 });
+    player.setDepth(playerDepth(y));
+    this.world.add(player);
     this.player = player;
     this.playerBody = player.body as Phaser.Physics.Arcade.Body;
     // The body is offset from the frame's top-left corner: centred, at the

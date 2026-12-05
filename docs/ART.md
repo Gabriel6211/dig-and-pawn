@@ -445,10 +445,11 @@ Each run map is **one painted picture** by the owner, drawn at 2x, with invisibl
 | Where                                   | What                                                                   |
 | --------------------------------------- | ---------------------------------------------------------------------- |
 | `art/maps/<location id>.png`            | The owner's original: 1920x1080 pixel art.                             |
-| `art/maps/shapes.py`                    | What's solid, the start, no-dig areas, on a 1536x864 grid; `scale`.    |
+| `art/maps/shapes.py`                    | What's solid, the start, no-dig areas, props, on a 1536x864 grid.      |
 | `art/maps/build.py`                     | Builds everything below from those (Python with pillow, numpy, scipy). |
 | `public/assets/maps/<id>.webp`          | The picture the game loads, as lossless WebP.                          |
-| `public/assets/maps/<id>.tmj`           | `background`, `collision` and `spawns` layers.                         |
+| `public/assets/maps/<id>.tmj`           | `background`, `collision`, `spawns` and `props` layers.                |
+| `public/assets/maps/<id>-props.*`       | The props cut out of the picture: one atlas (.webp) and its frames.    |
 | `public/assets/maps/beach-shore-*.webp` | The moving sea: 16 frames of 1920x360, four per file.                  |
 | `src/data/maps.ts`, `systems/tiledMap`  | The list of maps; reads the shapes, scaled by the map's `scale`.       |
 
@@ -457,8 +458,22 @@ Change shapes in `shapes.py` and rebuild: building overwrites edits made in Tile
 Rules (`npm test`): shapes are plain rectangles, spawn areas stay 64 world px from the edges, the
 start isn't inside anything solid and every target can be walked to.
 
-**Objects are solid all over, not just at their base.** They're painted into the ground, so a
-player standing behind a tree would be drawn on top of it.
+**Most objects are solid all over, not just at their base.** They're painted into the ground, so
+a player standing behind a tree would be drawn on top of it.
+
+**Props are the exception**: umbrellas, palm crowns, bunkers, trees, bushes and columns. `build.py`
+cuts each one out of the picture: every pixel in its box that isn't one of the map's `ground`
+colours (sand, grass, dirt, stone and the shadows on them), without specks, holes filled. Two
+options for things painted in the ground's own colours: `ground="ring"` takes the colours around
+the box's edge as the ground (the ruins' columns), and `colours=[...]` keeps only those colours
+(the battlefield's dead trees, whose cast shadow is another brown). The game draws them over the same pixels, sorted
+against the player by their **base**, the lowest row, where they touch the ground
+(`src/systems/depthSort.ts`): feet above the base, the prop covers the player; on or below it, the
+player is in front. Only a prop's lowest `foot` px are solid, so you can step behind it
+(`foot="all"`: solid wherever it's drawn, like the beach's boat and oar), and no target is buried
+in its box. Circle props (palm crowns) are always drawn above the player.
+To give a map props, list its `props` and `ground` in `shapes.py`, and pass `true` as `props` to its
+`mapOf` in `src/data/maps.ts`.
 
 **The sea** is the painting's own pixels pushed up and down the sand; rocks and the pier stay
 still. It covers the top of the picture, and is hidden with "reduce motion".
