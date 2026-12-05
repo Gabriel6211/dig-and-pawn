@@ -12,7 +12,7 @@
  * Pause (A8) is an overlay on top of everything, opened with P from Shop on.
  * Settings (R1) is opened from Title or Pause and goes back there; Credits from
  * Title. Character (who to play as) comes between Title's New game and Shop.
- * MenuConfirm is a second Confirm for Title and Pause, so asking "Quit?"
+ * MenuConfirm is a second Confirm for menus (Title, Pause and buying), so it
  * can't replace a question the paused run has open.
  */
 import type { Bag } from '../systems/bag';
@@ -141,6 +141,11 @@ export interface ConfirmData {
    * Yes can't be undone: No is the orange button and Yes the red one (R1).
    */
   destructive?: boolean;
-  /** Called once when it closes: true for yes, false for no (or Esc). */
-  onDone: (yes: boolean) => void;
+  /** A box to tick under the buttons, e.g. "Don't ask again". */
+  checkboxLabel?: string;
+  /**
+   * Called once when it closes: true for yes, false for no (or Esc), and
+   * whether the box was ticked.
+   */
+  onDone: (yes: boolean, ticked: boolean) => void;
 }

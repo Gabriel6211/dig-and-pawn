@@ -79,6 +79,8 @@ export interface Settings {
   sfxVolume: number;
   /** Turns off screen shake and flashes (A10). */
   reduceMotion: boolean;
+  /** Asks before buying, until "Don't ask again" is ticked. */
+  confirmPurchases: boolean;
   /** null = not chosen yet: follow the browser's language (T1). */
   language: Language | null;
 }
@@ -154,6 +156,7 @@ export function createNewGame(): GameState {
       musicVolume: DEFAULT_MUSIC_VOLUME,
       sfxVolume: DEFAULT_SFX_VOLUME,
       reduceMotion: false,
+      confirmPurchases: true,
       language: null,
     },
   };

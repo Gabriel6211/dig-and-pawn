@@ -11,6 +11,8 @@ export const es: Translation = {
   'settings.motionReduced': 'Animación: reducida',
   'settings.fullscreenOn': 'Pantalla: completa',
   'settings.fullscreenOff': 'Pantalla: ventana',
+  'settings.purchasesAsk': 'Confirmar compra: sí',
+  'settings.purchasesDontAsk': 'Confirmar compra: no',
   'settings.language': 'Idioma: {language}',
   'settings.back': 'Volver',
   'settings.controls': 'CONTROLES',
@@ -34,4 +36,10 @@ export const es: Translation = {
   'character.back': 'Volver',
   'character.backupFailed':
     'No se pudo guardar una copia de la partida: no se cambió nada.',
+  'purchase.title': 'CONFIRMAR COMPRA',
+  'purchase.question': '¿{name} por ${cost}?',
+  'purchase.buy': 'Comprar',
+  'purchase.unlock': 'Desbloquear',
+  'purchase.cancel': 'Cancelar',
+  'purchase.dontAsk': 'No volver a preguntar',
 };
