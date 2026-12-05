@@ -27,7 +27,6 @@ import {
   spawnTargets,
   canHear,
   targetIdGuess,
-  beepIntervalMs,
   type DetectorStats,
   type Reading,
   type Rect,
@@ -94,7 +93,7 @@ import {
   HUD_TEXT_SCALE,
 } from '../ui/hud';
 import { HudPlaque } from '../ui/hudPlaque';
-import { SignalRing } from '../ui/signalRing';
+import { SignalBar } from '../ui/signalBar';
 import { SHOP_THEME } from '../ui/shopTheme';
 import { ICON_BAG, ICON_TIME } from '../ui/uiKit';
 import { captureBackdrop } from './backdrop';
@@ -219,8 +218,8 @@ export class RunScene extends Phaser.Scene {
     number,
     (Phaser.GameObjects.Rectangle | Phaser.GameObjects.BitmapText)[]
   >();
-  /** The signal meter: a ring at the player's feet (SIGNAL), with the target ID (P2). */
-  private signalRing!: SignalRing;
+  /** The signal meter: a bar under the player's feet (SIGNAL), with the target ID (P2). */
+  private signalBar!: SignalBar;
 
   constructor() {
     super(SceneKey.Run);
@@ -263,9 +262,8 @@ export class RunScene extends Phaser.Scene {
     const solids = this.buildMap();
     const walk = this.walkBounds();
     this.physics.world.setBounds(walk.x, walk.y, walk.width, walk.height);
-    // Made before the player, so it lies under the feet.
-    this.signalRing = new SignalRing(this);
     const player = this.createPlayer(solids);
+    this.signalBar = new SignalBar(this);
     this.buryTargets();
     this.createBeeper();
     const theme = LOCATION_MUSIC[this.location.id];
@@ -609,14 +607,12 @@ export class RunScene extends Phaser.Scene {
     const { strength, canDig } = this.reading;
 
     this.beeper?.update(strength, performance.now());
-    this.signalRing.show(
+    this.signalBar.show(
       position.x,
       position.y,
       strength,
       canDig,
       targetIdGuess(this.reading, this.detector),
-      performance.now(),
-      beepIntervalMs(strength),
     );
 
     this.debugAreas?.setVisible(debugFlags.showTargets);
@@ -760,7 +756,7 @@ export class RunScene extends Phaser.Scene {
   /** Stops walking, the beep and the dig prompt while an overlay is open. */
   private stopForOverlay(keepCard = false): void {
     this.reading = { strength: 0, target: null, canDig: false };
-    this.signalRing.setVisible(false);
+    this.signalBar.setVisible(false);
     this.beeper?.update(0, performance.now());
     this.playerBody.setVelocity(0, 0);
     // The last find's card would show through the overlay's dimmed backdrop.
@@ -998,7 +994,7 @@ export class RunScene extends Phaser.Scene {
     if (name !== 'meter') return null;
     // The tag lives in the world; the hint needs it on screen.
     const view = this.cameras.main.worldView;
-    const box = this.signalRing.box;
+    const box = this.signalBar.box;
     return {
       left: Math.round(box.left - view.x),
       top: Math.round(box.top - view.y),
