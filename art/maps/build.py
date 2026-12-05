@@ -73,13 +73,6 @@ def solid_mask(name, spec, img):
         line = shoreline(img)
         for x in range(W):
             d.line((x, 0, x, int(line[x]) - 6), fill=1)
-        r, g, b = (img[..., i].astype(int) for i in range(3))
-        green = (g > r + 15) & (g > b + 15)
-        green[:620] = False
-        green = nd.binary_opening(green, iterations=1)
-        for x in range(W):
-            ys = np.nonzero(green[:, x])[0]
-            d.line((x, int(ys.min()) if len(ys) else 690, x, H), fill=1)
     for x0, y0, x1, y1 in spec["solid"]:
         d.rectangle((x0, y0, x1 - 1, y1 - 1), fill=1)
     for x0, y0, x1, y1 in spec["open"]:
