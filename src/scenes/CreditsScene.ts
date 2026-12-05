@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import creditsFile from '../../CREDITS.md?raw';
+import { t } from '../i18n';
 import { parseCredits } from '../systems/credits';
 import { Button } from '../ui/Button';
 import { COLORS } from '../ui/colors';
@@ -66,12 +67,12 @@ export class CreditsScene extends Phaser.Scene {
 
     const strips = this.add.graphics();
     const title = this.add
-      .bitmapText(0, 0, PIXEL_FONT, 'CREDITS', fontSize(8, k))
+      .bitmapText(0, 0, PIXEL_FONT, t('credits.title'), fontSize(8, k))
       .setTint(COLORS.gold);
     const bar = this.add.graphics();
     const leave = () => fadeTo(this, SceneKey.Title);
     const back = new Button(this, 0, 0, {
-      label: 'Back',
+      label: t('common.back'),
       width: s(256),
       height: s(40),
       fontSize: fontSize(8, k),

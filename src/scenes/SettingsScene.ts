@@ -197,7 +197,7 @@ export class SettingsScene extends Phaser.Scene {
     const done = button(
       PANEL_WIDTH / 2,
       442,
-      t('settings.back'),
+      t('common.back'),
       WIDE_BUTTON,
       () => this.close(),
       'orange',
