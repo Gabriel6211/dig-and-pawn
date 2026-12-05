@@ -60,12 +60,15 @@ export function initAudio(game: Phaser.Game): void {
   );
 }
 
-/** Plays a sound effect at the effects volume. `volume` scales it (0–1). */
-export function playSfx(key: SfxKey, volume = 1): void {
+/**
+ * Plays a sound effect at the effects volume. `volume` scales it (0–1);
+ * `detune` shifts its pitch in cents (-100 = a semitone lower, and slower).
+ */
+export function playSfx(key: SfxKey, volume = 1, detune = 0): void {
   if (!manager || manager.locked) return;
   const level = channelVolume(gameStore.get().settings, 'sfx') * volume;
   if (level <= 0) return;
-  manager.play(key, { volume: level });
+  manager.play(key, { volume: level, detune });
 }
 
 /**

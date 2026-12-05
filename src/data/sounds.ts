@@ -71,6 +71,36 @@ export const SOUNDS = {
       { wave: 'square', hz: 880, sustain: 0.03, decay: 0.1, volume: 0.6 },
     ],
   },
+  /**
+   * Dig: every press of Space (DIGTIER), under the hit or miss sound. A heavy
+   * shovel strike into the ground; it's played louder and lower with each
+   * press, so the dig hits harder and harder (strikeJuice in systems/juice.ts).
+   */
+  digStrike: {
+    volume: 1,
+    layers: [
+      {
+        wave: 'noise',
+        hz: 260,
+        sustain: 0.04,
+        decay: 0.22,
+        punch: 0.7,
+        slide: -0.2,
+        lowPass: 0.3,
+      },
+      {
+        wave: 'square',
+        hz: 120,
+        sustain: 0.03,
+        decay: 0.18,
+        punch: 0.6,
+        slide: -0.3,
+        duty: 0.3,
+        lowPass: 0.4,
+        volume: 0.8,
+      },
+    ],
+  },
   /** Dig: a press outside the zone. A dull clank, the shovel hitting rock. */
   digMiss: {
     volume: 0.65,

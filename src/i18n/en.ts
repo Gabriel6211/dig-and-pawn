@@ -79,4 +79,9 @@ export const en = {
   'quit.no': 'Keep playing',
   'quit.losesFinds': "This run's finds will be lost.",
   'quit.losesCustomers': "The rest of today's customers will be lost.",
+  'dig.tier.common': 'COMMON',
+  'dig.tier.uncommon': 'UNCOMMON',
+  'dig.tier.rare': 'RARE',
+  'dig.tier.epic': 'EPIC',
+  'dig.tier.legendary': 'LEGENDARY',
 } as const;
