@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DIG_PRESS_JUICE, FIND_JUICE } from '../data/juice';
 import { RARITIES } from '../types/items';
-import { countedMoney, findJuice, moneyChangeText } from './juice';
+import { countedMoney, findJuice, moneyChangeText, strikeJuice } from './juice';
 
 describe('findJuice', () => {
   it('never gets weaker for a rarer item', () => {
@@ -79,5 +79,33 @@ describe('DIG_PRESS_JUICE', () => {
         expect(higher[key]).toBeGreaterThanOrEqual(lower[key]);
       }
     }
+  });
+});
+
+describe('strikeJuice', () => {
+  it('hits harder with every press: more shake, louder, lower', () => {
+    let last = strikeJuice('rare', 0, 5, false);
+    for (let i = 1; i < 5; i++) {
+      const next = strikeJuice('rare', i, 5, false);
+      expect(next.shakeIntensity).toBeGreaterThan(last.shakeIntensity);
+      expect(next.shakeMs).toBeGreaterThanOrEqual(last.shakeMs);
+      expect(next.volume).toBeGreaterThan(last.volume);
+      expect(next.detune).toBeLessThan(last.detune);
+      last = next;
+    }
+    expect(last.volume).toBe(1);
+  });
+
+  it('shakes harder for a rarer item at the same press', () => {
+    expect(
+      strikeJuice('legendary', 2, 7, false).shakeIntensity,
+    ).toBeGreaterThan(strikeJuice('common', 2, 3, false).shakeIntensity);
+  });
+
+  it('keeps the sound but drops the shake with reduce motion', () => {
+    const calm = strikeJuice('legendary', 3, 7, true);
+    expect(calm.shakeMs).toBe(0);
+    expect(calm.shakeIntensity).toBe(0);
+    expect(calm.volume).toBeGreaterThan(0);
   });
 });

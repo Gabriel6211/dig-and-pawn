@@ -5,7 +5,14 @@
  * "Reduce motion" turns off what moves the whole screen or flashes it: shake,
  * flashes and the legendary shine. Particles, pop-ups and the freeze stay.
  */
-import { FIND_JUICE, type FindJuice } from '../data/juice';
+import {
+  DIG_PRESS_JUICE,
+  FIND_JUICE,
+  STRIKE_DETUNE_STEP,
+  STRIKE_FIRST_VOLUME,
+  STRIKE_SHAKE_GROWTH,
+  type FindJuice,
+} from '../data/juice';
 import type { Rarity } from '../types/items';
 
 /** The effects for finding an item of this rarity. */
@@ -13,6 +20,28 @@ export function findJuice(rarity: Rarity, reduceMotion: boolean): FindJuice {
   const juice = FIND_JUICE[rarity];
   if (!reduceMotion) return { ...juice };
   return { ...juice, shakeMs: 0, shakeIntensity: 0, flashMs: 0 };
+}
+
+/**
+ * One press of Space in a dig (DIGTIER): press `index` (0 = first) of
+ * `steps`. Rarer items shake harder, and every press is harder than the last:
+ * more shake, and a louder, lower strike sound. Reduce motion drops the shake.
+ */
+export function strikeJuice(
+  rarity: Rarity,
+  index: number,
+  steps: number,
+  reduceMotion: boolean,
+): { shakeMs: number; shakeIntensity: number; volume: number; detune: number } {
+  const base = DIG_PRESS_JUICE[rarity];
+  const grow = 1 + STRIKE_SHAKE_GROWTH * index;
+  const t = steps > 1 ? Math.min(1, index / (steps - 1)) : 1;
+  return {
+    shakeMs: reduceMotion ? 0 : Math.round(base.shakeMs * grow),
+    shakeIntensity: reduceMotion ? 0 : base.shakeIntensity * grow,
+    volume: STRIKE_FIRST_VOLUME + (1 - STRIKE_FIRST_VOLUME) * t,
+    detune: STRIKE_DETUNE_STEP * index,
+  };
 }
 
 /**

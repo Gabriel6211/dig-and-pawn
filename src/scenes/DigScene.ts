@@ -19,7 +19,7 @@ import {
   type StepOutcome,
 } from '../systems/dig';
 import { gameStore } from '../systems/gameStore';
-import { findJuice } from '../systems/juice';
+import { findJuice, strikeJuice } from '../systems/juice';
 import type { HintFacts } from '../systems/onboarding';
 import { createRng, type Rng } from '../systems/rng';
 import { makeSceneClickable } from '../ui/clickable';
@@ -344,15 +344,22 @@ export class DigScene extends Phaser.Scene {
       if (!gameStore.get().settings.reduceMotion) this.shake();
     }
 
-    // Every strike shakes the screen, harder for rarer items (DIGTIER). The
-    // result (reveal or break) brings its own shake.
+    // Every press strikes: a heavy thud and a shake, harder for rarer items
+    // and harder with each press (DIGTIER, strikeJuice). The result (reveal
+    // or break) brings its own shake.
+    const strike = strikeJuice(
+      this.digData.item.rarity,
+      index,
+      this.dig.steps.length,
+      gameStore.get().settings.reduceMotion,
+    );
+    playSfx('digStrike', strike.volume, strike.detune);
     if (!last) {
-      const juice = DIG_PRESS_JUICE[this.digData.item.rarity];
-      shake(this.cameras.main, juice.shakeMs, juice.shakeIntensity);
+      shake(this.cameras.main, strike.shakeMs, strike.shakeIntensity);
       shake(
         this.scene.get(SceneKey.Run).cameras.main,
-        juice.shakeMs,
-        juice.shakeIntensity,
+        strike.shakeMs,
+        strike.shakeIntensity,
       );
     }
     if (last) this.showResult();
