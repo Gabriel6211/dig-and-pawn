@@ -216,7 +216,7 @@ export const es: Translation = {
   'dayReport.title': 'DÍA CERRADO',
   'dayReport.subtitle': 'Día {day}',
   'dayReport.subtitleEvent': 'Día {day} - {event}',
-  'dayReport.back': 'Volver a la tienda',
+  'dayReport.back': 'A la tienda',
   'dayReport.sold': 'VENDIDO ({count})',
   'dayReport.nothingSold': 'Hoy no se vendió nada.',
   'dayReport.more': '+{count} más',
@@ -241,7 +241,7 @@ export const es: Translation = {
   'book.toGo': 'faltan {count}',
   'book.lectern': 'Colecciones',
   'upgrades.title': 'ÁRBOL DE MEJORAS',
-  'upgrades.back': 'Volver a la tienda',
+  'upgrades.back': 'A la tienda',
   'upgrades.appraisal.0': 'Oculto',
   'upgrades.appraisal.1': 'Visible',
   'upgrades.appraisal.2': 'Rango',
@@ -269,7 +269,7 @@ export const es: Translation = {
   'detectors.legend':
     'Los objetivos más hondos esconden hallazgos más raros. Más alcance los encuentra antes.',
   'detectors.backMap': 'Volver al mapa',
-  'detectors.backShop': 'Volver a la tienda',
+  'detectors.backShop': 'A la tienda',
   'detectors.note':
     'Una bobina más honda y mejores baterías sirven para cualquier detector.',
   'detectors.equipped': 'Equipado',
@@ -292,4 +292,9 @@ export const es: Translation = {
   'hint.further': 'Más lejos',
   'hint.space': 'ESPACIO',
   'hint.firstDay': 'EL PRIMER DÍA',
+  'shop.doorOpen': 'ABIERTO',
+  'shop.doorClosed': 'CERRADO',
+  'shop.caseEmpty': 'VACÍO',
+  'shop.caseLocked1': 'SE ABRE EN',
+  'shop.caseLocked2': 'MEJORAS',
 };

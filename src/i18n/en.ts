@@ -292,4 +292,9 @@ export const en = {
   'hint.further': 'Further away',
   'hint.space': 'SPACE',
   'hint.firstDay': 'YOUR FIRST DAY',
+  'shop.doorOpen': 'OPEN',
+  'shop.doorClosed': 'CLOSED',
+  'shop.caseEmpty': 'EMPTY',
+  'shop.caseLocked1': 'UNLOCK IN',
+  'shop.caseLocked2': 'SKILLS',
 } as const;

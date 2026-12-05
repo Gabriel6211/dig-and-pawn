@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { t } from '../i18n';
 import { SHOP_INTERIOR } from '../art/shopInterior';
 import { CHARACTERS } from '../data/characters';
 import { gameStore } from '../systems/gameStore';
@@ -260,7 +261,7 @@ export class ShopRoom {
   /** The door card: OPEN (green) during the shop day, CLOSED (red) otherwise. */
   setOpen(open: boolean): void {
     this.signText
-      .setText(open ? 'OPEN' : 'CLOSED')
+      .setText(t(open ? 'shop.doorOpen' : 'shop.doorClosed'))
       .setTint(open ? 0x2e8a3a : 0xb3261e);
     this.signText.x = Math.round(
       this.p(CARD.x + CARD.width / 2) - this.signText.width / 2,
