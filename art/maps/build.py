@@ -103,15 +103,30 @@ def solid_mask(name, spec, img):
         a = np.asarray(img, int)[..., :3]
         assert a.shape[:2] == (H, W)
         dark = a.mean(2) < 60
+        # A bush's or a dead tree's dark outline beside a trench isn't trench
+        # (it stretched columns up into tall walls).
+        for prop in spec.get("props", []):
+            if "box" in prop:
+                x0, y0, x1, y1 = (max(0, int(v)) for v in prop["box"])
+                dark[y0:y1, x0:x1] = False
         # Only the long dark trench floors, not specks in the grass.
         labels, n = nd.label(nd.binary_closing(dark, np.ones((3, 3), bool)))
         sizes = nd.sum(dark, labels, range(1, n + 1))
         dark = np.isin(labels, 1 + np.nonzero(sizes >= 200)[0])
         for y0, y1 in spec["trench_bands"]:
             for x in range(W):
-                ys = np.nonzero(dark[y0:y1, x])[0]
-                if len(ys):
-                    d.line((x, y0 + ys.min() - 3, x, y0 + ys.max() + 5), fill=1)
+                # The trench is the column's longest dark run plus the runs
+                # within 12 px of it (its stripes between the planks); a dark
+                # patch of grass past the sand lip mustn't stretch the wall.
+                runs, n = nd.label(dark[y0:y1, x])
+                if n:
+                    spans = sorted((np.nonzero(runs == i)[0][[0, -1]] for i in range(1, n + 1)),
+                                   key=lambda r: r[0] - r[1])
+                    top, bottom = spans[0]
+                    for a0, a1 in sorted(spans[1:], key=lambda r: min(abs(r[0] - bottom), abs(top - r[1]))):
+                        if a0 - bottom <= 12 and top - a1 <= 12:
+                            top, bottom = min(top, a0), max(bottom, a1)
+                    d.line((x, y0 + top - 3, x, y0 + bottom + 5), fill=1)
     for x0, y0, x1, y1 in spec["open"]:
         d.rectangle((x0, y0, x1 - 1, y1 - 1), fill=0)
     m = np.array(im)
@@ -197,7 +212,7 @@ def cut_props(spec, img):
         ys, xs = np.mgrid[y0:y1, x0:x1]
         if "circle" in p:
             m &= (xs - cx) ** 2 + (ys - cy) ** 2 < r * r
-        labels, n = nd.label(m)
+        labels, n = nd.label(m, np.ones((3, 3)))  # diagonal twigs are one piece
         sizes = nd.sum(m, labels, range(1, n + 1))
         big = np.isin(labels, 1 + np.nonzero(sizes >= SPECK)[0])
         near = nd.binary_dilation(big, iterations=NEAR)
