@@ -783,7 +783,7 @@ export class ShopScene extends Phaser.Scene {
     return this.columns * this.rows;
   }
 
-  /** The storage grid in game pixels, centred in its area of the Storage panel. */
+  /** The storage grid in game pixels, centred across its area of the Storage panel. */
   private grid(): {
     x: number;
     y: number;
@@ -794,7 +794,8 @@ export class ShopScene extends Phaser.Scene {
     const { gap, width, height } = this.gridLayout;
     return {
       x: this.p(GRID_X) + Math.floor((this.p(GRID_AREA.width) - width) / 2),
-      y: this.p(GRID_Y) + Math.floor((this.p(GRID_AREA.height) - height) / 2),
+      // Top-aligned under the chips: spare height goes below the grid.
+      y: this.p(GRID_Y),
       gap,
       width,
       height,
