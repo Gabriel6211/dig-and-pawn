@@ -75,6 +75,21 @@ def solid_mask(name, spec, img):
             d.line((x, 0, x, int(line[x]) - 6), fill=1)
     for x0, y0, x1, y1 in spec["solid"]:
         d.rectangle((x0, y0, x1 - 1, y1 - 1), fill=1)
+    # Trenches: in each band, every column is solid from the trench's
+    # first dark pixel to its last. Bridges have none, so they stay open.
+    if spec.get("trench_bands"):
+        a = np.asarray(img, int)[..., :3]
+        assert a.shape[:2] == (H, W)
+        dark = a.mean(2) < 60
+        # Only the long dark trench floors, not specks in the grass.
+        labels, n = nd.label(nd.binary_closing(dark, np.ones((3, 3), bool)))
+        sizes = nd.sum(dark, labels, range(1, n + 1))
+        dark = np.isin(labels, 1 + np.nonzero(sizes >= 200)[0])
+        for y0, y1 in spec["trench_bands"]:
+            for x in range(W):
+                ys = np.nonzero(dark[y0:y1, x])[0]
+                if len(ys):
+                    d.line((x, y0 + ys.min() - 3, x, y0 + ys.max() + 5), fill=1)
     for x0, y0, x1, y1 in spec["open"]:
         d.rectangle((x0, y0, x1 - 1, y1 - 1), fill=0)
     m = np.array(im)
