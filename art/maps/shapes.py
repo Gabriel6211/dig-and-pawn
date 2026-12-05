@@ -1,8 +1,10 @@
 """What's solid on each painted map, in the picture's own pixels (1536x864).
 
-Rectangles are (left, top, right, bottom). Whole objects are solid, not just
-their base: they're painted into the ground, so a player standing behind a
-tree would be drawn over it.
+Rectangles are (left, top, right, bottom). Objects painted into the ground are
+solid all over: the player is always drawn over the picture, so standing
+behind one would look wrong. A map's "props" are the exception: build.py cuts
+them out as sprites that the game draws in front of or behind the player (see
+BEACH_PROPS), so only their foot is solid.
 """
 
 
@@ -15,10 +17,7 @@ BEACH = {
     "scale": 2,  # 1920x1080 pixel art, drawn at 2x
     "start": (768, 728),
     "solid": [
-        (93, 300, 188, 348),  # boat
-        (180, 294, 208, 310),  # oar
-        (790, 290, 831, 330), (796, 330, 825, 344), (800, 344, 819, 366),  # lifeguard tower
-        (572, 486, 621, 526), (628, 512, 645, 534),  # sandcastle, bucket
+        # The boat, tower, sandcastle and umbrellas are props (BEACH_PROPS).
         # Rocks on the sand.
         (1330, 174, 1366, 208), (1244, 232, 1272, 259), (1220, 210, 1240, 225),
         (1225, 181, 1238, 193), (1198, 217, 1212, 229), (1368, 223, 1384, 237),
@@ -27,14 +26,7 @@ BEACH = {
         (1425, 194, 1466, 236),
         # Pier rails.
         (425, 60, 434, 238), (479, 60, 486, 238),
-    ]
-    # Umbrella + lounger, by the umbrella's top-left corner.
-    + around([(253, 365), (565, 382), (1147, 337), (944, 414), (355, 503),
-              (153, 564), (664, 562), (1219, 501), (1071, 578), (868, 609),
-              (484, 617)], 41, 43)
-    + around([(294, 367), (608, 385), (1188, 340), (985, 418), (396, 506),
-              (196, 565), (706, 565), (1262, 502), (1113, 581), (909, 612),
-              (526, 619)], 20, 38),
+    ],
     "polygons": [],
     "open": [(436, 0, 478, 244), (745, 686, 791, 864)],  # pier, boardwalk
     "no_dig": [(420, 0, 492, 244), (735, 680, 800, 864)],
@@ -354,4 +346,33 @@ BEACH["solid"] += [
 ] + [
     (round((x - r) * _k), round((y - r) * _k), round((x + r) * _k), round((y + r) * _k))
     for x, y, r in _BUSHES
+]
+
+
+# Props: tall things cut out of the picture (build.py) and drawn sorted
+# against the player by their base, the y where they touch the ground. A
+# "box" prop is everything in its box that isn't ground; only its lowest
+# `foot` px are solid, so the player can step behind it and be hidden.
+# A "circle" prop is overhead: always drawn above the player (palm crowns).
+BEACH_PROPS = [
+    # Umbrella and its towel, by the umbrella's top-left corner.
+    *[dict(name=f"umbrella-{i}", box=(x - 3, y - 4, x + 67, y + 47), foot=8)
+      for i, (x, y) in enumerate([
+          (253, 365), (565, 382), (1147, 337), (944, 414), (355, 503),
+          (153, 564), (664, 562), (1219, 501), (1071, 578), (868, 609),
+          (484, 617)])],
+    dict(name="sandcastle", box=(562, 448, 652, 537), foot=14),  # with the bucket
+    dict(name="lifeguard-tower", box=(780, 284, 836, 370), foot=10),
+    dict(name="boat", box=(84, 284, 212, 352), foot=34),  # lies flat: mostly solid
+    *[dict(name=f"palm-{i}", circle=(round(x * _k), round(y * _k), 42))
+      for i, (x, y) in enumerate(_PALMS)],
+]
+BEACH["props"] = BEACH_PROPS
+# The ground's colours: sand, grass, and the shadows cast on them (shadows
+# stay painted on the ground, so they never cover the player).
+BEACH["ground"] = [
+    "dcab5c", "e8bb6a", "f0c879", "f6d690",  # sand
+    "a88c55", "a2834a", "9a7840", "ac9665", "b29749",  # shadows on the sand
+    "4d942d", "6ea92b", "286728", "35822d", "a1ca24",  # grass
+    "366820", "4d761e", "255b20", "718d19",  # shadows on the grass
 ]

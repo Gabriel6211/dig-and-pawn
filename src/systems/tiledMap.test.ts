@@ -25,6 +25,11 @@ const maps = import.meta.glob<string>('../../public/assets/maps/*.tmj', {
   query: '?raw',
   import: 'default',
 });
+// The props atlases' frame lists (build.py).
+const atlases = import.meta.glob<{ frames: Record<string, unknown> }>(
+  '../../public/assets/maps/*-props.json',
+  { eager: true, import: 'default' },
+);
 
 const rect = (id: number, name: string, x: number, y: number): TiledObject => ({
   id,
@@ -75,7 +80,49 @@ describe('readRunMap', () => {
       collision: [{ x: 0, y: 0, width: 200, height: 100 }],
       spawnAreas: [{ x: 128, y: 128, width: 200, height: 100 }],
       playerStart: { x: 300, y: 80 },
+      props: [],
     });
+  });
+
+  it('reads props, scaled, sorted ones by their base', () => {
+    const map = tinyMap();
+    map.layers.push({
+      name: 'props',
+      type: 'objectgroup',
+      objects: [
+        {
+          ...rect(4, 'umbrella-0', 10, 20),
+          properties: [{ name: 'base', type: 'int', value: 70 }],
+        },
+        {
+          ...rect(5, 'palm-0', 30, 0),
+          properties: [{ name: 'overhead', type: 'bool', value: true }],
+        },
+      ],
+    });
+    expect(readRunMap(map).props).toEqual([
+      {
+        frame: 'umbrella-0',
+        x: 20,
+        y: 40,
+        width: 200,
+        height: 100,
+        baseY: 140,
+        overhead: false,
+      },
+      {
+        frame: 'palm-0',
+        x: 60,
+        y: 0,
+        width: 200,
+        height: 100,
+        baseY: 0,
+        overhead: true,
+      },
+    ]);
+
+    map.layers[2].objects = [rect(6, 'boat', 0, 0)];
+    expect(() => readRunMap(map)).toThrow(/base/);
   });
 
   it('says what is missing from a broken map', () => {
@@ -148,6 +195,16 @@ describe.each(LOCATIONS.map((l) => l.id))('the %s map', (id) => {
         box.y < r.y + r.height &&
         box.y + box.height > r.y;
       expect(overlaps, `start overlaps ${JSON.stringify(r)}`).toBe(false);
+    }
+  });
+
+  it('has an atlas frame for each prop, and props only with an atlas', () => {
+    const atlas = atlases[`../../public/assets/maps/${id}-props.json`];
+    expect(Boolean(MAPS[id].props), 'atlas listed in maps.ts').toBe(
+      Boolean(atlas),
+    );
+    for (const prop of map.props) {
+      expect(atlas?.frames[prop.frame], prop.frame).toBeDefined();
     }
   });
 

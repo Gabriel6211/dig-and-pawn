@@ -81,10 +81,14 @@ export class PreloadScene extends Phaser.Scene {
     });
     onLayout(this, draw);
 
-    // Run maps: the picture, its shapes (Tiled's JSON) and any moving strip.
+    // Run maps: the picture, its shapes (Tiled's JSON), any props atlas and
+    // any moving strip.
     for (const map of Object.values(MAPS)) {
       this.load.json(map.key, map.file);
       this.load.image(map.imageKey, map.image);
+      if (map.props) {
+        this.load.atlas(map.props.key, map.props.image, map.props.atlas);
+      }
       if (map.strip) {
         const { key, files, frameWidth, frameHeight, spacing } = map.strip;
         files.forEach((file, i) =>

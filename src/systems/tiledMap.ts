@@ -7,6 +7,9 @@
  * - `collision`: rectangles you can't walk through (sea, rocks, driftwood).
  * - `spawns`: rectangles where targets may be buried, plus a point named
  *   `player-start` where the run begins.
+ * - `props` (optional): tall things cut out of the picture (umbrellas, palm
+ *   crowns), drawn sorted against the player. Each rectangle is where its
+ *   sprite sits; its name is the frame in the map's props atlas.
  */
 import type { Point, Rect, SpawnArea } from './detector';
 
@@ -23,6 +26,15 @@ export interface TiledObject {
   ellipse?: boolean;
   polygon?: unknown;
   polyline?: unknown;
+  /** Custom properties (props: `base` or `overhead`). */
+  properties?: TiledProperty[];
+}
+
+/** A custom property set in Tiled. */
+export interface TiledProperty {
+  name: string;
+  type?: string;
+  value: unknown;
 }
 
 export interface TiledLayer {
@@ -42,7 +54,25 @@ export interface TiledMap {
   tileheight: number;
   layers: TiledLayer[];
   /** Custom properties; `scale` = world pixels per picture pixel. */
-  properties?: { name: string; value: unknown }[];
+  properties?: TiledProperty[];
+}
+
+/**
+ * A tall thing on the map, cut out of the picture as a sprite so the player
+ * can walk behind it (see systems/depthSort.ts). World pixels.
+ */
+export interface MapProp {
+  /** Its frame in the map's props atlas. */
+  frame: string;
+  /** The sprite's top-left corner and size. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Where it touches the ground. Meaningless when overhead. */
+  baseY: number;
+  /** Always drawn above the player (palm crowns). */
+  overhead: boolean;
 }
 
 /** What a run needs from its map, in world pixels. */
@@ -56,6 +86,8 @@ export interface RunMap {
   /** Targets are only buried inside these. */
   spawnAreas: Rect[];
   playerStart: Point;
+  /** Sprites drawn sorted against the player; empty for most maps. */
+  props: MapProp[];
 }
 
 /**
@@ -75,6 +107,7 @@ export function mapScale(map: TiledMap): number {
 export const BACKGROUND_LAYER = 'background';
 export const COLLISION_LAYER = 'collision';
 export const SPAWNS_LAYER = 'spawns';
+export const PROPS_LAYER = 'props';
 export const PLAYER_START = 'player-start';
 
 /**
@@ -105,6 +138,23 @@ export function readRunMap(map: TiledMap): RunMap {
     };
   };
 
+  const property = (o: TiledObject, name: string) =>
+    o.properties?.find((p) => p.name === name)?.value;
+  const propsLayer = map.layers.find((l) => l.name === PROPS_LAYER);
+  const props = (propsLayer?.objects ?? []).map((o): MapProp => {
+    const overhead = property(o, 'overhead') === true;
+    const base = property(o, 'base');
+    if (!overhead && typeof base !== 'number') {
+      throw new Error(`prop ${o.id} (${o.name}) has no "base" or "overhead"`);
+    }
+    return {
+      frame: o.name,
+      ...toRect(o, PROPS_LAYER),
+      baseY: overhead ? 0 : (base as number) * scale,
+      overhead,
+    };
+  });
+
   const spawnObjects = objects(SPAWNS_LAYER);
   const start = spawnObjects.find((o) => o.name === PLAYER_START);
   if (!start) throw new Error(`"${SPAWNS_LAYER}" has no "${PLAYER_START}"`);
@@ -125,6 +175,7 @@ export function readRunMap(map: TiledMap): RunMap {
       x: Math.round(start.x * scale),
       y: Math.round(start.y * scale),
     },
+    props,
   };
 }
 

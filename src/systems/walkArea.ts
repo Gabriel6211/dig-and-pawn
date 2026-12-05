@@ -23,9 +23,15 @@ export interface PlayerShape {
  */
 export const PLAYER_SCALE = 1;
 
-/** The run's player: an 18x6 feet box and 68 px tall in the sprite's own pixels, times the scale. */
+/**
+ * The run's player: a 28x6 feet box and 68 px tall in the sprite's own
+ * pixels, times the scale. The feet box is wider than the boots (about 18 px)
+ * because the detector's coil swings up to 40 px out beside them: wider keeps
+ * the coil from reaching as far into umbrellas and rocks, while the pier and
+ * the boardwalk (over 100 px wide) stay easy to walk.
+ */
 export const PLAYER_SHAPE: PlayerShape = {
-  feetWidth: 18 * PLAYER_SCALE,
+  feetWidth: 28 * PLAYER_SCALE,
   feetHeight: 6 * PLAYER_SCALE,
   height: 68 * PLAYER_SCALE,
   halfWidth: 16 * PLAYER_SCALE,
