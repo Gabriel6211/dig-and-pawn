@@ -200,6 +200,8 @@ export const es: Translation = {
   'shop.ribbon.stock': 'Tienda cerrada: llenar los estantes y luego abrir',
   'calendar.close': 'Cerrar',
   'calendar.tooltip': 'Calendario',
+  'calendar.title': 'CALENDARIO',
+  'calendar.todayBadge': 'HOY',
   'calendar.mon': 'LUN',
   'calendar.tue': 'MAR',
   'calendar.wed': 'MIÉ',

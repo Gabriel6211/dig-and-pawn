@@ -138,7 +138,7 @@ export class CalendarPanel {
         scene,
         x + Math.floor(width / 2),
         y + Math.floor(p(BAND_HEIGHT) / 2),
-        'CALENDAR',
+        t('calendar.title'),
         18,
         k,
         PAPER.face,
@@ -150,7 +150,7 @@ export class CalendarPanel {
         this.text(
           left + i * cellW + Math.floor(cellW / 2),
           y + p(BAND_HEIGHT) + Math.floor(p(WEEKDAYS_HEIGHT) / 2),
-          name,
+          t(name),
           10,
           i >= 5 ? PAPER.red : PAPER.label,
         ),
@@ -332,7 +332,13 @@ export class CalendarPanel {
             (badgeH - blockFontFor(NUMBER * this.options.k).height) / 2,
           ),
       );
-      const today = this.text(0, badgeY + p(13), 'TODAY', 10, PAPER.red);
+      const today = this.text(
+        0,
+        badgeY + p(13),
+        t('calendar.todayBadge'),
+        10,
+        PAPER.red,
+      );
       today.x = w - p(8) - Math.ceil(today.width);
       page.add([badge, label, today]);
     } else {

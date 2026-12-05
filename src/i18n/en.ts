@@ -201,6 +201,8 @@ export const en = {
   'shop.ribbon.stock': 'Shop is closed - stock your shelves, then open up',
   'calendar.close': 'Close',
   'calendar.tooltip': 'Calendar',
+  'calendar.title': 'CALENDAR',
+  'calendar.todayBadge': 'TODAY',
   'calendar.mon': 'MON',
   'calendar.tue': 'TUE',
   'calendar.wed': 'WED',
