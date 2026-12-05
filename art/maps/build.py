@@ -4,8 +4,9 @@
     python3 art/maps/build.py        (from the repo root)
 
 Writes public/assets/maps/: each map's picture, its .tmj (collision and
-dig areas, from shapes.py) and the beach's moving-shore frames. The shore is
-the painting's own pixels pushed up and down the sand; nothing is redrawn.
+dig areas, from shapes.py), the beach's moving-shore frames and, for a map
+with props, an atlas of them (<id>-props.webp and .json). The shore is the
+painting's own pixels pushed up and down the sand; nothing is redrawn.
 """
 import json
 import os
@@ -36,6 +37,19 @@ PER_SHEET = 4  # frames stacked in each sheet, so each stays under 4096 px
 GAP = 2
 # The beach picture's pixel size: the waves move whole art pixels only.
 GRID = 1
+# Bits of a prop's box that aren't ground but are smaller than this (picture
+# px) are sparkles, shells or starfish on the ground, not part of the prop,
+# unless they're within NEAR px of a bigger bit (an umbrella's pole).
+SPECK = 24
+NEAR = 3
+# Around a crown's centre: what's connected to this disc is the crown.
+CROWN_CORE = 6
+# A crown's holes are filled only up to this size (picture px): bigger ones
+# are grass showing between its leaves, which mustn't cover the player.
+CROWN_HOLE = 24
+# A "ring" prop's ground: the colours covering this much of its box's edge.
+RING_SHARE = 0.03
+ATLAS_W = 1024
 
 
 def small(img):
@@ -75,26 +89,53 @@ def solid_mask(name, spec, img):
             d.line((x, 0, x, int(line[x]) - 6), fill=1)
     for x0, y0, x1, y1 in spec["solid"]:
         d.rectangle((x0, y0, x1 - 1, y1 - 1), fill=1)
+    # Props' feet and outlines (a dead tree's trunk, the oar) can be thinner
+    # than a cell: any cell they touch is solid, not only half-covered ones.
+    thin = Image.new("L", (W, H))
+    td = ImageDraw.Draw(thin)
+    for x0, y0, x1, y1 in spec.get("prop_solid", []):
+        td.rectangle((x0, y0, x1 - 1, y1 - 1), fill=1)
+    for bitmap in spec.get("solid_bitmaps", []):
+        thin.paste(1, mask=Image.fromarray(bitmap.astype(np.uint8) * 255))
     # Trenches: in each band, every column is solid from the trench's
     # first dark pixel to its last. Bridges have none, so they stay open.
     if spec.get("trench_bands"):
         a = np.asarray(img, int)[..., :3]
         assert a.shape[:2] == (H, W)
-        dark = a.mean(2) < 60
+        # Trenches are brown and black; the darkest grass speckles (3f4e25)
+        # are as dark but green, and a patch of them made a wall over grass.
+        dark = (a.mean(2) < 60) & (a[..., 1] <= a[..., 0] + 4)
+        # A bush's or a dead tree's dark outline beside a trench isn't trench
+        # (it stretched columns up into tall walls).
+        for prop in spec.get("props", []):
+            if "box" in prop:
+                x0, y0, x1, y1 = (max(0, int(v)) for v in prop["box"])
+                dark[y0:y1, x0:x1] = False
         # Only the long dark trench floors, not specks in the grass.
         labels, n = nd.label(nd.binary_closing(dark, np.ones((3, 3), bool)))
         sizes = nd.sum(dark, labels, range(1, n + 1))
         dark = np.isin(labels, 1 + np.nonzero(sizes >= 200)[0])
         for y0, y1 in spec["trench_bands"]:
             for x in range(W):
-                ys = np.nonzero(dark[y0:y1, x])[0]
-                if len(ys):
-                    d.line((x, y0 + ys.min() - 3, x, y0 + ys.max() + 5), fill=1)
+                # The trench is the column's longest dark run plus the runs
+                # within 12 px of it (its stripes between the planks); a dark
+                # patch of grass past the sand lip mustn't stretch the wall.
+                runs, n = nd.label(dark[y0:y1, x])
+                if n:
+                    spans = sorted((np.nonzero(runs == i)[0][[0, -1]] for i in range(1, n + 1)),
+                                   key=lambda r: r[0] - r[1])
+                    top, bottom = spans[0]
+                    for a0, a1 in sorted(spans[1:], key=lambda r: min(abs(r[0] - bottom), abs(top - r[1]))):
+                        if a0 - bottom <= 12 and top - a1 <= 12:
+                            top, bottom = min(top, a0), max(bottom, a1)
+                    d.line((x, y0 + top - 3, x, y0 + bottom + 5), fill=1)
     for x0, y0, x1, y1 in spec["open"]:
         d.rectangle((x0, y0, x1 - 1, y1 - 1), fill=0)
     m = np.array(im)
-    # A cell is solid when at least half of it is.
-    return m.reshape(ROWS, CELL, COLS, CELL).mean((1, 3)) >= 0.5
+    # A cell is solid when at least half of it is (or a prop touches it).
+    t = np.array(thin)
+    return ((m.reshape(ROWS, CELL, COLS, CELL).mean((1, 3)) >= 0.5)
+            | t.reshape(ROWS, CELL, COLS, CELL).any((1, 3)))
 
 
 def rects(mask, px):
@@ -127,8 +168,141 @@ def reachable(solid, start):
     return labels == at
 
 
+def cut_props(spec, img):
+    """Cut each prop out of the picture: the pixels in its box (or circle)
+    that aren't a ground colour, without specks and with holes filled.
+    Everything is in the picture's own pixels except foot and box (grid)."""
+    k = img.shape[1] / W
+    ground = [int(c, 16) for c in spec.get("ground", [])]
+    key = (img[..., 0].astype(int) << 16) | (img[..., 1].astype(int) << 8) | img[..., 2]
+    thing = ~np.isin(key, ground)
+    props = []
+    for p in spec.get("props", []):
+        if "circle" in p:
+            cx, cy, r = (v * k for v in p["circle"])
+            x0, y0 = max(0, round(cx - r)), max(0, round(cy - r))
+            x1 = min(img.shape[1], round(cx + r))
+            y1 = min(img.shape[0], round(cy + r))
+        else:
+            x0, y0, x1, y1 = (round(v * k) for v in p["box"])
+            x0, y0 = max(0, x0), max(0, y0)
+            x1, y1 = min(img.shape[1], x1), min(img.shape[0], y1)
+        if "colours" in p:
+            # Painted in a few colours of its own that the ground also uses
+            # (a dead tree's trunk, like the trenches): those colours, and
+            # only the biggest shape, joined corner to corner like branches.
+            m = np.isin(key[y0:y1, x0:x1], [int(c, 16) for c in p["colours"]])
+            labels, n = nd.label(m, np.ones((3, 3)))
+            assert n, f"prop {p['name']} is empty"
+            sizes = nd.sum(m, labels, range(1, n + 1))
+            tree = labels == 1 + np.argmax(sizes)
+            for _ in range(3):  # and the twigs a pixel or two off it
+                near = nd.binary_dilation(tree, iterations=NEAR)
+                tree = np.isin(labels, np.unique(labels[near & m]))
+            m = tree
+        elif p.get("ground") == "ring":
+            # Painted in the ground's own colours (a dead tree in dirt browns):
+            # the ground here is whatever colours ring its box.
+            box = key[y0:y1, x0:x1]
+            ring = np.concatenate([box[:2].ravel(), box[-2:].ravel(),
+                                   box[:, :2].ravel(), box[:, -2:].ravel()])
+            # Specks on the ring don't count: only colours that cover RING_SHARE of it.
+            u, c = np.unique(ring, return_counts=True)
+            m = ~np.isin(box, u[c >= RING_SHARE * ring.size])
+        else:
+            m = thing[y0:y1, x0:x1].copy()
+        ys, xs = np.mgrid[y0:y1, x0:x1]
+        if "circle" in p:
+            m &= (xs - cx) ** 2 + (ys - cy) ** 2 < r * r
+        labels, n = nd.label(m, np.ones((3, 3)))  # diagonal twigs are one piece
+        sizes = nd.sum(m, labels, range(1, n + 1))
+        big = np.isin(labels, 1 + np.nonzero(sizes >= SPECK)[0])
+        near = nd.binary_dilation(big, iterations=NEAR)
+        keep = np.unique(labels[near & m])
+        if "circle" in p:
+            core = (xs - cx) ** 2 + (ys - cy) ** 2 < CROWN_CORE ** 2
+            keep = np.intersect1d(keep, labels[core & m])
+        m = np.isin(labels, keep)
+        holes = nd.binary_fill_holes(m) & ~m
+        if "circle" in p:
+            hl, hn = nd.label(holes)
+            small_holes = 1 + np.nonzero(nd.sum(holes, hl, range(1, hn + 1)) <= CROWN_HOLE)[0]
+            holes = np.isin(hl, small_holes)
+        m |= holes
+        rows, cols = np.nonzero(m.any(1))[0], np.nonzero(m.any(0))[0]
+        assert len(rows), f"prop {p['name']} is empty"
+        top, bottom = rows[0], rows[-1] + 1
+        left, right = cols[0], cols[-1] + 1
+        m = m[top:bottom, left:right]
+        rgba = np.dstack([img[y0 + top:y0 + bottom, x0 + left:x0 + right],
+                          m * np.uint8(255)]).astype(np.uint8)
+        prop = dict(name=p["name"], x=x0 + left, y=y0 + top, rgba=rgba,
+                    overhead="circle" in p)
+        if not prop["overhead"]:
+            # The base is where it touches the ground: its lowest pixel. Its
+            # lowest `foot` px are solid, on the grid like the other shapes.
+            prop["base"] = int(y0 + bottom)
+            prop["box"] = p["box"]
+            if p["foot"] == "all":
+                # Its own pixels, on the 1536 grid.
+                full = np.zeros(img.shape[:2], np.uint8)
+                full[y0 + top:y0 + bottom, x0 + left:x0 + right] = m * 255
+                prop["bitmap"] = np.array(Image.fromarray(full).resize((W, H), Image.NEAREST)) > 0
+            else:
+                f = round(p["foot"] * k)
+                fc = np.nonzero(m[-f:].any(0))[0]
+                prop["foot"] = ((x0 + left + fc[0]) / k, (y0 + bottom - f) / k,
+                                (x0 + left + fc[-1] + 1) / k, (y0 + bottom) / k)
+        props.append(prop)
+    return props
+
+
+def pack(props):
+    """Shelf-pack the props into one picture, 1 px apart. Returns the atlas
+    and each prop's place in it."""
+    order = sorted(range(len(props)), key=lambda i: -props[i]["rgba"].shape[0])
+    places, x, y, shelf = {}, 0, 0, 0
+    for i in order:
+        h, w = props[i]["rgba"].shape[:2]
+        if x + w > ATLAS_W:
+            x, y, shelf = 0, y + shelf + 1, 0
+        places[i] = (x, y)
+        x, shelf = x + w + 1, max(shelf, h)
+    atlas = np.zeros((y + shelf, ATLAS_W, 4), np.uint8)
+    for i, (x, y) in places.items():
+        h, w = props[i]["rgba"].shape[:2]
+        atlas[y:y + h, x:x + w] = props[i]["rgba"]
+    return atlas, [places[i] for i in range(len(props))]
+
+
+def write_props(name, props):
+    """The props' atlas, in Phaser's JSON hash format."""
+    atlas, places = pack(props)
+    frames = {}
+    for p, (x, y) in zip(props, places):
+        h, w = p["rgba"].shape[:2]
+        frames[p["name"]] = dict(
+            frame=dict(x=x, y=y, w=w, h=h), rotated=False, trimmed=False,
+            spriteSourceSize=dict(x=0, y=0, w=w, h=h), sourceSize=dict(w=w, h=h))
+    meta = dict(image=f"{name}-props.webp", format="RGBA8888", scale="1",
+                size=dict(w=atlas.shape[1], h=atlas.shape[0]))
+    with open(f"{OUT}/{name}-props.json", "w") as f:
+        json.dump(dict(frames=frames, meta=meta), f, separators=(",", ":"))
+    Image.fromarray(atlas).save(f"{OUT}/{name}-props.webp", lossless=True,
+                                method=6, exact=True)
+    print(name, len(props), "props", atlas.shape[1], "x", atlas.shape[0],
+          os.path.getsize(f"{OUT}/{name}-props.webp") // 1024, "KB")
+
+
 def write_map(name, spec, img):
     k = img.shape[1] / W  # picture pixels per grid pixel
+    props = cut_props(spec, img)
+    sorted_props = [p for p in props if not p["overhead"]]
+    # Only a prop's foot is solid; no target is buried anywhere in its box,
+    # where the player would dig hidden behind it.
+    spec = dict(spec, prop_solid=[p["foot"] for p in sorted_props if "foot" in p],
+                solid_bitmaps=[p["bitmap"] for p in sorted_props if "bitmap" in p],
+                no_dig=spec["no_dig"] + [p["box"] for p in sorted_props])
     solid = solid_mask(name, spec, small(img))
     ok = reachable(solid, spec["start"])
     ok &= ~nd.binary_dilation(solid, np.ones((7, 7), bool))
@@ -150,6 +324,12 @@ def write_map(name, spec, img):
     group = lambda i, n, color, o: dict(
         id=i, name=n, type="objectgroup", draworder="topdown", color=color,
         objects=o, opacity=0.5, visible=True, x=0, y=0)
+    prop = lambda p: dict(
+        id=next(oid), name=p["name"], type="", x=int(p["x"]), y=int(p["y"]),
+        width=p["rgba"].shape[1], height=p["rgba"].shape[0],
+        rotation=0, visible=True, properties=(
+            [dict(name="overhead", type="bool", value=True)] if p["overhead"]
+            else [dict(name="base", type="int", value=p["base"])]))
     layers = [
         dict(id=1, name="background", type="imagelayer", image=f"{name}.webp",
              opacity=1, visible=True, x=0, y=0),
@@ -157,13 +337,17 @@ def write_map(name, spec, img):
         group(3, "spawns", "#63c74d", [obj(*r) for r in blocks]
               + [obj(*spec["start"], 0, 0, "player-start", point=True)]),
     ]
+    if props:
+        # Frame names in <name>-props.json; x, y, base in the picture's pixels.
+        layers.append(group(4, "props", "#f8c53a", [prop(p) for p in props]))
+        write_props(name, props)
     tmj = dict(type="map", version="1.10", tiledversion="1.10.2", infinite=False,
                orientation="orthogonal", renderorder="right-down",
                width=img.shape[1] // TILE, height=img.shape[0] // TILE,
                tilewidth=TILE, tileheight=TILE,
                # World pixels per picture pixel (src/systems/tiledMap.ts).
                properties=[dict(name="scale", type="float", value=spec["scale"])],
-               nextlayerid=4, nextobjectid=next(oid), layers=layers, tilesets=[])
+               nextlayerid=len(layers) + 1, nextobjectid=next(oid), layers=layers, tilesets=[])
     with open(f"{OUT}/{name}.tmj", "w") as f:
         json.dump(tmj, f, separators=(",", ":"))
     # Lossless: lossy webp blurs the edges.
