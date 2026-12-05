@@ -153,101 +153,6 @@ export const SOUNDS = {
       },
     ],
   },
-  /**
-   * Dig pressure (DIGTIER): a heartbeat, "lub-dub". Pitched above 100 Hz so
-   * laptop speakers can play it; the noise gives it a thump.
-   */
-  heartbeat: {
-    volume: 0.8,
-    layers: [
-      {
-        wave: 'sine',
-        hz: 150,
-        sustain: 0.03,
-        decay: 0.12,
-        punch: 0.6,
-        slide: -0.3,
-      },
-      {
-        wave: 'noise',
-        hz: 300,
-        sustain: 0.01,
-        decay: 0.06,
-        lowPass: 0.25,
-        volume: 0.5,
-      },
-      {
-        at: 0.17,
-        wave: 'sine',
-        hz: 125,
-        sustain: 0.03,
-        decay: 0.14,
-        punch: 0.5,
-        slide: -0.3,
-        volume: 0.75,
-      },
-    ],
-  },
-  /** A rare or epic dig opens: a low swell that rises, like holding your breath. */
-  digTension: {
-    volume: 0.5,
-    layers: [
-      {
-        wave: 'saw',
-        hz: 110,
-        attack: 0.15,
-        sustain: 0.2,
-        decay: 0.3,
-        slide: 0.08,
-        lowPass: 0.35,
-      },
-      {
-        wave: 'sine',
-        hz: 220,
-        attack: 0.2,
-        sustain: 0.15,
-        decay: 0.3,
-        slide: 0.08,
-        volume: 0.6,
-      },
-    ],
-  },
-  /** A legendary dig opens: the ground rumbles under a deep, rising drone. */
-  digRumble: {
-    volume: 0.75,
-    layers: [
-      {
-        wave: 'noise',
-        hz: 120,
-        sustain: 0.35,
-        decay: 0.45,
-        punch: 0.4,
-        lowPass: 0.2,
-      },
-      {
-        wave: 'saw',
-        hz: 82,
-        attack: 0.1,
-        sustain: 0.35,
-        decay: 0.45,
-        slide: 0.06,
-        lowPass: 0.3,
-        volume: 0.7,
-      },
-      {
-        at: 0.2,
-        wave: 'square',
-        hz: 165,
-        attack: 0.15,
-        sustain: 0.25,
-        decay: 0.4,
-        duty: 0.4,
-        slide: 0.08,
-        lowPass: 0.4,
-        volume: 0.4,
-      },
-    ],
-  },
   /** A sale (customer or dealer): the drawer clack, then the bell. */
   cashRegister: {
     volume: 0.45,
@@ -332,15 +237,6 @@ export const SOUNDS = {
 } satisfies Record<string, SoundDef>;
 
 export type SfxKey = keyof typeof SOUNDS;
-
-/** Played as a dig opens, by the buried item's rarity (DIGTIER); null = none. */
-export const DIG_OPEN_SOUNDS: Record<Rarity, SfxKey | null> = {
-  common: null,
-  uncommon: null,
-  rare: 'digTension',
-  epic: 'digTension',
-  legendary: 'digRumble',
-};
 
 /** The jingle when a dig finds an item, by its rarity. */
 export const REVEAL_SOUNDS: Record<Rarity, SfxKey> = {

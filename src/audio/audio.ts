@@ -34,8 +34,6 @@ interface PlayingTrack {
 
 let manager: Phaser.Sound.WebAudioSoundManager | null = null;
 let tracks: PlayingTrack[] = [];
-/** The music's level on top of its volume: below 1 while a dig ducks it. */
-let duck = 1;
 
 /**
  * Call once, after the music has loaded (PreloadScene.create). Renders every
@@ -89,14 +87,6 @@ export function playMusic(key: MusicKey): void {
 }
 
 /**
- * Turns the music down to `level` (0–1) of its volume, e.g. while a dig is
- * open (DIGTIER), and back up with 1. It glides there with the music fader.
- */
-export function duckMusic(level: number): void {
-  duck = Phaser.Math.Clamp(level, 0, 1);
-}
-
-/**
  * The detector beep's output: Phaser's audio context and the node its sounds
  * play into. Null without Web Audio.
  */
@@ -121,7 +111,7 @@ function updateMusic(delta: number): void {
       0,
       1,
     );
-    const volume = track.fade * level * duck * MUSIC[track.key].volume;
+    const volume = track.fade * level * MUSIC[track.key].volume;
     if (Math.abs(track.sound.volume - volume) > 0.001) {
       track.sound.volume = volume;
     }
