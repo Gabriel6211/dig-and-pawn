@@ -5,15 +5,7 @@
  * "Reduce motion" turns off what moves the whole screen or flashes it: shake,
  * flashes and the legendary shine. Particles, pop-ups and the freeze stay.
  */
-import {
-  DANGER_HEARTBEAT_FACTOR,
-  DANGER_HEARTBEAT_MS,
-  DANGER_VIGNETTE,
-  DIG_PRESSURE,
-  FIND_JUICE,
-  type DigPressure,
-  type FindJuice,
-} from '../data/juice';
+import { FIND_JUICE, type FindJuice } from '../data/juice';
 import type { Rarity } from '../types/items';
 
 /** The effects for finding an item of this rarity. */
@@ -21,33 +13,6 @@ export function findJuice(rarity: Rarity, reduceMotion: boolean): FindJuice {
   const juice = FIND_JUICE[rarity];
   if (!reduceMotion) return { ...juice };
   return { ...juice, shakeMs: 0, shakeIntensity: 0, flashMs: 0 };
-}
-
-/**
- * The pressure while digging an item of this rarity (DIGTIER). `danger`: one
- * more miss would break it, so the heartbeat races and the edges go red.
- * Reduce motion keeps the sounds and the dark edges, drops the shakes.
- */
-export function digPressure(
-  rarity: Rarity,
-  danger: boolean,
-  reduceMotion: boolean,
-): DigPressure & { danger: boolean } {
-  const base = DIG_PRESSURE[rarity];
-  const pressure = { ...base, danger };
-  if (danger) {
-    pressure.heartbeatMs = base.heartbeatMs
-      ? Math.round(base.heartbeatMs * DANGER_HEARTBEAT_FACTOR)
-      : DANGER_HEARTBEAT_MS;
-    pressure.vignette = Math.max(base.vignette, DANGER_VIGNETTE);
-  }
-  if (reduceMotion) {
-    pressure.openShakeMs = 0;
-    pressure.openShakeIntensity = 0;
-    pressure.hitShakeMs = 0;
-    pressure.hitShakeIntensity = 0;
-  }
-  return pressure;
 }
 
 /**
