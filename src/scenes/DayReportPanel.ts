@@ -1,12 +1,13 @@
 import Phaser from 'phaser';
-import { CUSTOMER_TYPE_IDS, CUSTOMER_TYPE_NAMES } from '../systems/customers';
+import { t } from '../i18n';
+import { CUSTOMER_TYPE_IDS } from '../systems/customers';
 import {
   commonestReaction,
   lookedButUnsold,
   totalVisitors,
   type DayReport,
 } from '../systems/dayReport';
-import { type Reaction, VERDICT_TEXT } from '../systems/pricing';
+import { type Reaction, verdictText } from '../systems/pricing';
 import type { ItemInstance } from '../types/items';
 import { COLORS, paletteColor, RARITY_COLORS } from '../ui/colors';
 import { itemDefOf } from '../ui/itemCard';
@@ -103,14 +104,20 @@ export class DayReportPanel {
         scene,
         p(MIN_WIDTH / 2),
         p(62),
-        'DAY CLOSED',
+        t('dayReport.title'),
         20,
         k,
         PAPER.red,
       ),
     );
-    const event = report.event ? ` - ${report.event}` : '';
-    const subtitle = this.text(0, 84, `Day ${day}${event}`, PAPER.label);
+    const subtitle = this.text(
+      0,
+      84,
+      report.event
+        ? t('dayReport.subtitleEvent', { day, event: report.event })
+        : t('dayReport.subtitle', { day }),
+      PAPER.label,
+    );
     subtitle.x = Math.floor((p(MIN_WIDTH) - subtitle.width) / 2);
     this.dashes(LEFT, 106, RIGHT_END);
 
@@ -133,7 +140,7 @@ export class DayReportPanel {
     );
     this.root.add(
       createMenuButton(scene, p(MIN_WIDTH / 2), p(buttonY), k, {
-        label: 'Back to shop',
+        label: t('dayReport.back'),
         look: 'orange',
         width: 240,
         height: 48,
@@ -161,10 +168,10 @@ export class DayReportPanel {
   private drawSales(report: DayReport): number {
     const { sales } = report;
     let y = COLUMN_TOP;
-    this.text(LEFT, y, `SOLD (${sales.length})`, PAPER.red);
+    this.text(LEFT, y, t('dayReport.sold', { count: sales.length }), PAPER.red);
     y += ROW;
     if (sales.length === 0) {
-      this.text(LEFT, y, 'Nothing sold today.', PAPER.label);
+      this.text(LEFT, y, t('dayReport.nothingSold'), PAPER.label);
       y += ROW;
     }
     const shown = sales.length > MAX_SALES ? MAX_SALES - 1 : sales.length;
@@ -175,25 +182,39 @@ export class DayReportPanel {
     if (sales.length > shown) {
       const rest = sales.slice(shown);
       const sum = rest.reduce((total, sale) => total + sale.price, 0);
-      this.row(y, `+${rest.length} more`, `$${sum}`, PAPER.label);
+      this.row(
+        y,
+        t('dayReport.more', { count: rest.length }),
+        `$${sum}`,
+        PAPER.label,
+      );
       y += ROW;
     }
     if (report.tips > 0) {
-      this.row(y, 'Tips', `+$${report.tips}`, TIP_INK);
+      this.row(y, t('dayReport.tips'), `+$${report.tips}`, TIP_INK);
       y += ROW;
     }
     this.dashes(LEFT, y, LEFT_END);
     y += 12;
-    this.row(y, 'TOTAL', `$${report.earned + report.tips}`, PAPER.value, 14);
+    this.row(
+      y,
+      t('dayReport.total'),
+      `$${report.earned + report.tips}`,
+      PAPER.value,
+      14,
+    );
     y += 34;
 
     const unsold = lookedButUnsold(report);
     if (unsold.length === 0) return y;
-    this.text(LEFT, y, 'LOOKED AT, NOT SOLD', PAPER.red);
+    this.text(LEFT, y, t('dayReport.unsold'), PAPER.red);
     y += ROW;
     for (const entry of unsold.slice(0, MAX_UNSOLD)) {
       const reaction = commonestReaction(entry);
-      const verdict = `${entry.looks} looks - ${VERDICT_TEXT[reaction]}`;
+      const verdict = t('dayReport.looks', {
+        count: entry.looks,
+        verdict: verdictText(reaction),
+      });
       this.itemRow(y, entry.item, verdict, VERDICT_INK[reaction]);
       y += ROW;
     }
@@ -204,13 +225,17 @@ export class DayReportPanel {
   private drawCustomers(report: DayReport): number {
     const p = (length: number) => px(length, this.k);
     const visitors = totalVisitors(report);
-    this.text(RIGHT, COLUMN_TOP, `CUSTOMERS (${visitors})`, PAPER.red);
+    this.text(
+      RIGHT,
+      COLUMN_TOP,
+      t('dayReport.customers', { count: visitors }),
+      PAPER.red,
+    );
     let y = COLUMN_TOP + ROW;
     const size = portraitSize(this.k);
     for (const type of CUSTOMER_TYPE_IDS) {
       const n = report.visitors[type];
-      const { one, many } = CUSTOMER_TYPE_NAMES[type];
-      const name = n === 1 ? one : many;
+      const name = t(`customer.${type}`, { count: n });
       const portrait = createPortrait(this.scene, p(RIGHT), p(y), type, this.k);
       portrait.setAlpha(n === 0 ? 0.4 : 1);
       this.root.add(portrait);

@@ -14,6 +14,7 @@ import {
   QUICK_PRICE_RATIO,
 } from '../data/balance';
 import { ITEMS } from '../data/items';
+import { t } from '../i18n';
 import type { ItemDef, ItemInstance } from '../types/items';
 import type { PriceNotes } from './state';
 import { customerValue, estimatedValue } from './value';
@@ -21,12 +22,9 @@ import { customerValue, estimatedValue } from './value';
 export type Reaction = 'steal' | 'fair' | 'pricey' | 'tooPricey';
 
 /** What the customer says, by reaction. */
-export const REACTION_TEXT: Record<Reaction, string> = {
-  steal: 'What a steal!',
-  fair: 'Fair price.',
-  pricey: 'Hmm, pricey...',
-  tooPricey: 'Way too pricey!',
-};
+export function reactionText(reaction: Reaction): string {
+  return t(`reaction.${reaction}`);
+}
 
 /** True for items that are priced for you and show their value (common, uncommon). */
 export function isAutoPriced(
@@ -131,18 +129,22 @@ export function notebookLines(
   const $ = (ratio: number) => dollars(item, ratio, tolerance, defs);
   const lines: string[] = [];
   if (notes.stealMax !== undefined) {
-    lines.push(`Steal at $${$(notes.stealMax)}`);
+    lines.push(t('notebook.steal', { price: $(notes.stealMax) }));
   }
   if (notes.fairMin !== undefined && notes.fairMax !== undefined) {
     const low = $(notes.fairMin);
     const high = $(notes.fairMax);
-    lines.push(low === high ? `Fair at $${low}` : `Fair at $${low}-$${high}`);
+    lines.push(
+      low === high
+        ? t('notebook.fair', { price: low })
+        : t('notebook.fairRange', { low, high }),
+    );
   }
   if (notes.priceyMin !== undefined) {
-    lines.push(`Pricey at $${$(notes.priceyMin)}`);
+    lines.push(t('notebook.pricey', { price: $(notes.priceyMin) }));
   }
   if (notes.tooPriceyMin !== undefined) {
-    lines.push(`Too pricey at $${$(notes.tooPriceyMin)}`);
+    lines.push(t('notebook.tooPricey', { price: $(notes.tooPriceyMin) }));
   }
   return lines;
 }
@@ -196,12 +198,9 @@ export function valuePercent(
 }
 
 /** What the notebook's verdict line says, by reaction. */
-export const VERDICT_TEXT: Record<Reaction, string> = {
-  steal: 'Steal',
-  fair: 'Fair',
-  pricey: 'Pricey',
-  tooPricey: 'Too pricey!',
-};
+export function verdictText(reaction: Reaction): string {
+  return t(`verdict.${reaction}`);
+}
 
 /**
  * What the notebook already knows about asking `price` for this item, or null

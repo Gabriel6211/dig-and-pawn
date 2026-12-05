@@ -1,5 +1,5 @@
 /**
- * The game's text in the player's language (T1): t('settings.back').
+ * The game's text in the player's language (T1): t('common.back').
  *
  * Pure TypeScript. main.ts sets the language from the save; scenes call t()
  * while they're being built, never in a module-level constant (that would

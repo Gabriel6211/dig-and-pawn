@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { canStamp } from '../art/stamp';
+import { decisionLine } from '../systems/customers';
+import { conditionText } from '../ui/conditionText';
 import { en } from './en';
 import { es } from './es';
 import { browserLanguage, format, isLanguage, setLanguage, t } from './index';
@@ -20,6 +22,22 @@ describe('t', () => {
     expect(t('settings.language', { language: 'Español' })).toBe(
       'Idioma: Español',
     );
+  });
+});
+
+describe('text from the rules', () => {
+  it('follows the language when the scene asks, not when the module loads', () => {
+    expect(conditionText(95)).toBe('Mint 95%');
+    expect(decisionLine('steal', 'steal')).toBe('What a steal!');
+    setLanguage('es');
+    expect(conditionText(95)).toBe('Impecable 95%');
+    expect(decisionLine('steal', 'steal')).toBe('¡Qué ganga!');
+  });
+
+  it('picks the plural of the customer names', () => {
+    setLanguage('es');
+    expect(t('customer.collector', { count: 1 })).toBe('coleccionista');
+    expect(t('customer.collector', { count: 3 })).toBe('coleccionistas');
   });
 });
 

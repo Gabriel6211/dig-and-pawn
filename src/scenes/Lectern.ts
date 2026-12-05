@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { t } from '../i18n';
 import { SHOP_THEME } from '../ui/shopTheme';
 import { px } from './layout';
 import { type Rect, ShopProp, type ShopPropOptions } from './ShopProp';
@@ -137,6 +138,6 @@ export class Lectern extends ShopProp {
       scale: Math.max(1, Math.round(px(38, options.k) / 16)),
       shadow: 26,
     };
-    super(scene, x, y, art, { ...options, name: 'Collections' });
+    super(scene, x, y, art, { ...options, name: t('book.lectern') });
   }
 }

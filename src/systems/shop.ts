@@ -5,6 +5,7 @@
  */
 import { CUSTOMER_GAP_MS, MAX_PRICE, SHOP_DAY_MS } from '../data/balance';
 import { ITEMS } from '../data/items';
+import { t } from '../i18n';
 import { RARITIES, type ItemDef, type ItemInstance } from '../types/items';
 import { simulateCustomer, type CustomerType, type Reason } from './customers';
 import { recordReaction, startingPrice, type Reaction } from './pricing';
@@ -179,11 +180,11 @@ export function shelfCountersLine(
   shelf: DisplayedItem | null | undefined,
 ): string | null {
   if (!shelf) return null;
-  if (shelf.price <= 0) return 'No price: customers skip it';
+  if (shelf.price <= 0) return t('shelf.noPrice');
   const looks = shelf.looks ?? 0;
-  if (looks === 0) return `No looks yet at $${shelf.price}`;
+  if (looks === 0) return t('shelf.noLooks', { price: shelf.price });
   const passes = shelf.passes ?? 0;
-  return `${looks} ${looks === 1 ? 'look' : 'looks'}, ${passes} passed`;
+  return t('shelf.counters', { count: looks, passes });
 }
 
 /** The shop opens once per day (one run = one day). */
