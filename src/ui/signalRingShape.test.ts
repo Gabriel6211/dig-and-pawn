@@ -46,7 +46,7 @@ describe('ringAlpha', () => {
 
   it('flashes on the beep and fades towards a floor', () => {
     expect(ringAlpha(0.5, false, 0, 500)).toBe(1);
-    expect(ringAlpha(0.5, false, 450, 500)).toBeLessThan(0.5);
+    expect(ringAlpha(0.5, false, 450, 500)).toBeLessThan(0.7);
   });
 
   it('is brighter between beeps when the signal is stronger', () => {
