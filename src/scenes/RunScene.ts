@@ -70,9 +70,8 @@ import { Button } from '../ui/Button';
 import { COLORS, RARITY_COLORS } from '../ui/colors';
 import { cardSize, createItemCard } from '../ui/itemCard';
 import type { ItemInstance } from '../types/items';
-import { Panel } from '../ui/Panel';
 import { hudLine, pauseButtonSize } from '../ui/pauseButton';
-import { PIXEL_FONT, pixelFontSize, TEXT_HEIGHT } from '../ui/pixelFont';
+import { PIXEL_FONT, pixelFontSize } from '../ui/pixelFont';
 import {
   DIG_LOOP_FRAMES,
   DIG_TAG,
@@ -90,6 +89,7 @@ import {
   HUD_TEXT_SCALE,
 } from '../ui/hud';
 import { HudPlaque } from '../ui/hudPlaque';
+import { SignalBar } from '../ui/signalBar';
 import { SHOP_THEME } from '../ui/shopTheme';
 import { ICON_BAG, ICON_TIME } from '../ui/uiKit';
 import { captureBackdrop } from './backdrop';
@@ -126,14 +126,8 @@ const PLAYER_HEIGHT = PLAYER_SHAPE.height;
 const EDGE_GAP = 8;
 /** The clock turns red in the last few seconds. */
 const WARNING_MS = 10_000;
-/** Room the signal meter takes at the bottom (no strip behind it). */
-/** The signal bar's sunken well reaches this far around it. */
-const METER_RIM = 2;
 /** Walking this far is enough to know how (R2). */
 const WALKED_PX = 50;
-/** The signal meter in the bottom-right corner. */
-const METER_WIDTH = 128;
-const METER_HEIGHT = 12;
 /** How long the item card stays up after a find, before it fades. */
 const FOUND_CARD_MS = 2000;
 /** F9 → Show targets also outlines solid areas (red) and spawn areas (green). */
@@ -228,11 +222,8 @@ export class RunScene extends Phaser.Scene {
     number,
     (Phaser.GameObjects.Rectangle | Phaser.GameObjects.BitmapText)[]
   >();
-  private meterLabel!: Phaser.GameObjects.BitmapText;
-  private meterFill!: Phaser.GameObjects.Rectangle;
-  /** Target ID (P2): the metal guess above the meter. Hidden without the feature. */
-  private idText!: Phaser.GameObjects.BitmapText;
-  private digPrompt!: Phaser.GameObjects.BitmapText;
+  /** The signal meter: a bar under the player's feet (SIGNAL), with the target ID (P2). */
+  private signalBar!: SignalBar;
 
   constructor() {
     super(SceneKey.Run);
@@ -276,6 +267,7 @@ export class RunScene extends Phaser.Scene {
     const walk = this.walkBounds();
     this.physics.world.setBounds(walk.x, walk.y, walk.width, walk.height);
     const player = this.createPlayer(solids);
+    this.signalBar = new SignalBar(this);
     this.buryTargets();
     this.createBeeper();
     const theme = LOCATION_MUSIC[this.location.id];
@@ -618,16 +610,13 @@ export class RunScene extends Phaser.Scene {
     const { strength, canDig } = this.reading;
 
     this.beeper?.update(strength, performance.now());
-    this.meterFill
-      .setSize(Math.round(strength * METER_WIDTH), METER_HEIGHT)
-      .setFillStyle(canDig ? COLORS.gold : COLORS.barFull);
-    const guess = targetIdGuess(this.reading, this.detector);
-    this.idText
-      .setVisible(guess !== null)
-      .setText(`ID: ${guess === null ? '' : guess.toUpperCase()}`);
-    this.digPrompt
-      .setVisible(canDig)
-      .setPosition(position.x, position.y - PLAYER_HEIGHT - 8);
+    this.signalBar.show(
+      position.x,
+      position.y,
+      strength,
+      canDig,
+      targetIdGuess(this.reading, this.detector),
+    );
 
     this.debugAreas?.setVisible(debugFlags.showTargets);
     for (const markers of this.targetMarkers.values()) {
@@ -770,9 +759,7 @@ export class RunScene extends Phaser.Scene {
   /** Stops walking, the beep and the dig prompt while an overlay is open. */
   private stopForOverlay(keepCard = false): void {
     this.reading = { strength: 0, target: null, canDig: false };
-    this.digPrompt.setVisible(false);
-    this.meterFill.setSize(0, METER_HEIGHT);
-    this.idText.setVisible(false);
+    this.signalBar.setVisible(false);
     this.beeper?.update(0, performance.now());
     this.playerBody.setVelocity(0, 0);
     // The last find's card would show through the overlay's dimmed backdrop.
@@ -846,8 +833,8 @@ export class RunScene extends Phaser.Scene {
   }
 
   /**
-   * The item card for a find that went into the bag: bottom right, above the
-   * signal meter, for a couple of seconds. Walking goes on meanwhile.
+   * The item card for a find that went into the bag: bottom right, for a
+   * couple of seconds. Walking goes on meanwhile.
    */
   private showFoundCard(item: ItemInstance): void {
     this.foundCard?.destroy();
@@ -946,65 +933,15 @@ export class RunScene extends Phaser.Scene {
     this.createEndButton();
     this.placeBag();
 
-    // Signal meter: a bar that fills with the strongest signal and turns
-    // gold when you're close enough to dig. The label is dark: it sits
-    // straight on the bright ground, with no strip behind it.
-    const meterLabel = this.add
-      .bitmapText(0, 0, PIXEL_FONT, 'SIGNAL')
-      .setOrigin(1, 0)
-      .setTint(COLORS.ink)
-      .setScrollFactor(0);
-    this.meterLabel = meterLabel;
-    const meterBack = new Panel(
-      this,
-      0,
-      0,
-      METER_WIDTH + 2 * METER_RIM,
-      METER_HEIGHT + 2 * METER_RIM,
-      'inset',
-    ).setScrollFactor(0);
-    this.meterFill = this.add
-      .rectangle(0, 0, 0, METER_HEIGHT, COLORS.barFull)
-      .setOrigin(0, 0)
-      .setScrollFactor(0);
-
-    // Target ID sits just above the meter, right-aligned with it.
-    this.idText = this.add
-      .bitmapText(0, 0, PIXEL_FONT, '')
-      .setOrigin(1, 1)
-      .setTint(COLORS.gold)
-      .setScrollFactor(0)
-      .setVisible(false);
-
-    // Shown above the player (in the world) when a target is in dig range.
-    this.digPrompt = this.add
-      .bitmapText(0, 0, PIXEL_FONT, 'Dig here!')
-      .setOrigin(0.5, 1)
-      .setTint(COLORS.gold)
-      .setVisible(false);
-
     // Anchored to screen edges (see layout.ts). The top band is one row on
     // one centre line (ui/hud.ts): money left (HUD overlay), timer centred,
     // bag and pause right.
-    onLayout(this, (width, height) => {
+    onLayout(this, () => {
       this.timerPlaque.resize();
       this.bagPlaque.resize();
       this.placeTimer();
       this.createEndButton();
       this.placeBag();
-      // The meter sits bottom-right: the top-right corner belongs to the
-      // HUD overlay's pause button. The bar lines up with the label's capitals.
-      const meterRight = width - HUD_MARGIN;
-      const meterLeft = meterRight - METER_WIDTH;
-      const meterTop = height - HUD_MARGIN - 14;
-      // Text's y is the top of its capitals: centre them on the bar.
-      meterLabel.setPosition(
-        meterLeft - 8,
-        meterTop + Math.floor((METER_HEIGHT - TEXT_HEIGHT) / 2),
-      );
-      meterBack.setPosition(meterLeft - METER_RIM, meterTop - METER_RIM);
-      this.meterFill.setPosition(meterLeft, meterTop);
-      this.idText.setPosition(meterRight, height - HUD_BOTTOM_HEIGHT - 4);
     });
   }
 
@@ -1058,13 +995,14 @@ export class RunScene extends Phaser.Scene {
       };
     }
     if (name !== 'meter') return null;
-    const right = this.scale.width - HUD_MARGIN;
-    const top = this.scale.height - HUD_MARGIN - 14;
+    // The tag lives in the world; the hint needs it on screen.
+    const view = this.cameras.main.worldView;
+    const box = this.signalBar.box;
     return {
-      left: this.meterLabel.x - this.meterLabel.width,
-      top: Math.min(top, this.meterLabel.y),
-      right,
-      bottom: Math.max(top + METER_HEIGHT, this.meterLabel.y + TEXT_HEIGHT),
+      left: Math.round(box.left - view.x),
+      top: Math.round(box.top - view.y),
+      right: Math.round(box.right - view.x),
+      bottom: Math.round(box.bottom - view.y),
     };
   }
 

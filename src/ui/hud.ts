@@ -7,7 +7,7 @@ export const HUD_MARGIN = 16;
 /** Room the top row takes; the player stays below it. */
 export const HUD_BAND_HEIGHT = 64;
 export const HUD_CENTRE_Y = HUD_BAND_HEIGHT / 2;
-/** The run's bottom row: the signal meter and the detector's name. */
+/** Room kept free at the bottom of the run (the find card and the dig dial stay above it). */
 export const HUD_BOTTOM_HEIGHT = 40;
 /** Font pixels of all text in the band, at every window size. */
 export const HUD_TEXT_SCALE = 2;
