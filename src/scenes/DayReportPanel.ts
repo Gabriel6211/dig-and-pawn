@@ -8,7 +8,7 @@ import {
   totalVisitors,
   type DayReport,
 } from '../systems/dayReport';
-import { type Reaction, verdictText } from '../systems/pricing';
+import { verdictText } from '../systems/pricing';
 import type { ItemInstance } from '../types/items';
 import { COLORS, paletteColor, RARITY_COLORS } from '../ui/colors';
 import { itemDefOf } from '../ui/itemCard';
@@ -23,6 +23,7 @@ import {
 import { bodyFontFor } from '../ui/pixelFont';
 import { createPortrait, portraitSize } from './customerPortrait';
 import { MIN_HEIGHT, MIN_WIDTH, px } from './layout';
+import { REACTION_INK } from './ShopCustomers';
 
 // Design pixels of the 960x540 safe area, scaled by the UI scale k.
 const TICKET = { x: 120, y: 30, width: 720 };
@@ -41,13 +42,6 @@ const MAX_UNSOLD = 3;
 const BUTTON_GAP = 40;
 const BOTTOM_GAP = 38;
 
-/** Dark enough to read on paper, unlike REACTION_COLORS. */
-const VERDICT_INK: Record<Reaction, number> = {
-  steal: paletteColor('F'),
-  fair: PAPER.value,
-  pricey: paletteColor('r'),
-  tooPricey: PAPER.red,
-};
 const TIP_INK = paletteColor('F');
 
 /**
@@ -216,7 +210,7 @@ export class DayReportPanel {
         count: entry.looks,
         verdict: verdictText(reaction),
       });
-      this.itemRow(y, entry.item, verdict, VERDICT_INK[reaction]);
+      this.itemRow(y, entry.item, verdict, REACTION_INK[reaction]);
       y += ROW;
     }
     return y;

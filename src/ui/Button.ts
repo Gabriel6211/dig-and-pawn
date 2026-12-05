@@ -477,7 +477,10 @@ export class Button extends Phaser.GameObjects.Container {
     }
     this.setAlpha(this.enabled ? 1 : 0.45);
     this.label.setTint(this.labelTint);
+    // Everything inside moves down with the pressed frame, not just the label.
     this.label.y = this.labelY + drop;
+    if (this.subtitle) this.subtitle.y = this.subtitleY + drop;
+    if (this.flatIcon) this.flatIcon.y = drop;
   }
 }
 

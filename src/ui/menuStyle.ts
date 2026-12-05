@@ -165,7 +165,11 @@ export function createMenuButton(
   });
 }
 
-/** A paper ticket with its border and hard shadow. */
+/**
+ * A paper ticket with its border and hard shadow. `weight` scales the border
+ * and shadow: 0.5 for small tooltips on the shop floor, so the paper doesn't
+ * drown a one-line label.
+ */
 export function drawTicket(
   g: Phaser.GameObjects.Graphics,
   x: number,
@@ -173,14 +177,18 @@ export function drawTicket(
   width: number,
   height: number,
   k: number,
+  weight = 1,
 ): void {
-  const line = px(4, k);
-  const shadow = px(8, k);
+  const line = Math.max(1, px(4 * weight, k));
+  const shadow = Math.max(1, px(8 * weight, k));
   g.fillStyle(PAPER.shadow).fillRect(x + shadow, y + shadow, width, height);
   g.fillStyle(PAPER.border).fillRect(x, y, width, height);
   g.fillStyle(PAPER.face);
   g.fillRect(x + line, y + line, width - 2 * line, height - 2 * line);
 }
+
+/** drawTicket's weight for the shop floor's tooltips and speech bubbles. */
+export const TIP_WEIGHT = 0.5;
 
 /** A row of dashes `dash` long with equal gaps: tear lines and dotted leaders. */
 export function drawDashes(

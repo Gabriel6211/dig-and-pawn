@@ -27,8 +27,8 @@ import {
 } from '../systems/shop';
 import { todaysEvent, withoutEvent } from '../systems/dailyEvents';
 import { getModifiers, type Modifiers } from '../systems/upgrades';
-import { COLORS } from '../ui/colors';
-import { Panel } from '../ui/Panel';
+import { COLORS, paletteColor } from '../ui/colors';
+import { drawTicket, PAPER, TIP_WEIGHT } from '../ui/menuStyle';
 import { PIXEL_FONT, PIXEL_FONT_SIZE, TEXT_HEIGHT } from '../ui/pixelFont';
 import { fontSize, MIN_WIDTH, px, shopSpriteScale } from './layout';
 import { addAsepriteSprite } from './sprites';
@@ -91,6 +91,14 @@ export const REACTION_COLORS: Record<Reaction, number> = {
   fair: COLORS.text,
   pricey: COLORS.gold,
   tooPricey: COLORS.danger,
+};
+
+/** The same, dark enough to read on paper (speech bubbles, the day report). */
+export const REACTION_INK: Record<Reaction, number> = {
+  steal: paletteColor('F'),
+  fair: PAPER.value,
+  pricey: paletteColor('r'),
+  tooPricey: PAPER.red,
 };
 
 /**
@@ -263,7 +271,7 @@ export class ShopCustomers {
         customer.setFlipX(false).play('idle-up');
         this.scene.time.delayedCall(LOOK_MS, () => {
           if (slot === null) {
-            this.bubble(targetX, t('customer.nothing'), COLORS.textDim);
+            this.bubble(targetX, t('customer.nothing'), PAPER.label);
           } else {
             this.look(slot, type);
           }
@@ -296,13 +304,13 @@ export class ShopCustomers {
     const result = visit as Visit | null;
     const x = this.floor.shelfX(slot);
     if (!result) {
-      this.bubble(x, t('customer.gone'), COLORS.textDim);
+      this.bubble(x, t('customer.gone'), PAPER.label);
     } else {
       recordLook(this.report, result);
       this.bubble(
         x,
         decisionLine(result.reaction, result.reason),
-        REACTION_COLORS[result.reaction],
+        REACTION_INK[result.reaction],
       );
       if (result.buys) {
         this.moneyPop(x, `+$${result.price}`, COLORS.gold);
@@ -355,7 +363,7 @@ export class ShopCustomers {
     });
   }
 
-  /** A speech bubble over a shelf: a tooltip box, coloured text, gone after a moment. */
+  /** A speech bubble over a shelf: a paper ticket, coloured ink, gone after a moment. */
   private bubble(x: number, text: string, tint: number): void {
     const size = fontSize(PIXEL_FONT_SIZE, this.floor.k);
     const textHeight = (TEXT_HEIGHT * size) / PIXEL_FONT_SIZE;
@@ -371,14 +379,15 @@ export class ShopCustomers {
     // Text grows in whole steps, so make sure the box still fits it.
     const height = Math.max(this.p(24), textHeight + 8);
     const padX = this.p(6);
-    const box = new Panel(
-      this.scene,
+    const box = this.scene.add.graphics();
+    drawTicket(
+      box,
       label.x - padX,
       label.y - Math.floor((height - textHeight) / 2),
       label.width + 2 * padX,
       height,
-      'tooltip',
       this.floor.k,
+      TIP_WEIGHT,
     );
     this.floor.overlay.add([box, label]);
     this.scene.time.delayedCall(BUBBLE_MS, () => {
