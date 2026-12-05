@@ -89,8 +89,14 @@ def solid_mask(name, spec, img):
             d.line((x, 0, x, int(line[x]) - 6), fill=1)
     for x0, y0, x1, y1 in spec["solid"]:
         d.rectangle((x0, y0, x1 - 1, y1 - 1), fill=1)
+    # Props' feet and outlines (a dead tree's trunk, the oar) can be thinner
+    # than a cell: any cell they touch is solid, not only half-covered ones.
+    thin = Image.new("L", (W, H))
+    td = ImageDraw.Draw(thin)
+    for x0, y0, x1, y1 in spec.get("prop_solid", []):
+        td.rectangle((x0, y0, x1 - 1, y1 - 1), fill=1)
     for bitmap in spec.get("solid_bitmaps", []):
-        im.paste(1, mask=Image.fromarray(bitmap.astype(np.uint8) * 255))
+        thin.paste(1, mask=Image.fromarray(bitmap.astype(np.uint8) * 255))
     # Trenches: in each band, every column is solid from the trench's
     # first dark pixel to its last. Bridges have none, so they stay open.
     if spec.get("trench_bands"):
@@ -109,8 +115,10 @@ def solid_mask(name, spec, img):
     for x0, y0, x1, y1 in spec["open"]:
         d.rectangle((x0, y0, x1 - 1, y1 - 1), fill=0)
     m = np.array(im)
-    # A cell is solid when at least half of it is.
-    return m.reshape(ROWS, CELL, COLS, CELL).mean((1, 3)) >= 0.5
+    # A cell is solid when at least half of it is (or a prop touches it).
+    t = np.array(thin)
+    return ((m.reshape(ROWS, CELL, COLS, CELL).mean((1, 3)) >= 0.5)
+            | t.reshape(ROWS, CELL, COLS, CELL).any((1, 3)))
 
 
 def rects(mask, px):
@@ -275,7 +283,7 @@ def write_map(name, spec, img):
     sorted_props = [p for p in props if not p["overhead"]]
     # Only a prop's foot is solid; no target is buried anywhere in its box,
     # where the player would dig hidden behind it.
-    spec = dict(spec, solid=spec["solid"] + [p["foot"] for p in sorted_props if "foot" in p],
+    spec = dict(spec, prop_solid=[p["foot"] for p in sorted_props if "foot" in p],
                 solid_bitmaps=[p["bitmap"] for p in sorted_props if "bitmap" in p],
                 no_dig=spec["no_dig"] + [p["box"] for p in sorted_props])
     solid = solid_mask(name, spec, small(img))
