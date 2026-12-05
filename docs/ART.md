@@ -25,7 +25,7 @@ the PR description), then draw. Don't quietly break it in one sprite.
 ## Palette
 
 **[Endesga 32](https://lospec.com/palette-list/endesga-32)** by ENDESGA, from Lospec. All art
-uses only these 32 colours: sprites, tiles, UI and effects.
+uses only these 32 colours: sprites, UI and effects. The painted run maps keep their own colours.
 
 Files in [`art/palette/`](../art/palette/):
 
@@ -89,7 +89,7 @@ mismatched pixel sizes next to the rest.
 
 | What                 | Size                              | Notes                                                                                                                                 |
 | -------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Tiles                | **32x32**                         | Ground, water, walls. Bigger props (rocks, the pier) are made of several tiles or are 32-multiples.                                   |
+| Run maps             | **one picture per location**      | 1920x1080 pixel art each, drawn at 2x. See [Maps](#maps-tiled).                                                                       |
 | Characters           | **frame 72x72, about 65 px tall** | The player is 96x72 (AI sheets, converted; see [The player sprite](#the-player-sprite)). Customers: same size, from an AI sheet (A6). |
 | Item icons           | **24x24 art, drawn at 2x**        | A5's icons, drawn at a whole 2x since F8 (48x48 on screen). New or redrawn icons may use 48x48 art at 1x for finer detail.            |
 | Upgrade icons        | **24x24 art, drawn at 2x**        | One per upgrade track (all levels share it), 48x48 in the upgrade tree's slots. Same rules as item icons (A7).                        |
@@ -439,47 +439,29 @@ over the two files, and the game picks it up. Remove it when real art replaces i
 
 ## Maps (Tiled)
 
-A **tile map** is a grid where every cell shows one tile from a **tileset** (one PNG with all
-the tiles side by side). Maps are made in [Tiled](https://www.mapeditor.org/) (free, macOS and
-Windows) and saved as Tiled's JSON format (`.tmj`), which Phaser loads directly (A4).
+Each run map is **one painted picture** by the owner, drawn at 2x, with invisible shapes over it.
+[Tiled](https://www.mapeditor.org/) (free) opens the `.tmj` and shows both.
 
-| Where                                  | What                                                                 |
-| -------------------------------------- | -------------------------------------------------------------------- |
-| `public/assets/maps/<location id>.tmj` | The map. Open it in Tiled, edit, save. Prettier skips this folder.   |
-| `public/assets/maps/tiles-<id>.png`    | The tileset image, 32x32 tiles, 8 per row.                           |
-| `src/data/maps.ts`                     | The list of maps the game loads, by location id.                     |
-| `src/systems/tiledMap.ts`              | Reads collision, spawn areas and animations; tested on the real map. |
+| Where                                   | What                                                                   |
+| --------------------------------------- | ---------------------------------------------------------------------- |
+| `art/maps/<location id>.png`            | The owner's original: 1920x1080 pixel art.                             |
+| `art/maps/shapes.py`                    | What's solid, the start, no-dig areas, on a 1536x864 grid; `scale`.    |
+| `art/maps/build.py`                     | Builds everything below from those (Python with pillow, numpy, scipy). |
+| `public/assets/maps/<id>.webp`          | The picture the game loads, as lossless WebP.                          |
+| `public/assets/maps/<id>.tmj`           | `background`, `collision` and `spawns` layers.                         |
+| `public/assets/maps/beach-shore-*.webp` | The moving sea: 16 frames of 1920x360, four per file.                  |
+| `src/data/maps.ts`, `systems/tiledMap`  | The list of maps; reads the shapes, scaled by the map's `scale`.       |
 
-**Layers** (names matter, the game looks them up):
+Change shapes in `shapes.py` and rebuild: building overwrites edits made in Tiled.
 
-| Layer        | Kind         | What goes on it                                                                                      |
-| ------------ | ------------ | ---------------------------------------------------------------------------------------------------- |
-| `ground`     | Tile layer   | Every cell filled: sand, wet sand, surf, water.                                                      |
-| `decoration` | Tile layer   | Drawn on top: rocks, driftwood, shells, the pier. Empty cells show the ground.                       |
-| `collision`  | Object layer | **Rectangles** you can't walk through. Tiles are only paint: a rock without a rectangle is walkable. |
-| `spawns`     | Object layer | **Rectangles** where targets may be buried, plus one **point** named `player-start`.                 |
+Rules (`npm test`): shapes are plain rectangles, spawn areas stay 64 world px from the edges, the
+start isn't inside anything solid and every target can be walked to.
 
-Rules (`npm test` checks them on every map): collision and spawn shapes are plain rectangles
-(no ellipses or polygons); spawn areas stay 64 px from the map's edges; the player's start is
-not inside anything solid; every water cell is covered by collision except under the pier.
+**Objects are solid all over, not just at their base.** They're painted into the ground, so a
+player standing behind a tree would be drawn on top of it.
 
-**The tileset stays embedded in the map** (Tiled: _Map › Embed Tileset_ if you ever export it):
-Phaser can't load a tileset saved as its own `.tsx`/`.tsj` file.
-
-**Animated tiles** (the waves) are set in Tiled's tileset editor (_Tile Animation Editor_):
-four frames per tile, 250–300 ms each. Phaser 3 doesn't play them by itself; `RunScene` does.
-
-**The maps** (P4, made by the owner; each 120x68 tiles, one tileset per map named after the
-location id, 8 tiles per row):
-
-| Map           | Tileset                               | Animated tiles         |
-| ------------- | ------------------------------------- | ---------------------- |
-| `beach`       | `tiles-beach.png`, 256x928, 225 tiles | deep and shallow water |
-| `battlefield` | `tiles-battlefield.png`, 256x416, 101 | none                   |
-| `ruins`       | `tiles-ruins.png`, 256x352, 82 tiles  | the pool's water       |
-
-Tall props (palms, columns, statues) are on the `decoration` layer, drawn under the player. If
-walking over a palm's crown looks wrong, split their tops into a layer drawn above the player.
+**The sea** is the painting's own pixels pushed up and down the sand; rocks and the pier stay
+still. It covers the top of the picture, and is hidden with "reduce motion".
 
 ## Reference board
 

@@ -32,7 +32,7 @@ const BAR_INSET = 2;
  * Queued so far: the music (A8). Phaser picks the first file in each list the
  * browser can play (.ogg, else .mp3). Sound effects aren't files: create()
  * renders them (see src/audio/audio.ts). Also every sprite sheet listed in
- * data/spriteSheets.ts (A2), and every tile map in data/maps.ts (A4); adding
+ * data/spriteSheets.ts (A2), and every run map in data/maps.ts; adding
  * one there is enough.
  */
 export class PreloadScene extends Phaser.Scene {
@@ -81,10 +81,20 @@ export class PreloadScene extends Phaser.Scene {
     });
     onLayout(this, draw);
 
-    // Tile maps (A4): Tiled's JSON plus the tileset's PNG.
+    // Run maps: the picture, its shapes (Tiled's JSON) and any moving strip.
     for (const map of Object.values(MAPS)) {
-      this.load.tilemapTiledJSON(map.key, map.file);
-      this.load.image(map.tilesetKey, map.image);
+      this.load.json(map.key, map.file);
+      this.load.image(map.imageKey, map.image);
+      if (map.strip) {
+        const { key, files, frameWidth, frameHeight, spacing } = map.strip;
+        files.forEach((file, i) =>
+          this.load.spritesheet(`${key}-${i}`, file, {
+            frameWidth,
+            frameHeight,
+            spacing,
+          }),
+        );
+      }
     }
 
     // The location select map (P5).

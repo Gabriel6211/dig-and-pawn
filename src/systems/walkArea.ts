@@ -19,8 +19,7 @@ export interface PlayerShape {
 
 /**
  * How many game pixels each of the player sprite's pixels covers. 1 since P4:
- * the same pixel size as the map's tiles, so the character is about two tiles
- * tall. It was 2 (A3) until the owner's maps made it look too big.
+ * about as tall as the beach's umbrellas are wide. It was 2 (A3) until the owner's maps made it look too big.
  */
 export const PLAYER_SCALE = 1;
 
