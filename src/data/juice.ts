@@ -71,8 +71,28 @@ export const FIND_JUICE: Readonly<Record<Rarity, FindJuice>> = {
   },
 };
 
-/** Sand puffed up by every dig hit. */
-export const DIG_HIT_DIRT = 8;
+/**
+ * Each press of Space in the dig (DIGTIER): the rarer the buried item, the
+ * harder every strike lands. The owner wanted the effect on the player's own
+ * presses, not as background ambience (a heartbeat and dark edges were tried
+ * and dropped).
+ *
+ * - `dirt`: sand puffed up from the needle on a hit.
+ * - `shakeMs` / `shakeIntensity`: camera shake on every press, hit or miss.
+ */
+export interface DigPressJuice {
+  dirt: number;
+  shakeMs: number;
+  shakeIntensity: number;
+}
+
+export const DIG_PRESS_JUICE: Readonly<Record<Rarity, DigPressJuice>> = {
+  common: { dirt: 8, shakeMs: 0, shakeIntensity: 0 },
+  uncommon: { dirt: 10, shakeMs: 50, shakeIntensity: 0.0015 },
+  rare: { dirt: 14, shakeMs: 70, shakeIntensity: 0.0025 },
+  epic: { dirt: 18, shakeMs: 90, shakeIntensity: 0.0035 },
+  legendary: { dirt: 26, shakeMs: 120, shakeIntensity: 0.005 },
+};
 /** Gold coins that jump from a shelf when a customer buys. */
 export const SALE_COINS = 8;
 /** How long the HUD's money takes to count to its new amount. */

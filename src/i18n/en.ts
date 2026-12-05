@@ -37,4 +37,9 @@ export const en = {
   'character.back': 'Back',
   'character.backupFailed':
     "Couldn't back up your game, so nothing was changed.",
+  'dig.tier.common': 'COMMON',
+  'dig.tier.uncommon': 'UNCOMMON',
+  'dig.tier.rare': 'RARE',
+  'dig.tier.epic': 'EPIC',
+  'dig.tier.legendary': 'LEGENDARY',
 } as const;

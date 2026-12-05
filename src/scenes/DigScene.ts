@@ -3,8 +3,9 @@ import { playSfx } from '../audio/audio';
 import { CRACKS, MYSTERY_KEY, MYSTERY_MAP } from '../art/digArt';
 import type { PaletteKey } from '../art/palette';
 import { FRAME_BORDER, RARITY_RAMP } from '../art/rarityFrames';
-import { DIG_HIT_DIRT } from '../data/juice';
+import { DIG_PRESS_JUICE } from '../data/juice';
 import { REVEAL_SOUNDS } from '../data/sounds';
+import { t } from '../i18n';
 import {
   abandon,
   advance,
@@ -30,7 +31,7 @@ import {
   ItemSlot,
   itemSlotScale,
 } from '../ui/itemArt';
-import { PIXEL_FONT } from '../ui/pixelFont';
+import { bodyFontFor, PIXEL_FONT } from '../ui/pixelFont';
 import { generatePixelTexture, uiArtScale } from '../ui/uiKit';
 import { burst, flash, shake } from './effects';
 import { fontSize, placeBeside, px, uiScale } from './layout';
@@ -73,6 +74,12 @@ const POP_HOLD_MS = 250;
 const POP_MS = 700;
 /** How long the found item takes to rise out of the hole. */
 const RISE_MS = 500;
+
+/** The tier's name above the dial (DIGTIER): padding around its text. */
+const BANNER_PAD_X = 8;
+const BANNER_PAD_Y = 4;
+/** Space between the name and the dial. */
+const BANNER_GAP = 4;
 
 const TAU = Math.PI * 2;
 /** The angle of cursor position `at` (0–1): 0 and 1 are both at the top. */
@@ -121,6 +128,10 @@ export class DigScene extends Phaser.Scene {
   private glow!: Phaser.GameObjects.Graphics;
   private found!: ItemSlot;
   private word!: Phaser.GameObjects.BitmapText;
+  /** Where popped words start: just above the tier's name. */
+  private wordY = 0;
+  /** The item's tier, named in its colour above the dial (DIGTIER). */
+  private banner!: Phaser.GameObjects.Container;
 
   constructor() {
     super(SceneKey.Dig);
@@ -167,11 +178,15 @@ export class DigScene extends Phaser.Scene {
       .bitmapText(0, 0, PIXEL_FONT, '', fontSize(16, k))
       .setOrigin(0.5, 1)
       .setAlpha(0);
+    this.banner = this.createBanner();
 
     // Beside the player (right if it fits, else left, else above or below),
     // between the run's HUD bands.
     onLayout(this, (width, height) => {
       const size = 2 * px(DIAL_RADIUS, k);
+      // The tier's name sits on top of the dial; both fit beside the player.
+      const above = this.banner.height + px(BANNER_GAP, k);
+      const boxWidth = Math.max(size, this.banner.width);
       const area = {
         left: CLEAR_GAP,
         top: HUD_BAND_HEIGHT + CLEAR_GAP,
@@ -179,22 +194,62 @@ export class DigScene extends Phaser.Scene {
         bottom: height - HUD_BOTTOM_HEIGHT - CLEAR_GAP,
       };
       const box = placeBeside(
-        size,
-        size,
+        boxWidth,
+        above + size,
         this.digData.playerOnScreen(),
         area,
         px(CLEAR_GAP, k),
       );
-      this.centre = { x: box.x + size / 2, y: box.y + size / 2 };
+      this.centre = {
+        x: Math.round(box.x + boxWidth / 2),
+        y: Math.round(box.y + above + size / 2),
+      };
       this.tweens.killTweensOf(this.dial);
       this.dial.setPosition(this.centre.x, this.centre.y);
-      this.word.setPosition(this.centre.x, box.y - px(2, k));
+      this.banner.setPosition(
+        Math.round(this.centre.x - this.banner.width / 2),
+        box.y,
+      );
+      this.wordY = box.y - px(2, k);
+      this.word.setPosition(this.centre.x, this.wordY);
     });
 
     this.drawRings();
     this.drawCracks();
     this.placeNeedle();
     this.createControls();
+  }
+
+  /**
+   * The tier's name (COMMON … LEGENDARY) on a ribbon in its colour, in dark
+   * ink: every tier colour is light enough to read it. The owner wanted only
+   * this as the tier cue: no coloured ring or glow on the dial.
+   */
+  private createBanner(): Phaser.GameObjects.Container {
+    const { k, a } = this;
+    const { rarity } = this.digData.item;
+    const ramp = RARITY_RAMP[rarity];
+    // Body-text size (10 px at 960x540, 14 px at 1440x778), not a heading.
+    const font = bodyFontFor(px(10, k));
+    const text = this.add
+      .bitmapText(0, 0, font.font, t(`dig.tier.${rarity}`), font.size)
+      .setTint(color('o'));
+    const padX = px(BANNER_PAD_X, k);
+    const padY = px(BANNER_PAD_Y, k);
+    const width = Math.ceil(text.width) + 2 * padX;
+    const height = font.height + 2 * padY;
+    text.setPosition(padX, padY);
+    const back = this.add
+      .graphics()
+      .fillStyle(color('o'))
+      .fillRect(0, 0, width, height)
+      .fillStyle(color(ramp.base))
+      .fillRect(a, a, width - 2 * a, height - 2 * a)
+      .fillStyle(color(ramp.light))
+      .fillRect(a, a, width - 2 * a, a)
+      .fillStyle(color(ramp.dark))
+      .fillRect(a, height - 2 * a, width - 2 * a, a);
+    return this.add.container(0, 0, [back, text]).setSize(width, height);
   }
 
   /** For the tutorial's hints (R2). */
@@ -289,6 +344,17 @@ export class DigScene extends Phaser.Scene {
       if (!gameStore.get().settings.reduceMotion) this.shake();
     }
 
+    // Every strike shakes the screen, harder for rarer items (DIGTIER). The
+    // result (reveal or break) brings its own shake.
+    if (!last) {
+      const juice = DIG_PRESS_JUICE[this.digData.item.rarity];
+      shake(this.cameras.main, juice.shakeMs, juice.shakeIntensity);
+      shake(
+        this.scene.get(SceneKey.Run).cameras.main,
+        juice.shakeMs,
+        juice.shakeIntensity,
+      );
+    }
     if (last) this.showResult();
   }
 
@@ -449,7 +515,7 @@ export class DigScene extends Phaser.Scene {
 
   /** A word pops up above the dial and fades. Reduce motion: it only fades. */
   private pop(text: string, key: PaletteKey): void {
-    const y = this.centre.y - px(DIAL_RADIUS + 2, this.k);
+    const y = this.wordY;
     this.tweens.killTweensOf(this.word);
     this.word.setText(text).setTint(color(key)).setAlpha(1).setY(y);
     const still = gameStore.get().settings.reduceMotion;
@@ -496,7 +562,7 @@ export class DigScene extends Phaser.Scene {
       this.centre.x + Math.cos(angle) * r,
       this.centre.y + Math.sin(angle) * r,
       {
-        count: DIG_HIT_DIRT,
+        count: DIG_PRESS_JUICE[this.digData.item.rarity].dirt,
         colors: ['t', 'b', 's', 'd'],
         size: this.particleSize(),
         speed: [px(80, this.k), px(200, this.k)],
