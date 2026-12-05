@@ -122,7 +122,7 @@ export const HINTS: readonly HintDef[] = [
   {
     id: 'run-signal',
     screen: 'Run',
-    text: 'This is your signal bar. The closer you are to something buried, the more it fills. When it turns gold, you can dig!',
+    text: 'This ring is your signal. The closer you are to something buried, the brighter and faster it flashes. When it turns gold, you can dig!',
     anchor: 'meter',
     side: 'above',
     guided: true,
@@ -134,7 +134,7 @@ export const HINTS: readonly HintDef[] = [
   {
     id: 'run-follow',
     screen: 'Run',
-    text: 'Something is buried near you. Walk so the signal bar fills up and the beeps get faster.',
+    text: 'Something is buried near you. Walk so the ring flashes faster and the beeps speed up.',
     run: 'signal',
     when: () => true,
     done: (_s, f) => f.canDig === true || f.screen === 'Dig',

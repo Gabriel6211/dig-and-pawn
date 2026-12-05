@@ -27,6 +27,7 @@ import {
   spawnTargets,
   canHear,
   targetIdGuess,
+  beepIntervalMs,
   type DetectorStats,
   type Reading,
   type Rect,
@@ -93,7 +94,7 @@ import {
   HUD_TEXT_SCALE,
 } from '../ui/hud';
 import { HudPlaque } from '../ui/hudPlaque';
-import { SignalTag } from '../ui/signalTag';
+import { SignalRing } from '../ui/signalRing';
 import { SHOP_THEME } from '../ui/shopTheme';
 import { ICON_BAG, ICON_TIME } from '../ui/uiKit';
 import { captureBackdrop } from './backdrop';
@@ -218,11 +219,8 @@ export class RunScene extends Phaser.Scene {
     number,
     (Phaser.GameObjects.Rectangle | Phaser.GameObjects.BitmapText)[]
   >();
-  /**
-   * The signal meter over the player's head (SIGNAL), with the target ID
-   * (P2) and "Dig here!" in dig range.
-   */
-  private signalTag!: SignalTag;
+  /** The signal meter: a ring at the player's feet (SIGNAL), with the target ID (P2). */
+  private signalRing!: SignalRing;
 
   constructor() {
     super(SceneKey.Run);
@@ -265,6 +263,8 @@ export class RunScene extends Phaser.Scene {
     const solids = this.buildMap();
     const walk = this.walkBounds();
     this.physics.world.setBounds(walk.x, walk.y, walk.width, walk.height);
+    // Made before the player, so it lies under the feet.
+    this.signalRing = new SignalRing(this);
     const player = this.createPlayer(solids);
     this.buryTargets();
     this.createBeeper();
@@ -609,20 +609,15 @@ export class RunScene extends Phaser.Scene {
     const { strength, canDig } = this.reading;
 
     this.beeper?.update(strength, performance.now());
-    const guess = targetIdGuess(this.reading, this.detector);
-    // Over the head, but never under the top band: there it drops below the feet.
-    const view = this.cameras.main.worldView;
-    this.signalTag
-      .setReading(strength, canDig, guess)
-      .place(
-        {
-          x: position.x,
-          top: position.y - PLAYER_HEIGHT,
-          bottom: position.y,
-        },
-        view.y + HUD_BAND_HEIGHT,
-      )
-      .setVisible(true);
+    this.signalRing.show(
+      position.x,
+      position.y,
+      strength,
+      canDig,
+      targetIdGuess(this.reading, this.detector),
+      performance.now(),
+      beepIntervalMs(strength),
+    );
 
     this.debugAreas?.setVisible(debugFlags.showTargets);
     for (const markers of this.targetMarkers.values()) {
@@ -765,7 +760,7 @@ export class RunScene extends Phaser.Scene {
   /** Stops walking, the beep and the dig prompt while an overlay is open. */
   private stopForOverlay(keepCard = false): void {
     this.reading = { strength: 0, target: null, canDig: false };
-    this.signalTag.setReading(0, false, null).setVisible(false);
+    this.signalRing.setVisible(false);
     this.beeper?.update(0, performance.now());
     this.playerBody.setVelocity(0, 0);
     // The last find's card would show through the overlay's dimmed backdrop.
@@ -939,10 +934,6 @@ export class RunScene extends Phaser.Scene {
     this.createEndButton();
     this.placeBag();
 
-    // Signal meter (SIGNAL): over the player's head, placed every frame in
-    // updateDetector(). Made after the player, so it's drawn on top.
-    this.signalTag = new SignalTag(this);
-
     // Anchored to screen edges (see layout.ts). The top band is one row on
     // one centre line (ui/hud.ts): money left (HUD overlay), timer centred,
     // bag and pause right.
@@ -1007,10 +998,13 @@ export class RunScene extends Phaser.Scene {
     if (name !== 'meter') return null;
     // The tag lives in the world; the hint needs it on screen.
     const view = this.cameras.main.worldView;
-    const { x, y, width, height } = this.signalTag.bounds;
-    const left = Math.round(x - view.x);
-    const top = Math.round(y - view.y);
-    return { left, top, right: left + width, bottom: top + height };
+    const box = this.signalRing.box;
+    return {
+      left: Math.round(box.left - view.x),
+      top: Math.round(box.top - view.y),
+      right: Math.round(box.right - view.x),
+      bottom: Math.round(box.bottom - view.y),
+    };
   }
 
   /** For the tutorial (R2): the signal, and the way to the first find. */
