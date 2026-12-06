@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { itemName, locationName, locationDescription } from '../i18n/content';
 import type { PaletteKey } from '../art/palette';
 import { playSfx } from '../audio/audio';
 import { LOCATIONS } from '../data/locations';
@@ -300,7 +301,7 @@ export class LocationSelectScene extends Phaser.Scene {
         // The tip is the middle of the bottom edge.
         .setOrigin(0.5, 1);
       const plate = this.add.graphics();
-      const name = this.text(0, 0, location.name, SHOP_THEME.text);
+      const name = this.text(0, 0, locationName(location), SHOP_THEME.text);
       const cost = this.text(0, 0, costLine(location), SHOP_THEME.gold);
       const zone = this.add.zone(0, 0, 1, 1).setOrigin(0);
       this.map.add([pin, plate, name, cost, zone]);
@@ -490,7 +491,7 @@ export class LocationSelectScene extends Phaser.Scene {
       case 'unlock':
         confirmPurchase(
           this,
-          { name: location.name, cost: location.unlockCost },
+          { name: locationName(location), cost: location.unlockCost },
           () => this.unlock(location),
           'purchase.unlock',
         );
@@ -590,7 +591,7 @@ export class LocationSelectScene extends Phaser.Scene {
         left,
         this.p(NAME_Y),
         PIXEL_FONT,
-        location.name,
+        locationName(location),
         fontSize(8, this.k),
       )
       .setTint(SHOP_THEME.text);
@@ -604,7 +605,7 @@ export class LocationSelectScene extends Phaser.Scene {
     const description = this.text(
       left,
       this.p(DESCRIPTION_Y),
-      location.description,
+      locationDescription(location),
       SHOP_THEME.label,
     ).setMaxWidth(right - left);
     const well = pixelFrame(
@@ -685,7 +686,7 @@ export class LocationSelectScene extends Phaser.Scene {
     const zone = this.add.zone(x, y, size, size).setOrigin(0).setInteractive();
     zone.on('pointerover', () =>
       this.itemName
-        .setText(found ? item.name : `Not found yet: ${item.rarity}`)
+        .setText(found ? itemName(item) : `Not found yet: ${item.rarity}`)
         .setTint(RARITY_COLORS[item.rarity]),
     );
     zone.on('pointerout', () => this.itemName.setText(''));
@@ -801,7 +802,7 @@ function unlockFacts(location: LocationDef): Fact[] {
   for (const before of LOCATIONS) {
     if (before.tier !== location.tier - 1) continue;
     const done = isLocationUnlocked(state, before);
-    if (!done) add(before.name, 'Locked', false);
+    if (!done) add(locationName(before), 'Locked', false);
   }
   const detector = location.requiresDetectorId;
   if (detector) {

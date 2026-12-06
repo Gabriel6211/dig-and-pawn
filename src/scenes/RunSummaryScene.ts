@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { itemName } from '../i18n/content';
 import { estimateFor, estimateText } from '../systems/appraisal';
 import { gameStore } from '../systems/gameStore';
 import { endedEarlyText, sortByRarity } from '../systems/runSummary';
@@ -155,7 +156,7 @@ export class RunSummaryScene extends Phaser.Scene {
       g.fillStyle(PAPER.border).fillRect(left, s(y - 1), s(12), s(12));
       g.fillStyle(RARITY_COLORS[def.rarity]);
       g.fillRect(left + s(2), s(y + 1), s(12) - 2 * s(2), s(12) - 2 * s(2));
-      text(LIST_LEFT + 22, y, def.name, PAPER.value);
+      text(LIST_LEFT + 22, y, itemName(def), PAPER.value);
       const condition = text(
         CONDITION_X,
         y,

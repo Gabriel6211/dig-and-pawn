@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { itemName } from '../i18n/content';
 import { t, type PlainKey } from '../i18n';
 import { playMusic, playSfx } from '../audio/audio';
 import { SHOP_FAST_FORWARD } from '../data/balance';
@@ -1892,7 +1893,7 @@ export class ShopScene extends Phaser.Scene {
     const swapped = out as ItemInstance | null | undefined;
     if (swapped === undefined) return;
     this.status = swapped
-      ? t('shop.status.backToStorage', { name: itemDefOf(swapped).name })
+      ? t('shop.status.backToStorage', { name: itemName(itemDefOf(swapped)) })
       : '';
     this.select({ kind: 'shelf', slot });
   }
@@ -1909,7 +1910,7 @@ export class ShopScene extends Phaser.Scene {
   private sellToDealer(): void {
     const item = this.selectedBackroomItem();
     if (!item) return;
-    const name = itemDefOf(item).name;
+    const name = itemName(itemDefOf(item));
     gameStore.update((state) => {
       const price = sellToDealer(state, item.uid);
       if (price !== null) {
@@ -1922,7 +1923,7 @@ export class ShopScene extends Phaser.Scene {
   private appraise(): void {
     const item = this.selectedBackroomItem();
     if (!item) return;
-    const name = itemDefOf(item).name;
+    const name = itemName(itemDefOf(item));
     const fee = expertFee(item);
     gameStore.update((state) => {
       const problem = expertAppraise(state, item.uid);
@@ -2116,7 +2117,7 @@ export class ShopScene extends Phaser.Scene {
     if (visit) this.reacted = true;
     if (visit?.buys) {
       this.status = t('shop.status.sold', {
-        name: itemDefOf(visit.item).name,
+        name: itemName(itemDefOf(visit.item)),
         price: visit.price,
       });
       this.redraw();
@@ -2507,7 +2508,7 @@ export class ShopScene extends Phaser.Scene {
 
     // One line above the chip: the biggest text that fits, and a name too
     // long even for the smallest is shortened.
-    let name = def.name;
+    let name = itemName(def);
     this.nameText.setText(name);
     for (const style of [
       { font: this.fontFor(this.fontPx), size: this.fontPx },
