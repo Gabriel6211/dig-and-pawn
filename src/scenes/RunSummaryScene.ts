@@ -17,6 +17,7 @@ import {
   PAPER,
 } from '../ui/menuStyle';
 import { bodyFontFor } from '../ui/pixelFont';
+import { sceneBand } from '../ui/hud';
 import { addBackdrop } from './backdrop';
 import {
   COMPACT_HEIGHT,
@@ -256,6 +257,8 @@ export class RunSummaryScene extends Phaser.Scene {
     backdrop: ReturnType<typeof addBackdrop>,
     dim: Phaser.GameObjects.Rectangle,
     content: Phaser.GameObjects.Container,
+    /** The phone layout's top edge, under the band (else the safe area's). */
+    top?: () => number,
   ): void {
     onLayout(this, (width, height) => {
       const fit = sceneFit(this);
@@ -263,7 +266,7 @@ export class RunSummaryScene extends Phaser.Scene {
         this.scene.restart(this.summary);
         return;
       }
-      content.setPosition(fit.safe.x, fit.safe.y);
+      content.setPosition(fit.safe.x, top ? top() : fit.safe.y);
       backdrop?.setDisplaySize(width, height);
       dim.setSize(width, height);
     });
@@ -284,7 +287,15 @@ export class RunSummaryScene extends Phaser.Scene {
     const content = this.add.container();
     const g = this.add.graphics();
     content.add(g);
-    const box = { x: 6, y: 6, w: COMPACT_WIDTH - 12, h: COMPACT_HEIGHT - 12 };
+    // Under the top band, so the money and pause don't cover the title.
+    const band = sceneBand(this);
+    const room = (this.scale.height - band.height - band.margin) / k;
+    const box = {
+      x: 6,
+      y: 6,
+      w: COMPACT_WIDTH - 12,
+      h: Math.floor(Math.min(COMPACT_HEIGHT - 12, room)),
+    };
     drawTicket(g, s(box.x), s(box.y), s(box.w), s(box.h), k);
     const LEFT = box.x + 14;
     const RIGHT = box.x + box.w - 14;
@@ -328,7 +339,7 @@ export class RunSummaryScene extends Phaser.Scene {
     // The finds: as many rows as fit above the footer, then "+N more".
     const ROW = 16;
     const TOP = 42;
-    const FOOTER = 172;
+    const FOOTER = box.y + box.h - 40;
     // Extra lines under the finds (the footer has no room for them).
     const lines: { text: string; tint: number }[] = [];
     const early = endedEarlyText(this.summary.remainingMs);
@@ -411,6 +422,6 @@ export class RunSummaryScene extends Phaser.Scene {
     );
     content.add(back);
     new Menu(this, [back]);
-    this.finish(backdrop, dim, content);
+    this.finish(backdrop, dim, content, () => band.height - s(box.y));
   }
 }

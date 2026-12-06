@@ -14,6 +14,7 @@ import { ITEM_SLOT_SIZE, ItemSlot, itemSlotScale } from '../ui/itemArt';
 import { cardSize, createItemCard, itemDefOf } from '../ui/itemCard';
 import { createHeading, createMenuButton } from '../ui/menuStyle';
 import { blockFontFor, bodyFontFor } from '../ui/pixelFont';
+import { sceneBand } from '../ui/hud';
 import { COMPACT_HEIGHT, COMPACT_WIDTH, px, sceneFit } from './layout';
 import { onLayout } from './resize';
 import { SceneKey, type BagData } from './sceneKeys';
@@ -62,9 +63,10 @@ function scaledSizes(
   k: number,
   bagSize: number,
   choosing: boolean,
-  compact = false,
+  /** On a phone: the room under the top band, in game pixels (else null). */
+  phoneRoom: number | null = null,
 ) {
-  if (compact) return phoneSizes(k, bagSize, choosing);
+  if (phoneRoom !== null) return phoneSizes(k, bagSize, choosing, phoneRoom);
   const pad = px(PAD, k);
   // A small bag has big pockets, so it doesn't look empty.
   const columns = bagSize <= 6 ? 3 : 4;
@@ -112,7 +114,12 @@ function scaledSizes(
  * of the full-bag choice is a pocket at the end of the grid instead, and the
  * one card beside the grid shows whichever pocket is selected.
  */
-function phoneSizes(k: number, bagSize: number, choosing: boolean) {
+function phoneSizes(
+  k: number,
+  bagSize: number,
+  choosing: boolean,
+  room: number,
+) {
   const p = (n: number) => px(n, k);
   const pad = p(PHONE.pad);
   const pockets = bagSize + (choosing ? 1 : 0);
@@ -120,7 +127,8 @@ function phoneSizes(k: number, bagSize: number, choosing: boolean) {
   const rows = Math.ceil(pockets / columns);
   const satchelK = k * PHONE.satchel;
   const panelWidth = p(COMPACT_WIDTH);
-  const panelHeight = p(COMPACT_HEIGHT) - px(SATCHEL_HANDLE, satchelK);
+  // Under the top band: the money and pause stay visible above it.
+  const panelHeight = Math.min(p(COMPACT_HEIGHT), room);
   const contentTop = p(PHONE.contentTop);
   const buttonHeight = p(PHONE.buttonHeight);
   const slotGap = p(SLOT_GAP / 2);
@@ -237,7 +245,13 @@ export class BagScene extends Phaser.Scene {
     const k = fit.k;
     this.k = k;
     this.compact = fit.compact;
-    const size = scaledSizes(k, this.bag.size, this.choosing, fit.compact);
+    const band = sceneBand(this);
+    const size = scaledSizes(
+      k,
+      this.bag.size,
+      this.choosing,
+      fit.compact ? this.scale.height - band.height - band.margin : null,
+    );
     this.size = size;
     const { pad, slot, gridWidth, panelHeight } = size;
     const dim = this.add.rectangle(0, 0, 1, 1, COLORS.shade, 0.55).setOrigin(0);
@@ -333,7 +347,10 @@ export class BagScene extends Phaser.Scene {
       const { safe } = sceneFit(this);
       const x = safe.x + Math.floor((safe.width - panelWidth) / 2);
       const handle = px(SATCHEL_HANDLE, size.satchelK);
-      const y = safe.y + Math.floor((safe.height - panelHeight + handle) / 2);
+      // On a phone it hangs under the top band (its handle behind it).
+      const y = this.compact
+        ? sceneBand(this).height
+        : safe.y + Math.floor((safe.height - panelHeight + handle) / 2);
       panel.setPosition(x, y);
       const flapMiddle = y + Math.floor(size.flap / 2);
       title.setPosition(
