@@ -25,7 +25,7 @@ import {
   drawTick,
   drawWay,
 } from '../ui/hintArt';
-import { HUD_BAND_HEIGHT, HUD_BOTTOM_HEIGHT, HUD_MARGIN } from '../ui/hud';
+import { HUD_MARGIN, sceneBand } from '../ui/hud';
 import {
   createMenuButton,
   drawDashes,
@@ -394,14 +394,14 @@ export class HintScene extends Phaser.Scene {
       // Top centre, or bottom centre (above the run's signal meter) if the
       // player, or the dig dial beside them, would be under it.
       const player = this.playerOnScreen();
-      const top = HUD_BAND_HEIGHT + gap;
+      const top = sceneBand(this).height + gap;
       const reach = px(DIAL_REACH, this.k);
       const covers =
         player !== null && player.top - reach < top + this.size.height;
       this.bubble.setPosition(
         Math.round((width - this.size.width) / 2),
         covers
-          ? Math.round(height - HUD_BOTTOM_HEIGHT - this.size.height - gap)
+          ? Math.round(height - sceneBand(this).bottom - this.size.height - gap)
           : top,
       );
       return;
@@ -517,7 +517,7 @@ export class HintScene extends Phaser.Scene {
 
   /** The pause button stays in reach of the mouse. */
   private letPause(source: HintSource): void {
-    const corner = HUD_BAND_HEIGHT;
+    const corner = sceneBand(this).height;
     const { width } = this.scale;
     this.holes.push(
       source.hintAnchor?.('pause') ?? {
@@ -551,7 +551,7 @@ export class HintScene extends Phaser.Scene {
     if (!hint.side) {
       const area = {
         left: gap,
-        top: HUD_BAND_HEIGHT,
+        top: sceneBand(this).height,
         right: width - gap,
         bottom: height - gap - px(8, this.k),
       };
@@ -819,7 +819,7 @@ export class HintScene extends Phaser.Scene {
     const safe = safeArea(w, h, this.k);
     this.tasks = this.add.container(
       inShop ? safe.x + safe.width - width - p(24) : HUD_MARGIN,
-      inShop ? safe.y + p(62) : HUD_BAND_HEIGHT + p(4),
+      inShop ? safe.y + p(62) : sceneBand(this).height + p(4),
       parts,
     );
   }

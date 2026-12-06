@@ -26,7 +26,7 @@ import { createRng, type Rng } from '../systems/rng';
 import type { Button } from '../ui/Button';
 import { makeSceneClickable } from '../ui/clickable';
 import { paletteColor as color, RARITY_COLORS } from '../ui/colors';
-import { HUD_BAND_HEIGHT, HUD_BOTTOM_HEIGHT } from '../ui/hud';
+import { sceneBand } from '../ui/hud';
 import {
   frameKey,
   ITEM_SLOT_SIZE,
@@ -38,7 +38,7 @@ import { bodyFontFor, PIXEL_FONT } from '../ui/pixelFont';
 import { usingTouch } from '../ui/touch';
 import { generatePixelTexture, uiArtScale } from '../ui/uiKit';
 import { burst, flash, shake } from './effects';
-import { fontSize, placeBeside, px, uiScale } from './layout';
+import { fontSize, placeBeside, px, sceneFit } from './layout';
 import { onLayout } from './resize';
 import { SceneKey, type DigData } from './sceneKeys';
 
@@ -171,7 +171,7 @@ export class DigScene extends Phaser.Scene {
 
   create(): void {
     generatePixelTexture(this, MYSTERY_KEY, MYSTERY_MAP);
-    const k = uiScale(this.scale.width, this.scale.height);
+    const k = this.digScale();
     this.k = k;
     this.a = uiArtScale(k);
 
@@ -214,9 +214,9 @@ export class DigScene extends Phaser.Scene {
       const boxWidth = Math.max(size, this.banner.width);
       const area = {
         left: CLEAR_GAP,
-        top: HUD_BAND_HEIGHT + CLEAR_GAP,
+        top: sceneBand(this).height + CLEAR_GAP,
         right: width - CLEAR_GAP,
-        bottom: height - HUD_BOTTOM_HEIGHT - CLEAR_GAP,
+        bottom: height - sceneBand(this).bottom - CLEAR_GAP,
       };
       const box = placeBeside(
         boxWidth,
@@ -247,6 +247,27 @@ export class DigScene extends Phaser.Scene {
     this.drawCracks();
     this.placeNeedle();
     this.createControls();
+  }
+
+  /**
+   * The dig's UI scale. On a phone (M4) the phone layout's scale would make
+   * the dial, its ribbon and Give up taller than the room between the top
+   * band and the bottom, so it shrinks just enough to fit. Still about
+   * twice the size it was on a phone before.
+   */
+  private digScale(): number {
+    const fit = sceneFit(this);
+    if (!fit.compact) return fit.k;
+    const band = sceneBand(this);
+    const room = this.scale.height - band.height - band.bottom - 2 * CLEAR_GAP;
+    const tall =
+      2 * DIAL_RADIUS +
+      // The ribbon: 10 px capitals and its padding, then its gap.
+      10 +
+      2 * BANNER_PAD_Y +
+      BANNER_GAP +
+      (usingTouch() ? GIVE_UP.gap + GIVE_UP.height : 0);
+    return Math.max(1, Math.min(fit.k, room / tall));
   }
 
   /**

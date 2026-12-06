@@ -58,6 +58,79 @@ export function uiScale(screenWidth: number, screenHeight: number): number {
   );
 }
 
+/**
+ * Phone layout (M4). A phone in landscape is only 320-430 CSS px tall, so
+ * the 960x540 design shrinks to 5 px text and 15 px buttons there. Below
+ * this window height the screens that support it switch to the phone
+ * layout: the same design numbers, but fitted to a much smaller box
+ * (COMPACT_WIDTH x COMPACT_HEIGHT), so they show less at once at about the
+ * physical size a laptop shows. Tablets (744+) never get it.
+ */
+export const COMPACT_BELOW_CSS_HEIGHT = 500;
+export const COMPACT_WIDTH = 480;
+export const COMPACT_HEIGHT = 224;
+
+/**
+ * True on a phone-sized screen: the window is under COMPACT_BELOW_CSS_HEIGHT
+ * CSS pixels tall. `cssZoom` is CSS pixels per game pixel (scale.zoom).
+ */
+export function isCompact(screenHeight: number, cssZoom: number): boolean {
+  return cssZoom > 0 && screenHeight * cssZoom < COMPACT_BELOW_CSS_HEIGHT;
+}
+
+/** How a screen lays itself out: its UI scale and the box to fit into. */
+export interface ScreenFit {
+  /** The phone layout (see isCompact). */
+  compact: boolean;
+  /** Multiply design lengths by this (px, fontSize...), like uiScale. */
+  k: number;
+  /** The centred box to lay out in, in game pixels. */
+  safe: Rect;
+}
+
+/**
+ * The UI scale and safe area for a screen that has a phone layout. On
+ * desktops and tablets it's exactly uiScale and safeArea; on a phone k
+ * fits the COMPACT_WIDTH x COMPACT_HEIGHT box to the screen instead, so a
+ * design length comes out at about the same size in CSS pixels as on a
+ * laptop (1.5 CSS px per design pixel on a 734x343 phone, 1.44 on a
+ * 1440x778 laptop window).
+ */
+export function screenFit(
+  screenWidth: number,
+  screenHeight: number,
+  cssZoom: number,
+): ScreenFit {
+  if (!isCompact(screenHeight, cssZoom)) {
+    const k = uiScale(screenWidth, screenHeight);
+    return { compact: false, k, safe: safeArea(screenWidth, screenHeight, k) };
+  }
+  const k = Math.max(
+    1,
+    Math.min(screenWidth / COMPACT_WIDTH, screenHeight / COMPACT_HEIGHT),
+  );
+  const width = px(COMPACT_WIDTH, k);
+  const height = px(COMPACT_HEIGHT, k);
+  return {
+    compact: true,
+    k,
+    safe: {
+      x: Math.floor((screenWidth - width) / 2),
+      y: Math.floor((screenHeight - height) / 2),
+      width,
+      height,
+    },
+  };
+}
+
+/** screenFit for a scene's current size and zoom. */
+export function sceneFit(scene: {
+  scale: { width: number; height: number; zoom: number };
+}): ScreenFit {
+  const { width, height, zoom } = scene.scale;
+  return screenFit(width, height, zoom);
+}
+
 /** A length from the 960x540 design, scaled by k and rounded to whole pixels. */
 export function px(length: number, k: number): number {
   return Math.round(length * k);

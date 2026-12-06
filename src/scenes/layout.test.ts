@@ -1,16 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import {
   artScale,
+  COMPACT_HEIGHT,
+  COMPACT_WIDTH,
   floorX,
   fontSize,
+  isCompact,
   KEEPER_ROWS,
+  MIN_HEIGHT,
+  MIN_WIDTH,
   keeperTop,
   placeBeside,
   px,
   safeArea,
+  sceneFit,
+  screenFit,
   shopSpriteScale,
   uiScale,
 } from './layout';
+import { computeViewport } from '../systems/scaling';
 
 describe('uiScale', () => {
   it('is 1 at the design size and never below', () => {
@@ -136,5 +144,79 @@ describe('keeperTop', () => {
         px(244.8, k),
       );
     }
+  });
+});
+
+describe('phone layout (M4)', () => {
+  /** The game area and zoom main.ts gives a window of w x h CSS px. */
+  const device = (w: number, h: number, dpr: number) =>
+    computeViewport(w, h, MIN_WIDTH, MIN_HEIGHT, dpr);
+  const fitOf = (w: number, h: number, dpr: number) => {
+    const v = device(w, h, dpr);
+    return { v, fit: screenFit(v.width, v.height, v.zoom) };
+  };
+
+  it('switches under 500 CSS px tall', () => {
+    expect(isCompact(1029, 1 / 3)).toBe(true); // 343 CSS px
+    expect(isCompact(998, 0.5)).toBe(true); // 499
+    expect(isCompact(1000, 0.5)).toBe(false); // 500
+    expect(isCompact(778, 1)).toBe(false);
+    expect(isCompact(1029, 0)).toBe(false);
+  });
+
+  it('gives a 734x343 phone laptop-sized buttons and text', () => {
+    const { v, fit } = fitOf(734, 343, 3);
+    expect(fit.compact).toBe(true);
+    // A 24 px design button: about 37 CSS px (laptop: 35), not 15.
+    expect(px(24, fit.k) * v.zoom).toBeGreaterThan(34);
+    // Body text, 3x m5x7 at k 1 (fontSize 12): over 9 CSS px capitals.
+    expect((fontSize(8, fit.k) / 8) * 7 * v.zoom).toBeGreaterThanOrEqual(9);
+  });
+
+  it('fits the phone box inside the screen on common phones', () => {
+    const phones: [number, number, number][] = [
+      [734, 343, 3], // iPhone, Safari bars showing
+      [667, 375, 2], // iPhone SE
+      [844, 390, 3], // iPhone 12-15
+      [932, 430, 3], // Pro Max
+      [800, 360, 2.625], // Android
+    ];
+    for (const [w, h, dpr] of phones) {
+      const { v, fit } = fitOf(w, h, dpr);
+      expect(fit.compact).toBe(true);
+      expect(fit.safe.x).toBeGreaterThanOrEqual(0);
+      expect(fit.safe.y).toBeGreaterThanOrEqual(0);
+      expect(fit.safe.x + fit.safe.width).toBeLessThanOrEqual(v.width);
+      expect(fit.safe.y + fit.safe.height).toBeLessThanOrEqual(v.height);
+      // Both sides are filled as much as they can be.
+      expect(
+        fit.safe.width >= px(COMPACT_WIDTH, fit.k) - 1 &&
+          fit.safe.height >= px(COMPACT_HEIGHT, fit.k) - 1,
+      ).toBe(true);
+    }
+  });
+
+  it('leaves desktops and tablets exactly as before', () => {
+    const screens: [number, number, number][] = [
+      [1440, 778, 2], // the owner's laptop window
+      [1920, 1080, 1],
+      [1366, 643, 1],
+      [1133, 744, 2], // iPad mini, landscape
+      [1180, 820, 2], // iPad Air
+    ];
+    for (const [w, h, dpr] of screens) {
+      const { v, fit } = fitOf(w, h, dpr);
+      const k = uiScale(v.width, v.height);
+      expect(fit).toEqual({
+        compact: false,
+        k,
+        safe: safeArea(v.width, v.height, k),
+      });
+    }
+  });
+
+  it("reads a scene's size and zoom", () => {
+    const scale = { width: 2202, height: 1029, zoom: 1 / 3 };
+    expect(sceneFit({ scale })).toEqual(screenFit(2202, 1029, 1 / 3));
   });
 });
