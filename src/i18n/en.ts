@@ -344,6 +344,7 @@ export const en = {
   'run.nothingHere': 'Nothing here',
   'run.gaveUp': 'Gave up',
   'run.broke': '{item} broke!',
+  'run.cleanDig': 'Clean dig! +{seconds} s',
   'run.swapped': 'Swapped!',
   'run.leftBehind': 'Left it behind',
   'run.endRun': 'End run',

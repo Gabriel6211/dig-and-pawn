@@ -189,6 +189,50 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     effects: [{ stat: 'appraisal', add: 1 }],
     costs: [60, 210, 1890],
   },
+  // Clean Dig (P12, the owner's design): a dig with no misses adds run time.
+  // The root sits on the free spot above START; two arms fork from it, wide
+  // enough to clear the title (TREE_TITLE, a test checks it), and
+  // stack: Steady Hands adds seconds, Keen Eye lets rarer-than-common finds
+  // below epic count too (never commons: see CLEAN_DIG_LOWEST_RARITY).
+  {
+    id: 'cleandig',
+    name: 'Clean Dig',
+    branch: 'digging',
+    points: [{ x: 0, y: -110 }],
+    statName: 'Clean dig bonus',
+    perLevel: 'A dig with no misses on an epic or better find adds 3 s',
+    effects: [{ stat: 'cleanDigSeconds', add: 3 }],
+    costs: [450],
+  },
+  {
+    id: 'cleantime',
+    name: 'Steady Hands',
+    branch: 'digging',
+    after: 'cleandig-1',
+    points: [
+      { x: -64, y: -140 },
+      { x: -134, y: -164 },
+    ],
+    statName: 'Clean dig bonus',
+    perLevel: 'Clean digs add 2 s more',
+    effects: [{ stat: 'cleanDigSeconds', add: 2 }],
+    costs: [800, 2000],
+  },
+  {
+    id: 'cleanreach',
+    name: 'Keen Eye',
+    branch: 'digging',
+    after: 'cleandig-1',
+    points: [
+      { x: 64, y: -140 },
+      { x: 134, y: -164 },
+    ],
+    statName: 'Counts from',
+    firstLevel: 'Clean digs on rare finds count too',
+    perLevel: 'Clean digs on uncommon finds count too',
+    effects: [{ stat: 'cleanDigReach', add: 1 }],
+    costs: [1000, 2400],
+  },
 ];
 
 /** The id of a track's level (1-based), e.g. levelId('bag', 2) = 'bag-2'. */
@@ -254,8 +298,11 @@ export const TREE_LABELS: readonly (TreeCell & {
   { branch: 'knowledge', x: 322, y: 192, anchor: 'left' },
 ];
 
+/**
+ * The tree's title and the dashed rule under it, centred above START: a box
+ * from its top to the rule (`dashes`), `width` wide. No tag may reach into it.
+ */
+export const TREE_TITLE = { y: -206, dashes: -182, width: 208 };
+
 /** Free spots for future branches, shown as dashed "?" nodes hanging off START. */
-export const TREE_PLACEHOLDERS: readonly TreeCell[] = [
-  { x: 0, y: -110 },
-  { x: 0, y: 110 },
-];
+export const TREE_PLACEHOLDERS: readonly TreeCell[] = [{ x: 0, y: 110 }];

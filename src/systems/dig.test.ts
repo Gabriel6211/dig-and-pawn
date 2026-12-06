@@ -118,7 +118,11 @@ describe('hits and misses', () => {
       expect(press(dig, rng)).toBe('hit');
     }
     expect(dig.status).toBe('found');
-    expect(digResult(dig)).toEqual({ condition: 100, abandoned: false });
+    expect(digResult(dig)).toEqual({
+      condition: 100,
+      abandoned: false,
+      perfect: true,
+    });
   });
 
   it('starts the next step at once, without moving the cursor back', () => {
@@ -140,7 +144,11 @@ describe('hits and misses', () => {
     expect(dig.condition).toBe(30);
     waitForTarget(dig);
     press(dig, rng);
-    expect(digResult(dig)).toEqual({ condition: 30, abandoned: false });
+    expect(digResult(dig)).toEqual({
+      condition: 30,
+      abandoned: false,
+      perfect: false,
+    });
   });
 
   it('letting the cursor pass through the target costs nothing', () => {
@@ -162,7 +170,11 @@ describe('hits and misses', () => {
     expect(dig.status).toBe('digging');
     press(dig, rng);
     expect(dig.status).toBe('broken');
-    expect(digResult(dig)).toEqual({ condition: 0, abandoned: false });
+    expect(digResult(dig)).toEqual({
+      condition: 0,
+      abandoned: false,
+      perfect: false,
+    });
     expect(press(dig, rng)).toBeNull();
   });
 });

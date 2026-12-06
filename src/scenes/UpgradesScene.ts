@@ -11,6 +11,7 @@ import {
   levelId,
   TREE_LABELS,
   TREE_PLACEHOLDERS,
+  TREE_TITLE,
   TREE_ROOT,
   TREE_TAG,
   UPGRADES,
@@ -24,7 +25,7 @@ import { digTools } from '../systems/dig';
 import { gameStore } from '../systems/gameStore';
 import { customerShare } from '../systems/customers';
 import type { HintFacts } from '../systems/onboarding';
-import { runDurationMs } from '../systems/run';
+import { cleanDigMinRarity, runDurationMs } from '../systems/run';
 import { USUAL_CUSTOMERS_PER_DAY } from '../systems/shop';
 import type { GameState } from '../systems/state';
 import {
@@ -66,7 +67,7 @@ const SHEET = { x: 20, y: 54, width: 920, height: 476 };
 /** The tree's middle (START) on the 960x540 design. */
 const CENTRE = { x: MIN_WIDTH / 2, y: SHEET.y + SHEET.height / 2 };
 /** Title and button sit in the gaps above and below START, from the middle. */
-const TITLE = { y: -206, dashes: -182, width: 208 };
+const TITLE = TREE_TITLE;
 const BACK = { y: 205, width: 200, height: 44, cap: 13 };
 /** A tag's parts: its border, the branch's band and the price strip. */
 const TAG = { border: 2, band: 4, strip: 14 };
@@ -183,6 +184,12 @@ function statText(trackId: string, s: Readonly<GameState>): string {
       return `${Math.round(customerShare('collector', getModifiers(s)) * 100)}%`;
     case 'cleaning':
       return `+${getModifiers(s).cleaning}`;
+    // P12 Clean Dig
+    case 'cleandig':
+    case 'cleantime':
+      return `+${getModifiers(s).cleanDigSeconds} s`;
+    case 'cleanreach':
+      return `${t(`rarity.${cleanDigMinRarity(s)}`)}+`;
     default:
       return t(
         APPRAISAL_WORDS[trackLevel(s, trackId)] ?? 'upgrades.appraisal.0',

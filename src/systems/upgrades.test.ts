@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   TREE_PLACEHOLDERS,
+  TREE_TITLE,
   TREE_ROOT,
   TREE_TAG,
   UPGRADE_TRACKS,
@@ -55,6 +56,9 @@ describe('the C9 upgrade data', () => {
       'cabinet',
       'cleaning',
       'appraisal',
+      'cleandig',
+      'cleantime',
+      'cleanreach',
     ]);
     for (const track of UPGRADE_TRACKS) {
       for (let i = 1; i < track.costs.length; i++) {
@@ -63,11 +67,11 @@ describe('the C9 upgrade data', () => {
     }
   });
 
-  it('hangs the P3 shop upgrades off Extra Shelf, costing more than it', () => {
+  it('hangs side arms off a node of their branch, costing more than it', () => {
     const byId = (id: string) => UPGRADES.find((u) => u.id === id)!;
     for (const track of UPGRADE_TRACKS.filter((t) => t.after)) {
       const first = byId(`${track.id}-1`);
-      expect(first.branch).toBe('shop');
+      expect(first.branch).toBe(byId(track.after!).branch);
       expect(first.prerequisites).toEqual([track.after]);
       // The simulation buys the cheapest thing it can: a cheaper upgrade
       // behind a dearer one would be bought out of order.
@@ -114,6 +118,17 @@ describe('the C9 upgrade data', () => {
         if (!apart) throw new Error(`crowded: ${a.x},${a.y} and ${b.x},${b.y}`);
       }
     });
+  });
+
+  it('keeps every tag clear of the title', () => {
+    for (const a of [...UPGRADES, ...TREE_PLACEHOLDERS]) {
+      const besideTitle =
+        Math.abs(a.x) - TREE_TAG.width / 2 >= TREE_TITLE.width / 2 + 2;
+      const belowRule = a.y - TREE_TAG.height / 2 >= TREE_TITLE.dashes + 6;
+      if (!besideTitle && !belowRule) {
+        throw new Error(`under the title: ${a.x},${a.y}`);
+      }
+    }
   });
 
   it('keeps the hub cell free', () => {
