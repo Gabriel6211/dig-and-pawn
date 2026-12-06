@@ -62,7 +62,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     statName: 'Bag slots',
     perLevel: '+2 bag slots',
     effects: [{ stat: 'bagSlots', add: 2 }],
-    costs: [40, 160, 1610],
+    costs: [40, 160, 1800],
   },
   {
     id: 'battery',
@@ -76,7 +76,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     statName: 'Run length',
     perLevel: '+15 s per run',
     effects: [{ stat: 'runSeconds', add: 15 }],
-    costs: [50, 200, 1820],
+    costs: [50, 200, 2040],
   },
   {
     id: 'coil',
@@ -90,7 +90,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     statName: 'Detect depth',
     perLevel: '+10 cm detector depth',
     effects: [{ stat: 'detectorDepthCm', add: 10 }],
-    costs: [60, 230, 1960],
+    costs: [60, 230, 2200],
   },
   {
     id: 'shovel',
@@ -104,7 +104,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     statName: 'Dig zone width',
     perLevel: 'Dig zones 15% wider',
     effects: [{ stat: 'shovelAccuracy', add: 0.15 }],
-    costs: [40, 160, 1610],
+    costs: [40, 160, 1800],
   },
   {
     id: 'shelf',
@@ -118,10 +118,12 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     statName: 'Shop shelves',
     perLevel: '+1 shelf in the shop',
     effects: [{ stat: 'displaySlots', add: 1 }],
-    costs: [80, 260, 2310],
+    costs: [80, 260, 3100],
   },
   // Shop upgrades (P3) branch off Extra Shelf: Lights in the gap above the
-  // Shop arm, Velvet mirrored below, Cabinet and Cleaning off Extra Shelf 2.
+  // Shop arm, Cleaning below it off Extra Shelf 2. Velvet Displays and the
+  // Glass Cabinet were here until P10 made them collection rewards
+  // (collections.ts); saves that bought them got a refund (save.ts, v12).
   {
     id: 'lights',
     name: 'Bright Lights',
@@ -136,32 +138,6 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     perLevel: '+2 customers a day',
     effects: [{ stat: 'customersPerDay', add: 2 }],
     costs: [240, 560, 950],
-  },
-  {
-    id: 'velvet',
-    name: 'Velvet Displays',
-    branch: 'shop',
-    after: 'shelf-1',
-    points: [
-      { x: 204, y: 64 },
-      { x: 294, y: 106 },
-      { x: 390, y: 148 },
-    ],
-    statName: 'Price bonus',
-    perLevel: 'Customers happy to pay 5% more',
-    effects: [{ stat: 'priceTolerance', add: 0.05 }],
-    costs: [280, 620, 1150],
-  },
-  {
-    id: 'cabinet',
-    name: 'Glass Cabinet',
-    branch: 'shop',
-    after: 'shelf-2',
-    points: [{ x: 352, y: -62 }],
-    statName: 'Collector share',
-    perLevel: 'Twice as many collectors',
-    effects: [{ stat: 'collectorWeight', multiply: 2 }],
-    costs: [760],
   },
   {
     id: 'cleaning',
@@ -187,7 +163,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     firstLevel: 'See value ranges for rare and better items',
     perLevel: 'Value ranges 30% narrower',
     effects: [{ stat: 'appraisal', add: 1 }],
-    costs: [60, 210, 1890],
+    costs: [60, 210, 2120],
   },
 ];
 

@@ -92,7 +92,39 @@ export const MIGRATIONS: Record<number, Migration> = {
     isRecord(save.settings)
       ? { ...save, settings: { storageSort: 'newest', ...save.settings } }
       : save,
+  // v12 (P10): Velvet Displays and the Glass Cabinet left the skill tree to
+  // become collection rewards. A save that bought them gets back what it
+  // paid; a set it already completed gives the perk straight away.
+  11: refundRemovedUpgrades,
 };
+
+/**
+ * What each upgrade removed from the tree cost (P10), for refunds. Written
+ * out here because upgrades.ts no longer has them.
+ */
+export const REMOVED_UPGRADE_COSTS: Readonly<Record<string, number>> = {
+  'velvet-1': 280,
+  'velvet-2': 620,
+  'velvet-3': 1150,
+  'cabinet-1': 760,
+};
+
+function refundRemovedUpgrades(
+  save: Record<string, unknown>,
+): Record<string, unknown> {
+  const owned = save.purchasedUpgradeIds;
+  if (!Array.isArray(owned) || !isNumber(save.money)) return save;
+  const removed = (id: unknown) =>
+    typeof id === 'string' && Object.hasOwn(REMOVED_UPGRADE_COSTS, id);
+  const refund = owned
+    .filter(removed)
+    .reduce((sum: number, id: string) => sum + REMOVED_UPGRADE_COSTS[id], 0);
+  return {
+    ...save,
+    money: save.money + refund,
+    purchasedUpgradeIds: owned.filter((id) => !removed(id)),
+  };
+}
 
 /** The text we store: plain JSON. */
 export function serialize(state: GameState): string {

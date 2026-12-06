@@ -51,8 +51,6 @@ describe('the C9 upgrade data', () => {
       'shovel',
       'shelf',
       'lights',
-      'velvet',
-      'cabinet',
       'cleaning',
       'appraisal',
     ]);

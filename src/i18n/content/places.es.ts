@@ -11,7 +11,7 @@ export const COLLECTIONS_ES: Record<
   },
   'lost-jewellery': {
     name: 'Joyas perdidas',
-    rewardText: '1.5 veces más coleccionistas',
+    rewardText: 'Vitrina de cristal: el doble de coleccionistas',
   },
   'shot-and-powder': {
     name: 'Balas y pólvora',
@@ -19,11 +19,11 @@ export const COLLECTIONS_ES: Record<
   },
   'dress-uniform': {
     name: 'Uniforme de gala',
-    rewardText: 'Clientes dispuestos a pagar un 5% más',
+    rewardText: 'Vitrinas de terciopelo: los clientes pagan un 10% más',
   },
   'ancient-coins': {
     name: 'Monedas antiguas',
-    rewardText: '1.5 veces más coleccionistas',
+    rewardText: 'Los clientes pagan un 10% más',
   },
   'bronze-hoard': { name: 'Tesoro de bronce', rewardText: '+10 s por salida' },
 };

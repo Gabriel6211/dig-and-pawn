@@ -23,9 +23,11 @@ import {
   SHOP_DAY_MS,
   SHOP_FAST_FORWARD,
 } from '../data/balance';
+import { COLLECTION_SETS } from '../data/collections';
 import { DETECTORS } from '../data/detectors';
 import { LOCATIONS } from '../data/locations';
 import { UPGRADE_TRACKS, UPGRADES, levelId } from '../data/upgrades';
+import type { CollectionSetDef } from '../types/collections';
 import type { ItemDef, ItemInstance } from '../types/items';
 import type { LocationDef } from '../types/locations';
 import {
@@ -67,6 +69,7 @@ import {
   pricedSlots,
   setShelfPrice,
 } from './shop';
+import { completedSets } from './collection';
 import { createNewGame, type GameState } from './state';
 import { buyProblem, buyUpgrade, getModifiers } from './upgrades';
 import { customerValue, estimatedValue } from './value';
@@ -168,6 +171,11 @@ export interface SimResult {
   days: DayLog[];
   /** Goal id → when it was bought. */
   reached: Record<string, { run: number; minutes: number }>;
+  /**
+   * Collection set id → when it was completed (P10: the selling perks are
+   * set rewards, so when they arrive matters for pacing).
+   */
+  setsCompleted: Record<string, { run: number; minutes: number }>;
 }
 
 export interface SimOptions {
@@ -196,6 +204,7 @@ export function simulateGame({
   const goals = allGoals();
   const days: DayLog[] = [];
   const reached: SimResult['reached'] = {};
+  const setsCompleted: SimResult['setsCompleted'] = {};
   let seconds = 0;
 
   for (let run = 1; run <= maxRuns; run++) {
@@ -213,6 +222,9 @@ export function simulateGame({
     const minutes = seconds / 60;
     const bought = buyGoals(state, goals);
     for (const id of bought) reached[id] = { run, minutes };
+    for (const set of completedSets(state)) {
+      setsCompleted[set.id] ??= { run, minutes };
+    }
     days.push({
       run,
       minutes,
@@ -222,9 +234,12 @@ export function simulateGame({
       money: state.money,
       bought,
     });
-    if (Object.keys(reached).length === goals.length) break;
+    // Played on until every set is complete too, so their times are known.
+    const allSets =
+      Object.keys(setsCompleted).length === COLLECTION_SETS.length;
+    if (Object.keys(reached).length === goals.length && allSets) break;
   }
-  return { days, reached };
+  return { days, reached, setsCompleted };
 }
 
 /**
@@ -462,6 +477,31 @@ export function summarizeGoals(results: readonly SimResult[]): GoalSummary[] {
       goal,
       reachedIn: hits.length,
       medianRun: median(hits.map((h) => h.run)),
+      medianMinutes: median(minutes),
+      p10Minutes: percentile(minutes, 0.1),
+      p90Minutes: percentile(minutes, 0.9),
+    };
+  });
+}
+
+export interface SetSummary {
+  set: CollectionSetDef;
+  /** How many of the games completed it. */
+  completedIn: number;
+  medianMinutes: number;
+  p10Minutes: number;
+  p90Minutes: number;
+}
+
+/** When each collection set was completed, across many games (P10). */
+export function summarizeSets(results: readonly SimResult[]): SetSummary[] {
+  return COLLECTION_SETS.map((set) => {
+    const minutes = results.flatMap(
+      (r) => r.setsCompleted[set.id]?.minutes ?? [],
+    );
+    return {
+      set,
+      completedIn: minutes.length,
       medianMinutes: median(minutes),
       p10Minutes: percentile(minutes, 0.1),
       p90Minutes: percentile(minutes, 0.9),
