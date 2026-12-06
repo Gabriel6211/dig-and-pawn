@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { setItems } from './collection';
 import type { ItemInstance } from '../types/items';
 import { createRng, type Rng } from './rng';
 import {
@@ -373,9 +374,11 @@ describe('shop upgrades (P3)', () => {
     expect(lit).toBeLessThanOrEqual(plain + 8);
   });
 
-  it('Velvet Displays: the notebook learns what customers feel', () => {
+  it('Velvet Displays (a set reward, P10): the notebook learns what customers feel', () => {
     const state = createNewGame();
-    state.purchasedUpgradeIds.push('shelf-1', 'velvet-1', 'velvet-2');
+    state.purchasedUpgradeIds.push('shelf-1');
+    // Completing Dress Uniform lays the velvet: +10%.
+    for (const def of setItems('dress-uniform')) state.discovered[def.id] = 100;
     state.displaySlots[0] = { item: item('c', 'gold-chain'), price: 115 };
     const visit = customerVisit(state, 0, 'tourist', rngOf(0.99));
     expect(visit?.reaction).toBe('fair');

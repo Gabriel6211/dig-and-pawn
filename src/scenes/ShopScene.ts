@@ -39,9 +39,9 @@ import {
   swapOntoShelf,
   type Visit,
 } from '../systems/shop';
-import { bestFinds } from '../systems/collection';
+import { bestFinds, hasShopDecor } from '../systems/collection';
 import { iconCentre } from '../art/iconBounds';
-import { getModifiers, trackLevel } from '../systems/upgrades';
+import { getModifiers } from '../systems/upgrades';
 import { RARITIES, type ItemInstance, type Rarity } from '../types/items';
 import { formatTime } from '../systems/run';
 import { makeClickable } from '../ui/clickable';
@@ -105,7 +105,7 @@ import { drawShopUpgrades } from './shopUpgradeDecor';
 import { fadeIn, fadeTo } from './transition';
 
 /**
- * The Velvet Displays bonus (P3): the price notebook's dollars, its verdicts
+ * The price bonus (Velvet Displays and other set rewards, P10): the price notebook's dollars, its verdicts
  * and the quick prices all follow what customers feel an item is worth.
  */
 function priceTolerance(): number {
@@ -989,7 +989,7 @@ export class ShopScene extends Phaser.Scene {
       caseTop: CASES_TOP,
       caseWidth: CASE_W * 0.6,
     });
-    if (trackLevel(gameStore.get(), 'cabinet') > 0) {
+    if (hasShopDecor(gameStore.get(), 'cabinet')) {
       const finds = bestFinds(gameStore.get());
       this.content.add(new GlassCabinet(this, this.k, finds));
     }

@@ -111,7 +111,7 @@ const STREAKS = [
 ];
 
 /**
- * The Glass Cabinet upgrade (P3) on the shop floor: an antique cabinet
+ * The Glass Cabinet (P3; since P10 Lost Jewellery's set reward) on the shop floor: an antique cabinet
  * showing the best kinds of item ever found (bestFinds). Only for show: the
  * real items stay in storage or on a shelf, and selling one changes nothing.
  */
