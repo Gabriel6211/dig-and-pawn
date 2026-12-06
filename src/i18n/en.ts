@@ -275,19 +275,51 @@ export const en = {
     one: 'Sell pricey to a collector',
     other: 'Sell pricey to {count} collectors',
   },
-  'goal.hint.steals': 'Try Bargain',
-  'goal.hint.bargainHunter': 'Try Bargain',
-  'goal.hint.tips': 'Cheaper prices tip more',
-  'goal.hint.pricey': 'Try High',
-  'goal.hint.earn': 'Try High on your best items',
-  'goal.hint.collector': 'Try High on rare things',
+  'goal.full.steals': {
+    one: 'Sell 1 item as a steal',
+    other: 'Sell {count} items as a steal',
+  },
+  'goal.full.bargainHunter': {
+    one: 'Sell an item to a bargain hunter',
+    other: 'Sell items to {count} bargain hunters',
+  },
+  'goal.full.tips': {
+    one: 'Get a tip from a customer',
+    other: 'Get {count} tips from customers',
+  },
+  'goal.full.pricey': {
+    one: 'Sell 1 item at a High price',
+    other: 'Sell {count} items at a High price',
+  },
+  'goal.full.earn': {
+    one: 'Earn ${count} from sales today',
+    other: 'Earn ${count} from sales today',
+  },
+  'goal.full.collector': {
+    one: 'Sell 1 item at a High price to a collector',
+    other: 'Sell {count} items at a High price to collectors',
+  },
+  'goal.how.steals':
+    'HOW: set prices to Bargain. Each sale where the customer says "What a steal!" counts.',
+  'goal.how.bargainHunter':
+    'HOW: bargain hunters only buy cheap things. Set prices to Bargain, and each sale to one counts.',
+  'goal.how.tips':
+    'HOW: customers tip more often when a price is low. Set prices to Bargain. Each tip counts.',
+  'goal.how.pricey':
+    "HOW: set an item's price to High. A customer who buys it anyway counts.",
+  'goal.how.earn':
+    "HOW: every sale adds its price; tips don't count. Set your most valuable items to High.",
+  'goal.how.collector':
+    'HOW: collectors pay more for rare items. Set a rare item to High; a collector who buys it counts.',
+  'goal.rewardPoint': 'REWARD: 1 point for {perk}',
+  'goal.rewardNext': '({points} of {next} points to reach level {level})',
+  'goal.rewardMax': '({perk} is already at its top level)',
   'goal.done': 'Done!',
   'goal.none': 'No goal yet: go detecting',
   'goal.board': "Today's goal",
   'goal.title': "TODAY'S GOAL",
   'goal.progress': 'Progress: {progress}',
   'goal.noGoalToday': 'No goal today. A new one tomorrow.',
-  'goal.panelReward': 'Reward: +1 point to {perk}',
   'goal.accept': 'Accept',
   'goal.decline': 'Decline',
   'goal.accepted': 'Goal accepted: {goal}',
@@ -299,10 +331,14 @@ export const en = {
   'perk.collectors': 'Collector fame',
   'perk.progress': '{perk} {points}/{next}',
   'perk.max': '{perk} max',
-  'perk.effect.wordOfMouth': '+{amount} customers a day per level',
-  'perk.effect.friendlyShop': 'More tips per level',
-  'perk.effect.goodName': '+{percent}% prices per level',
-  'perk.effect.collectors': 'More collectors per level',
+  'perk.effect.wordOfMouth':
+    'Word of mouth: {amount} more customers come every day, for every level. Lasts forever.',
+  'perk.effect.friendlyShop':
+    'Friendly shop: customers tip {times}x as often, for every level. Lasts forever.',
+  'perk.effect.goodName':
+    'Good name: customers pay {percent}% more, for every level. Lasts forever.',
+  'perk.effect.collectors':
+    'Collector fame: {times}x as many collectors come in, for every level. Lasts forever.',
   'perk.level': '{perk} lv {level}',
   'book.collections': 'COLLECTIONS',
   'book.found': '{found} of {total} found',

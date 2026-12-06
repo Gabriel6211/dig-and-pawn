@@ -277,19 +277,51 @@ export const es: Translation = {
     one: 'Vender caro a coleccionista',
     other: 'Vender caro a {count} coleccionistas',
   },
-  'goal.hint.steals': 'Probar Ganga',
-  'goal.hint.bargainHunter': 'Probar Ganga',
-  'goal.hint.tips': 'Más barato, más propinas',
-  'goal.hint.pricey': 'Probar Alto',
-  'goal.hint.earn': 'Probar Alto en lo mejor',
-  'goal.hint.collector': 'Probar Alto en lo raro',
+  'goal.full.steals': {
+    one: 'Vender 1 objeto como ganga',
+    other: 'Vender {count} objetos como ganga',
+  },
+  'goal.full.bargainHunter': {
+    one: 'Vender un objeto a un cazagangas',
+    other: 'Vender objetos a {count} cazagangas',
+  },
+  'goal.full.tips': {
+    one: 'Recibir una propina de un cliente',
+    other: 'Recibir {count} propinas de clientes',
+  },
+  'goal.full.pricey': {
+    one: 'Vender 1 objeto a precio Alto',
+    other: 'Vender {count} objetos a precio Alto',
+  },
+  'goal.full.earn': {
+    one: 'Ganar ${count} en ventas hoy',
+    other: 'Ganar ${count} en ventas hoy',
+  },
+  'goal.full.collector': {
+    one: 'Vender 1 objeto a precio Alto a un coleccionista',
+    other: 'Vender {count} objetos a precio Alto a coleccionistas',
+  },
+  'goal.how.steals':
+    'CÓMO: pon los precios en Ganga. Cada venta en la que el cliente dice "¡Qué ganga!" cuenta.',
+  'goal.how.bargainHunter':
+    'CÓMO: los cazagangas solo compran barato. Pon los precios en Ganga; cada venta a uno cuenta.',
+  'goal.how.tips':
+    'CÓMO: los clientes dan propina más a menudo si el precio es bajo. Pon precios en Ganga. Cada propina cuenta.',
+  'goal.how.pricey':
+    'CÓMO: pon el precio de un objeto en Alto. Si un cliente lo compra igualmente, cuenta.',
+  'goal.how.earn':
+    'CÓMO: cada venta suma su precio; las propinas no cuentan. Pon en Alto tus objetos más valiosos.',
+  'goal.how.collector':
+    'CÓMO: los coleccionistas pagan más por lo raro. Pon un objeto raro en Alto; si un coleccionista lo compra, cuenta.',
+  'goal.rewardPoint': 'PREMIO: 1 punto para {perk}',
+  'goal.rewardNext': '({points} de {next} puntos para llegar al nivel {level})',
+  'goal.rewardMax': '({perk} ya está en su nivel máximo)',
   'goal.done': '¡Hecho!',
   'goal.none': 'Sin objetivo: ir a detectar',
   'goal.board': 'Objetivo de hoy',
   'goal.title': 'OBJETIVO DE HOY',
   'goal.progress': 'Progreso: {progress}',
   'goal.noGoalToday': 'Hoy sin objetivo. Mañana, otro.',
-  'goal.panelReward': 'Premio: +1 punto para {perk}',
   'goal.accept': 'Aceptar',
   'goal.decline': 'Rechazar',
   'goal.accepted': 'Objetivo aceptado: {goal}',
@@ -301,10 +333,14 @@ export const es: Translation = {
   'perk.collectors': 'Coleccionistas',
   'perk.progress': '{perk} {points}/{next}',
   'perk.max': '{perk} máx.',
-  'perk.effect.wordOfMouth': '+{amount} clientes al día por nivel',
-  'perk.effect.friendlyShop': 'Más propinas por nivel',
-  'perk.effect.goodName': 'Precios +{percent}% por nivel',
-  'perk.effect.collectors': 'Más coleccionistas por nivel',
+  'perk.effect.wordOfMouth':
+    'Boca a boca: vienen {amount} clientes más cada día, por cada nivel. Para siempre.',
+  'perk.effect.friendlyShop':
+    'Tienda amable: los clientes dan propina {times} veces más a menudo, por cada nivel. Para siempre.',
+  'perk.effect.goodName':
+    'Buena fama: los clientes pagan un {percent}% más, por cada nivel. Para siempre.',
+  'perk.effect.collectors':
+    'Coleccionistas: vienen {times} veces más coleccionistas, por cada nivel. Para siempre.',
   'perk.level': '{perk} nv {level}',
   'book.collections': 'COLECCIONES',
   'book.found': '{found} de {total} encontrados',

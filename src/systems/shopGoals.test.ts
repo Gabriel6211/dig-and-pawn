@@ -14,12 +14,13 @@ import {
   ensureTodaysGoal,
   offeredGoal,
   GOAL_PERK,
+  goalFullText,
   goalProgressText,
   goalText,
   isGoalDone,
   perkEffectText,
   perkName,
-  perkProgressText,
+  perkNextText,
   SHOP_GOAL_KINDS,
   justLeveledUp,
   possibleGoals,
@@ -283,14 +284,17 @@ describe('justLeveledUp', () => {
   });
 });
 
-describe('goal note text', () => {
-  // The board's note (GoalPanel) fits about 40 characters a line.
-  const MAX = 40;
+describe('goal text', () => {
+  // One-line texts (ribbon, day report, the board's tag) fit ~40 characters.
+  // The board's note wraps, but stays short: at most three lines of ~45.
+  const LINE = 40;
+  const PARAGRAPH = 120;
 
-  it('fits every line in every language', () => {
+  it('stays short in every language', () => {
     for (const language of Object.keys(LANGUAGES) as Language[]) {
       setLanguage(language);
       const lines = [t('goal.none'), t('goal.done'), t('goal.noGoalToday')];
+      const paragraphs: string[] = [];
       const state = createNewGame();
       for (const kind of SHOP_GOAL_KINDS) {
         for (const target of kind === 'earn' ? [99_999] : [1, 2, 3]) {
@@ -302,18 +306,26 @@ describe('goal note text', () => {
             progress: target,
           };
           lines.push(goalText(goal), goalProgressText(goal));
+          paragraphs.push(goalFullText(goal));
         }
-        lines.push(t(`goal.hint.${kind}`));
+        paragraphs.push(t(`goal.how.${kind}`));
         const perk = GOAL_PERK[kind];
-        lines.push(perkEffectText(perk));
-        lines.push(t('goal.panelReward', { perk: perkName(perk) }));
+        paragraphs.push(
+          perkEffectText(perk),
+          t('goal.rewardPoint', { perk: perkName(perk) }),
+        );
         for (const points of [0, 5, 99]) {
           state.perkPoints[perk] = points;
-          lines.push(perkProgressText(state, perk));
+          paragraphs.push(perkNextText(state, perk));
         }
       }
       for (const line of lines) {
-        expect(line.length, `${language}: "${line}"`).toBeLessThanOrEqual(MAX);
+        expect(line.length, `${language}: "${line}"`).toBeLessThanOrEqual(LINE);
+      }
+      for (const text of paragraphs) {
+        expect(text.length, `${language}: "${text}"`).toBeLessThanOrEqual(
+          PARAGRAPH,
+        );
       }
     }
     setLanguage('en');

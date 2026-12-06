@@ -277,7 +277,7 @@ export function perkProgressText(
     : t('perk.progress', { perk: perkName(perk), points, next });
 }
 
-/** What each level of the perk does, e.g. "Customers pay 2% more per level". */
+/** What the perk does, in a full sentence, e.g. "Good name: customers pay 8% more…". */
 export function perkEffectText(perk: ShopPerkId): string {
   switch (perk) {
     case 'wordOfMouth':
@@ -290,8 +290,27 @@ export function perkEffectText(perk: ShopPerkId): string {
       });
     case 'friendlyShop':
     case 'collectors':
-      return t(`perk.effect.${perk}`);
+      return t(`perk.effect.${perk}`, {
+        times: SHOP_PERK_EFFECTS[perk].multiply,
+      });
   }
+}
+
+/** The goal in full, for the board's note: "Sell 1 item at a High price". */
+export function goalFullText(goal: Readonly<ShopGoal>): string {
+  return t(`goal.full.${goal.kind}`, { count: goal.target });
+}
+
+/** Where the perk stands: "(0 of 1 points to reach level 1)", or at its top. */
+export function perkNextText(
+  state: Readonly<GameState>,
+  perk: ShopPerkId,
+): string {
+  const points = state.perkPoints[perk] ?? 0;
+  const next = nextLevelAt(points);
+  return next === null
+    ? t('goal.rewardMax', { perk: perkName(perk) })
+    : t('goal.rewardNext', { points, next, level: perkLevel(points) + 1 });
 }
 
 /** One line per perk the shop has, e.g. "Good name lv 2", for the day report. */

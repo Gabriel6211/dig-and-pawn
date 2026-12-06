@@ -2,13 +2,13 @@ import Phaser from 'phaser';
 import { t } from '../i18n';
 import {
   GOAL_PERK,
+  goalFullText,
   goalProgressText,
-  goalText,
   isGoalDone,
   offeredGoal,
   perkEffectText,
   perkName,
-  perkProgressText,
+  perkNextText,
   todaysGoal,
 } from '../systems/shopGoals';
 import type { GameState } from '../systems/state';
@@ -24,7 +24,9 @@ import { bodyFontFor } from '../ui/pixelFont';
 import { MIN_HEIGHT, MIN_WIDTH, px } from './layout';
 
 // Design pixels of the 960x540 safe area; scaled by k with px().
-const WIDTH = 420;
+const WIDTH = 460;
+/** The title and its dashes, above the first paragraph. */
+const HEADER = 72;
 const PAD = 28;
 const BUTTON = { width: 150, height: 44, gap: 16 };
 const DONE_INK = paletteColor('F');
@@ -68,45 +70,55 @@ export class GoalPanel {
     const goal = todaysGoal(state);
     this.offered = offeredGoal(state) !== null;
 
-    // The note's lines, top to bottom: [text, cap height, colour, gap after].
+    // The note's paragraphs, top to bottom: [text, cap height, colour, gap
+    // before]. Each wraps to the paper's width.
     const lines: [string, number, number, number][] = [];
     if (!goal) {
       lines.push([t('goal.none'), 12, PAPER.value, 0]);
     } else {
       const perk = GOAL_PERK[goal.kind];
-      lines.push([goalText(goal), 16, PAPER.value, 10]);
+      const done = isGoalDone(goal);
+      lines.push([goalFullText(goal), 16, PAPER.value, 0]);
       if (goal.status === 'accepted') {
-        const done = isGoalDone(goal);
         lines.push([
           done
             ? t('goal.done')
             : t('goal.progress', { progress: goalProgressText(goal) }),
           12,
           done ? DONE_INK : PAPER.red,
-          10,
+          8,
         ]);
       } else if (!this.offered) {
-        lines.push([t('goal.noGoalToday'), 12, PAPER.label, 10]);
+        lines.push([t('goal.noGoalToday'), 12, PAPER.label, 8]);
       }
-      if (goal.status !== 'declined' && !isGoalDone(goal)) {
-        lines.push([t(`goal.hint.${goal.kind}`), 10, PAPER.label, 14]);
+      if (goal.status !== 'declined' && !done) {
+        lines.push([t(`goal.how.${goal.kind}`), 10, PAPER.value, 16]);
       }
       lines.push([
-        t('goal.panelReward', { perk: perkName(perk) }),
+        t('goal.rewardPoint', { perk: perkName(perk) }),
         10,
         PAPER.value,
-        6,
+        16,
       ]);
-      lines.push([perkProgressText(state, perk), 10, PAPER.label, 4]);
-      lines.push([perkEffectText(perk), 10, PAPER.label, 0]);
+      lines.push([perkNextText(state, perk), 10, PAPER.label, 2]);
+      lines.push([perkEffectText(perk), 10, PAPER.label, 16]);
     }
 
+    const textWidth = p(WIDTH - 2 * PAD);
+    const texts = lines.map(([value, cap, tint]) => {
+      const font = bodyFontFor(cap * k);
+      return scene.add
+        .bitmapText(0, 0, font.font, value, font.size)
+        .setTint(tint)
+        .setMaxWidth(textWidth)
+        .setCenterAlign();
+    });
+    const textsHeight = texts.reduce(
+      (sum, text, i) => sum + Math.ceil(text.height) + p(lines[i][3]),
+      0,
+    );
     const height =
-      70 +
-      lines.reduce((sum, [, cap, , gap]) => sum + cap + 8 + gap, 0) +
-      30 +
-      BUTTON.height +
-      PAD;
+      HEADER + Math.ceil(textsHeight / k) + 28 + BUTTON.height + PAD;
     const x = Math.floor((MIN_WIDTH - WIDTH) / 2);
     const y = Math.floor((MIN_HEIGHT - height) / 2);
 
@@ -139,11 +151,16 @@ export class GoalPanel {
     ]);
     drawDashes(paper, p(x + PAD), p(y + 56), p(WIDTH - 2 * PAD), p(8), p(3));
 
-    let lineY = y + 70;
-    for (const [value, cap, tint, gap] of lines) {
-      this.root.add(this.text(p(MIN_WIDTH / 2), p(lineY), value, cap, tint));
-      lineY += cap + 8 + gap;
-    }
+    let lineY = p(y + HEADER);
+    texts.forEach((text, i) => {
+      lineY += p(lines[i][3]);
+      text.setPosition(
+        p(MIN_WIDTH / 2) - Math.floor(text.width / 2),
+        Math.round(lineY),
+      );
+      lineY += Math.ceil(text.height);
+      this.root.add(text);
+    });
 
     const buttonY = p(y + height - PAD - BUTTON.height / 2);
     const button = (
@@ -205,21 +222,5 @@ export class GoalPanel {
   private answer(accept: boolean): void {
     this.options.onAnswer(accept);
     this.close();
-  }
-
-  /** A line centred on `centreX`, its top at `top`. */
-  private text(
-    centreX: number,
-    top: number,
-    value: string,
-    cap: number,
-    tint: number,
-  ): Phaser.GameObjects.BitmapText {
-    const font = bodyFontFor(cap * this.options.k);
-    const text = this.scene.add
-      .bitmapText(0, top, font.font, value, font.size)
-      .setTint(tint);
-    text.x = centreX - Math.floor(text.width / 2);
-    return text;
   }
 }
