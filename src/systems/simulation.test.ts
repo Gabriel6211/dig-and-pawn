@@ -110,10 +110,12 @@ describe('simulation', () => {
             .reduce((sum, d) => sum + d.earned, 0),
         ),
       );
-    expect(earnedBy(follower, 30)).toBeGreaterThan(1.1 * earnedBy(fair, 30));
+    // About +8% by 30 min and 2 min sooner overall since RUN-FEEL made runs
+    // pay more; stronger perks would break the pacing targets again.
+    expect(earnedBy(follower, 30)).toBeGreaterThan(1.05 * earnedBy(fair, 30));
     const length = (results: typeof fair) =>
       median(results.map((r) => r.days[r.days.length - 1].minutes));
-    expect(length(follower)).toBeLessThan(0.97 * length(fair));
+    expect(length(follower)).toBeLessThan(0.985 * length(fair));
     // Always Fair still buys everything, only later.
     expect(fair.every((r) => Object.keys(r.reached).length > 0)).toBe(true);
     expect(
