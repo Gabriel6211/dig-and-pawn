@@ -1,0 +1,216 @@
+import { describe, expect, it } from 'vitest';
+import {
+  GOAL_EARN_RATIO,
+  GOAL_STEALS,
+  SHOP_PERK_LEVELS,
+} from '../data/balance';
+import type { ItemInstance } from '../types/items';
+import { createRng, type Rng } from './rng';
+import type { Visit } from './shop';
+import {
+  ensureTodaysGoal,
+  goalProgressText,
+  isGoalDone,
+  justLeveledUp,
+  possibleGoals,
+  recordGoalProgress,
+  stockToday,
+  todaysGoal,
+  type ShopGoal,
+  type ShopGoalKind,
+} from './shopGoals';
+import { createNewGame, type GameState } from './state';
+import { estimatedValue } from './value';
+
+function item(defId: string, uid = defId): ItemInstance {
+  return { uid, defId, condition: 100, foundAt: 'beach', foundDay: 1 };
+}
+
+let uids = 0;
+const penny = () => item('penny', `penny-${uids++}`);
+const chain = item('gold-chain'); // rare
+const cap = item('bottle-cap'); // junk
+
+function stateWith(backroom: ItemInstance[]): GameState {
+  const state = createNewGame();
+  state.day = 3;
+  state.lastShopDay = 2;
+  state.backroom = backroom;
+  return state;
+}
+
+function withGoal(kind: ShopGoalKind, target = 1): GameState {
+  const state = stateWith([penny()]);
+  state.shopGoal = { day: state.day, kind, target, progress: 0 };
+  return state;
+}
+
+function sale(overrides: Partial<Visit> = {}): Visit {
+  return {
+    item: penny(),
+    price: 10,
+    customer: 'tourist',
+    reaction: 'fair',
+    reason: 'wantsIt',
+    buys: true,
+    tip: 0,
+    goal: null,
+    ...overrides,
+  };
+}
+
+/** Picks the first option, so tests know which goal comes. */
+const first: Rng = { ...createRng(1), pick: (items) => items[0] };
+
+describe('stockToday', () => {
+  it('counts shelves and storage, but not junk', () => {
+    const state = stateWith([chain, cap]);
+    state.displaySlots[1] = { item: item('penny'), price: 5 };
+    expect(stockToday(state).map((i) => i.defId)).toEqual([
+      'penny',
+      'gold-chain',
+    ]);
+  });
+});
+
+describe('possibleGoals', () => {
+  const kinds = (state: GameState) => possibleGoals(state).map((g) => g.kind);
+
+  it('has none without stock (junk does not count)', () => {
+    expect(possibleGoals(stateWith([]))).toEqual([]);
+    expect(possibleGoals(stateWith([cap]))).toEqual([]);
+  });
+
+  it('asks only what one common item can do', () => {
+    expect(possibleGoals(stateWith([penny()]))).toEqual([
+      { kind: 'steals', target: 1 },
+      { kind: 'bargainHunter', target: 1 },
+      { kind: 'pricey', target: 1 },
+    ]);
+  });
+
+  it('adds tips and earn with two items, collectors with a non-common one', () => {
+    const two = kinds(stateWith([penny(), penny()]));
+    expect(two).toContain('tips');
+    expect(two).toContain('earn');
+    expect(two).not.toContain('collector');
+    expect(kinds(stateWith([chain]))).toContain('collector');
+  });
+
+  it('asks for GOAL_STEALS steals and 3 tips with plenty of stock', () => {
+    const goals = possibleGoals(stateWith([1, 2, 3, 4, 5].map(penny)));
+    expect(goals.find((g) => g.kind === 'steals')?.target).toBe(GOAL_STEALS);
+    expect(goals.find((g) => g.kind === 'tips')?.target).toBe(3);
+  });
+
+  it('sets the earn target above Fair on the best shelves-full of stock', () => {
+    // 3 shelves: the chain and two pennies count, the fourth item doesn't.
+    const stock = [chain, penny(), penny(), penny()];
+    const best = [chain, stock[1], stock[2]].reduce(
+      (sum, i) => sum + estimatedValue(i),
+      0,
+    );
+    const earn = possibleGoals(stateWith(stock)).find((g) => g.kind === 'earn');
+    expect(earn?.target).toBe(Math.round(GOAL_EARN_RATIO * best));
+    expect(earn!.target).toBeGreaterThan(best * 1.05); // more than Fair
+  });
+});
+
+describe('ensureTodaysGoal', () => {
+  it("picks one of today's possible goals and keeps it", () => {
+    const state = stateWith([penny()]);
+    const goal = ensureTodaysGoal(state, first);
+    expect(goal).toEqual({ day: 3, kind: 'steals', target: 1, progress: 0 });
+    expect(ensureTodaysGoal(state, createRng(9))).toBe(goal);
+  });
+
+  it("doesn't repeat yesterday's kind", () => {
+    const state = stateWith([penny()]);
+    state.shopGoal = { day: 2, kind: 'steals', target: 1, progress: 1 };
+    expect(ensureTodaysGoal(state, first)?.kind).toBe('bargainHunter');
+  });
+
+  it('waits for stock, and never picks after the shop opened today', () => {
+    const empty = stateWith([]);
+    expect(ensureTodaysGoal(empty, first)).toBeNull();
+    expect(empty.shopGoal).toBeNull();
+    const opened = stateWith([penny()]);
+    opened.lastShopDay = opened.day;
+    expect(ensureTodaysGoal(opened, first)).toBeNull();
+  });
+});
+
+describe('todaysGoal', () => {
+  it('ignores a goal from another day', () => {
+    const state = withGoal('steals');
+    expect(todaysGoal(state)).not.toBeNull();
+    state.day++;
+    expect(todaysGoal(state)).toBeNull();
+  });
+});
+
+describe('recordGoalProgress', () => {
+  it('counts only the sales that match the goal', () => {
+    const cases: [ShopGoalKind, Partial<Visit>, Partial<Visit>][] = [
+      ['steals', { reaction: 'steal' }, { reaction: 'fair' }],
+      ['pricey', { reaction: 'pricey' }, { reaction: 'fair' }],
+      ['tips', { tip: 2 }, { tip: 0 }],
+      ['bargainHunter', { customer: 'bargainHunter' }, { customer: 'tourist' }],
+      [
+        'collector',
+        { customer: 'collector', reaction: 'pricey' },
+        { customer: 'collector', reaction: 'fair' },
+      ],
+    ];
+    for (const [kind, counts, doesnt] of cases) {
+      const state = withGoal(kind, 2);
+      expect(recordGoalProgress(state, sale(doesnt)), kind).toBeNull();
+      expect(recordGoalProgress(state, sale(counts))?.goal.progress).toBe(1);
+    }
+  });
+
+  it("doesn't count a customer who didn't buy", () => {
+    const state = withGoal('steals');
+    expect(
+      recordGoalProgress(state, sale({ reaction: 'steal', buys: false })),
+    ).toBeNull();
+  });
+
+  it('adds up dollars for an earn goal, without tips', () => {
+    const state = withGoal('earn', 50);
+    recordGoalProgress(state, sale({ price: 30, tip: 5 }));
+    expect(state.shopGoal?.progress).toBe(30);
+    expect(goalProgressText(state.shopGoal!)).toBe('$30/$50');
+  });
+
+  it("gives the goal's perk a point once, on the sale that reaches it", () => {
+    const state = withGoal('steals', 2);
+    const steal = sale({ reaction: 'steal' });
+    expect(recordGoalProgress(state, steal)?.justDone).toBe(false);
+    expect(state.perkPoints.wordOfMouth).toBeUndefined();
+    expect(recordGoalProgress(state, steal)?.justDone).toBe(true);
+    expect(state.perkPoints.wordOfMouth).toBe(1);
+    expect(recordGoalProgress(state, steal)).toBeNull();
+    expect(state.perkPoints.wordOfMouth).toBe(1);
+    expect(isGoalDone(state.shopGoal as ShopGoal)).toBe(true);
+  });
+
+  it("doesn't count towards a goal from another day", () => {
+    const state = withGoal('steals');
+    state.day++;
+    expect(recordGoalProgress(state, sale({ reaction: 'steal' }))).toBeNull();
+  });
+});
+
+describe('justLeveledUp', () => {
+  it('is true only on the point that reaches a level', () => {
+    const state = createNewGame();
+    const [, two] = SHOP_PERK_LEVELS;
+    state.perkPoints.goodName = two - 1;
+    expect(justLeveledUp(state, 'goodName')).toBe(false);
+    state.perkPoints.goodName = two;
+    expect(justLeveledUp(state, 'goodName')).toBe(true);
+    state.perkPoints.goodName = two + 1;
+    expect(justLeveledUp(state, 'goodName')).toBe(false);
+  });
+});

@@ -38,6 +38,8 @@ function playedGame(): GameState {
     equippedDetectorId: 'deep',
     unlockedLocationIds: ['beach', 'park'],
     stats: { runs: 4, itemsFound: 9, totalEarned: 2000, totalTips: 35 },
+    shopGoal: { day: 5, kind: 'earn', target: 120, progress: 40 },
+    perkPoints: { goodName: 3, wordOfMouth: 1 },
     onboarding: { seen: ['run-walk'], skipped: true },
     settings: {
       muted: true,
@@ -324,6 +326,35 @@ describe('migration', () => {
       ...game,
       settings: { ...game.settings, storageSort: 'newest' },
     });
+  });
+
+  it('v11 -> v12 (E9) gives an old save no goal and no perk points', () => {
+    const v11: Partial<GameState> = { ...playedGame(), version: 11 };
+    delete v11.shopGoal;
+    delete v11.perkPoints;
+    expect(migrate(v11)).toEqual({
+      ...playedGame(),
+      shopGoal: null,
+      perkPoints: {},
+    });
+  });
+
+  it('keeps the shop goal and perk points through a save and load', () => {
+    const storage = new MemoryStorageAdapter();
+    saveGame(storage, playedGame());
+    const { state } = loadGame(storage);
+    expect(state.shopGoal).toEqual(playedGame().shopGoal);
+    expect(state.perkPoints).toEqual(playedGame().perkPoints);
+  });
+
+  it('drops a goal or perks it does not know and keeps the rest of the save', () => {
+    const game = playedGame();
+    const odd = {
+      ...game,
+      shopGoal: { ...game.shopGoal, kind: 'juggle' },
+      perkPoints: { goodName: 3, wordOfMouth: 1, luck: 4, collectors: -1 },
+    };
+    expect(migrate(odd)).toEqual({ ...game, shopGoal: null });
   });
 
   it('rejects a save with no way to migrate it', () => {

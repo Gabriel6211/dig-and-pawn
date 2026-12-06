@@ -16,6 +16,10 @@
  * What is modelled: the player. How long they take to find a target, how
  * often they hit a dig zone, how they price and how long menus take are the
  * assumptions in AVERAGE_PLAYER. Positions on the map are not simulated.
+ *
+ * Pricing (E9): AVERAGE_PLAYER follows the daily shop goal (goalPriceRatio)
+ * and is the one the pacing targets are for; FAIR_PLAYER always prices at
+ * Fair, to check that still works, only slower.
  */
 import {
   FIRST_FIND_MIN_CONDITION,
@@ -24,6 +28,7 @@ import {
   SHOP_FAST_FORWARD,
 } from '../data/balance';
 import { DETECTORS } from '../data/detectors';
+import { ITEMS } from '../data/items';
 import { LOCATIONS } from '../data/locations';
 import { UPGRADE_TRACKS, UPGRADES, levelId } from '../data/upgrades';
 import type { ItemDef, ItemInstance } from '../types/items';
@@ -56,6 +61,13 @@ import {
 import { rollTarget } from './loot';
 import { getsFirstFind, rollFirstFind } from './onboarding';
 import { createRng, type Rng } from './rng';
+import {
+  ensureTodaysGoal,
+  isGoalDone,
+  todaysGoal,
+  type ShopGoal,
+  type ShopGoalKind,
+} from './shopGoals';
 import { locationToday } from './dailyEvents';
 import { runDurationMs } from './run';
 import { finishRun } from './runSummary';
@@ -95,6 +107,11 @@ export interface PlayerModel {
   menuSeconds: number;
   /** Price ÷ value the player asks (assumes they've learned prices from the notebook). */
   priceRatio: number;
+  /**
+   * Follows the daily shop goal (E9): Bargain or High on just the items the
+   * goal needs (goalPriceRatio), priceRatio on the rest. false = always priceRatio.
+   */
+  followsGoals: boolean;
   /** Non-junk items kept in storage per shelf; the cheaper extra ones go to the dealer. */
   storagePerShelf: number;
 }
@@ -107,7 +124,14 @@ export const AVERAGE_PLAYER: PlayerModel = {
   shopTailSeconds: 5,
   menuSeconds: 30,
   priceRatio: QUICK_PRICE_RATIO.fair,
+  followsGoals: true,
   storagePerShelf: 2,
+};
+
+/** The same player, but always at Fair: no reason to change prices (E9). */
+export const FAIR_PLAYER: PlayerModel = {
+  ...AVERAGE_PLAYER,
+  followsGoals: false,
 };
 
 /** Something the player saves up for: an upgrade level, a detector or a location. */
@@ -162,6 +186,8 @@ export interface DayLog {
   money: number;
   /** Goal ids bought today. */
   bought: string[];
+  /** Today's shop goal (E9) and whether it was reached; null = none. */
+  shopGoal: { kind: ShopGoalKind; done: boolean } | null;
 }
 
 export interface SimResult {
@@ -221,6 +247,7 @@ export function simulateGame({
       tips: state.stats.totalTips - tipsBefore,
       money: state.money,
       bought,
+      shopGoal: goalLog(todaysGoal(state)),
     });
     if (Object.keys(reached).length === goals.length) break;
   }
@@ -339,6 +366,8 @@ export function shopDay(
 ): void {
   sellAllJunk(state);
   restock(state, player);
+  ensureTodaysGoal(state, rng);
+  priceShelves(state, player);
   if (pricedSlots(state).length > 0 && openShop(state)) {
     const modifiers = getModifiers(state);
     const customers = customerArrivals(
@@ -352,7 +381,10 @@ export function shopDay(
       const slot = rng.pick(priced);
       const type = pickCustomerType(rng, modifiers);
       const visit = customerVisit(state, slot, type, rng);
-      if (visit?.buys) restock(state, player);
+      if (visit?.buys) {
+        restock(state, player);
+        priceShelves(state, player);
+      }
     }
   }
   const keep = state.displaySlots.length * player.storagePerShelf;
@@ -361,18 +393,84 @@ export function shopDay(
   }
 }
 
-/** Puts the most valuable storage items on empty shelves at the player's price. */
+/** Puts the most valuable storage items on empty shelves (priceShelves prices them). */
 function restock(state: GameState, player: PlayerModel): void {
   for (const item of byValue(state.backroom)) {
     if (!state.displaySlots.includes(null)) return;
     if (isJunk(item)) continue;
-    const slot = placeOnShelf(state, item.uid);
-    if (slot !== null) {
-      // The Fair price, as the notebook shows it (with Velvet Displays, P3).
-      const value = customerValue(item, getModifiers(state).priceTolerance);
-      setShelfPrice(state, slot, value * player.priceRatio);
-    }
+    placeOnShelf(state, item.uid);
   }
+  priceShelves(state, player);
+}
+
+/**
+ * Prices every shelf: the player's priceRatio, or what today's goal needs
+ * (goalPriceRatio) for a player who follows goals. Prices are of what
+ * customers feel it's worth, as the notebook shows them (Velvet Displays, P3).
+ */
+function priceShelves(state: GameState, player: PlayerModel): void {
+  const goal = player.followsGoals ? todaysGoal(state) : null;
+  const tolerance = getModifiers(state).priceTolerance;
+  // Cheapest first: the goal's special prices go on the cheapest items.
+  const slots = state.displaySlots
+    .flatMap((shelf, slot) => (shelf ? [{ shelf, slot }] : []))
+    .sort(
+      (a, b) => estimatedValue(a.shelf.item) - estimatedValue(b.shelf.item),
+    );
+  slots.forEach(({ shelf, slot }, rank) => {
+    const ratio =
+      goal && !isGoalDone(goal)
+        ? goalPriceRatio(goal, rank, shelf.item, player.priceRatio)
+        : player.priceRatio;
+    // Below value, rounded down: Bargain on a $2 item must still be a steal.
+    const exact = customerValue(shelf.item, tolerance) * ratio;
+    const price = Math.max(
+      1,
+      ratio < 1 ? Math.floor(exact) : Math.round(exact),
+    );
+    if (price !== shelf.price) setShelfPrice(state, slot, price);
+  });
+}
+
+/**
+ * The price ÷ value a goal-following player asks for the `rank`-th cheapest
+ * shelf item (0 = cheapest) while the goal isn't reached yet:
+ * - steals, bargain hunter, tips: Bargain on as many of the cheapest items as
+ *   sales are still needed, `fair` on the rest.
+ * - pricey: High on that many of the cheapest items.
+ * - earn: High on everything.
+ * - collector: High on anything better than common (collectors pay more for
+ *   those, and others leave them on the shelf), `fair` on commons.
+ */
+export function goalPriceRatio(
+  goal: Readonly<ShopGoal>,
+  rank: number,
+  item: ItemInstance,
+  fair: number,
+): number {
+  const needed = rank < goal.target - goal.progress;
+  switch (goal.kind) {
+    case 'steals':
+    case 'bargainHunter':
+    case 'tips':
+      return needed ? QUICK_PRICE_RATIO.bargain : fair;
+    case 'pricey':
+      return needed ? QUICK_PRICE_RATIO.high : fair;
+    case 'earn':
+      return QUICK_PRICE_RATIO.high;
+    case 'collector':
+      return itemDef(item).rarity === 'common' ? fair : QUICK_PRICE_RATIO.high;
+  }
+}
+
+function itemDef(item: ItemInstance): ItemDef {
+  const def = ITEMS.find((d) => d.id === item.defId);
+  if (!def) throw new Error(`simulation: unknown item id "${item.defId}"`);
+  return def;
+}
+
+function goalLog(goal: ShopGoal | null): DayLog['shopGoal'] {
+  return goal && { kind: goal.kind, done: isGoalDone(goal) };
 }
 
 /** Most valuable first. */

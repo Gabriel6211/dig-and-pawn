@@ -9,6 +9,12 @@ import {
   type DayReport,
 } from '../systems/dayReport';
 import { verdictText } from '../systems/pricing';
+import {
+  goalProgressText,
+  goalText,
+  isGoalDone,
+  perkName,
+} from '../systems/shopGoals';
 import type { ItemInstance } from '../types/items';
 import { COLORS, paletteColor, RARITY_COLORS } from '../ui/colors';
 import { itemDefOf } from '../ui/itemCard';
@@ -169,7 +175,10 @@ export class DayReportPanel {
       this.text(LEFT, y, t('dayReport.nothingSold'), PAPER.label);
       y += ROW;
     }
-    const shown = sales.length > MAX_SALES ? MAX_SALES - 1 : sales.length;
+    // With a goal on the ticket (E9), one row fewer here and below, so the
+    // ticket still fits the screen.
+    const maxSales = report.goal ? MAX_SALES - 1 : MAX_SALES;
+    const shown = sales.length > maxSales ? maxSales - 1 : sales.length;
     for (const sale of sales.slice(0, shown)) {
       this.itemRow(y, sale.item, `$${sale.price}`, PAPER.value);
       y += ROW;
@@ -199,12 +208,13 @@ export class DayReportPanel {
       14,
     );
     y += 34;
-
+    y = this.drawGoal(report, y);
     const unsold = lookedButUnsold(report);
     if (unsold.length === 0) return y;
     this.text(LEFT, y, t('dayReport.unsold'), PAPER.red);
     y += ROW;
-    for (const entry of unsold.slice(0, MAX_UNSOLD)) {
+    const maxUnsold = report.goal ? MAX_UNSOLD - 1 : MAX_UNSOLD;
+    for (const entry of unsold.slice(0, maxUnsold)) {
       const reaction = commonestReaction(entry);
       const verdict = t('dayReport.looks', {
         count: entry.looks,
@@ -214,6 +224,27 @@ export class DayReportPanel {
       y += ROW;
     }
     return y;
+  }
+
+  /** Today's shop goal (E9): what it asked, how far it got, and the perk point. */
+  private drawGoal(report: DayReport, top: number): number {
+    if (!report.goal) return top;
+    const { goal, perk, newLevel } = report.goal;
+    const done = isGoalDone(goal);
+    let y = top;
+    this.text(LEFT, y, t('dayReport.goal'), PAPER.red);
+    y += ROW;
+    this.row(y, goalText(goal), goalProgressText(goal), PAPER.value);
+    y += ROW;
+    const name = perkName(perk);
+    let result = t('dayReport.goalMissed');
+    if (newLevel !== null) {
+      result = t('dayReport.levelUp', { perk: name, level: newLevel });
+    } else if (done) {
+      result = t('dayReport.goalDone', { perk: name });
+    }
+    this.text(LEFT, y, result, done ? TIP_INK : PAPER.label);
+    return y + ROW + 12;
   }
 
   /** Right: who came, with their portraits, and what the shop's bonuses did. */
@@ -241,11 +272,13 @@ export class DayReportPanel {
       this.text(x, middle + 4, name, tint);
       y += PORTRAIT_ROW;
     }
-    if (report.upgrades.length === 0) return y;
+    // The upgrades' bonuses, then the shop perks' levels (E9).
+    const bonuses = [...report.upgrades, ...report.perks];
+    if (bonuses.length === 0) return y;
     y += 2;
     this.dashes(RIGHT, y, RIGHT_END);
     y += 10;
-    for (const effect of report.upgrades) {
+    for (const effect of bonuses) {
       this.text(RIGHT, y, effect, PAPER.label);
       y += 18;
     }

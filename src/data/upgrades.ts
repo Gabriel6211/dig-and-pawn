@@ -62,7 +62,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     statName: 'Bag slots',
     perLevel: '+2 bag slots',
     effects: [{ stat: 'bagSlots', add: 2 }],
-    costs: [40, 160, 1610],
+    costs: [40, 160, 1770],
   },
   {
     id: 'battery',
@@ -76,7 +76,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     statName: 'Run length',
     perLevel: '+15 s per run',
     effects: [{ stat: 'runSeconds', add: 15 }],
-    costs: [50, 200, 1820],
+    costs: [50, 200, 2000],
   },
   {
     id: 'coil',
@@ -90,7 +90,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     statName: 'Detect depth',
     perLevel: '+10 cm detector depth',
     effects: [{ stat: 'detectorDepthCm', add: 10 }],
-    costs: [60, 230, 1960],
+    costs: [60, 230, 2160],
   },
   {
     id: 'shovel',
@@ -104,7 +104,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     statName: 'Dig zone width',
     perLevel: 'Dig zones 15% wider',
     effects: [{ stat: 'shovelAccuracy', add: 0.15 }],
-    costs: [40, 160, 1610],
+    costs: [40, 160, 1770],
   },
   {
     id: 'shelf',
@@ -118,7 +118,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     statName: 'Shop shelves',
     perLevel: '+1 shelf in the shop',
     effects: [{ stat: 'displaySlots', add: 1 }],
-    costs: [80, 260, 2310],
+    costs: [80, 380, 2540],
   },
   // Shop upgrades (P3) branch off Extra Shelf: Lights in the gap above the
   // Shop arm, Velvet mirrored below, Cabinet and Cleaning off Extra Shelf 2.
@@ -135,7 +135,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     statName: 'Customers/day',
     perLevel: '+2 customers a day',
     effects: [{ stat: 'customersPerDay', add: 2 }],
-    costs: [240, 560, 950],
+    costs: [240, 560, 1040],
   },
   {
     id: 'velvet',
@@ -150,7 +150,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     statName: 'Price bonus',
     perLevel: 'Customers happy to pay 5% more',
     effects: [{ stat: 'priceTolerance', add: 0.05 }],
-    costs: [280, 620, 1150],
+    costs: [280, 620, 1260],
   },
   {
     id: 'cabinet',
@@ -172,7 +172,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     statName: 'Find condition',
     perLevel: 'New finds +15 condition (not broken ones)',
     effects: [{ stat: 'cleaning', add: 15 }],
-    costs: [300],
+    costs: [400],
   },
   {
     id: 'appraisal',
@@ -187,7 +187,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     firstLevel: 'See value ranges for rare and better items',
     perLevel: 'Value ranges 30% narrower',
     effects: [{ stat: 'appraisal', add: 1 }],
-    costs: [60, 210, 1890],
+    costs: [60, 210, 2080],
   },
 ];
 

@@ -386,7 +386,7 @@ export const EXPERT_APPRAISAL_FEE: Record<Rarity, number | null> = {
  */
 export const TIER_UNLOCK_COSTS: Readonly<Record<number, number>> = {
   1: 0,
-  2: 220,
+  2: 250,
   3: 7000,
 };
 
@@ -418,7 +418,7 @@ export const TIP_TYPE_MULTIPLIER = {
 } as const satisfies Record<keyof typeof CUSTOMER_TYPES, number>;
 
 /**
- * The starting tip-chance multiplier. Future shop upgrades (friendly clerk, nicer shop) multiply
+ * The starting tip-chance multiplier. The Friendly shop perk (E9, SHOP_PERK_EFFECTS) multiplies
  * it through TipModifiers.chanceMultiplier in systems/tips.ts.
  */
 export const TIP_CHANCE_MULTIPLIER = 1;
@@ -442,3 +442,42 @@ export const FESTIVAL_TOURISTS = 2;
  * rare x1.32... against common).
  */
 export const LUCKY_GROUND_RARITY = 1.15;
+
+// --- Daily shop goals and shop perks (E9) -------------------------------------
+
+/**
+ * Each shop day has one goal (systems/shopGoals.ts) that a plain "always Fair" player rarely
+ * reaches, so Bargain or High is sometimes the better price. A goal reached adds a point to
+ * its shop perk, a bonus that lasts forever. Tuned with npm run sim: a player who follows the
+ * goals must clearly out-earn one who always prices at Fair (FAIR_PLAYER in simulation.ts).
+ */
+
+/** Points a perk needs for level 1, 2, 3. Points past the last level count for nothing. */
+export const SHOP_PERK_LEVELS: readonly number[] = [1, 3, 6];
+
+/** What each level of a perk adds, on top of the levels before it. */
+export const SHOP_PERK_EFFECTS = {
+  /** Bargain goals: word gets round, more customers (Bright Lights gives +2 a level). */
+  wordOfMouth: { stat: 'customersPerDay', add: 2 },
+  /** Tip goals: customers tip more often. */
+  friendlyShop: { stat: 'tipChance', multiply: 1.5 },
+  /** Pricey goals: customers pay more (Velvet Displays gives 5% a level). */
+  goodName: { stat: 'priceTolerance', add: 0.08 },
+  /** Collector goals: more collectors walk in (the Glass Cabinet doubles them). */
+  collectors: { stat: 'collectorWeight', multiply: 1.5 },
+} as const;
+
+/**
+ * "Earn $N today": N is this many times what customers feel the best shelves-full of your
+ * stock is worth, so pricing everything at Fair (105%) isn't enough on its own.
+ */
+export const GOAL_EARN_RATIO = 1.2;
+
+/** "Sell N as a steal" asks for this many (fewer if you have fewer items). */
+export const GOAL_STEALS = 2;
+
+/**
+ * "Get N tips" asks for 3 with at least this many items in stock, else 2: a tip at Fair is rare
+ * (TIP_CHANCE_AT_FAIR), so one tip could come without trying.
+ */
+export const GOAL_MORE_TIPS_STOCK = 5;

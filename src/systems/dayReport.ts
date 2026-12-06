@@ -11,6 +11,8 @@ import type { ItemInstance } from '../types/items';
 import { CUSTOMER_TYPE_IDS, type CustomerType } from './customers';
 import type { Reaction } from './pricing';
 import type { Visit } from './shop';
+import type { ShopGoal } from './shopGoals';
+import type { ShopPerkId } from './shopPerks';
 import { NO_MODIFIERS, type Modifiers } from './upgrades';
 
 export interface ItemLooks {
@@ -34,15 +36,29 @@ export interface DayReport {
   upgrades: string[];
   /** Today's event if it changed the shop (P8), e.g. "Festival day". */
   event: string | null;
+  /** The shop perks the shop has (E9), e.g. "Good name lv 2". */
+  perks: string[];
+  /** Today's shop goal as the day ended (E9), set by the scene; null = none. */
+  goal: GoalResult | null;
+}
+
+/** How today's shop goal (E9) went. */
+export interface GoalResult {
+  goal: ShopGoal;
+  perk: ShopPerkId;
+  /** The perk's new level if reaching the goal took it up one, else null. */
+  newLevel: number | null;
 }
 
 /**
  * A new, empty report. `modifiers`: the upgrades' bonuses, without
- * today's event (withoutEvent), which is told apart.
+ * today's event (withoutEvent) or the shop perks (withoutPerks), which are
+ * told apart. `perks`: perkLevelLines().
  */
 export function createDayReport(
   modifiers: Readonly<Modifiers> = NO_MODIFIERS,
   event: DailyEventDef | null = null,
+  perks: string[] = [],
 ): DayReport {
   const visitors = Object.fromEntries(
     CUSTOMER_TYPE_IDS.map((type) => [type, 0]),
@@ -55,6 +71,8 @@ export function createDayReport(
     looks: {},
     upgrades: shopUpgradeEffects(modifiers),
     event: event?.id === 'festival' ? eventName(event) : null,
+    perks,
+    goal: null,
   };
 }
 

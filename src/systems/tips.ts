@@ -23,7 +23,7 @@ import { customerValue } from './value';
 
 /** Bonuses from upgrades. Leave a field out for "no bonus". */
 export interface TipModifiers {
-  /** Multiplies the chance of a tip (1 = unchanged). No upgrade sets it yet. */
+  /** Multiplies the chance of a tip (1 = unchanged): the Friendly shop perk (E9). */
   chanceMultiplier?: number;
   /**
    * The Velvet Displays bonus (P3, see customerValue): tips compare the price

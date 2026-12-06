@@ -14,6 +14,19 @@ import {
 } from '../systems/dealer';
 import { calendarDays, todaysEvent } from '../systems/dailyEvents';
 import { gameStore } from '../systems/gameStore';
+import { createRng } from '../systems/rng';
+import {
+  ensureTodaysGoal,
+  GOAL_PERK,
+  goalProgressText,
+  goalResult,
+  goalText,
+  isGoalDone,
+  perkEffectText,
+  perkName,
+  perkProgressText,
+  todaysGoal,
+} from '../systems/shopGoals';
 import { moneyChangeText } from '../systems/juice';
 import type { DisplayedItem } from '../systems/state';
 import { totalVisitors } from '../systems/dayReport';
@@ -227,8 +240,14 @@ const MAX_DIGITS = 5;
 /** The Today panel's two big buttons (brief §4c): centre x, width, height. */
 const TODAY_X = TODAY_PANEL.x + TODAY_PANEL.width / 2;
 const TODAY_WIDTH = TODAY_PANEL.width - 2 * PANEL_PAD;
-const TODAY_BUTTON_HEIGHT = 82;
-const OPEN_Y = TRAY_Y + 34 + TODAY_BUTTON_HEIGHT / 2;
+/** 82 before the goal card (E9) took the room above them. */
+const TODAY_BUTTON_HEIGHT = 60;
+/**
+ * Today's shop goal (E9): a dark well under the header, three lines: the
+ * goal and its progress, which price helps, and the perk it adds a point to.
+ */
+const GOAL_CARD = { y: TRAY_Y + 30, height: 56, padX: 6, line: 17 };
+const OPEN_Y = GOAL_CARD.y + GOAL_CARD.height + 6 + TODAY_BUTTON_HEIGHT / 2;
 /** Close shop: the red of the Sell now button's family. */
 const CLOSE_FILL = 0xa22633;
 /** How long Close shop waits for the second press. */
@@ -351,6 +370,14 @@ export class ShopScene extends Phaser.Scene {
   /** Sell junk was pressed on this visit (R2). */
   private soldJunk = false;
   private shelvesStocked!: Phaser.GameObjects.BitmapText;
+  /** The goal card (E9): its well, and its lines (goal, progress, hint, reward). */
+  private goalWell!: Phaser.GameObjects.Graphics;
+  private goalLines!: {
+    goal: Phaser.GameObjects.BitmapText;
+    progress: Phaser.GameObjects.BitmapText;
+    hint: Phaser.GameObjects.BitmapText;
+    reward: Phaser.GameObjects.BitmapText;
+  };
   // The floor hint ribbon (brief §3).
   private ribbon!: Phaser.GameObjects.Graphics;
   private ribbonText!: Phaser.GameObjects.BitmapText;
@@ -480,6 +507,10 @@ export class ShopScene extends Phaser.Scene {
     // The scene's own keys first, so a typed price's Enter can be claimed
     // before the Menu would press a button with it.
     this.createControls();
+    // Today's shop goal (E9), picked once a day from what's in stock.
+    gameStore.update((state) => {
+      ensureTodaysGoal(state, createRng(Date.now() >>> 0));
+    });
     this.createToday();
     this.createHud();
     new Menu(
@@ -556,6 +587,7 @@ export class ShopScene extends Phaser.Scene {
           : t('shop.status.closed', sold);
       this.redraw();
       this.calendarPanel?.close();
+      report.goal = goalResult(gameStore.get());
       this.reportPanel = new DayReportPanel(
         this,
         this.content,
@@ -1282,6 +1314,23 @@ export class ShopScene extends Phaser.Scene {
       this.body.size,
       this.body.font,
     );
+    this.goalWell = this.add.graphics();
+    this.content.add(this.goalWell);
+    const line = (row: number, tint: number) =>
+      this.text(
+        this.p(TODAY_PANEL.x + PANEL_PAD + GOAL_CARD.padX),
+        this.p(GOAL_CARD.y + 4 + row * GOAL_CARD.line),
+        '',
+        tint,
+        this.body.size,
+        this.body.font,
+      );
+    this.goalLines = {
+      goal: line(0, SHOP_THEME.text),
+      progress: line(0, SHOP_THEME.gold),
+      hint: line(1, SHOP_THEME.label),
+      reward: line(2, SHOP_THEME.gold),
+    };
     const big = (
       y: number,
       fill: number,
@@ -2375,6 +2424,12 @@ export class ShopScene extends Phaser.Scene {
         name: itemName(itemDefOf(visit.item)),
         price: visit.price,
       });
+      // The sale that reaches today's goal (E9) says so instead.
+      if (visit.goal?.justDone) {
+        const perk = GOAL_PERK[visit.goal.goal.kind];
+        this.status = t('goal.toast', { perk: perkName(perk) });
+        playSfx('upgradeBought');
+      }
       this.redraw();
     }
   }
@@ -2524,6 +2579,48 @@ export class ShopScene extends Phaser.Scene {
     this.shelvesStocked.x =
       this.p(TODAY_PANEL.x + TODAY_PANEL.width - PANEL_PAD) -
       this.shelvesStocked.width;
+    this.drawGoal();
+  }
+
+  /**
+   * The goal card (E9): "Sell 2 as steals  1/2", "Try Bargain", "Reward:
+   * Word of mouth 0/1"; once done, what the perk does instead of the hint.
+   * Without a goal (nothing in stock yet), what gets one.
+   */
+  private drawGoal(): void {
+    const state = gameStore.get();
+    const goal = todaysGoal(state);
+    const x = this.p(TODAY_PANEL.x + PANEL_PAD);
+    const y = this.p(GOAL_CARD.y);
+    const w = this.p(TODAY_WIDTH);
+    const h = this.p(GOAL_CARD.height);
+    const edge = Math.max(2, this.p(2));
+    this.goalWell
+      .clear()
+      .fillStyle(SHOP_THEME.ink)
+      .fillRect(x, y, w, h)
+      // The money box's inset shadow: inset 0 3px 0 rgba(0, 0, 0, 0.5)
+      .fillStyle(0x000000, 0.5)
+      .fillRect(x, y, w, edge);
+    const { goal: goalLine, progress, hint, reward } = this.goalLines;
+    if (!goal) {
+      goalLine.setText(t('goal.none'));
+      progress.setText('');
+      hint.setText('');
+      reward.setText('');
+      return;
+    }
+    const done = isGoalDone(goal);
+    const perk = GOAL_PERK[goal.kind];
+    goalLine.setText(goalText(goal));
+    progress.setText(done ? t('goal.done') : goalProgressText(goal));
+    progress.x =
+      this.p(TODAY_PANEL.x + TODAY_PANEL.width - PANEL_PAD - GOAL_CARD.padX) -
+      progress.width;
+    // Once it's done, which price helps no longer matters: what the perk does.
+    hint.setText(done ? perkEffectText(perk) : t(`goal.hint.${goal.kind}`));
+    // Points towards the perk's next level, e.g. "Reward: Good name 1/3".
+    reward.setText(t('goal.reward', { perk: perkProgressText(state, perk) }));
   }
 
   private drawShelves(): void {
