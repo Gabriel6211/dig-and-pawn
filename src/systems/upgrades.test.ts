@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   TREE_PLACEHOLDERS,
+  TREE_TITLE,
   TREE_ROOT,
   TREE_TAG,
   UPGRADE_TRACKS,
@@ -117,6 +118,17 @@ describe('the C9 upgrade data', () => {
         if (!apart) throw new Error(`crowded: ${a.x},${a.y} and ${b.x},${b.y}`);
       }
     });
+  });
+
+  it('keeps every tag clear of the title', () => {
+    for (const a of [...UPGRADES, ...TREE_PLACEHOLDERS]) {
+      const besideTitle =
+        Math.abs(a.x) - TREE_TAG.width / 2 >= TREE_TITLE.width / 2 + 2;
+      const belowRule = a.y - TREE_TAG.height / 2 >= TREE_TITLE.dashes + 6;
+      if (!besideTitle && !belowRule) {
+        throw new Error(`under the title: ${a.x},${a.y}`);
+      }
+    }
   });
 
   it('keeps the hub cell free', () => {

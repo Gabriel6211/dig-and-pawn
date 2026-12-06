@@ -190,7 +190,8 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     costs: [60, 210, 1890],
   },
   // Clean Dig (P12, the owner's design): a dig with no misses adds run time.
-  // The root sits on the free spot above START; two arms fork from it and
+  // The root sits on the free spot above START; two arms fork from it, wide
+  // enough to clear the title (TREE_TITLE, a test checks it), and
   // stack: Steady Hands adds seconds, Keen Eye lets rarer-than-common finds
   // below epic count too (never commons: see CLEAN_DIG_LOWEST_RARITY).
   {
@@ -209,8 +210,8 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     branch: 'digging',
     after: 'cleandig-1',
     points: [
-      { x: -32, y: -196 },
-      { x: -96, y: -196 },
+      { x: -64, y: -140 },
+      { x: -134, y: -164 },
     ],
     statName: 'Clean dig bonus',
     perLevel: 'Clean digs add 2 s more',
@@ -223,8 +224,8 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     branch: 'digging',
     after: 'cleandig-1',
     points: [
-      { x: 32, y: -196 },
-      { x: 96, y: -196 },
+      { x: 64, y: -140 },
+      { x: 134, y: -164 },
     ],
     statName: 'Counts from',
     firstLevel: 'Clean digs on rare finds count too',
@@ -296,6 +297,12 @@ export const TREE_LABELS: readonly (TreeCell & {
   { branch: 'gear', x: -322, y: 192, anchor: 'right' },
   { branch: 'knowledge', x: 322, y: 192, anchor: 'left' },
 ];
+
+/**
+ * The tree's title and the dashed rule under it, centred above START: a box
+ * from its top to the rule (`dashes`), `width` wide. No tag may reach into it.
+ */
+export const TREE_TITLE = { y: -206, dashes: -182, width: 208 };
 
 /** Free spots for future branches, shown as dashed "?" nodes hanging off START. */
 export const TREE_PLACEHOLDERS: readonly TreeCell[] = [{ x: 0, y: 110 }];

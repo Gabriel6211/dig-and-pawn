@@ -11,6 +11,7 @@ import {
   levelId,
   TREE_LABELS,
   TREE_PLACEHOLDERS,
+  TREE_TITLE,
   TREE_ROOT,
   TREE_TAG,
   UPGRADES,
@@ -66,7 +67,7 @@ const SHEET = { x: 20, y: 54, width: 920, height: 476 };
 /** The tree's middle (START) on the 960x540 design. */
 const CENTRE = { x: MIN_WIDTH / 2, y: SHEET.y + SHEET.height / 2 };
 /** Title and button sit in the gaps above and below START, from the middle. */
-const TITLE = { y: -206, dashes: -182, width: 208 };
+const TITLE = TREE_TITLE;
 const BACK = { y: 205, width: 200, height: 44, cap: 13 };
 /** A tag's parts: its border, the branch's band and the price strip. */
 const TAG = { border: 2, band: 4, strip: 14 };
