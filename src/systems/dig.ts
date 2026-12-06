@@ -71,6 +71,8 @@ export interface DigResult {
   /** 0–100; 0 means the item broke and is lost. */
   condition: number;
   abandoned: boolean;
+  /** Dug out with no misses at all (the Clean Dig perk, P12). */
+  perfect: boolean;
 }
 
 /** How a step ended. */
@@ -244,5 +246,9 @@ export function abandon(dig: Dig): void {
  */
 export function digResult(dig: Dig): DigResult {
   const finished = dig.status === 'found' || dig.status === 'broken';
-  return { condition: dig.condition, abandoned: !finished };
+  return {
+    condition: dig.condition,
+    abandoned: !finished,
+    perfect: dig.status === 'found' && dig.misses === 0,
+  };
 }

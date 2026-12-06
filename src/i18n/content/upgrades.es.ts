@@ -64,4 +64,20 @@ export const TRACKS_ES: Record<string, TrackTextEs> = {
     firstLevel: 'Ver rangos de valor de objetos raros y mejores',
     perLevel: 'Rangos de valor un 30% más estrechos',
   },
+  cleandig: {
+    name: 'Excavación limpia',
+    statName: 'Bonus por excavar limpio',
+    perLevel: 'Excavar sin fallos un hallazgo épico o mejor suma 3 s',
+  },
+  cleantime: {
+    name: 'Pulso firme',
+    statName: 'Bonus por excavar limpio',
+    perLevel: 'Las excavaciones limpias suman 2 s más',
+  },
+  cleanreach: {
+    name: 'Ojo experto',
+    statName: 'Cuentan desde',
+    firstLevel: 'También cuentan los hallazgos raros',
+    perLevel: 'También cuentan los poco comunes',
+  },
 };

@@ -149,4 +149,42 @@ export const UPGRADE_ICONS: Readonly<Record<string, PixelMap>> = {
     [7, 3, 2, 2, 'C'],
     [3, 5, 1, 1, 'W'],
   ]),
+  // Clean Dig (P12): a coin glinting on a neat mound of sand.
+  'upgrade-cleandig': fromRects(16, [
+    [4, 11, 8, 1, 't'],
+    [2, 12, 12, 2, 'b'],
+    [3, 14, 10, 1, 'd'],
+    [6, 8, 4, 3, 'Y'],
+    [7, 8, 1, 1, 'y'],
+    [8, 1, 1, 6, 'y'],
+    [5, 4, 7, 1, 'y'],
+    [8, 4, 1, 1, 'W'],
+    [12, 2, 1, 1, 'W'],
+    [3, 7, 1, 1, 'W'],
+  ]),
+  // Steady Hands (P12): a stopwatch, for the seconds.
+  'upgrade-cleantime': fromRects(16, [
+    [7, 0, 2, 1, 'Y'],
+    [7, 1, 2, 1, '3'],
+    [5, 2, 6, 12, '3'],
+    [4, 3, 8, 10, '3'],
+    [3, 4, 10, 8, '3'],
+    [5, 4, 6, 8, 'W'],
+    [4, 5, 8, 6, 'W'],
+    [7, 5, 1, 4, 'o'],
+    [8, 8, 3, 1, 'o'],
+    [12, 2, 2, 1, 'Y'],
+  ]),
+  // Keen Eye (P12): a cut gem, for the rarer finds that count.
+  'upgrade-cleanreach': fromRects(16, [
+    [5, 3, 6, 2, 'P'],
+    [3, 5, 10, 2, 'P'],
+    [4, 7, 8, 2, 'p'],
+    [5, 9, 6, 2, 'p'],
+    [6, 11, 4, 2, 'p'],
+    [7, 13, 2, 1, 'p'],
+    [6, 3, 2, 1, 'k'],
+    [4, 5, 2, 1, 'k'],
+    [9, 5, 1, 1, 'W'],
+  ]),
 };

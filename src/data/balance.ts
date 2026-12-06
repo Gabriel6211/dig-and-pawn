@@ -164,6 +164,19 @@ export const DIG_PRESS_GRACE_MS = 50;
  */
 export const DIG_CONDITION_AFTER_MISSES: readonly number[] = [100, 65, 30];
 
+// --- Clean Dig perk (P12) ---------------------------------------------------
+// A dig with no misses adds seconds to the run, once the Clean Dig upgrade is
+// bought. Its seconds come from the cleanDigSeconds stat (src/data/upgrades.ts).
+
+/** With only the Clean Dig root, the least rare find that counts. */
+export const CLEAN_DIG_MIN_RARITY: Rarity = 'epic';
+
+/**
+ * However far the rarity arm reaches, finds below this never count: a common
+ * dig is short and easy, so it could stretch a run for ever.
+ */
+export const CLEAN_DIG_LOWEST_RARITY: Rarity = 'uncommon';
+
 // --- Value (C5) -------------------------------------------------------------
 // value = baseValue × RARITY_MULTIPLIER[rarity] × conditionCurve(condition) × player modifiers.
 // See src/systems/value.ts.

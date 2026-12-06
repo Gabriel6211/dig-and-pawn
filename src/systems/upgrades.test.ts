@@ -55,6 +55,9 @@ describe('the C9 upgrade data', () => {
       'cabinet',
       'cleaning',
       'appraisal',
+      'cleandig',
+      'cleantime',
+      'cleanreach',
     ]);
     for (const track of UPGRADE_TRACKS) {
       for (let i = 1; i < track.costs.length; i++) {
@@ -63,11 +66,11 @@ describe('the C9 upgrade data', () => {
     }
   });
 
-  it('hangs the P3 shop upgrades off Extra Shelf, costing more than it', () => {
+  it('hangs side arms off a node of their branch, costing more than it', () => {
     const byId = (id: string) => UPGRADES.find((u) => u.id === id)!;
     for (const track of UPGRADE_TRACKS.filter((t) => t.after)) {
       const first = byId(`${track.id}-1`);
-      expect(first.branch).toBe('shop');
+      expect(first.branch).toBe(byId(track.after!).branch);
       expect(first.prerequisites).toEqual([track.after]);
       // The simulation buys the cheapest thing it can: a cheaper upgrade
       // behind a dearer one would be bought out of order.

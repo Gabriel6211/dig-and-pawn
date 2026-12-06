@@ -24,7 +24,7 @@ import { digTools } from '../systems/dig';
 import { gameStore } from '../systems/gameStore';
 import { customerShare } from '../systems/customers';
 import type { HintFacts } from '../systems/onboarding';
-import { runDurationMs } from '../systems/run';
+import { cleanDigMinRarity, runDurationMs } from '../systems/run';
 import { USUAL_CUSTOMERS_PER_DAY } from '../systems/shop';
 import type { GameState } from '../systems/state';
 import {
@@ -183,6 +183,12 @@ function statText(trackId: string, s: Readonly<GameState>): string {
       return `${Math.round(customerShare('collector', getModifiers(s)) * 100)}%`;
     case 'cleaning':
       return `+${getModifiers(s).cleaning}`;
+    // P12 Clean Dig
+    case 'cleandig':
+    case 'cleantime':
+      return `+${getModifiers(s).cleanDigSeconds} s`;
+    case 'cleanreach':
+      return `${t(`rarity.${cleanDigMinRarity(s)}`)}+`;
     default:
       return t(
         APPRAISAL_WORDS[trackLevel(s, trackId)] ?? 'upgrades.appraisal.0',
