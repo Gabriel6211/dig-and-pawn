@@ -9,38 +9,38 @@ export const MILESTONES_ES: Record<
 > = {
   'torn-corner': {
     name: 'Esquina rota',
-    todo: 'Sal a detectar a la Playa.',
+    todo: 'Lee la carta del abuelo.',
     story:
-      'La esquina rota de un mapa antiguo, arrastrada a la arena. Alguien marcó un tesoro en él. ¡Encuentra el resto!',
+      'La tienda ya es tuya. Pasé la vida buscando el Tesoro Perdido y nunca lo desenterré. Esta esquina es lo único que conservé: el resto del mapa se rompió y se perdió en esta isla. Encuentra los trozos y termina lo que empecé. Con cariño, el abuelo',
   },
   'beach-piece': {
     name: 'Trozo de la Playa',
     todo: 'Completa un juego de la Playa en el libro de colecciones.',
     story:
-      'Dentro de una botella, entre los hallazgos de la playa: la costa del mapa. El tesoro está tierra adentro.',
+      'Nota del abuelo, prendida al trozo: "Un rastreador de playa me lo cambió por un puñado de monedas. ¡La costa! El tesoro está tierra adentro, estoy seguro."',
   },
   'battlefield-piece': {
     name: 'Trozo del campo de batalla',
     todo: 'Completa un juego del Viejo campo de batalla en el libro de colecciones.',
     story:
-      'Doblado dentro de una vieja bolsa de pólvora: el centro del mapa, con un camino hacia las colinas.',
+      'Nota del abuelo: "Doblado en la bolsa de pólvora de un soldado. El centro del mapa: un camino por la arcilla, hacia las piedras viejas."',
   },
   'ruins-piece': {
     name: 'Trozo de las Ruinas',
     todo: 'Completa un juego de las Ruinas antiguas en el libro de colecciones.',
     story:
-      'Grabado en una placa de bronce: el último trozo. La X está muy honda bajo las Ruinas.',
+      'Nota del abuelo: "¡El último trozo, y tiene la X! Muy hondo bajo las Ruinas. Más de lo que mi viejo detector podía oír."',
   },
   'deep-enough': {
     name: 'Bien hondo',
     todo: 'Consigue el Prospector Pro: el tesoro está muy enterrado.',
     story:
-      'El Prospector Pro oye cosas enterradas a esa profundidad. Hora de cavar.',
+      'Nota del abuelo: "Con un detector que llegue tan hondo, el tesoro es tuyo. Yo ya era muy mayor. Tú no."',
   },
   'the-hoard': {
-    name: 'El tesoro perdido',
+    name: 'El Tesoro Perdido',
     todo: 'Desentierra el tesoro en la X de las Ruinas.',
     story:
-      '¡Encontraste el tesoro perdido! Se corre la voz, y los clientes pagan un poco más en la tienda que lo encontró.',
+      'Hiciste lo que el abuelo nunca pudo. Se corre la voz, y los clientes pagan un poco más en la tienda que encontró el Tesoro Perdido.',
   },
 };

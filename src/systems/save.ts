@@ -29,7 +29,6 @@ import {
 import { isLanguage } from '../i18n';
 import { cleanNotes } from './pricing';
 import { discoveredFrom } from './collection';
-import { metMilestones } from './objective';
 import { readDetectors } from './detectors';
 import { isStorageSort } from './shop';
 import type { StorageAdapter } from './storage';
@@ -93,8 +92,8 @@ export const MIGRATIONS: Record<number, Migration> = {
     isRecord(save.settings)
       ? { ...save, settings: { storageSort: 'newest', ...save.settings } }
       : save,
-  // v12 (P9): the objective. Nothing to change: readState() gives a save
-  // without it credit for what it has already done, already celebrated.
+  // v12 (P9): the objective. Nothing to change: progress is worked out from
+  // the save, and Grandpa's map opens once to show it.
   11: (save) => save,
 };
 
@@ -421,27 +420,17 @@ function readState(raw: Record<string, unknown>): GameState {
         ? settings.storageSort
         : fresh.settings.storageSort,
     },
-    objective: fresh.objective,
+    objective: readObjective(raw),
   };
-  state.objective = readObjective(raw, state);
   return state;
 }
 
 /**
- * The objective (P9). A save from before it gets credit for every milestone
- * it can already prove, counted as celebrated so a long game isn't greeted by
- * a pile of reward moments at once.
+ * The objective (P9). Milestones are worked out from the save, so a save from
+ * before it already has credit for everything it did; with nothing marked
+ * celebrated, Grandpa's map opens once and shows it all.
  */
-function readObjective(
-  raw: Record<string, unknown>,
-  state: Readonly<GameState>,
-): GameState['objective'] {
-  if (raw.objective === undefined) {
-    return {
-      celebrated: metMilestones(state).map((m) => m.id),
-      hoardFound: false,
-    };
-  }
+function readObjective(raw: Record<string, unknown>): GameState['objective'] {
   const objective = read(raw, 'objective', isRecord, {});
   return {
     celebrated: read(objective, 'celebrated', isStringArray, []),

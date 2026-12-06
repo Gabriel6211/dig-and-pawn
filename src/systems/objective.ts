@@ -23,8 +23,8 @@ export function isMilestoneMet(
 ): boolean {
   const { goal } = milestone;
   switch (goal.kind) {
-    case 'runs':
-      return state.stats.runs >= goal.count;
+    case 'start':
+      return true;
     case 'set':
       return completedSets(state, COLLECTION_SETS).some(
         (set) => set.locationId === goal.locationId,
@@ -128,4 +128,24 @@ export function hoardBonusPercent(
     0,
   );
   return Math.round(add * 100);
+}
+
+/** For each map piece, in order (the wall map's four pieces): found yet? */
+export function foundPieces(
+  state: Readonly<GameState>,
+  milestones: Milestones = HOARD_MILESTONES,
+): boolean[] {
+  return milestones
+    .filter((m) => m.mapPiece)
+    .map((m) => isMilestoneMet(state, m));
+}
+
+/** Which map piece a milestone is (0-3), or -1 if it isn't one. */
+export function pieceIndex(
+  milestoneId: string,
+  milestones: Milestones = HOARD_MILESTONES,
+): number {
+  return milestones
+    .filter((m) => m.mapPiece)
+    .findIndex((m) => m.id === milestoneId);
 }

@@ -6,8 +6,8 @@ import type { Modifier } from './upgrades';
  * can't block it for ever.
  */
 export type MilestoneGoal =
-  /** Finish this many detecting runs. */
-  | { kind: 'runs'; count: number }
+  /** Given at the start: Grandpa's letter and the torn corner. */
+  | { kind: 'start' }
   /** Complete any one collection set of this location (P6). */
   | { kind: 'set'; locationId: string }
   /** Own this detector (DetectorDef id). */
@@ -22,7 +22,7 @@ export interface MilestoneDef {
   name: string;
   /** What to do to reach it, shown while it's the next step. */
   todo: string;
-  /** What the player learns once it's reached. */
+  /** Grandpa's note that comes with it: the map's story (lore). */
   story: string;
   /** Counts as a piece of the map (the map strip shows pieces 2/4). */
   mapPiece?: boolean;

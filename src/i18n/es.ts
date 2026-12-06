@@ -332,6 +332,10 @@ export const es: Translation = {
   'map.notOwned': 'Sin comprar',
   'map.money': 'Dinero',
   'objective.title': 'EL TESORO PERDIDO',
+  'treasureMap.title': 'EL MAPA DEL ABUELO',
+  'treasureMap.tooltip': 'El mapa del abuelo',
+  'treasureMap.done':
+    'Encontraste el Tesoro Perdido. El abuelo estaría orgulloso.',
   'objective.pieces': 'Mapa {found}/{total}',
   'objective.next': 'Siguiente: {todo}',
   'objective.done': '¡Encontrado! Los clientes pagan un {percent}% más.',

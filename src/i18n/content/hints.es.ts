@@ -26,7 +26,7 @@ export const HINTS_ES: Record<string, string> = {
   junk: 'Chapas, clavos y otra basura son chatarra: valen apenas un dólar, no gastes un estante en ellos. Pulsa Chatarra y el comerciante te compra todo de una vez.',
   'place-item': 'Arrástralo a un estante para ponerlo a la venta.',
   objective:
-    'Tu gran objetivo: un viejo mapa del tesoro, roto en trozos. Completa un juego de colección en cada lugar para reconstruirlo y desentierra el tesoro perdido. Aquí ves cómo vas.',
+    'Tu gran objetivo: reconstruir el mapa del abuelo. Completa un juego de colección en cada lugar para conseguir su trozo y desentierra el Tesoro Perdido. Aquí ves cómo vas, y también en el mapa de la tienda.',
   collections:
     'Este es tu libro de colecciones. Guarda cada tipo de objeto que encuentras. Completa un juego para ganar una mejora duradera, como una bolsa más grande. Haz clic para verlo.',
   calendar:

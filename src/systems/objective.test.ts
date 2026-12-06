@@ -8,6 +8,8 @@ import { setItems } from './collection';
 import {
   canDigHoard,
   findHoard,
+  foundPieces,
+  pieceIndex,
   hoardBonusPercent,
   mapPieces,
   markCelebrated,
@@ -76,26 +78,20 @@ describe('the milestones (data)', () => {
 });
 
 describe('progress', () => {
-  it('a new game has met nothing and points at the first run', () => {
+  it("a new game starts with Grandpa's torn corner", () => {
     const state = createNewGame();
-    expect(metMilestones(state)).toEqual([]);
-    expect(nextMilestone(state)?.id).toBe('torn-corner');
-    expect(mapPieces(state)).toEqual({ found: 0, total: 4 });
-  });
-
-  it('the first run finds the torn corner', () => {
-    const state = createNewGame();
-    state.stats.runs = 1;
     expect(ids(metMilestones(state))).toEqual(['torn-corner']);
     expect(nextMilestone(state)?.id).toBe('beach-piece');
-    expect(mapPieces(state).found).toBe(1);
+    expect(mapPieces(state)).toEqual({ found: 1, total: 4 });
+    expect(foundPieces(state)).toEqual([true, false, false, false]);
   });
 
   it('either set of a location earns its piece', () => {
     for (const setId of ['pocket-change', 'lost-jewellery']) {
       const state = createNewGame();
       completeSet(state, setId);
-      expect(ids(metMilestones(state))).toEqual(['beach-piece']);
+      expect(ids(metMilestones(state))).toEqual(['torn-corner', 'beach-piece']);
+      expect(foundPieces(state)).toEqual([true, true, false, false]);
     }
   });
 
@@ -103,7 +99,7 @@ describe('progress', () => {
     const state = createNewGame();
     const [first] = setItems('pocket-change');
     state.discovered[first.id] = 80;
-    expect(metMilestones(state)).toEqual([]);
+    expect(ids(metMilestones(state))).toEqual(['torn-corner']);
   });
 
   it('pieces can be found out of order; the next step is the earliest open one', () => {
@@ -134,10 +130,17 @@ describe('progress', () => {
   });
 });
 
+describe('map pieces', () => {
+  it('numbers the four pieces in order', () => {
+    expect(pieceIndex('torn-corner')).toBe(0);
+    expect(pieceIndex('ruins-piece')).toBe(3);
+    expect(pieceIndex('deep-enough')).toBe(-1);
+  });
+});
+
 describe('reward moments', () => {
-  it('each met milestone is celebrated once', () => {
+  it("each met milestone is celebrated once, Grandpa's letter first", () => {
     const state = createNewGame();
-    state.stats.runs = 1;
     expect(ids(uncelebratedMilestones(state))).toEqual(['torn-corner']);
     markCelebrated(state, 'torn-corner');
     markCelebrated(state, 'torn-corner');
@@ -158,21 +161,19 @@ describe('saving', () => {
     });
   });
 
-  it('v11 -> v12 gives an old save credit for what it has done, already celebrated', () => {
+  it('v11 -> v12 gives an old save credit for what it has done; the map shows it once', () => {
     const played = readyForTheHoard();
     const v11 = { ...played, version: 11 } as Record<string, unknown>;
     delete v11.objective;
     const state = migrate(v11);
-    expect(state?.objective).toEqual({
-      celebrated: [
-        'torn-corner',
-        'beach-piece',
-        'battlefield-piece',
-        'ruins-piece',
-        'deep-enough',
-      ],
-      hoardFound: false,
-    });
+    expect(state?.objective).toEqual({ celebrated: [], hoardFound: false });
+    expect(state && ids(uncelebratedMilestones(state))).toEqual([
+      'torn-corner',
+      'beach-piece',
+      'battlefield-piece',
+      'ruins-piece',
+      'deep-enough',
+    ]);
     expect(state && canDigHoard(state)).toBe(true);
   });
 

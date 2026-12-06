@@ -387,7 +387,7 @@ export const HINTS: readonly HintDef[] = [
     // P9: the long-term goal, on the first visit after a run.
     id: 'objective',
     screen: 'LocationSelect',
-    text: 'Your big goal: an old treasure map, torn in pieces. Complete a collection set at each place to rebuild it, then dig up the lost hoard. Your progress is shown here.',
+    text: "Your big goal: rebuild Grandpa's map. Complete a collection set at each place for its missing piece, then dig up the Lost Hoard. Your progress is shown here, and on the map in the shop.",
     anchor: 'objective',
     side: 'above',
     ok: true,
