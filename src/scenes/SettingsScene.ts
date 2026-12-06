@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { toggleFullscreen } from '../ui/fullscreen';
 import { drawDuskBeach } from '../art/duskBeach';
 import {
   getLanguage,
@@ -363,10 +364,7 @@ export class SettingsScene extends Phaser.Scene {
   }
 
   private toggleFullscreen(): void {
-    const result = document.fullscreenElement
-      ? document.exitFullscreen()
-      : document.documentElement.requestFullscreen();
-    result.catch((error: unknown) =>
+    toggleFullscreen().catch((error: unknown) =>
       console.warn('[settings] fullscreen refused', error),
     );
   }
