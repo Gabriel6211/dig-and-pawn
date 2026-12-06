@@ -64,10 +64,18 @@ import { finishRun, type RunStats } from '../systems/runSummary';
 import {
   readRunMap,
   spawnAreaFor,
+  type MapProp,
   type RunMap,
   type TiledMap,
 } from '../systems/tiledMap';
-import { playerDepth, propDepth } from '../systems/depthSort';
+import {
+  playerDepth,
+  playerSpots,
+  propDepth,
+  SEE_THROUGH_FADE_S,
+  seeThroughAlpha,
+  spotsUnder,
+} from '../systems/depthSort';
 import { Button } from '../ui/Button';
 import { COLORS, RARITY_COLORS } from '../ui/colors';
 import { cardSize, createItemCard } from '../ui/itemCard';
@@ -92,7 +100,7 @@ import {
   HUD_TEXT_SCALE,
 } from '../ui/hud';
 import { HudPlaque } from '../ui/hudPlaque';
-import { SignalBar } from '../ui/signalBar';
+import { SIGNAL_BAR_REACH, SignalBar } from '../ui/signalBar';
 import { SHOP_THEME } from '../ui/shopTheme';
 import { ICON_BAG, ICON_TIME } from '../ui/uiKit';
 import { captureBackdrop } from './backdrop';
@@ -116,6 +124,14 @@ import { TouchControls } from './touchControls';
  * frame move in uneven 1-2-2-1 steps once snapped to pixels, which stutters.
  */
 const PLAYER_SPEED = 240;
+/**
+ * Walking diagonally, the speed along each axis (C1): 3 px a frame at 60 Hz,
+ * so both axes step together in even steps. A true 45° split of
+ * PLAYER_SPEED (170) moved 2.83 px a frame, in uneven 3-3-2 steps. This
+ * makes diagonals about 6% faster than straight lines, which doesn't show;
+ * 120 (2 px) made them 29% slower, which did.
+ */
+const DIAGONAL_AXIS_SPEED = 180;
 /**
  * The player's collision box: just the feet, in the sprite's own pixels
  * (a 96x72 frame, docs/ART.md). PLAYER_SHAPE (systems/walkArea.ts) holds
@@ -169,6 +185,8 @@ export class RunScene extends Phaser.Scene {
    * this layer is sorted: the HUD and effects keep the order they're added.
    */
   private world!: Phaser.GameObjects.Layer;
+  /** The map's props, to make the ones covering the player see-through. */
+  private props: { prop: MapProp; image: Phaser.GameObjects.Image }[] = [];
   private player!: Phaser.Physics.Arcade.Sprite;
   private playerBody!: Phaser.Physics.Arcade.Body;
   private keys!: DirectionKeys;
@@ -294,6 +312,7 @@ export class RunScene extends Phaser.Scene {
     const snapTarget = () => {
       target.set(Math.round(player.x), Math.round(player.y));
       player.setDepth(playerDepth(target.y));
+      this.fadeProps(target, this.game.loop.delta);
     };
     snapTarget();
     this.events.on(Phaser.Scenes.Events.POST_UPDATE, snapTarget);
@@ -358,10 +377,64 @@ export class RunScene extends Phaser.Scene {
       this.lastDir = dir;
     }
     this.walkedPx += (Math.hypot(dir.x, dir.y) * PLAYER_SPEED * delta) / 1000;
-    this.playerBody.setVelocity(dir.x * PLAYER_SPEED, dir.y * PLAYER_SPEED);
+    // A key diagonal moves a whole 3 px a frame per axis (C1). The joystick
+    // keeps its own angle and speed (M2).
+    const keyDiagonal = dir === keyDir && dir.x !== 0 && dir.y !== 0;
+    this.playerBody.setVelocity(
+      keyDiagonal
+        ? Math.sign(dir.x) * DIAGONAL_AXIS_SPEED
+        : dir.x * PLAYER_SPEED,
+      keyDiagonal
+        ? Math.sign(dir.y) * DIAGONAL_AXIS_SPEED
+        : dir.y * PLAYER_SPEED,
+    );
 
     this.updateDetector();
-    this.animatePlayer(dir);
+    this.animatePlayer(dir, this.unblocked(dir));
+  }
+
+  /**
+   * The part of `dir` the player can really move in (A7): an axis pushing
+   * into a wall, a solid or the walk area's edge counts as standing still,
+   * so he idles there instead of walking on the spot. Sliding along a wall
+   * on a diagonal still walks. The flags come from the last physics step.
+   */
+  private unblocked(dir: Direction): Direction {
+    const { blocked } = this.playerBody;
+    const stopX = (dir.x < 0 && blocked.left) || (dir.x > 0 && blocked.right);
+    const stopY = (dir.y < 0 && blocked.up) || (dir.y > 0 && blocked.down);
+    return { x: stopX ? 0 : dir.x, y: stopY ? 0 : dir.y };
+  }
+
+  /**
+   * Props drawn over the player (behind a ruins tree, under palm crowns)
+   * fade to see-through, so you never lose the player. Only painted pixels
+   * count: standing in the empty corner of an umbrella's picture changes
+   * nothing.
+   */
+  private fadeProps(feet: { x: number; y: number }, deltaMs: number): void {
+    const spots = playerSpots(feet, PLAYER_HEIGHT);
+    // Solid to half see-through in SEE_THROUGH_FADE_S.
+    const step = (0.5 * deltaMs) / 1000 / SEE_THROUGH_FADE_S;
+    const { scale } = this.map;
+    for (const { prop, image } of this.props) {
+      const covers = spotsUnder(prop, feet.y, spots).some(
+        (s) =>
+          (this.textures.getPixelAlpha(
+            Math.floor((s.x - prop.x) / scale),
+            Math.floor((s.y - prop.y) / scale),
+            image.texture.key,
+            prop.frame,
+          ) ?? 0) > 0,
+      );
+      const goal = covers ? seeThroughAlpha(prop) : 1;
+      if (image.alpha === goal) continue;
+      image.setAlpha(
+        image.alpha < goal
+          ? Math.min(goal, image.alpha + step)
+          : Math.max(goal, image.alpha - step),
+      );
+    }
   }
 
   /**
@@ -369,13 +442,14 @@ export class RunScene extends Phaser.Scene {
    * playerAnim). play() with ignoreIfPlaying keeps a running animation
    * going instead of restarting it every frame.
    */
-  private animatePlayer(dir: Direction): void {
+  private animatePlayer(dir: Direction, moved: Direction = dir): void {
+    // Face the way the keys point, even into a wall; walk only if he moves.
     this.facing = facingFor(dir, this.facing);
     this.side = sideOf(this.facing) ?? this.side;
     const anim = playerAnim({
       facing: this.facing,
       side: this.side,
-      moving: dir.x !== 0 || dir.y !== 0,
+      moving: moved.x !== 0 || moved.y !== 0,
       digging: this.digging,
       revealing: this.revealing,
       signal: this.reading.strength,
@@ -417,15 +491,16 @@ export class RunScene extends Phaser.Scene {
     // Props: sprites cut from the picture, over the same pixels, so they
     // only show when the player is behind them.
     this.world = this.add.layer();
+    this.props = [];
     for (const prop of this.map.props) {
       if (!def.props) throw new Error(`map ${def.key} has props but no atlas`);
-      this.world.add(
-        this.add
-          .image(prop.x, prop.y, def.props.key, prop.frame)
-          .setOrigin(0, 0)
-          .setScale(scale)
-          .setDepth(propDepth(prop)),
-      );
+      const image = this.add
+        .image(prop.x, prop.y, def.props.key, prop.frame)
+        .setOrigin(0, 0)
+        .setScale(scale)
+        .setDepth(propDepth(prop));
+      this.world.add(image);
+      this.props.push({ prop, image });
     }
 
     const solids = this.physics.add.staticGroup();
@@ -551,11 +626,15 @@ export class RunScene extends Phaser.Scene {
    * Buries this run's targets. Each run gets a new seed, so targets move
    * between runs; the seed is logged so a strange run can be replayed.
    */
-  /** Where the feet body may go: the whole character stays in view. */
+  /**
+   * Where the feet body may go: the whole character stays in view, and so
+   * does the signal meter under the feet (P2: at the bottom edge it hung off
+   * the screen).
+   */
   private walkBounds(): Rect {
     return walkBounds(
       this.map.width,
-      this.map.height,
+      this.map.height - SIGNAL_BAR_REACH,
       HUD_BAND_HEIGHT,
       EDGE_GAP,
     );
