@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { itemName, locationName, collectionName } from '../i18n/content';
 import { beepOutput, playMusic } from '../audio/audio';
 import { Beeper } from '../audio/beeper';
 import {
@@ -685,7 +686,7 @@ export class RunScene extends Phaser.Scene {
     // Three misses break the item and it's lost: nothing to count.
     if (result.condition === 0) {
       this.stats.itemsBroken++;
-      this.popUp(`${item.name} broke!`, COLORS.danger);
+      this.popUp(`${itemName(item)} broke!`, COLORS.danger);
       return;
     }
     const found = createItemInstance(
@@ -960,7 +961,7 @@ export class RunScene extends Phaser.Scene {
 
   /** For the pause ticket (A15). */
   get placeName(): string {
-    return this.location.name;
+    return locationName(this.location);
   }
 
   get findCount(): number {
@@ -1070,12 +1071,12 @@ export class RunScene extends Phaser.Scene {
       items = finishRun(state, items, createRng(Date.now() >>> 0)); // cleaned (P3), as stored
     });
     const result: RunSummaryData = {
-      locationName: this.location.name,
+      locationName: locationName(this.location),
       day,
       items,
       stats: { ...this.stats },
       completedSets: newlyCompletedSets(setsBefore, gameStore.get()).map(
-        (set) => set.name,
+        (set) => collectionName(set),
       ),
       remainingMs: Math.max(0, this.remainingMs),
     };

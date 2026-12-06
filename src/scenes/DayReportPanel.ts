@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { itemName } from '../i18n/content';
 import { t } from '../i18n';
 import { CUSTOMER_TYPE_IDS } from '../systems/customers';
 import {
@@ -272,7 +273,7 @@ export class DayReportPanel {
     this.paper.fillStyle(RARITY_COLORS[def.rarity]);
     const inner = p(12) - 2 * p(2);
     this.paper.fillRect(p(LEFT) + p(2), p(y - 1) + p(2), inner, inner);
-    this.row(y, def.name, value, tint, 10, LEFT + 22);
+    this.row(y, itemName(def), value, tint, 10, LEFT + 22);
   }
 
   /** A label on the left, a value on the right, dots between. */

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { itemName } from '../i18n/content';
 import { ITEMS } from '../data/items';
 import { gameStore } from '../systems/gameStore';
 import { estimateFor, estimateText } from '../systems/appraisal';
@@ -89,7 +90,7 @@ export function createItemCard(
     g,
     back,
     slot,
-    line(0, def.name, PAPER.value),
+    line(0, itemName(def), PAPER.value),
     line(1, def.rarity.toUpperCase(), PAPER.label, left + chip + 4 + p(6)),
     line(2, conditionText(item.condition), PAPER.label),
     line(3, estimateText(estimate, item), known ? PAPER.value : PAPER.label),

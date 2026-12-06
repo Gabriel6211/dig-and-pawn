@@ -1,4 +1,11 @@
 import Phaser from 'phaser';
+import {
+  itemName,
+  itemDescription,
+  locationName,
+  collectionName,
+  collectionReward,
+} from '../i18n/content';
 import { t } from '../i18n';
 import { conditionText } from '../ui/conditionText';
 import { COLLECTION_SETS } from '../data/collections';
@@ -427,7 +434,7 @@ export class BookScene extends Phaser.Scene {
       const active = i === this.tab;
       const items = bookItems(location.id);
       const found = items.filter((d) => isDiscovered(state, d.id)).length;
-      const name = this.newText(location.name, active ? 16 : 15);
+      const name = this.newText(locationName(location), active ? 16 : 15);
       const count = open ? this.newText(`${found}/${items.length}`, 12) : null;
       const pad = this.p(active ? 16 : 14);
       const gap = this.p(8);
@@ -643,7 +650,7 @@ export class BookScene extends Phaser.Scene {
       BOOK.inkSoft,
     );
     heading.setLetterSpacing(2);
-    const name = LOCATIONS[this.tab].name;
+    const name = locationName(LOCATIONS[this.tab]);
     this.label(LEFT.x, 106, name, 28, BOOK.recess).y += this.p(2);
     this.label(LEFT.x, 106, name, 28, BOOK.ink);
     const count = this.label(
@@ -743,7 +750,7 @@ export class BookScene extends Phaser.Scene {
       ),
     );
 
-    this.label(DETAIL_X, 88, found ? item.name : '???', 21, BOOK.ink);
+    this.label(DETAIL_X, 88, found ? itemName(item) : '???', 21, BOOK.ink);
     // The rarity pill, then the set it belongs to.
     const pillX = this.p(DETAIL_X);
     const pillY = this.p(112);
@@ -763,13 +770,13 @@ export class BookScene extends Phaser.Scene {
       const markX = pillX + pillW + this.p(10);
       const markY = pillY + Math.floor((pillH - MARK_SIZE * u) / 2);
       drawMark(g, markX, markY, shape, color, u);
-      const name = this.newText(set.name, 12).setTint(BOOK.inkSoft);
+      const name = this.newText(collectionName(set), 12).setTint(BOOK.inkSoft);
       name.setPosition(markX + MARK_SIZE * u + this.p(6), textY);
       this.page.add(name);
     }
     const text = found
-      ? item.description
-      : t('book.notFound', { location: LOCATIONS[this.tab].name });
+      ? itemDescription(item)
+      : t('book.notFound', { location: locationName(LOCATIONS[this.tab]) });
     this.label(DETAIL_X, 144, text, 13, BOOK.ink)
       .setLineSpacing(this.p(3))
       .setMaxWidth(this.p(RIGHT.right - DETAIL_X));
@@ -827,7 +834,7 @@ export class BookScene extends Phaser.Scene {
     const markY = nameY + Math.floor((this.capOf(16) - MARK_SIZE * u) / 2);
     drawMark(g, this.p(x + 12), markY, shape, color, u);
     const nameX = this.p(x + 12) + MARK_SIZE * u + this.p(8);
-    const name = this.newText(set.name, 16).setTint(BOOK.ink);
+    const name = this.newText(collectionName(set), 16).setTint(BOOK.ink);
     const count = this.newText(`${found}/${items.length}`, 13);
     name.setPosition(nameX, nameY);
     count
@@ -856,7 +863,7 @@ export class BookScene extends Phaser.Scene {
       y + 72,
       t('book.setReward', {
         state: done ? t('book.active') : t('book.reward'),
-        reward: set.rewardText,
+        reward: collectionReward(set),
       }),
       12,
       done ? BOOK.greenInk : BOOK.inkSoft,
