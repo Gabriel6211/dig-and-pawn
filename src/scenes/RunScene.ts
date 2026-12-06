@@ -80,7 +80,6 @@ import { Button } from '../ui/Button';
 import { COLORS, RARITY_COLORS } from '../ui/colors';
 import { cardSize, createItemCard } from '../ui/itemCard';
 import type { ItemInstance } from '../types/items';
-import { hudLine, pauseButtonSize } from '../ui/pauseButton';
 import { PIXEL_FONT, pixelFontSize } from '../ui/pixelFont';
 import {
   DIG_LOOP_FRAMES,
@@ -90,22 +89,14 @@ import {
   sideOf,
   playerAnim,
 } from '../systems/playerAnim';
-import {
-  fillBandHeight,
-  HUD_BAND_HEIGHT,
-  HUD_BOTTOM_HEIGHT,
-  HUD_CENTRE_Y,
-  HUD_GAP,
-  HUD_MARGIN,
-  HUD_TEXT_SCALE,
-} from '../ui/hud';
+import { fillBandHeight, HUD_BAND_HEIGHT, sceneBand } from '../ui/hud';
 import { HudPlaque } from '../ui/hudPlaque';
 import { SIGNAL_BAR_REACH, SignalBar } from '../ui/signalBar';
 import { SHOP_THEME } from '../ui/shopTheme';
 import { ICON_BAG, ICON_TIME } from '../ui/uiKit';
 import { captureBackdrop } from './backdrop';
 import { installBeachZoom } from './beachCamera';
-import { px, uiScale, type Edges } from './layout';
+import { px, sceneFit, type Edges } from './layout';
 import { onLayout } from './resize';
 import {
   SceneKey,
@@ -150,6 +141,8 @@ const WARNING_MS = 10_000;
 /** Walking this far is enough to know how (R2). */
 const WALKED_PX = 50;
 /** How long the item card stays up after a find, before it fades. */
+/** The find's card on a phone, at this share of the phone layout's scale. */
+const FOUND_CARD_PHONE = 0.7;
 const FOUND_CARD_MS = 2000;
 /** F9 → Show targets also outlines solid areas (red) and spawn areas (green). */
 const DEBUG_SOLID = 0xff0044;
@@ -926,35 +919,34 @@ export class RunScene extends Phaser.Scene {
    * pause button: icon, then the count, right-aligned.
    */
   private placeBag(): void {
-    const line = hudLine(this.scale.width, this.scale.height);
-    const right =
-      this.scale.width -
-      HUD_MARGIN -
-      pauseButtonSize(this.scale.width, this.scale.height) -
-      2 * line -
-      HUD_GAP;
+    const band = sceneBand(this);
+    const { line, gap } = band;
+    const right = this.scale.width - band.margin - band.box - 2 * line - gap;
     this.bagPlaque.setX(Math.floor(right - this.bagPlaque.width));
     // End run (C10) sits just left of the bag, on the band's centre line.
     if (!this.endButton) return;
     this.endButton.setPosition(
-      this.bagPlaque.x - HUD_GAP - line - Math.ceil(this.endButton.width / 2),
-      HUD_CENTRE_Y,
+      this.bagPlaque.x - gap - line - Math.ceil(this.endButton.width / 2),
+      band.centreY,
     );
     // Easy to tap on a phone (M2): the band's whole height, and half the gap
     // on each side. The bag's x is its left edge; End run's is its centre.
-    const pad = HUD_GAP / 2;
+    const pad = gap / 2;
     const bagLeft = this.bagPlaque.x;
     fillBandHeight(
       this.bagPlaque,
       bagLeft - pad,
       bagLeft + this.bagPlaque.width + pad,
+      band.height,
     );
     const half = this.endButton.width / 2;
     fillBandHeight(
       this.endButton,
       this.endButton.x - half - pad,
       this.endButton.x + half + pad,
+      band.height,
     );
+    this.placeTimer();
   }
 
   /**
@@ -964,16 +956,19 @@ export class RunScene extends Phaser.Scene {
   private showFoundCard(item: ItemInstance): void {
     this.foundCard?.destroy();
     const { width, height } = this.scale;
-    const k = uiScale(width, height);
+    // Smaller on a phone (M4), so it doesn't hide the beach.
+    const fit = sceneFit(this);
+    const k = fit.compact ? fit.k * FOUND_CARD_PHONE : fit.k;
+    const band = sceneBand(this);
     const size = cardSize(k);
     // Above the Dig button while the touch controls show (M2).
     const bottom = this.touch.visible
       ? this.touch.digTop
-      : height - HUD_BOTTOM_HEIGHT;
+      : height - band.bottom;
     const card = createItemCard(this, item, k)
       .setScrollFactor(0, 0, true)
       .setPosition(
-        width - HUD_MARGIN - size.width - px(8, k),
+        width - band.margin - size.width - px(8, k),
         bottom - size.height - px(8, k),
       );
     this.foundCard = card;
@@ -1029,15 +1024,15 @@ export class RunScene extends Phaser.Scene {
 
   /** End run, as tall as the pause button. Made again when that changes. */
   private createEndButton(): void {
-    const { width, height } = this.scale;
-    const size = pauseButtonSize(width, height);
-    const k = uiScale(width, height);
+    const band = sceneBand(this);
+    const size = band.box;
+    const { k } = sceneFit(this);
     if (this.endButton?.active && this.endButton.height === size) return;
     this.endButton?.destroy();
     this.endButton = new Button(this, 0, 0, {
       label: t('run.endRun'),
       height: size,
-      fontSize: pixelFontSize(HUD_TEXT_SCALE),
+      fontSize: pixelFontSize(band.labelScale),
       k,
       flat: { fill: SHOP_THEME.wood, text: SHOP_THEME.text, padX: 12 },
       onClick: () => this.askEndRun(),
@@ -1081,10 +1076,21 @@ export class RunScene extends Phaser.Scene {
     this.placeTimer();
   }
 
+  /**
+   * Centred, unless End run would cover it: on a small phone in Spanish
+   * ("Terminar salida") the right side of the band reaches the middle (M4).
+   */
   private placeTimer(): void {
-    this.timerPlaque.setX(
-      Math.floor((this.scale.width - this.timerPlaque.width) / 2),
-    );
+    const centred = Math.floor((this.scale.width - this.timerPlaque.width) / 2);
+    const end = this.endButton;
+    if (!end) {
+      this.timerPlaque.setX(centred);
+      return;
+    }
+    const band = sceneBand(this);
+    const endLeft = end.x - end.width / 2 - band.line;
+    const limit = Math.floor(endLeft - band.gap - this.timerPlaque.width);
+    this.timerPlaque.setX(Math.min(centred, limit));
   }
 
   /** For the pause ticket (A15). */

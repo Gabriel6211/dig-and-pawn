@@ -4,19 +4,13 @@ import { gameStore } from '../systems/gameStore';
 import { countedMoney, moneyChangeText } from '../systems/juice';
 import type { Button } from '../ui/Button';
 import { COLORS } from '../ui/colors';
-import {
-  fillBandHeight,
-  HUD_BAND_HEIGHT,
-  HUD_CENTRE_Y,
-  HUD_GAP,
-  HUD_MARGIN,
-} from '../ui/hud';
+import { fillBandHeight, HUD_MARGIN, sceneBand } from '../ui/hud';
 import { HudPlaque } from '../ui/hudPlaque';
-import { PIXEL_FONT, PIXEL_FONT_SIZE } from '../ui/pixelFont';
-import { createPauseButton, hudLine, pauseButtonSize } from '../ui/pauseButton';
+import { PIXEL_FONT, pixelFontSize } from '../ui/pixelFont';
+import { createPauseButton } from '../ui/pauseButton';
 import { ICON_MONEY } from '../ui/uiKit';
 import { bump, floatAway } from './effects';
-import { uiScale } from './layout';
+import { sceneFit } from './layout';
 import { togglePause } from './PauseScene';
 import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
@@ -70,7 +64,13 @@ export class UIScene extends Phaser.Scene {
       if (!money.visible) return;
       bump(this, money.label);
       const pop = this.add
-        .bitmapText(money.x, HUD_BAND_HEIGHT, PIXEL_FONT, '', PIXEL_FONT_SIZE)
+        .bitmapText(
+          money.x,
+          sceneBand(this).height,
+          PIXEL_FONT,
+          '',
+          pixelFontSize(sceneBand(this).labelScale),
+        )
         .setText(moneyChangeText(change))
         .setTint(change > 0 ? COLORS.gold : COLORS.danger);
       floatAway(this, pop, 24, 1_200, 200);
@@ -103,10 +103,11 @@ export class UIScene extends Phaser.Scene {
     });
 
     // Anchored to the screen corners, not the safe area (see layout.ts).
-    onLayout(this, (width, height) => {
-      const size = pauseButtonSize(width, height);
-      const k = uiScale(width, height);
-      money.resize();
+    onLayout(this, (width) => {
+      const band = sceneBand(this);
+      const size = band.box;
+      const k = sceneFit(this).k;
+      money.setX(band.margin).resize();
       if (!pause || k !== pauseK) {
         pause?.destroy();
         pause = createPauseButton(this, size, k, () => togglePause(this));
@@ -114,14 +115,15 @@ export class UIScene extends Phaser.Scene {
         showInShop();
       }
       pause.setPosition(
-        width - HUD_MARGIN - hudLine(width, height) - Math.ceil(size / 2),
-        HUD_CENTRE_Y,
+        width - band.margin - band.line - Math.ceil(size / 2),
+        band.centreY,
       );
       // Easy to tap on a phone (M2): the band's height, out to the edge.
       fillBandHeight(
         pause,
-        pause.x - size / 2 - hudLine(width, height) - HUD_GAP / 2,
+        pause.x - size / 2 - band.line - band.gap / 2,
         width,
+        band.height,
       );
     });
   }

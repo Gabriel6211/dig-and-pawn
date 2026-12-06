@@ -1,18 +1,17 @@
 import Phaser from 'phaser';
 import { playSfx } from '../audio/audio';
 import { makeClickable } from './clickable';
-import { HUD_CENTRE_Y, HUD_TEXT_SCALE } from './hud';
+import { HUD_CENTRE_Y, sceneBand } from './hud';
 import { PIXEL_FONT_BLOCK, pixelFontSize } from './pixelFont';
-import { hudLine, pauseButtonSize } from './pauseButton';
 import { pixelFrame, SHOP_THEME } from './shopTheme';
 
-/** Space around the icon and the dark well. */
-const PAD = 8;
-const ICON_GAP = 8;
+/** Space around the icon and the dark well (game pixels on desktop). */
+const BOX_PAD = 8;
+const BOX_ICON_GAP = 8;
 /** Space left and right of the number in its well. */
-const WELL_PAD = 8;
+const BOX_WELL_PAD = 8;
 /** Wooden rim above and below the well. */
-const WELL_RIM = 4;
+const BOX_WELL_RIM = 4;
 
 /**
  * A wooden plaque in the top band (A15), like the shop's money: an icon and a
@@ -81,24 +80,33 @@ export class HudPlaque extends Phaser.GameObjects.Container {
     return this.resize();
   }
 
-  /** Fits it to the window: its box is exactly the pause button's height. */
+  /**
+   * Fits it to the window: its box is exactly the pause button's height,
+   * on the band's centre line (taller on phones, M4).
+   */
   resize(): this {
-    const { width: screenW, height: screenH } = this.scene.scale;
-    const box = pauseButtonSize(screenW, screenH);
-    const line = hudLine(screenW, screenH);
-    const unit = box >= 36 ? 3 : 2;
-    const size = pixelFontSize(HUD_TEXT_SCALE);
+    const band = sceneBand(this.scene);
+    const { box, line, textScale } = band;
+    const pad = (n: number) => Math.round(n * band.pad);
+    const [padding, iconGap, wellPad, wellRim] = [
+      pad(BOX_PAD),
+      pad(BOX_ICON_GAP),
+      pad(BOX_WELL_PAD),
+      pad(BOX_WELL_RIM),
+    ];
+    this.y = band.centreY;
+    const size = pixelFontSize(textScale);
     this.label.setFontSize(size);
     this.measure.setFontSize(size);
-    const icon = 8 * unit;
+    const icon = 8 * band.iconUnit;
     const top = -Math.floor(box / 2);
     const middle = top + Math.floor(box / 2);
     this.image
-      .setScale(unit)
-      .setPosition(line + PAD, middle - Math.floor(icon / 2));
-    const wellX = line + PAD + icon + ICON_GAP;
-    const wellWidth = Math.ceil(this.measure.width) + 2 * WELL_PAD;
-    const boxWidth = wellX + wellWidth + PAD - line;
+      .setScale(band.iconUnit)
+      .setPosition(line + padding, middle - Math.floor(icon / 2));
+    const wellX = line + padding + icon + iconGap;
+    const wellWidth = Math.ceil(this.measure.width) + 2 * wellPad;
+    const boxWidth = wellX + wellWidth + padding - line;
     pixelFrame(
       this.frame.clear(),
       line,
@@ -111,8 +119,8 @@ export class HudPlaque extends Phaser.GameObjects.Container {
     if (this.lit) {
       this.frame.fillStyle(0xffffff, 0.14).fillRect(line, top, boxWidth, box);
     }
-    const wellTop = top + line + WELL_RIM;
-    const wellHeight = box - 2 * (line + WELL_RIM);
+    const wellTop = top + line + wellRim;
+    const wellHeight = box - 2 * (line + wellRim);
     this.frame
       .fillStyle(SHOP_THEME.ink, 1)
       .fillRect(wellX, wellTop, wellWidth, wellHeight)
@@ -120,7 +128,7 @@ export class HudPlaque extends Phaser.GameObjects.Container {
       .fillRect(wellX, wellTop, wellWidth, line);
     this.label.setPosition(
       wellX + Math.floor((wellWidth - this.label.width) / 2),
-      wellTop + Math.floor((wellHeight - 7 * HUD_TEXT_SCALE) / 2),
+      wellTop + Math.floor((wellHeight - 7 * textScale) / 2),
     );
     const width = boxWidth + 2 * line;
     const height = box + 2 * line;

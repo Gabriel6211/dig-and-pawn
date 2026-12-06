@@ -18,7 +18,13 @@ import {
 } from '../ui/menuStyle';
 import { bodyFontFor } from '../ui/pixelFont';
 import { addBackdrop } from './backdrop';
-import { MIN_WIDTH, px, safeArea, uiScale } from './layout';
+import {
+  COMPACT_HEIGHT,
+  COMPACT_WIDTH,
+  MIN_WIDTH,
+  px,
+  sceneFit,
+} from './layout';
 import { onLayout } from './resize';
 import { SceneKey, type RunSummaryData } from './sceneKeys';
 import { fadeTo } from './transition';
@@ -58,8 +64,9 @@ export class RunSummaryScene extends Phaser.Scene {
     completedSets: [],
     remainingMs: 0,
   };
-  /** UI scale (see uiScale in layout.ts); the layout is rebuilt when it changes. */
+  /** UI scale (see sceneFit in layout.ts); the layout is rebuilt when it changes. */
   private k = 1;
+  private compact = false;
 
   constructor() {
     super(SceneKey.RunSummary);
@@ -78,8 +85,14 @@ export class RunSummaryScene extends Phaser.Scene {
 
   create(): void {
     this.cameras.main.setBackgroundColor(paletteColor('e'));
-    const k = uiScale(this.scale.width, this.scale.height);
+    const fit = sceneFit(this);
+    const k = fit.k;
     this.k = k;
+    this.compact = fit.compact;
+    if (fit.compact) {
+      this.createPhone();
+      return;
+    }
     /** A design length (960x540 pixels) at this UI scale. */
     const s = (n: number) => px(n, k);
     const backdrop = addBackdrop(this);
@@ -231,19 +244,173 @@ export class RunSummaryScene extends Phaser.Scene {
     drawBarcode(g, left, s(474), s(24), Math.max(1, Math.round(2 * k)));
     content.add(back);
     new Menu(this, [back]);
+    this.finish(backdrop, dim, content);
+  }
 
+  /**
+   * Places the screen on every resize, then fades it in. A different UI
+   * scale, or switching between the phone and desktop layouts, needs every
+   * size redone: then it rebuilds the screen.
+   */
+  private finish(
+    backdrop: ReturnType<typeof addBackdrop>,
+    dim: Phaser.GameObjects.Rectangle,
+    content: Phaser.GameObjects.Container,
+  ): void {
     onLayout(this, (width, height) => {
-      // A different UI scale needs every size redone: rebuild the screen.
-      if (Math.abs(uiScale(width, height) - this.k) > 0.001) {
+      const fit = sceneFit(this);
+      if (fit.compact !== this.compact || Math.abs(fit.k - this.k) > 0.001) {
         this.scene.restart(this.summary);
         return;
       }
-      const safe = safeArea(width, height, this.k);
-      content.setPosition(safe.x, safe.y);
+      content.setPosition(fit.safe.x, fit.safe.y);
       backdrop?.setDisplaySize(width, height);
       dim.setSize(width, height);
     });
     for (const layer of [dim, content]) layer.setAlpha(0);
     this.tweens.add({ targets: [dim, content], alpha: 1, duration: 200 });
+  }
+
+  /**
+   * The phone layout (M4), in the 480x224 phone design: the ticket fills the
+   * screen; the title and the day on one row, the finds across the whole
+   * width, then the counts beside a big Back to shop button.
+   */
+  private createPhone(): void {
+    const k = this.k;
+    const s = (n: number) => px(n, k);
+    const backdrop = addBackdrop(this);
+    const dim = this.add.rectangle(0, 0, 1, 1, COLORS.shade, 0.45).setOrigin(0);
+    const content = this.add.container();
+    const g = this.add.graphics();
+    content.add(g);
+    const box = { x: 6, y: 6, w: COMPACT_WIDTH - 12, h: COMPACT_HEIGHT - 12 };
+    drawTicket(g, s(box.x), s(box.y), s(box.w), s(box.h), k);
+    const LEFT = box.x + 14;
+    const RIGHT = box.x + box.w - 14;
+    const font = bodyFontFor(8 * k);
+    const add = (x: number, y: number, value: string, tint: number) => {
+      const label = this.add
+        .bitmapText(s(x), s(y), font.font, value, font.size)
+        .setTint(tint);
+      content.add(label);
+      return label;
+    };
+    const atRight = (x: number, y: number, value: string, tint: number) => {
+      const label = add(0, y, value, tint);
+      label.x = Math.floor(s(x) - label.width);
+      return label;
+    };
+
+    const { items, stats, completedSets } = this.summary;
+    const title = createHeading(
+      this,
+      0,
+      s(22),
+      t('summary.title'),
+      12,
+      k,
+      PAPER.red,
+    );
+    title.x = s(LEFT);
+    content.add(title);
+    atRight(
+      RIGHT,
+      18,
+      t('summary.day', {
+        day: this.summary.day,
+        place: this.summary.locationName,
+      }),
+      PAPER.label,
+    );
+    drawDashes(g, s(LEFT), s(36), s(RIGHT - LEFT), s(8), s(4));
+
+    // The finds: as many rows as fit above the footer, then "+N more".
+    const ROW = 16;
+    const TOP = 42;
+    const FOOTER = 172;
+    // Extra lines under the finds (the footer has no room for them).
+    const lines: { text: string; tint: number }[] = [];
+    const early = endedEarlyText(this.summary.remainingMs);
+    if (early) lines.push({ text: early, tint: PAPER.value });
+    if (completedSets.length > 0) {
+      lines.push({
+        text: t('summary.setComplete', { sets: completedSets.join(', ') }),
+        tint: PAPER.red,
+      });
+    }
+    const maxRows = Math.floor((FOOTER - 4 - TOP) / ROW) - lines.length;
+    const sorted = sortByRarity(items);
+    if (sorted.length === 0) add(LEFT, TOP, t('summary.empty'), PAPER.label);
+    const shown = sorted.length > maxRows ? maxRows - 1 : sorted.length;
+    const conditionX = LEFT + Math.round((RIGHT - LEFT) * 0.45);
+    sorted.slice(0, shown).forEach((item, i) => {
+      const y = TOP + i * ROW;
+      const def = itemDefOf(item);
+      g.fillStyle(PAPER.border).fillRect(s(LEFT), s(y - 1), s(10), s(10));
+      g.fillStyle(RARITY_COLORS[def.rarity]);
+      g.fillRect(s(LEFT) + s(2), s(y + 1), s(10) - 2 * s(2), s(10) - 2 * s(2));
+      add(LEFT + 16, y, itemName(def), PAPER.value);
+      const condition = add(
+        conditionX,
+        y,
+        conditionText(item.condition),
+        PAPER.label,
+      );
+      const estimate = estimateFor(gameStore.get(), item);
+      const value = atRight(
+        RIGHT,
+        y,
+        estimateText(estimate, item),
+        estimate.kind === 'exact' ? PAPER.value : PAPER.label,
+      );
+      const start = Math.ceil(condition.x + condition.width) + s(6);
+      drawDashes(g, start, s(y + 6), value.x - s(6) - start, s(2), s(2));
+    });
+    let row = Math.max(1, shown);
+    if (sorted.length > shown) {
+      add(
+        LEFT,
+        TOP + shown * ROW,
+        t('dayReport.more', { count: sorted.length - shown }),
+        PAPER.label,
+      );
+      row++;
+    }
+    for (const line of lines)
+      add(LEFT, TOP + row++ * ROW, line.text, line.tint);
+
+    // Footer: the counts on the left, the button on the right.
+    drawDashes(g, s(LEFT), s(FOOTER), s(RIGHT - LEFT), s(8), s(4));
+    add(
+      LEFT,
+      FOOTER + 8,
+      t('summary.toStorage', { count: items.length }),
+      PAPER.value,
+    );
+    add(
+      LEFT,
+      FOOTER + 22,
+      t('summary.stats', { dug: stats.targetsDug, broken: stats.itemsBroken }),
+      PAPER.label,
+    );
+    const BUTTON = { width: 150, height: 30 };
+    const back = createMenuButton(
+      this,
+      s(RIGHT - BUTTON.width / 2),
+      s(FOOTER + 6 + BUTTON.height / 2),
+      k,
+      {
+        label: t('dayReport.back'),
+        look: 'orange',
+        width: BUTTON.width,
+        height: BUTTON.height,
+        cap: 10,
+        onClick: () => fadeTo(this, SceneKey.Shop),
+      },
+    );
+    content.add(back);
+    new Menu(this, [back]);
+    this.finish(backdrop, dim, content);
   }
 }
