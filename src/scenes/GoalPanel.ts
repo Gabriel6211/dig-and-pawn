@@ -163,11 +163,12 @@ export class GoalPanel {
     if (this.offered) {
       const half = (BUTTON.width + BUTTON.gap) / 2;
       this.root.add([
-        button(MIN_WIDTH / 2 - half, t('goal.accept'), 'orange', () =>
-          this.answer(true),
-        ),
-        button(MIN_WIDTH / 2 + half, t('goal.decline'), 'wood', () =>
+        // Accept always on the right (owner's choice).
+        button(MIN_WIDTH / 2 - half, t('goal.decline'), 'wood', () =>
           this.answer(false),
+        ),
+        button(MIN_WIDTH / 2 + half, t('goal.accept'), 'orange', () =>
+          this.answer(true),
         ),
       ]);
     } else {
