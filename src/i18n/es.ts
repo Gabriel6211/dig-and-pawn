@@ -326,6 +326,7 @@ export const es: Translation = {
   'run.swapped': '¡Cambiado!',
   'run.leftBehind': 'Descartado',
   'run.endRun': 'Terminar salida',
+  'run.dig': 'Cavar',
   'run.bagFull.title': 'Bolsa llena: ¿volver?',
   'run.bagFull.message': 'Se puede seguir buscando y cambiar objetos.',
   'run.bagFull.yes': 'Volver',
