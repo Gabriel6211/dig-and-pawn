@@ -8,11 +8,13 @@ import {
   loadGame,
   migrate,
   MIGRATIONS,
+  REMOVED_UPGRADE_COSTS,
   runMigrations,
   SAVE_KEY,
   saveGame,
   type Migration,
 } from './save';
+import { UPGRADES } from '../data/upgrades';
 import { createNewGame, SAVE_VERSION, type GameState } from './state';
 import { MemoryStorageAdapter, type StorageAdapter } from './storage';
 
@@ -336,6 +338,34 @@ describe('migration', () => {
     expect(migrate(JSON.parse(JSON.stringify(game)))?.priceBook).toMatchObject({
       'gold-chain': { sold: 2, lastSold: 85 },
     });
+  });
+
+  it('v12 -> v13 (P10) refunds Velvet Displays and the Glass Cabinet', () => {
+    const v12 = {
+      ...playedGame(),
+      version: 12,
+      money: 100,
+      purchasedUpgradeIds: [
+        'shelf-1',
+        'velvet-1',
+        'velvet-2',
+        'shelf-2',
+        'cabinet-1',
+      ],
+    };
+    const loaded = migrate(v12);
+    expect(loaded?.money).toBe(100 + 280 + 620 + 760);
+    expect(loaded?.purchasedUpgradeIds).toEqual(['shelf-1', 'shelf-2']);
+    // Nothing removed, nothing refunded.
+    const plain = { ...v12, purchasedUpgradeIds: ['bag-1'] };
+    expect(migrate(plain)?.money).toBe(100);
+    expect(migrate(plain)?.purchasedUpgradeIds).toEqual(['bag-1']);
+  });
+
+  it('every refunded upgrade is gone from the tree', () => {
+    for (const id of Object.keys(REMOVED_UPGRADE_COSTS)) {
+      expect(UPGRADES.some((u) => u.id === id)).toBe(false);
+    }
   });
 
   it('keeps the storage sort through a save and load', () => {

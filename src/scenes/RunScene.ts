@@ -1,6 +1,11 @@
 import Phaser from 'phaser';
 import { t } from '../i18n';
-import { itemName, locationName, collectionName } from '../i18n/content';
+import {
+  itemName,
+  locationName,
+  collectionName,
+  collectionReward,
+} from '../i18n/content';
 import { beepOutput, playMusic } from '../audio/audio';
 import { Beeper } from '../audio/beeper';
 import {
@@ -1215,14 +1220,14 @@ export class RunScene extends Phaser.Scene {
     gameStore.update((state) => {
       items = finishRun(state, items, createRng(Date.now() >>> 0)); // cleaned (P3), as stored
     });
+    const newSets = newlyCompletedSets(setsBefore, gameStore.get());
     const result: RunSummaryData = {
       locationName: locationName(this.location),
       day,
       items,
       stats: { ...this.stats },
-      completedSets: newlyCompletedSets(setsBefore, gameStore.get()).map(
-        (set) => collectionName(set),
-      ),
+      completedSets: newSets.map((set) => collectionName(set)),
+      setRewards: newSets.map((set) => collectionReward(set)),
       remainingMs: Math.max(0, this.remainingMs),
     };
     // The summary opens over a blurred picture of the run. A frame later, when

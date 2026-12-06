@@ -23,7 +23,6 @@ import { detectorStats } from '../systems/detector';
 import { withoutEvent } from '../systems/dailyEvents';
 import { digTools } from '../systems/dig';
 import { gameStore } from '../systems/gameStore';
-import { customerShare } from '../systems/customers';
 import type { HintFacts } from '../systems/onboarding';
 import { runDurationMs } from '../systems/run';
 import { USUAL_CUSTOMERS_PER_DAY } from '../systems/shop';
@@ -181,10 +180,6 @@ function statText(trackId: string, s: Readonly<GameState>): string {
     // P3: short values like the others; the row doesn't wrap.
     case 'lights':
       return `${Math.round(USUAL_CUSTOMERS_PER_DAY + getModifiers(s).customersPerDay)}`;
-    case 'velvet':
-      return `+${Math.round(getModifiers(s).priceTolerance * 100)}%`;
-    case 'cabinet':
-      return `${Math.round(customerShare('collector', getModifiers(s)) * 100)}%`;
     case 'cleaning':
       return `+${getModifiers(s).cleaning}`;
     // P13 dig perks: steps taken off every dig, and how much of the tier shows.

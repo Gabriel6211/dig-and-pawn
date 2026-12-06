@@ -25,7 +25,7 @@ import { DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME } from './audioSettings';
 import type { StorageSort } from './shop';
 
 /** The save format version. Bump it whenever GameState's shape changes. */
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 
 /** An item on a shop shelf, with the price the player chose. */
 export interface DisplayedItem {
