@@ -4,7 +4,7 @@ import { decisionLine } from '../systems/customers';
 import { conditionText } from '../ui/conditionText';
 import { en } from './en';
 import { es } from './es';
-import { browserLanguage, format, isLanguage, setLanguage, t } from './index';
+import { format, isLanguage, setLanguage, t } from './index';
 import type { Text } from './types';
 
 afterEach(() => setLanguage('en'));
@@ -53,14 +53,9 @@ describe('format', () => {
   });
 });
 
-describe('browserLanguage', () => {
-  it('takes the first one the game has, else English', () => {
-    expect(browserLanguage(['fr-FR', 'es-UY', 'en'])).toBe('es');
-    expect(browserLanguage(['fr'])).toBe('en');
-    expect(browserLanguage([])).toBe('en');
-  });
-
+describe('isLanguage', () => {
   it("doesn't take object keys for languages", () => {
+    expect(isLanguage('es')).toBe(true);
     expect(isLanguage('toString')).toBe(false);
   });
 });

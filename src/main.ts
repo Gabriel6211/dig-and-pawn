@@ -22,7 +22,7 @@ import { HintScene } from './scenes/HintScene';
 import { UIScene } from './scenes/UIScene';
 import { UpgradesScene } from './scenes/UpgradesScene';
 import { MIN_HEIGHT, MIN_WIDTH } from './scenes/layout';
-import { browserLanguage, setLanguage } from './i18n';
+import { setLanguage } from './i18n';
 import { gameStore } from './systems/gameStore';
 import { computeViewport } from './systems/scaling';
 import { watchCursor } from './ui/clickable';
@@ -95,9 +95,10 @@ const game = new Phaser.Game({
   ],
 });
 
-// Text follows the saved language, or the browser's until one is chosen (T1).
+// Text follows the saved language; English until the player picks another
+// in Settings (the browser's language is ignored on purpose).
 gameStore.subscribe(({ settings }) => {
-  const language = settings.language ?? browserLanguage(navigator.languages);
+  const language = settings.language ?? 'en';
   setLanguage(language);
   document.documentElement.lang = language;
 });
