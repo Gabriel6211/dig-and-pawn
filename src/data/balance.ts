@@ -81,8 +81,13 @@ export const TARGET_MIN_SPACING_PX = 256;
  */
 export const TARGET_SPREAD_TRIES = 15;
 
-/** This many of them are buried near the start instead, so a run begins with something to find. */
-export const TARGET_TRAIL_COUNT = 2;
+/**
+ * This many of them are buried near the start instead, in a chain about
+ * TARGET_TRAIL_STEP_PX apart, so the first part of a run always has the next
+ * beep a few steps away. 6 since RUN-FEEL: with 2, a run spent half its time
+ * walking in silence (measured on the real maps, see that PR).
+ */
+export const TARGET_TRAIL_COUNT = 6;
 
 /** How far apart those are, from the start or from each other, in game pixels (about). */
 export const TARGET_TRAIL_STEP_PX = 380;

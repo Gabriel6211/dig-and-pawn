@@ -57,7 +57,7 @@ export const LOCATIONS: readonly LocationDef[] = [
     // So much iron in the ground that you need a detector that ignores junk.
     requiresDetectorId: 'wide',
     groundHardness: 1.2, // heavy clay
-    targetCount: 24,
+    targetCount: 30,
     junkRatio: 0.38,
     lootTable: {
       rarityWeights: {
@@ -97,7 +97,7 @@ export const LOCATIONS: readonly LocationDef[] = [
     // The best relics lie deep: you need a detector that reaches them.
     requiresDetectorId: 'deep',
     groundHardness: 1.3, // stony
-    targetCount: 28,
+    targetCount: 34,
     junkRatio: 0.3,
     lootTable: {
       rarityWeights: {
