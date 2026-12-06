@@ -82,6 +82,7 @@ import {
   uiScale,
 } from './layout';
 import { onLayout } from './resize';
+import { ShopTabs } from './shopTabs';
 import {
   rowAtThumb,
   scrollThumb,
@@ -402,6 +403,8 @@ export class ShopScene extends Phaser.Scene {
   private shelfTip!: Phaser.GameObjects.BitmapText;
   private shelfTipBox!: Phaser.GameObjects.Graphics;
   private customers!: ShopCustomers;
+  /** Phone tabs (M4): Floor, Storage, Today; inactive on desktop. */
+  private tabs!: ShopTabs;
 
   constructor() {
     super(SceneKey.Shop);
@@ -539,6 +542,11 @@ export class ShopScene extends Phaser.Scene {
       this.content.setPosition(safe.x, safe.y).setScale(fit);
       this.room.layout(width / fit, safe.x / fit, safe.y / fit);
     });
+    // After the layout above, so the phone tabs (M4) see where it put things.
+    this.tabs = new ShopTabs(this, {
+      origin: () => ({ x: this.content.x, y: this.content.y, k: this.k }),
+      blocked: () => this.reportPanel !== null || this.calendarPanel !== null,
+    });
     this.redraw();
     // A camera still black from an earlier fade out would stay black.
     if (this.underBook) this.cameras.main.resetFX();
@@ -547,6 +555,7 @@ export class ShopScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     if (this.relayoutPending && this.restartIfIdle()) return;
+    this.tabs.update();
     if (this.customers.update(delta)) {
       this.customers.setSpeed(1);
       const { report } = this.customers;
@@ -2029,6 +2038,10 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private select(selection: Selection): void {
+    // On a phone, a case tapped on the floor opens its price beside storage.
+    if (selection.kind === 'shelf' && this.tabs?.tab === 'floor') {
+      this.tabs.show('storage');
+    }
     this.selection = selection;
     this.draft = null;
     if (selection.kind === 'backroom') {
@@ -2289,6 +2302,7 @@ export class ShopScene extends Phaser.Scene {
       this.status = t('shop.status.needPriced');
     } else if (this.customers.open()) {
       this.status = t('shop.status.opened');
+      this.tabs.show('floor'); // on a phone: watch the customers come in
     }
     this.redraw();
   }
