@@ -78,6 +78,7 @@ import {
   MIN_WIDTH,
   px,
   safeArea,
+  shopSpriteScale,
   uiScale,
 } from './layout';
 import { onLayout } from './resize';
@@ -983,6 +984,7 @@ export class ShopScene extends Phaser.Scene {
     this.content.add(decor);
     drawShopUpgrades(decor, gameStore.get(), {
       p: (length) => this.p(length),
+      unit: shopSpriteScale(this.k),
       shelfXs: Array.from({ length: shelves }, (_, slot) => this.shelfX(slot)),
       caseTop: CASES_TOP,
       caseWidth: CASE_W * 0.6,
