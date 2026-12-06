@@ -129,7 +129,10 @@ export class ShopProp extends Phaser.GameObjects.Container {
       Phaser.Geom.Rectangle.Contains,
     );
     makeClickable(this);
-    this.on('pointerover', () => {
+    this.on('pointerover', (pointer: Phaser.Input.Pointer) => {
+      // Touch has no hover (M3): a finger landing would light it, and an
+      // overlay opened by the tap can catch the lift, so it stayed lit.
+      if (pointer.wasTouch) return;
       this.hovered = true;
       this.emit('hover');
       this.draw();

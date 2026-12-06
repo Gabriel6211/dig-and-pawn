@@ -15,6 +15,7 @@ import {
   PAPER,
 } from '../ui/menuStyle';
 import { bodyFontFor } from '../ui/pixelFont';
+import { usingTouch } from '../ui/touch';
 import { askOverMenu } from './ConfirmScene';
 import { px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
@@ -192,7 +193,9 @@ export class PauseScene extends Phaser.Scene {
 
     const barcode = Math.max(1, Math.round(2 * k));
     drawBarcode(g, left, s(height - 42), s(24), barcode);
-    text(10, height - 26, t('pause.hint'), PAPER.label, 'right');
+    // Touch has no Esc: Resume is the way back (M3).
+    if (!usingTouch())
+      text(10, height - 26, t('pause.hint'), PAPER.label, 'right');
     // Below the ticket, over the dimmed game.
     this.muteText = text(
       10,

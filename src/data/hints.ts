@@ -11,6 +11,8 @@ export interface HintDef {
   id: string;
   screen: HintScreen;
   text: string;
+  /** The text when playing by touch, if `text` names a key, a click or hover (M3). */
+  touchText?: string;
   /** Part of the screen it points at (the scene's hintAnchor()). Missing: top centre. */
   anchor?: string;
   /** Where the bubble goes; default beside the anchor. */
@@ -115,6 +117,8 @@ export const HINTS: readonly HintDef[] = [
     id: 'run-walk',
     screen: 'Run',
     text: 'Walk with WASD or the arrow keys.',
+    touchText:
+      'Walk with the stick: put your thumb on the left side of the screen and slide it.',
     run: 'keys',
     when: () => true,
     done: (_s, f) => f.moved === true,
@@ -143,6 +147,7 @@ export const HINTS: readonly HintDef[] = [
     id: 'run-dig',
     screen: 'Run',
     text: "You're right on top of it! Press Space to dig.",
+    touchText: "You're right on top of it! Tap Dig to dig.",
     run: 'space',
     when: (_s, f) => f.canDig === true,
     done: (_s, f) => f.screen === 'Dig',
@@ -160,6 +165,8 @@ export const HINTS: readonly HintDef[] = [
     id: 'dig-needle',
     screen: 'Dig',
     text: 'Press Space when the needle is on the gold. Each miss damages the item.',
+    touchText:
+      'Tap when the needle is on the gold. Each miss damages the item.',
     run: 'target',
     when: () => true,
     done: (_s, f) => (f.hits ?? 0) > 0,
@@ -202,6 +209,7 @@ export const HINTS: readonly HintDef[] = [
     id: 'place-item',
     screen: 'Shop',
     text: 'Drag it onto a shelf to put it up for sale.',
+    touchText: 'Hold it, then drag it onto a shelf to put it up for sale.',
     anchor: 'storage',
     also: ['shelves', 'item'],
     drag: { from: 'item-icon', to: 'free-shelf' },
@@ -216,6 +224,8 @@ export const HINTS: readonly HintDef[] = [
     id: 'collections',
     screen: 'Shop',
     text: 'This is your collections book. It keeps every kind of item you find. Complete a set for a lasting bonus, like a bigger bag. Click it to look inside.',
+    touchText:
+      'This is your collections book. It keeps every kind of item you find. Complete a set for a lasting bonus, like a bigger bag. Tap it to look inside.',
     anchor: 'book',
     guided: true,
     ok: true,
@@ -226,6 +236,8 @@ export const HINTS: readonly HintDef[] = [
     id: 'calendar',
     screen: 'Shop',
     text: "Some days are special, like a festival or low tide. Click the calendar to see what's coming and plan for it. Today's event shows under the day.",
+    touchText:
+      "Some days are special, like a festival or low tide. Tap the calendar to see what's coming and plan for it. Today's event shows under the day.",
     anchor: 'calendar',
     side: 'below', // clear of today's event, next to it
     guided: true,
@@ -281,6 +293,8 @@ export const HINTS: readonly HintDef[] = [
     id: 'set-price',
     screen: 'Shop',
     text: 'You choose the price. Bargain sells fast, Fair is a good start, High may not sell. Or type your own.',
+    touchText:
+      'You choose the price. Bargain sells fast, Fair is a good start, High may not sell. Or tap the price to type your own.',
     anchor: 'item',
     over: 'today',
     narrow: true,
@@ -342,6 +356,8 @@ export const HINTS: readonly HintDef[] = [
     id: 'restock',
     screen: 'Shop',
     text: 'You can restock while customers are in: drag an item from storage onto a free shelf.',
+    touchText:
+      'You can restock while customers are in: hold an item in storage, then drag it onto a free shelf.',
     autoMs: 12_000,
     anchor: 'storage',
     side: 'above',
@@ -378,6 +394,8 @@ export const HINTS: readonly HintDef[] = [
     id: 'tree-buy',
     screen: 'Upgrades',
     text: 'Point at an upgrade to see what it does. Click a bright one to buy it.',
+    touchText:
+      'Tap an upgrade to see what it does. Tap a bright one again to buy it.',
     when: canBuyUpgrade,
     done: boughtUpgrade,
     ok: true,
@@ -387,6 +405,8 @@ export const HINTS: readonly HintDef[] = [
     id: 'map-unlocks',
     screen: 'LocationSelect',
     text: 'New places hide better finds. They cost money, and some need a better detector. Click one to see.',
+    touchText:
+      'New places hide better finds. They cost money, and some need a better detector. Tap one to see.',
     ok: true,
     when: ranOnce,
   },

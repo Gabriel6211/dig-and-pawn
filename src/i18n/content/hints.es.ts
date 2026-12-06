@@ -58,6 +58,29 @@ export const HINTS_ES: Record<string, string> = {
     'Ahorra para un detector mejor: oye más lejos, llega más hondo, ignora la chatarra.',
 };
 
+/** The tutorial's touch wording in Spanish (M3), by hint id: HintDef.touchText. */
+export const HINTS_TOUCH_ES: Record<string, string> = {
+  'run-walk':
+    'Camina con la palanca: pon el pulgar en la parte izquierda de la pantalla y deslízalo.',
+  'run-dig': '¡Estás justo encima! Toca Cavar para cavar.',
+  'dig-needle':
+    'Toca cuando la aguja esté en el dorado. Cada fallo daña el objeto.',
+  'place-item':
+    'Mantenlo pulsado y arrástralo a un estante para ponerlo a la venta.',
+  collections:
+    'Este es tu libro de colecciones. Guarda cada tipo de objeto que encuentras. Completa un juego para ganar una mejora duradera, como una bolsa más grande. Tócalo para verlo.',
+  calendar:
+    'Algunos días son especiales, como una feria o la marea baja. Toca el calendario para ver qué viene y prepararte. El evento de hoy aparece bajo el día.',
+  'set-price':
+    'Tú eliges el precio. Ganga vende rápido, Justo es un buen comienzo, Alto puede no venderse. O toca el precio para escribir el tuyo.',
+  restock:
+    'Puedes reponer mientras hay clientes: mantén pulsado un objeto del depósito y arrástralo a un estante libre.',
+  'tree-buy':
+    'Toca una mejora para ver qué hace. Toca otra vez una brillante para comprarla.',
+  'map-unlocks':
+    'Los lugares nuevos esconden mejores hallazgos. Cuestan dinero, y algunos piden un mejor detector. Toca uno para verlo.',
+};
+
 /** What each kind of customer likes, as in CUSTOMER_LESSON. */
 export const CUSTOMER_LESSON_ES: Record<CustomerType, string> = {
   tourist:

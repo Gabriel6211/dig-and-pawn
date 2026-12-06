@@ -10,6 +10,7 @@ import {
   CUSTOMER_LESSON_ES,
   FIRST_DAY_TASKS_ES,
   HINTS_ES,
+  HINTS_TOUCH_ES,
 } from './content/hints.es';
 import { DETECTORS_ES } from './content/detectors.es';
 import { EVENTS_ES } from './content/events.es';
@@ -17,6 +18,7 @@ import { TRACKS_ES } from './content/upgrades.es';
 import { ITEMS_ES } from './content/items.es';
 import { COLLECTIONS_ES, LOCATIONS_ES } from './content/places.es';
 import { getLanguage } from './index';
+import { usingTouch } from '../ui/touch';
 
 /**
  * Item, collection and location text in the player's language (T3). English lives
@@ -127,8 +129,17 @@ export function eventDescription(
   );
 }
 
-/** A tutorial hint's text (src/data/hints.ts). */
-export function hintText(hint: { id: string; text: string }): string {
+/**
+ * A tutorial hint's text (src/data/hints.ts): its touch wording while playing
+ * by touch (M3), so no hint names a key or a click on a phone.
+ */
+export function hintText(
+  hint: { id: string; text: string; touchText?: string },
+  touch = usingTouch(),
+): string {
+  if (touch && hint.touchText) {
+    return (spanish() ? HINTS_TOUCH_ES[hint.id] : undefined) ?? hint.touchText;
+  }
   return (spanish() ? HINTS_ES[hint.id] : undefined) ?? hint.text;
 }
 

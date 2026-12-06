@@ -30,6 +30,7 @@ import {
   CUSTOMER_LESSON_ES,
   FIRST_DAY_TASKS_ES,
   HINTS_ES,
+  HINTS_TOUCH_ES,
 } from './content/hints.es';
 import { DETECTORS_ES } from './content/detectors.es';
 import { EVENTS_ES } from './content/events.es';
@@ -169,6 +170,31 @@ describe('Spanish tutorial', () => {
     expect(Object.keys(FIRST_DAY_TASKS_ES).sort()).toEqual(
       FIRST_DAY_TASKS.map((task) => task.id).sort(),
     );
+  });
+
+  it('has Spanish touch wording for every hint with touch wording', () => {
+    expect(Object.keys(HINTS_TOUCH_ES).sort()).toEqual(
+      HINTS.filter((h) => h.touchText)
+        .map((h) => h.id)
+        .sort(),
+    );
+  });
+
+  it('names no key, click or hover while playing by touch (M3)', () => {
+    const keyish =
+      /WASD|\bspace\b|espacio|arrow|flecha|click|clic|point at|cursor|\bkeys?\b|tecla/i;
+    for (const language of ['en', 'es'] as const) {
+      setLanguage(language);
+      for (const hint of HINTS) {
+        expect(hintText(hint, true), `${language} ${hint.id}`).not.toMatch(
+          keyish,
+        );
+      }
+    }
+    // Without touch the key wording stays.
+    setLanguage('en');
+    const walk = HINTS.find((h) => h.id === 'run-walk')!;
+    expect(hintText(walk, false)).toMatch(keyish);
   });
 
   it('follows the language when asked', () => {

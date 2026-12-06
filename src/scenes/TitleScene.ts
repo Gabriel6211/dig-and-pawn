@@ -11,6 +11,7 @@ import { paletteColor } from '../ui/colors';
 import { Menu } from '../ui/Menu';
 import { createMenuButton, menuIcon, type MenuIcon } from '../ui/menuStyle';
 import { blockFontFor, PIXEL_FONT_BLOCK, pixelFontSize } from '../ui/pixelFont';
+import { usingTouch } from '../ui/touch';
 import { askOverMenu } from './ConfirmScene';
 import { MIN_WIDTH, px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
@@ -202,7 +203,8 @@ export class TitleScene extends Phaser.Scene {
         .bitmapText(0, 0, small.font, value, small.size)
         .setTint(paletteColor('o'));
     const versionText = corner(`v${version}`);
-    const hintText = corner(t('title.hint'));
+    // Touch has no arrows or Enter to mention (M3).
+    const hintText = corner(usingTouch() ? '' : t('title.hint'));
 
     // The F9 debug panel can import or reset a save while this is open.
     const unsubscribe = gameStore.subscribe(() => {

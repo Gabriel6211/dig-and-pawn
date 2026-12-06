@@ -359,7 +359,11 @@ export class CalendarPanel {
     }
 
     const zone = scene.add.zone(x, y, w, h).setOrigin(0);
-    zone.on('pointerover', () => this.hover(index, true));
+    // Touch has no hover: a tap selects the day and shows it (M3), so the
+    // page doesn't lift as the finger lands and drop as it lifts.
+    zone.on('pointerover', (pointer: Phaser.Input.Pointer) => {
+      if (!pointer.wasTouch) this.hover(index, true);
+    });
     zone.on('pointerout', () => this.hover(index, false));
     makeClickable(zone, {
       onClick: () => {

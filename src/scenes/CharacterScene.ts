@@ -146,7 +146,9 @@ export class CharacterScene extends Phaser.Scene {
       },
     );
     makeClickable(area, { onClick: () => button.press() });
-    area.on('pointerover', () => button.emit('hover'));
+    area.on('pointerover', (pointer: Phaser.Input.Pointer) => {
+      if (!pointer.wasTouch) button.emit('hover'); // touch has no hover (M3)
+    });
     area.on('pointerout', () => button.emit('unhover'));
     button.on('focuschange', () => {
       const tag = button.isFocused ? 'walk-down' : 'idle-down';

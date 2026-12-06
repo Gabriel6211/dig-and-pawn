@@ -23,6 +23,7 @@ import { gameStore } from '../systems/gameStore';
 import { findJuice, strikeJuice } from '../systems/juice';
 import type { HintFacts } from '../systems/onboarding';
 import { createRng, type Rng } from '../systems/rng';
+import type { Button } from '../ui/Button';
 import { makeSceneClickable } from '../ui/clickable';
 import { paletteColor as color, RARITY_COLORS } from '../ui/colors';
 import { HUD_BAND_HEIGHT, HUD_BOTTOM_HEIGHT } from '../ui/hud';
@@ -32,7 +33,9 @@ import {
   ItemSlot,
   itemSlotScale,
 } from '../ui/itemArt';
+import { createMenuButton } from '../ui/menuStyle';
 import { bodyFontFor, PIXEL_FONT } from '../ui/pixelFont';
+import { usingTouch } from '../ui/touch';
 import { generatePixelTexture, uiArtScale } from '../ui/uiKit';
 import { burst, flash, shake } from './effects';
 import { fontSize, placeBeside, px, uiScale } from './layout';
@@ -47,6 +50,8 @@ import { SceneKey, type DigData } from './sceneKeys';
  */
 const DIAL_RADIUS = 74;
 const STEP_RADIUS = 70;
+/** The Give up button under the dial, with touch (M3). */
+const GIVE_UP = { width: 80, height: 22, gap: 8 };
 const STEP_WIDTH = 5;
 /** Gap between two step pieces, in degrees. */
 const STEP_GAP_DEG = 6;
@@ -123,6 +128,8 @@ export class DigScene extends Phaser.Scene {
   private a = 1;
   /** The dial's resting centre; a miss shakes it around this. */
   private centre = { x: 0, y: 0 };
+  /** Touch has no Esc, so a button gives up the dig (M3); null with keys. */
+  private giveUp: Button | null = null;
 
   /** Everything on the dial moves together (a miss shakes it). */
   private dial!: Phaser.GameObjects.Container;
@@ -186,6 +193,17 @@ export class DigScene extends Phaser.Scene {
       .setOrigin(0.5, 1)
       .setAlpha(0);
     this.banner = this.createBanner();
+    this.giveUp = usingTouch()
+      ? createMenuButton(this, 0, 0, k, {
+          label: t('dig.giveUp'),
+          look: 'paper',
+          width: GIVE_UP.width,
+          height: GIVE_UP.height,
+          cap: 10,
+          onClick: () => this.abandon(),
+        })
+      : null;
+    const below = this.giveUp ? px(GIVE_UP.gap + GIVE_UP.height, k) : 0;
 
     // Beside the player (right if it fits, else left, else above or below),
     // between the run's HUD bands.
@@ -202,7 +220,7 @@ export class DigScene extends Phaser.Scene {
       };
       const box = placeBeside(
         boxWidth,
-        above + size,
+        above + size + below,
         this.digData.playerOnScreen(),
         area,
         px(CLEAR_GAP, k),
@@ -219,6 +237,10 @@ export class DigScene extends Phaser.Scene {
       );
       this.wordY = box.y - px(2, k);
       this.word.setPosition(this.centre.x, this.wordY);
+      this.giveUp?.setPosition(
+        this.centre.x,
+        this.centre.y + size / 2 + below - px(GIVE_UP.height / 2, k),
+      );
     });
 
     this.drawRings();
@@ -301,17 +323,26 @@ export class DigScene extends Phaser.Scene {
       // Holding Space doesn't count: one press per key press.
       if (!event.repeat) this.press(event.timeStamp);
     });
-    keyboard.on('keydown-ESC', () => {
-      if (this.done) return;
-      abandon(this.dig);
-      this.close();
-    });
+    keyboard.on('keydown-ESC', () => this.abandon());
     makeSceneClickable(this, () => !this.done);
     this.input.on(
       Phaser.Input.Events.POINTER_DOWN,
-      (pointer: Phaser.Input.Pointer) =>
-        this.press(pointer.event?.timeStamp ?? performance.now()),
+      (
+        pointer: Phaser.Input.Pointer,
+        over: Phaser.GameObjects.GameObject[],
+      ) => {
+        // A tap on Give up isn't a dig press.
+        if (this.giveUp && over.includes(this.giveUp)) return;
+        this.press(pointer.event?.timeStamp ?? performance.now());
+      },
     );
+  }
+
+  /** Gives up the dig: the item stays in the ground. */
+  private abandon(): void {
+    if (this.done) return;
+    abandon(this.dig);
+    this.close();
   }
 
   /**

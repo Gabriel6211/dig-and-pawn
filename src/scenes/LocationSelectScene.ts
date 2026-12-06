@@ -34,6 +34,7 @@ import {
 import type { ItemDef } from '../types/items';
 import type { LocationDef } from '../types/locations';
 import { makeClickable } from '../ui/clickable';
+import { TapPeek } from '../ui/tapPeek';
 import { Button, drawPixelIcon } from '../ui/Button';
 import { COLORS, paletteColor, RARITY_COLORS } from '../ui/colors';
 import { HUD_BAND_HEIGHT, HUD_MARGIN } from '../ui/hud';
@@ -120,6 +121,8 @@ export class LocationSelectScene extends Phaser.Scene {
   private k = 1;
   private selected: LocationDef = LOCATIONS[0];
   private hovered: LocationDef | null = null;
+  /** Touch: a tap on a find shows its name until a tap elsewhere (M3). */
+  private findPeek!: TapPeek<() => void>;
   private places: Place[] = [];
   private animations: {
     sprite: Phaser.GameObjects.Sprite;
@@ -156,6 +159,9 @@ export class LocationSelectScene extends Phaser.Scene {
 
   create(): void {
     this.k = uiScale(this.scale.width, this.scale.height);
+    this.findPeek = new TapPeek(this, (showName) =>
+      showName ? showName() : this.itemName.setText(''),
+    );
     // The sea at the picture's edges goes on for ever.
     this.cameras.main.setBackgroundColor(paletteColor('B'));
     this.createMap();
@@ -357,7 +363,10 @@ export class LocationSelectScene extends Phaser.Scene {
         this.select(location);
       },
     });
-    object.on('pointerover', () => this.hover(location));
+    // Touch has no hover: a tap selects the place straight away (M3).
+    object.on('pointerover', (pointer: Phaser.Input.Pointer) => {
+      if (!pointer.wasTouch) this.hover(location);
+    });
     object.on('pointerout', () => {
       if (this.hovered === location) this.hover(null);
     });
@@ -698,17 +707,24 @@ export class LocationSelectScene extends Phaser.Scene {
       this.details.add([icon, frame]);
     }
     const zone = this.add.zone(x, y, size, size).setOrigin(0).setInteractive();
-    zone.on('pointerover', () =>
+    const showName = () =>
       this.itemName
         .setText(
           found
             ? itemName(item)
             : t('map.notFound', { rarity: t(`rarity.${item.rarity}`) }),
         )
-        .setTint(RARITY_COLORS[item.rarity]),
+        .setTint(RARITY_COLORS[item.rarity]);
+    zone.on('pointerover', (pointer: Phaser.Input.Pointer) => {
+      if (this.findPeek.hovers(pointer)) showName();
+    });
+    zone.on('pointerout', (pointer: Phaser.Input.Pointer) => {
+      if (this.findPeek.hovers(pointer)) this.itemName.setText('');
+    });
+    zone.on('pointerdown', (pointer: Phaser.Input.Pointer) =>
+      this.findPeek.tap(pointer, showName),
     );
-    zone.on('pointerout', () => this.itemName.setText(''));
-    this.details.add(zone);
+    this.details.add(this.findPeek.zone(zone));
   }
 
   private updateAction(): void {

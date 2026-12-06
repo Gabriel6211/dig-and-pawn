@@ -6,6 +6,7 @@ import { formatTime } from '../systems/run';
 import { estimateFor, estimateGuess } from '../systems/appraisal';
 import { gameStore } from '../systems/gameStore';
 import { makeClickable } from '../ui/clickable';
+import { TapPeek } from '../ui/tapPeek';
 import type { Button } from '../ui/Button';
 import { COLORS } from '../ui/colors';
 import { ITEM_SLOT_SIZE, ItemSlot, itemSlotScale } from '../ui/itemArt';
@@ -55,7 +56,8 @@ function scaledSizes(k: number, bagSize: number, choosing: boolean) {
   const cards = choosing
     ? 2 * (textRow + card.height) + px(16, k)
     : card.height;
-  const left = choosing ? buttonTop + buttonHeight : gridHeight;
+  // Both views have a button under the grid: Discard new, or Close (M3).
+  const left = buttonTop + buttonHeight;
   const contentHeight = Math.max(left, cards);
   return {
     columns,
@@ -107,7 +109,10 @@ export class BagScene extends Phaser.Scene {
   private tooltipY = 0;
   private emptyText!: Phaser.GameObjects.BitmapText;
   private timeText!: Phaser.GameObjects.BitmapText;
-  private discard: Button | null = null;
+  /** Under the grid: Discard new in the full-bag choice, Close in the view. */
+  private footer: Button | null = null;
+  /** Touch: the first tap on a slot selects it, the second drops it (M3). */
+  private peek!: TapPeek<number>;
   /**
    * UI scale the bag opened with, and its sizes. A resize only re-centres
    * the panel; the next opening picks up the new scale (restarting would
@@ -126,7 +131,7 @@ export class BagScene extends Phaser.Scene {
     this.openedAt = performance.now();
     this.closed = false;
     this.tooltip = null;
-    this.discard = null;
+    this.footer = null;
     this.selected = data.newItem ? this.cheapestSlot() : 0;
   }
 
@@ -184,7 +189,7 @@ export class BagScene extends Phaser.Scene {
     if (this.bagData.newItem) {
       newLabel = text(t('bag.newFind'), COLORS.gold);
       newCard = createItemCard(this, this.bagData.newItem, k);
-      this.discard = createMenuButton(this, 0, 0, k, {
+      this.footer = createMenuButton(this, 0, 0, k, {
         label: t('bag.discardNew'),
         look: 'danger',
         width: gridWidth / k,
@@ -192,21 +197,37 @@ export class BagScene extends Phaser.Scene {
         cap: 12,
         onClick: () => this.choose(this.bag.size),
       });
-      this.discard.on('hover', () => this.select(this.bag.size));
+      this.footer.on('hover', () => this.select(this.bag.size));
+    } else {
+      // Touch has no Tab, I or Esc to close the bag (M3).
+      this.footer = createMenuButton(this, 0, 0, k, {
+        label: t('bag.close'),
+        look: 'paper',
+        width: gridWidth / k,
+        height: BUTTON_HEIGHT,
+        cap: 12,
+        onClick: () => this.close(this.bag),
+      });
     }
+    this.peek = new TapPeek(this, (index) => {
+      if (index !== null) this.select(index);
+    });
 
-    // One invisible hit box per slot for the mouse: hover selects (and shows
-    // the tooltip), click picks it in the full-bag choice.
+    // One invisible hit box per slot: hover selects (and shows the tooltip),
+    // click picks it in the full-bag choice. Touch: tap, then tap again.
     const zones = Array.from({ length: this.bag.size }, (_, i) => {
       const zone = this.add.zone(0, 0, slot, slot).setOrigin(0);
       makeClickable(zone, {
         when: () => this.choosing && i < this.bag.items.length,
         onClick: (pointer) => {
-          if (this.isFresh(pointer.event?.timeStamp)) this.choose(i);
+          if (!this.isFresh(pointer.event?.timeStamp)) return;
+          if (this.peek.tap(pointer, i)) this.choose(i);
         },
       });
-      zone.on('pointerover', () => this.select(i));
-      return zone;
+      zone.on('pointerover', (pointer: Phaser.Input.Pointer) => {
+        if (this.peek.hovers(pointer)) this.select(i);
+      });
+      return this.peek.zone(zone);
     });
 
     onLayout(this, (width, height) => {
@@ -233,7 +254,7 @@ export class BagScene extends Phaser.Scene {
         const slot = this.slotPosition(i);
         zone.setPosition(slot.x, slot.y);
       });
-      this.discard?.setPosition(
+      this.footer?.setPosition(
         this.gridX + Math.floor(gridWidth / 2),
         this.gridY + size.buttonTop + Math.floor(size.buttonHeight / 2),
       );
@@ -403,7 +424,7 @@ export class BagScene extends Phaser.Scene {
         .setPosition(x, y)
         .setItem(item ? itemDefOf(item) : null);
     }
-    this.discard?.setFocused(this.selected === this.bag.size);
+    this.footer?.setFocused(this.selected === this.bag.size);
 
     this.tooltip?.destroy();
     this.tooltip = null;
