@@ -236,7 +236,7 @@ export class SettingsScene extends Phaser.Scene {
 
     text(CONTROLS_X, 86, t('settings.controls'), PAPER.red);
     CONTROLS.forEach(([name, keys], i) => {
-      const y = 120 + i * 30;
+      const y = 120 + i * 26; // leaves room for the two buttons below
       const label = text(CONTROLS_X, y, t(name), PAPER.label);
       const value = text(0, y, t(keys));
       value.x = panelWidth - s(24) - Math.ceil(value.width);
