@@ -69,7 +69,7 @@ export function valueRange(
   sold: number,
   defs: readonly ItemDef[] = ITEMS,
 ): { low: number; high: number } {
-  const value = estimatedValue(item, {}, defs);
+  const value = estimatedValue(item, defs);
   const width = rangeWidth(appraisalLevel, sold);
   const spot = rangeSpot(item);
   return {
@@ -85,7 +85,7 @@ export function estimateFor(
   defs: readonly ItemDef[] = ITEMS,
 ): Estimate {
   if (isValueKnown(item, defs)) {
-    return { kind: 'exact', value: estimatedValue(item, {}, defs) };
+    return { kind: 'exact', value: estimatedValue(item, defs) };
   }
   // Appraisal 1 unlocks ranges; each level after it narrows them.
   const level = getModifiers(state).appraisal;

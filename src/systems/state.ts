@@ -22,9 +22,10 @@ import { STARTING_DETECTOR_ID } from '../data/detectors';
 import { DEFAULT_CHARACTER, type CharacterId } from '../data/characters';
 import type { Language } from '../i18n';
 import { DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME } from './audioSettings';
+import type { StorageSort } from './shop';
 
 /** The save format version. Bump it whenever GameState's shape changes. */
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 
 /** An item on a shop shelf, with the price the player chose. */
 export interface DisplayedItem {
@@ -83,6 +84,8 @@ export interface Settings {
   confirmPurchases: boolean;
   /** null = not chosen yet: follow the browser's language (T1). */
   language: Language | null;
+  /** How the shop's storage is sorted (the S key), kept across reloads. */
+  storageSort: StorageSort;
 }
 
 /** The tutorial's progress (R2, src/data/hints.ts). */
@@ -158,6 +161,7 @@ export function createNewGame(): GameState {
       reduceMotion: false,
       confirmPurchases: true,
       language: null,
+      storageSort: 'newest',
     },
   };
 }

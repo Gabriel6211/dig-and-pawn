@@ -247,6 +247,10 @@ export function customerArrivals(
 /** How the player sorts storage (the backroom) on screen. */
 export type StorageSort = 'newest' | 'rarity';
 
+export function isStorageSort(value: unknown): value is StorageSort {
+  return value === 'newest' || value === 'rarity';
+}
+
 /**
  * Storage's order on screen. 'newest' (the default): newest finds first, so
  * the last run's items are top-left, rarest first within the same day.
@@ -269,6 +273,6 @@ export function backroomOrder(
       (a, b) => rank(b) - rank(a) || b.foundDay - a.foundDay,
     );
   }
-  const byRarity = sortByRarity(items, {}, defs);
+  const byRarity = sortByRarity(items, defs);
   return byRarity.sort((a, b) => b.foundDay - a.foundDay);
 }

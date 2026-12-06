@@ -11,7 +11,7 @@ import type { Rng } from './rng';
 import { formatTime } from './run';
 import type { GameState } from './state';
 import { getModifiers } from './upgrades';
-import { estimatedValue, type ValueModifiers } from './value';
+import { estimatedValue } from './value';
 
 /** What happened during one run, shown on the summary screen. */
 export interface RunStats {
@@ -27,7 +27,6 @@ export interface RunStats {
  */
 export function sortByRarity(
   items: readonly ItemInstance[],
-  modifiers: ValueModifiers = {},
   defs: readonly ItemDef[] = ITEMS,
 ): ItemInstance[] {
   const rank = (item: ItemInstance): number => {
@@ -37,21 +36,16 @@ export function sortByRarity(
   };
   return [...items].sort(
     (a, b) =>
-      rank(b) - rank(a) ||
-      estimatedValue(b, modifiers, defs) - estimatedValue(a, modifiers, defs),
+      rank(b) - rank(a) || estimatedValue(b, defs) - estimatedValue(a, defs),
   );
 }
 
 /** The summed estimated value of the items, in whole dollars. */
 export function totalValue(
   items: readonly ItemInstance[],
-  modifiers: ValueModifiers = {},
   defs: readonly ItemDef[] = ITEMS,
 ): number {
-  return items.reduce(
-    (sum, item) => sum + estimatedValue(item, modifiers, defs),
-    0,
-  );
+  return items.reduce((sum, item) => sum + estimatedValue(item, defs), 0);
 }
 
 /**

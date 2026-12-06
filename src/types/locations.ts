@@ -27,8 +27,6 @@ export interface LocationDef {
    * enough.
    */
   requiresDetectorId?: string;
-  /** Multiplies the run length: 1 = unchanged, 0.8 = 20% shorter. */
-  runSecondsModifier: number;
   /**
    * How hard the ground is to dig (P4): multiplies the dig cursor's speed, so harder ground
    * gives less time to hit each zone. 1 = soft beach sand, 1.2 = 20% faster.

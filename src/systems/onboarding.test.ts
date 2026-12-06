@@ -19,7 +19,9 @@ import {
   hintsThisVisit,
   lessonPlace,
   markSeen,
+  restartTutorial,
   rollFirstFind,
+  tutorialRunning,
   type HintFacts,
 } from './onboarding';
 import { isAutoPriced, recordReaction } from './pricing';
@@ -336,5 +338,21 @@ describe('the first find', () => {
     expect(misses).toBeGreaterThan(DIG_CONDITION_AFTER_MISSES.length);
     expect(dig.status).toBe('found');
     expect(dig.condition).toBe(FIRST_FIND_MIN_CONDITION);
+  });
+});
+
+describe('restartTutorial', () => {
+  it('shows the hints again in a game under way, after Skip tutorial too', () => {
+    const state: GameState = {
+      ...createNewGame(),
+      day: 9,
+      stats: { runs: 8, itemsFound: 20, totalEarned: 900, totalTips: 4 },
+      onboarding: { seen: HINTS.map((h) => h.id), skipped: true },
+    };
+    expect(tutorialRunning(state)).toBe(false);
+    expect(step(state, { screen: 'Run' })).toBeNull();
+    restartTutorial(state);
+    expect(tutorialRunning(state)).toBe(true);
+    expect(step(state, { screen: 'Run' })).toBe('run-walk');
   });
 });

@@ -131,6 +131,15 @@ export function hintsThisVisit(
   return hints.filter((h) => !h.later || lessonOf(h) === shownLesson);
 }
 
+/**
+ * "Replay tutorial" (Settings): every hint can show again. Hints tied to the
+ * very first day (Welcome, Go detecting...) still only show while that's true,
+ * so a game under way replays the rest. Call inside gameStore.update().
+ */
+export function restartTutorial(state: GameState): void {
+  state.onboarding = { seen: [], skipped: false };
+}
+
 /** Marks hints as seen, for good. Call inside gameStore.update(). */
 export function markSeen(state: GameState, ids: readonly string[]): void {
   for (const id of ids) {

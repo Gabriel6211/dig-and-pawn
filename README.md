@@ -9,14 +9,7 @@ Built with [Phaser 3](https://phaser.io), TypeScript and Vite.
 **Play it:** https://dig-and-pawn.vercel.app (updates on every merge to `main`; every pull request gets its own preview link)
 
 How the game works lives in the code: tunable numbers in `src/data/balance.ts`, content in
-`src/data/`. ### Adding text
-
-Put the English in `src/i18n/en.ts` and the Spanish in `src/i18n/es.ts` under the same key (the
-build fails if one is missing), then use `t('key')` while building the scene. `{name}` is a
-placeholder: `t('key', { name })`. For a new letter, add it to `CHARS` in `scripts/build-font.mjs`
-and run that script.
-
-Design decisions are explained in each PR's description.
+`src/data/`. Design decisions are explained in each PR's description.
 
 ## Run it
 

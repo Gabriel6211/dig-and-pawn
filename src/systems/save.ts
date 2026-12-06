@@ -30,6 +30,7 @@ import { isLanguage } from '../i18n';
 import { cleanNotes } from './pricing';
 import { discoveredFrom } from './collection';
 import { readDetectors } from './detectors';
+import { isStorageSort } from './shop';
 import type { StorageAdapter } from './storage';
 
 export const SAVE_KEY = 'dig-and-pawn.save';
@@ -85,6 +86,12 @@ export const MIGRATIONS: Record<number, Migration> = {
   // v10: character. Nothing to change: readState() gives a save without it
   // the default one.
   9: (save) => save,
+  // v11 (C8): the storage sort, until now forgotten on reload. Newest first,
+  // as it always opened. A save with no settings is left alone, as in v3.
+  10: (save) =>
+    isRecord(save.settings)
+      ? { ...save, settings: { storageSort: 'newest', ...save.settings } }
+      : save,
 };
 
 /** The text we store: plain JSON. */
@@ -405,6 +412,10 @@ function readState(raw: Record<string, unknown>): GameState {
       ),
       // A language this version doesn't have mustn't cost the whole save.
       language: isLanguage(settings.language) ? settings.language : null,
+      // Nor a sort it doesn't have.
+      storageSort: isStorageSort(settings.storageSort)
+        ? settings.storageSort
+        : fresh.settings.storageSort,
     },
   };
 }

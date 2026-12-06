@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { gameStore } from '../systems/gameStore';
+import { LocalStorageAdapter } from '../systems/storage';
+import { claimSave, newTabId, takenByOtherTab } from '../systems/tabGuard';
 import { isTouchDevice, needsRotate, usingTouch } from '../ui/touch';
 import { togglePause } from './PauseScene';
 import { SceneKey } from './sceneKeys';
@@ -18,8 +20,12 @@ import { SceneKey } from './sceneKeys';
  *   "interrupted"; it's resumed when the page shows and on the next touch.
  * - No long-press menu on the canvas while playing by touch, and no pinch
  *   zoom on iOS (it ignores the viewport tag's no-zoom; style.css does the rest).
+ * - Another tab of the game: the newest one owns the save, the older ones
+ *   stop saving and say so (systems/tabGuard.ts).
  */
 export function watchBrowser(game: Phaser.Game): void {
+  watchOtherTabs(game);
+
   const checkOrientation = () => {
     const { width, height } = document.documentElement.getBoundingClientRect();
     const upright = needsRotate(width, height, isTouchDevice());
@@ -56,6 +62,34 @@ export function watchBrowser(game: Phaser.Game): void {
   });
   // Safari's own pinch event; preventing it stops the page zooming.
   document.addEventListener('gesturestart', (event) => event.preventDefault());
+}
+
+/**
+ * Claims the save for this tab, and steps aside for good when a newer tab
+ * claims it or saves: no more saving, everything paused under the "Open in
+ * another tab" screen. The 'storage' event only reaches the OTHER tabs.
+ */
+function watchOtherTabs(game: Phaser.Game): void {
+  const tabId = newTabId();
+  claimSave(new LocalStorageAdapter(), tabId);
+  window.addEventListener('storage', (event) => {
+    if (gameStore.isLockedOut || !takenByOtherTab(event, tabId)) return;
+    if (!isLocalStorage(event.storageArea)) return; // sessionStorage: not ours
+    gameStore.lockOut();
+    for (const scene of game.scene.getScenes(true)) {
+      if (scene.scene.key !== SceneKey.Rotate) scene.scene.pause();
+    }
+    game.sound.pauseAll();
+    game.scene.start(SceneKey.OtherTab);
+  });
+}
+
+function isLocalStorage(area: Storage | null): boolean {
+  try {
+    return area === window.localStorage;
+  } catch {
+    return false; // localStorage blocked: no save to share anyway
+  }
 }
 
 /**

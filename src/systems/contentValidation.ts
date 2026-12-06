@@ -160,7 +160,36 @@ export function validateContent({
       }
     }
   }
+  errors.push(...prerequisiteCycles(upgrades));
 
+  return errors;
+}
+
+/**
+ * Upgrades that can never be bought because they need each other, directly
+ * (A needs B, B needs A) or round a longer loop. One message per loop, naming
+ * its upgrades in order. An upgrade needing itself is reported above instead.
+ */
+function prerequisiteCycles(upgrades: readonly UpgradeDef[]): string[] {
+  const byId = new Map(upgrades.map((upgrade) => [upgrade.id, upgrade]));
+  const done = new Set<string>();
+  const errors: string[] = [];
+  // Depth-first search; `path` is the chain being followed right now.
+  const visit = (id: string, path: string[]) => {
+    const start = path.indexOf(id);
+    if (start >= 0) {
+      const loop = [...path.slice(start), id].map((step) => `"${step}"`);
+      errors.push(`upgrade prerequisites loop: ${loop.join(' needs ')}`);
+      return;
+    }
+    const upgrade = byId.get(id);
+    if (done.has(id) || !upgrade) return;
+    for (const prerequisite of upgrade.prerequisites) {
+      if (prerequisite !== id) visit(prerequisite, [...path, id]);
+    }
+    done.add(id);
+  };
+  for (const upgrade of upgrades) visit(upgrade.id, []);
   return errors;
 }
 

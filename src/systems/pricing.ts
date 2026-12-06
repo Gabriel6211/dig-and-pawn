@@ -58,7 +58,7 @@ export function startingPrice(
   defs: readonly ItemDef[] = ITEMS,
 ): number {
   if (notes?.lastPrice !== undefined) return notes.lastPrice;
-  return isValueKnown(item, defs) ? estimatedValue(item, {}, defs) : 0;
+  return isValueKnown(item, defs) ? estimatedValue(item, defs) : 0;
 }
 
 /** The reaction to a price, from price ÷ the item's value. */
@@ -194,7 +194,7 @@ export function valuePercent(
   defs: readonly ItemDef[] = ITEMS,
 ): number | null {
   if (!isValueKnown(item, defs)) return null;
-  return Math.round((price / estimatedValue(item, {}, defs)) * 100);
+  return Math.round((price / estimatedValue(item, defs)) * 100);
 }
 
 /** What the notebook's verdict line says, by reaction. */

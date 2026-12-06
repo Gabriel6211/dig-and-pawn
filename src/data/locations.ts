@@ -12,7 +12,6 @@ export const LOCATIONS: readonly LocationDef[] = [
     description: 'Soft sand, lost jewellery and a lot of bottle caps.',
     tier: 1,
     unlockCost: TIER_UNLOCK_COSTS[1],
-    runSecondsModifier: 1,
     groundHardness: 1, // soft sand
     tidal: true,
     targetCount: 18,
@@ -57,7 +56,6 @@ export const LOCATIONS: readonly LocationDef[] = [
     unlockCost: TIER_UNLOCK_COSTS[2],
     // So much iron in the ground that you need a detector that ignores junk.
     requiresDetectorId: 'wide',
-    runSecondsModifier: 1,
     groundHardness: 1.2, // heavy clay
     targetCount: 24,
     junkRatio: 0.38,
@@ -98,7 +96,6 @@ export const LOCATIONS: readonly LocationDef[] = [
     unlockCost: TIER_UNLOCK_COSTS[3],
     // The best relics lie deep: you need a detector that reaches them.
     requiresDetectorId: 'deep',
-    runSecondsModifier: 1,
     groundHardness: 1.3, // stony
     targetCount: 28,
     junkRatio: 0.3,

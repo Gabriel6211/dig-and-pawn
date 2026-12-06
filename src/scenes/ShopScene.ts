@@ -27,7 +27,7 @@ import {
   verdictText,
   type QuickPrice,
 } from '../systems/pricing';
-import { backroomOrder, type StorageSort } from '../systems/shop';
+import { backroomOrder } from '../systems/shop';
 import {
   canOpenShop,
   moveShelfItem,
@@ -251,11 +251,10 @@ const INSPECT = {
 const handledEvents = new WeakSet<KeyboardEvent>();
 
 /**
- * How storage is sorted. Kept outside the scene so the choice is remembered
- * every time you come back to the shop (until the page is reloaded).
+ * The storage rarity filter (brief §4a). Kept outside the scene so the choice
+ * is remembered every time you come back to the shop (until the page is
+ * reloaded). The sort is in GameState.settings, so it survives a reload.
  */
-let storageSort: StorageSort = 'newest';
-/** The storage rarity filter (brief §4a), remembered the same way. */
 let rarityFilter: Rarity | null = null;
 
 type Selection =
@@ -1965,8 +1964,11 @@ export class ShopScene extends Phaser.Scene {
       this.selection.kind === 'backroom'
         ? this.items[this.selection.index]?.uid
         : undefined;
-    storageSort = storageSort === 'newest' ? 'rarity' : 'newest';
-    this.redraw();
+    gameStore.update((state) => {
+      const { settings } = state;
+      settings.storageSort =
+        settings.storageSort === 'newest' ? 'rarity' : 'newest';
+    }); // the shop redraws on every change (subscribe in create)
     const index = this.items.findIndex((item) => item.uid === selected);
     if (index >= 0) this.select({ kind: 'backroom', index });
   }
@@ -2391,6 +2393,7 @@ export class ShopScene extends Phaser.Scene {
       this.scene.restart(kept);
       return;
     }
+    const { storageSort } = state.settings;
     const all = backroomOrder(state.backroom, storageSort);
     this.items =
       rarityFilter === null

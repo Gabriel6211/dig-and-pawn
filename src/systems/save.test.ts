@@ -7,6 +7,7 @@ import {
   importSave,
   loadGame,
   migrate,
+  MIGRATIONS,
   runMigrations,
   SAVE_KEY,
   saveGame,
@@ -45,6 +46,7 @@ function playedGame(): GameState {
       reduceMotion: false,
       confirmPurchases: false,
       language: 'es',
+      storageSort: 'rarity',
     },
   };
 }
@@ -139,6 +141,7 @@ describe('migration', () => {
       reduceMotion: true,
       confirmPurchases: true, // newer saves without it ask too
       language: null,
+      storageSort: 'newest',
     });
   });
 
@@ -284,6 +287,43 @@ describe('migration', () => {
       backroom: [{ ...base.backroom[0], appraised: 'yes' }],
     };
     expect(migrate(JSON.parse(JSON.stringify(game)))).toBeNull();
+  });
+
+  it('v10 -> v11 (C8) sorts an old save newest first, keeping its settings', () => {
+    const v10Settings: Partial<GameState['settings']> = {
+      ...playedGame().settings,
+    };
+    delete v10Settings.storageSort;
+    const v10 = { ...playedGame(), version: 10, settings: v10Settings };
+    expect(MIGRATIONS[10](v10).settings).toEqual({
+      ...v10Settings,
+      storageSort: 'newest',
+    });
+    expect(migrate(v10)?.settings).toEqual({
+      ...v10Settings,
+      storageSort: 'newest',
+    });
+    // A v10 save with no settings at all still loads, with new-game ones.
+    const bare = { ...playedGame(), version: 10, settings: undefined };
+    expect(migrate(bare)?.settings.storageSort).toBe('newest');
+  });
+
+  it('keeps the storage sort through a save and load', () => {
+    const storage = new MemoryStorageAdapter();
+    saveGame(storage, playedGame());
+    expect(loadGame(storage).state.settings.storageSort).toBe('rarity');
+  });
+
+  it('drops a storage sort it does not know and keeps the rest of the save', () => {
+    const game = playedGame();
+    const odd = {
+      ...game,
+      settings: { ...game.settings, storageSort: 'price' },
+    };
+    expect(migrate(odd)).toEqual({
+      ...game,
+      settings: { ...game.settings, storageSort: 'newest' },
+    });
   });
 
   it('rejects a save with no way to migrate it', () => {

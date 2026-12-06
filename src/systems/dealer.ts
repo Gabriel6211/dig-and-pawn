@@ -12,7 +12,7 @@ import { ITEMS } from '../data/items';
 import type { ItemDef, ItemInstance } from '../types/items';
 import { stableFraction } from './rng';
 import type { GameState } from './state';
-import { estimatedValue, type ValueModifiers } from './value';
+import { estimatedValue } from './value';
 
 /** This item's dealer cut: a fixed fraction between DEALER_CUT_MIN and DEALER_CUT_MAX. */
 export function dealerCut(item: ItemInstance): number {
@@ -28,10 +28,9 @@ export function dealerCut(item: ItemInstance): number {
  */
 export function dealerPrice(
   item: ItemInstance,
-  modifiers: ValueModifiers = {},
   defs: readonly ItemDef[] = ITEMS,
 ): number {
-  const value = estimatedValue(item, modifiers, defs);
+  const value = estimatedValue(item, defs);
   return Math.max(MIN_ITEM_VALUE, Math.round(value * dealerCut(item)));
 }
 
@@ -54,13 +53,12 @@ export function isJunk(
 export function sellToDealer(
   state: GameState,
   uid: string,
-  modifiers: ValueModifiers = {},
   defs: readonly ItemDef[] = ITEMS,
 ): number | null {
   const index = state.backroom.findIndex((item) => item.uid === uid);
   if (index < 0) return null;
   const [item] = state.backroom.splice(index, 1);
-  const price = dealerPrice(item, modifiers, defs);
+  const price = dealerPrice(item, defs);
   state.money += price;
   state.stats.totalEarned += price;
   return price;
@@ -69,16 +67,12 @@ export function sellToDealer(
 /** What selling every junk item in the backroom would give: how many and for how much. */
 export function junkSale(
   backroom: readonly ItemInstance[],
-  modifiers: ValueModifiers = {},
   defs: readonly ItemDef[] = ITEMS,
 ): { count: number; earned: number } {
   const junk = backroom.filter((item) => isJunk(item, defs));
   return {
     count: junk.length,
-    earned: junk.reduce(
-      (sum, item) => sum + dealerPrice(item, modifiers, defs),
-      0,
-    ),
+    earned: junk.reduce((sum, item) => sum + dealerPrice(item, defs), 0),
   };
 }
 
@@ -89,10 +83,9 @@ export function junkSale(
  */
 export function sellAllJunk(
   state: GameState,
-  modifiers: ValueModifiers = {},
   defs: readonly ItemDef[] = ITEMS,
 ): { count: number; earned: number } {
-  const sale = junkSale(state.backroom, modifiers, defs);
+  const sale = junkSale(state.backroom, defs);
   state.backroom = state.backroom.filter((item) => !isJunk(item, defs));
   state.money += sale.earned;
   state.stats.totalEarned += sale.earned;

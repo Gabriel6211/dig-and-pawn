@@ -10,6 +10,7 @@
  *   scenes/transition.ts), so scenes don't need to call save() themselves.
  */
 import {
+  deserialize,
   loadGame,
   PREVIOUS_KEY,
   saveGame,
@@ -29,6 +30,8 @@ export class GameStore {
   private readonly listeners = new Set<Listener>();
   private readonly storage: StorageAdapter;
   private status: LoadStatus | null = null;
+  /** Another tab took over the save (tabGuard.ts): never write again. */
+  private lockedOut = false;
 
   constructor(storage: StorageAdapter) {
     this.storage = storage;
@@ -53,8 +56,20 @@ export class GameStore {
    * leaving the page while it loads must not write that over the real save (R1).
    */
   save(): boolean {
-    if (this.status === null) return false;
+    if (this.status === null || this.lockedOut) return false;
     return saveGame(this.storage, this.state);
+  }
+
+  /**
+   * Stops all saving until the page is reloaded: another tab now plays this
+   * save (see tabGuard.ts). The game keeps running; nothing it does is kept.
+   */
+  lockOut(): void {
+    this.lockedOut = true;
+  }
+
+  get isLockedOut(): boolean {
+    return this.lockedOut;
   }
 
   get(): Readonly<GameState> {
@@ -82,6 +97,7 @@ export class GameStore {
    */
   newGame(character: CharacterId): boolean {
     const old = this.state;
+    if (this.lockedOut) return false;
     if (hasProgress(old) && !this.storage.save(PREVIOUS_KEY, serialize(old))) {
       return false;
     }
@@ -90,6 +106,32 @@ export class GameStore {
       character,
       settings: { ...old.settings },
     });
+    this.save();
+    return true;
+  }
+
+  /** The game New game replaced (R1), or null if none is kept or it can't be read. */
+  previousGame(): GameState | null {
+    const text = this.storage.load(PREVIOUS_KEY);
+    return text === null ? null : deserialize(text);
+  }
+
+  /**
+   * Brings back the game New game replaced, keeping today's settings. The
+   * current game takes its place as the previous one, so this can be undone
+   * the same way; one with no progress is simply dropped. Returns false, and
+   * changes nothing, if there's no usable copy or the swap can't be written.
+   */
+  restorePrevious(): boolean {
+    const previous = this.previousGame();
+    if (!previous || this.lockedOut) return false;
+    const current = this.state;
+    if (!hasProgress(current)) {
+      this.storage.clear(PREVIOUS_KEY);
+    } else if (!this.storage.save(PREVIOUS_KEY, serialize(current))) {
+      return false;
+    }
+    this.replace({ ...previous, settings: { ...current.settings } });
     this.save();
     return true;
   }

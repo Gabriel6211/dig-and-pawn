@@ -9,16 +9,6 @@ import {
 import { ITEMS } from '../data/items';
 import type { ItemDef, ItemInstance } from '../types/items';
 
-/**
- * Player bonuses that change what items are worth. getModifiers(state) (C9)
- * returns this field too, so its result can be passed straight in. No upgrade
- * changes sell prices yet (P3), so callers still pass {}.
- */
-export interface ValueModifiers {
-  /** Multiplies every item's value (shop upgrades). 1 = no bonus. */
-  sellPriceMultiplier?: number;
-}
-
 /** Keeps a condition inside 0–100, so bad input can't make negative or extra value. */
 function clampCondition(condition: number): number {
   return Math.min(100, Math.max(0, condition));
@@ -45,13 +35,12 @@ export function conditionCurve(condition: number): number {
 
 /**
  * What a found item is worth, in whole dollars:
- * baseValue × RARITY_MULTIPLIER[rarity] × conditionCurve(condition) × sellPriceMultiplier.
+ * baseValue × RARITY_MULTIPLIER[rarity] × conditionCurve(condition).
  * The one place value is calculated: shop pricing, haggling and balancing all use it.
  * `items` is only there so tests can pass their own item list.
  */
 export function estimatedValue(
   item: ItemInstance,
-  modifiers: ValueModifiers = {},
   items: readonly ItemDef[] = ITEMS,
 ): number {
   const def = items.find((d) => d.id === item.defId);
@@ -60,8 +49,7 @@ export function estimatedValue(
   const value =
     def.baseValue *
     RARITY_MULTIPLIER[def.rarity] *
-    conditionCurve(item.condition) *
-    (modifiers.sellPriceMultiplier ?? 1);
+    conditionCurve(item.condition);
   return Math.max(MIN_ITEM_VALUE, Math.round(value));
 }
 
@@ -79,5 +67,5 @@ export function customerValue(
   tolerance = 0,
   items: readonly ItemDef[] = ITEMS,
 ): number {
-  return estimatedValue(item, {}, items) * (1 + tolerance);
+  return estimatedValue(item, items) * (1 + tolerance);
 }

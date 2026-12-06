@@ -7,8 +7,6 @@
  * A test checks every listed JSON against the export rules.
  */
 export const SPRITE_SHEETS = [
-  // Placeholder for A2's pipeline test; not exported from Aseprite. Redraw it.
-  'fx-coin-spin',
   // The two player characters, made by the owner and converted by
   // scripts/convert-detectorists.mjs (see CREDITS.md and docs/ART.md).
   'char-player-female',
