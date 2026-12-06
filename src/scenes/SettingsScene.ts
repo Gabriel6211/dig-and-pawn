@@ -13,6 +13,7 @@ import {
   type AudioChannel,
 } from '../systems/audioSettings';
 import { gameStore } from '../systems/gameStore';
+import { restartTutorial } from '../systems/onboarding';
 import type { Button } from '../ui/Button';
 import { COLORS } from '../ui/colors';
 import { Menu } from '../ui/Menu';
@@ -27,6 +28,7 @@ import {
   PAPER,
 } from '../ui/menuStyle';
 import { bodyFontFor } from '../ui/pixelFont';
+import { askOverMenu } from './ConfirmScene';
 import { px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
 import { SceneKey, type SettingsData } from './sceneKeys';
@@ -45,6 +47,8 @@ const WIDE_BUTTON = 256;
 const LEFT_CENTRE = 220;
 /** The controls list on the right: names, then keys on the right. */
 const CONTROLS_X = 472;
+/** Centre of the buttons under the controls list. */
+const RIGHT_CENTRE = (CONTROLS_X + PANEL_WIDTH - 24) / 2;
 
 /** The controls, for reading only (changing them would be its own task). */
 const CONTROLS: readonly (readonly [PlainKey, PlainKey])[] = [
@@ -59,7 +63,9 @@ const CONTROLS: readonly (readonly [PlainKey, PlainKey])[] = [
 
 /**
  * The settings screen (R1), opened from the title or the pause menu: volumes,
- * mute, reduce motion (A10), asking before buying, fullscreen and the controls. Everything but
+ * mute, reduce motion (A10), asking before buying, fullscreen and the controls,
+ * replaying the tutorial (R2) and bringing back the game New game replaced
+ * (R1, only shown while a copy is kept). Everything but
  * fullscreen is kept in GameState.settings; browsers only allow fullscreen
  * right after a click or key press, so it can't be restored on load.
  *
@@ -74,6 +80,7 @@ export class SettingsScene extends Phaser.Scene {
   private motionButton!: Button;
   private purchaseButton!: Button;
   private fullscreenButton!: Button;
+  private tutorialButton!: Button;
   /** UI scale (see uiScale in layout.ts); rebuilt when it changes. */
   private k = 1;
 
@@ -194,6 +201,18 @@ export class SettingsScene extends Phaser.Scene {
       WIDE_BUTTON,
       () => this.nextLanguage(),
     );
+    this.tutorialButton = button(
+      RIGHT_CENTRE,
+      333,
+      t('settings.replayTutorial'),
+      WIDE_BUTTON,
+      () => this.replayTutorial(),
+    );
+    const previous = gameStore.previousGame()
+      ? button(RIGHT_CENTRE, 382, t('settings.previousGame'), WIDE_BUTTON, () =>
+          this.askRestore(),
+        )
+      : null;
     const done = button(
       PANEL_WIDTH / 2,
       442,
@@ -209,6 +228,8 @@ export class SettingsScene extends Phaser.Scene {
       this.purchaseButton,
       this.fullscreenButton,
       language,
+      this.tutorialButton,
+      ...(previous ? [previous] : []),
       done,
     );
     new Menu(this, buttons);
@@ -258,6 +279,40 @@ export class SettingsScene extends Phaser.Scene {
   private close(): void {
     const { returnTo, pausedKeys } = this.from;
     this.scene.start(returnTo, { pausedKeys });
+  }
+
+  /** Every hint can show again; the label says it worked. */
+  private replayTutorial(): void {
+    gameStore.update(restartTutorial);
+    this.tutorialButton.setLabel(t('settings.tutorialRestarted'));
+  }
+
+  private askRestore(): void {
+    askOverMenu(
+      this,
+      {
+        title: t('restore.title'),
+        message: t('restore.message'),
+        yesLabel: t('restore.yes'),
+        noLabel: t('restore.no'),
+      },
+      () => this.restore(),
+    );
+  }
+
+  /**
+   * Swaps in the previous game and goes to the title, where Continue plays
+   * it. Scenes paused under Pause belong to the other game, so they stop, as
+   * when quitting to the title.
+   */
+  private restore(): void {
+    if (!gameStore.restorePrevious()) {
+      console.warn('[settings] the previous game could not be restored');
+      return;
+    }
+    for (const key of this.from.pausedKeys ?? []) this.scene.stop(key);
+    this.scene.stop(SceneKey.UI);
+    this.scene.start(SceneKey.Title);
   }
 
   private change(channel: AudioChannel, direction: 1 | -1): void {

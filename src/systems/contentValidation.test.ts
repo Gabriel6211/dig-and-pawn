@@ -55,7 +55,6 @@ function location(overrides: Partial<LocationDef> = {}): LocationDef {
     description: '',
     tier: 1,
     unlockCost: 0,
-    runSecondsModifier: 1,
     groundHardness: 1,
     targetCount: 10,
     junkRatio: 0,
@@ -248,6 +247,32 @@ describe('validateContent', () => {
       'upgrade "bag-1": lists itself as a prerequisite',
       'upgrade "bag-1": unknown prerequisite "bag-0"',
     ]);
+  });
+
+  it('catches upgrades that need each other', () => {
+    const at = (id: string, x: number, prerequisites: string[]) =>
+      upgrade({ id, x, prerequisites });
+    expect(check({ upgrades: [at('a', 0, ['b']), at('b', 1, ['a'])] })).toEqual(
+      ['upgrade prerequisites loop: "a" needs "b" needs "a"'],
+    );
+    expect(
+      check({
+        upgrades: [
+          at('a', 0, ['b']),
+          at('b', 1, ['c']),
+          at('c', 2, ['a']),
+          at('d', 3, ['a']),
+        ],
+      }),
+    ).toEqual([
+      'upgrade prerequisites loop: "a" needs "b" needs "c" needs "a"',
+    ]);
+    // Two upgrades needing the same one is a fork, not a loop.
+    expect(
+      check({
+        upgrades: [at('a', 0, []), at('b', 1, ['a']), at('c', 2, ['a', 'b'])],
+      }),
+    ).toEqual([]);
   });
 
   it('catches upgrades on the same or a fractional tree position', () => {

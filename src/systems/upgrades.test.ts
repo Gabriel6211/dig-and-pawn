@@ -25,7 +25,6 @@ import {
   nodeState,
   upgradeTier,
 } from './upgrades';
-import { estimatedValue } from './value';
 
 /** A new game that already owns these upgrades. */
 function owning(...ids: string[]): GameState {
@@ -138,7 +137,6 @@ describe('getModifiers', () => {
     expect(modifiers.detectorDepthCm).toBe(10);
     expect(modifiers.shovelAccuracy).toBeCloseTo(0.15);
     expect(modifiers.displaySlots).toBe(1);
-    expect(modifiers.sellPriceMultiplier).toBe(1);
   });
 
   it('multiplies { multiply } effects', () => {
@@ -149,14 +147,14 @@ describe('getModifiers', () => {
       description: '',
       cost: 1,
       prerequisites: [],
-      effects: [{ stat: 'sellPriceMultiplier', multiply }],
+      effects: [{ stat: 'rareFinds', multiply }],
       icon: 'upgrade-test',
       x: 0,
       y: 0,
     });
     const upgrades = [shopUpgrade('sign', 1.1), shopUpgrade('lights', 1.5)];
     const modifiers = getModifiers(owning('sign', 'lights'), upgrades);
-    expect(modifiers.sellPriceMultiplier).toBeCloseTo(1.65);
+    expect(modifiers.rareFinds).toBeCloseTo(1.65);
   });
 
   it('ignores ids that are no longer in the game', () => {
@@ -185,11 +183,6 @@ describe('every system reads its bonus from getModifiers', () => {
   it('Bag: Bigger Bag adds 2 slots per level', () => {
     expect(bagSize(createNewGame())).toBe(6);
     expect(bagSize(owning('bag-1', 'bag-2', 'bag-3'))).toBe(12);
-  });
-
-  it('Value: the modifiers can be passed straight to estimatedValue', () => {
-    const modifiers = getModifiers(createNewGame());
-    expect(estimatedValue(chain, modifiers)).toBe(estimatedValue(chain));
   });
 });
 

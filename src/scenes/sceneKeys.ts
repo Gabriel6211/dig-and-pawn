@@ -44,6 +44,7 @@ export const SceneKey = {
   Settings: 'Settings',
   MenuConfirm: 'MenuConfirm',
   Rotate: 'Rotate',
+  OtherTab: 'OtherTab',
 } as const;
 
 export type SceneKey = (typeof SceneKey)[keyof typeof SceneKey];

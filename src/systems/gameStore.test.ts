@@ -66,6 +66,40 @@ describe('save safety (R1)', () => {
     expect(deserialize(storage.load(SAVE_KEY)!)).toEqual(played());
   });
 
+  it('restores the previous game, keeping settings, and keeps this one', () => {
+    const { storage, store } = loadedStore();
+    store.newGame('female');
+    store.update((s) => {
+      s.money = 7; // some progress in the new game
+      s.settings.muted = true;
+    });
+    const newer = structuredClone(store.get());
+    expect(store.previousGame()).toEqual(played());
+    expect(store.restorePrevious()).toBe(true);
+    const restored = { ...played(), settings: newer.settings };
+    expect(store.get()).toEqual(restored);
+    expect(deserialize(storage.load(SAVE_KEY)!)).toEqual(restored);
+    expect(store.previousGame()).toEqual(newer);
+  });
+
+  it('drops a new game with no progress instead of keeping it', () => {
+    const { storage, store } = loadedStore();
+    store.newGame('female');
+    expect(store.restorePrevious()).toBe(true);
+    expect(store.get()).toEqual(played());
+    expect(storage.load(PREVIOUS_KEY)).toBeNull();
+    expect(store.restorePrevious()).toBe(false);
+  });
+
+  it('changes nothing without a usable previous game', () => {
+    const { storage, store } = loadedStore();
+    expect(store.restorePrevious()).toBe(false);
+    storage.save(PREVIOUS_KEY, 'not a save');
+    expect(store.previousGame()).toBeNull();
+    expect(store.restorePrevious()).toBe(false);
+    expect(store.get()).toEqual(played());
+  });
+
   it('does not replace the copy with an empty game', () => {
     const { storage, store } = loadedStore();
     store.newGame('female');

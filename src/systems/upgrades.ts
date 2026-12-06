@@ -32,7 +32,6 @@ export const NO_MODIFIERS: Readonly<Modifiers> = {
   rareFinds: 1,
   priceTolerance: 0,
   cleaning: 0,
-  sellPriceMultiplier: 1,
   appraisal: 0,
 };
 

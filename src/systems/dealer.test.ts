@@ -52,14 +52,6 @@ describe('dealerPrice', () => {
     // bottle-cap: $1 → 30-50% would round to $0.
     expect(dealerPrice(item('a', 'bottle-cap'))).toBe(1);
   });
-
-  it('applies sell-price modifiers through the value', () => {
-    // gold-chain mint = $100; ×1.5 = $150.
-    const chain = item('a', 'gold-chain');
-    expect(dealerPrice(chain, { sellPriceMultiplier: 1.5 })).toBe(
-      Math.round(150 * dealerCut(chain)),
-    );
-  });
 });
 
 describe('isJunk', () => {

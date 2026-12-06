@@ -34,7 +34,6 @@ const TEST_LOCATION: LocationDef = {
   description: '',
   tier: 1,
   unlockCost: 0,
-  runSecondsModifier: 1,
   groundHardness: 1,
   targetCount: 10,
   junkRatio: 0.4,
@@ -97,11 +96,6 @@ describe('rollTarget', () => {
     expect(rareOrBetter(deep)).toBeGreaterThan(rareOrBetter(shallow) * 1.5);
     expect(deep.legendary).toBeGreaterThan(shallow.legendary * 2);
     expect(deep.common).toBeLessThan(shallow.common);
-  });
-
-  it('reduces junk with discrimination', () => {
-    expect(shares(0, { discrimination: 0.5 }).junk).toBeCloseTo(0.2, 1);
-    expect(shares(0, { discrimination: 1 }).junk).toBe(0);
   });
 
   it('gives the same item for the same seed', () => {

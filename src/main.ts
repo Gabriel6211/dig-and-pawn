@@ -22,6 +22,7 @@ import { HintScene } from './scenes/HintScene';
 import { UIScene } from './scenes/UIScene';
 import { UpgradesScene } from './scenes/UpgradesScene';
 import { RotateScene } from './scenes/RotateScene';
+import { OtherTabScene } from './scenes/OtherTabScene';
 import { watchBrowser } from './scenes/browserWatch';
 import { MIN_HEIGHT, MIN_WIDTH } from './scenes/layout';
 import { setLanguage } from './i18n';
@@ -96,6 +97,7 @@ const game = new Phaser.Game({
     SettingsScene,
     new ConfirmScene(SceneKey.MenuConfirm),
     RotateScene, // "turn your phone sideways", over everything (M1)
+    OtherTabScene, // another tab took over the save: over everything
   ],
 });
 

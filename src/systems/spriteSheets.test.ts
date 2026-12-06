@@ -102,7 +102,7 @@ describe('spriteOrigin', () => {
   });
 
   it('centres effects', () => {
-    expect(spriteOrigin('fx-coin-spin')).toEqual({ x: 0.5, y: 0.5 });
+    expect(spriteOrigin('fx-sparkle')).toEqual({ x: 0.5, y: 0.5 });
   });
 
   it('places tiles and icons by their top-left corner', () => {

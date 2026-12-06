@@ -9,8 +9,6 @@ import type { Rng, WeightedEntry } from './rng';
  * passed straight in.
  */
 export interface LootModifiers {
-  /** 0 (none) to 1 (perfect): the share of junk the detector filters out. */
-  discrimination?: number;
   /** Multiplies a rarity's odds once per step above common (P8; 1 = unchanged). */
   rareFinds?: number;
 }
@@ -19,7 +17,7 @@ export interface LootModifiers {
  * Rolls what one buried target contains. Pure: the same inputs and the same
  * rng seed always give the same item, which makes loot easy to test and balance.
  *
- * 1. Junk first: chance = location.junkRatio × (1 − discrimination), fading
+ * 1. Junk first: chance = location.junkRatio, fading
  *    to 0 at JUNK_FADE_DEPTH_CM. Only junk buried at this depth can drop.
  * 2. Otherwise a rarity, by the location's weights, shifted up for deeper
  *    targets (see rarityWeightsAtDepth).
@@ -37,11 +35,8 @@ export function rollTarget(
   const fits = (item: ItemDef) =>
     item.depthRange[0] <= depthCm && depthCm <= item.depthRange[1];
 
-  const discrimination = clamp01(modifiers.discrimination ?? 0);
   const junkChance =
-    location.junkRatio *
-    (1 - discrimination) *
-    clamp01(1 - depthCm / JUNK_FADE_DEPTH_CM);
+    location.junkRatio * clamp01(1 - depthCm / JUNK_FADE_DEPTH_CM);
   const fittingJunk = pool.filter((item) => item.junk && fits(item));
   if (fittingJunk.length > 0 && rng.float() < junkChance) {
     return rng.pick(fittingJunk);

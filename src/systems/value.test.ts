@@ -87,7 +87,7 @@ describe('conditionCurve', () => {
 describe('estimatedValue', () => {
   it('multiplies base value by the rarity multiplier at mint', () => {
     for (const rarity of RARITIES) {
-      expect(estimatedValue(found(rarity, 100), {}, TEST_ITEMS)).toBe(
+      expect(estimatedValue(found(rarity, 100), TEST_ITEMS)).toBe(
         10 * RARITY_MULTIPLIER[rarity],
       );
     }
@@ -95,28 +95,18 @@ describe('estimatedValue', () => {
 
   it('applies the condition curve and rounds to whole dollars', () => {
     // 10 × 5 (rare) × 0.524 = 26.2
-    expect(estimatedValue(found('rare', 65), {}, TEST_ITEMS)).toBe(26);
+    expect(estimatedValue(found('rare', 65), TEST_ITEMS)).toBe(26);
     // 10 × 30 (legendary) × 0.164 = 49.3
-    expect(estimatedValue(found('legendary', 30), {}, TEST_ITEMS)).toBe(49);
+    expect(estimatedValue(found('legendary', 30), TEST_ITEMS)).toBe(49);
   });
 
   it('gives a broken item its scrap value', () => {
     // 10 × 30 × 0.05 = 15
-    expect(estimatedValue(found('legendary', 0), {}, TEST_ITEMS)).toBe(15);
-  });
-
-  it('applies the sell price multiplier', () => {
-    expect(
-      estimatedValue(
-        found('epic', 100),
-        { sellPriceMultiplier: 1.25 },
-        TEST_ITEMS,
-      ),
-    ).toBe(150);
+    expect(estimatedValue(found('legendary', 0), TEST_ITEMS)).toBe(15);
   });
 
   it('is never below $1', () => {
-    expect(estimatedValue(found('common', 0), {}, TEST_ITEMS)).toBe(1);
+    expect(estimatedValue(found('common', 0), TEST_ITEMS)).toBe(1);
   });
 
   it('uses the real item data by default', () => {
@@ -127,7 +117,7 @@ describe('estimatedValue', () => {
   });
 
   it('throws for an unknown item id', () => {
-    expect(() => estimatedValue(found('nope', 100), {}, TEST_ITEMS)).toThrow(
+    expect(() => estimatedValue(found('nope', 100), TEST_ITEMS)).toThrow(
       /nope/,
     );
   });

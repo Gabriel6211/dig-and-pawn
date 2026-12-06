@@ -28,7 +28,6 @@ export type ModifierStat =
   | 'groundHardness'
   | 'tidalTargets'
   | 'rareFinds'
-  | 'sellPriceMultiplier'
   | 'appraisal';
 
 /** One effect of an upgrade, set or daily event: add to a stat, or multiply it. */

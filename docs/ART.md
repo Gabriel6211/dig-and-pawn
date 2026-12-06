@@ -92,7 +92,7 @@ mismatched pixel sizes next to the rest.
 | Run maps             | **one picture per location**      | 1920x1080 pixel art each, drawn at 2x. See [Maps](#maps-tiled).                                                                       |
 | Characters           | **frame 72x72, about 65 px tall** | The player is 96x72 (AI sheets, converted; see [The player sprite](#the-player-sprite)). Customers: same size, from an AI sheet (A6). |
 | Item icons           | **24x24 art, drawn at 2x**        | A5's icons, drawn at a whole 2x since F8 (48x48 on screen). New or redrawn icons may use 48x48 art at 1x for finer detail.            |
-| Upgrade icons        | **24x24 art, drawn at 2x**        | One per upgrade track (all levels share it), 48x48 in the upgrade tree's slots. Same rules as item icons (A7).                        |
+| Upgrade icons        | **16x16 art, whole scale**        | One per upgrade track (all levels share it), at the biggest whole scale that fits the tree's tag (A11).                               |
 | Small UI icons       | **8x8 art, drawn at 4x**          | Money, time, bag in the top band: 32x32, next to 2x text (A7). See [UI kit](#ui-kit).                                                 |
 | Font                 | **m5x7**, drawn at **2x**         | Capitals 7 px, 2 px descenders; each font pixel a 2x2 block so text stays readable (F8). See [UI kit](#ui-kit).                       |
 | UI frames, cursor    | **1x**                            | Windows, wells, buttons and the pointer use the finest pixels, like Graveyard Keeper's menus. See [UI kit](#ui-kit).                  |
@@ -131,7 +131,8 @@ An outline separates a sprite from the background so it reads at a glance.
 
 | What                              | Outline                                                                                                    |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Characters, customers             | 1 px dark outline, as the player sprite has.                                                               |
+| Characters                        | 1 px dark outline, as the player sprite has.                                                               |
+| Customers                         | **No** dark outline: the A6 customers were drawn and approved without one.                                 |
 | Item icons                        | 1 px, `181425` all round. The rarity frame is drawn by the UI around the slot, not inside the icon.        |
 | Props you can touch (rocks, logs) | 1 px on the outer edge, in the darkest colour of the prop's own ramp (a "coloured outline"), not `181425`. |
 | Ground tiles, water, walls        | **None.** Tiles must join seamlessly; edges come from shading changes instead.                             |
@@ -205,7 +206,7 @@ Art: `src/art/uiFrames.ts`, `uiIcons.ts`, `upgradeIcons.ts` (pixel maps, see
 | `icon-money`        | 8x8, drawn at 4x              | Gold coin, next to the money in the HUD.                                                                                                                                  |
 | `icon-time`         | 8x8, drawn at 4x              | Hourglass, next to the run timer.                                                                                                                                         |
 | `icon-bag`          | 8x8, drawn at 4x              | Satchel, next to the run's bag count.                                                                                                                                     |
-| `upgrade-<track>`   | 24x24, drawn at 2x            | Upgrade tree icons: bag, battery, coil, shovel, shelf, appraisal.                                                                                                         |
+| `upgrade-<track>`   | 16x16, biggest whole scale    | Upgrade tree icons: bag, battery, coil, shovel, shelf, appraisal.                                                                                                         |
 
 **9-slice** means the image is cut into a 3x3 grid: corners stay as drawn, edges and the middle
 stretch. So all decoration (brackets, rivets, chamfers) lives in the corners, and every row and
@@ -405,8 +406,8 @@ dialog with fewer options. It hasn't been tried with this pipeline yet; if its J
    ```ts
    import { addAsepriteSprite } from './sprites';
 
-   // Origin from the name's prefix; plays the "spin" tag on a loop.
-   addAsepriteSprite(this, x, y, 'fx-coin-spin', 'spin');
+   // Origin from the name's prefix; plays the "walk-down" tag on a loop.
+   addAsepriteSprite(this, x, y, 'char-tourist', 'walk-down');
    ```
 
    Under the hood that calls Phaser's `sprite.anims.createFromAseprite(key)`, which makes one
@@ -428,14 +429,6 @@ PNG plus a JSON map of where each image is) with
 `this.load.atlas`. Pack static icons only; animated sheets stay as Aseprite exports so their
 tags keep working. Not set up yet: do it when item icons arrive (A5) or the loading bar gets
 noticeably slow.
-
-### The test sprite
-
-`fx-coin-spin` (a 4-frame spinning coin on the shop wall, above the door) was made in A2 to
-prove the pipeline. Aseprite wasn't installed then, so it was **generated by a script in
-Aseprite's export format**, not exported from Aseprite, and has no `.aseprite` source. Redraw
-it in Aseprite (16x16, one `spin` tag), save it as `art/sprites/fx-coin-spin.aseprite`, export
-over the two files, and the game picks it up. Remove it when real art replaces it.
 
 ## Maps (Tiled)
 
