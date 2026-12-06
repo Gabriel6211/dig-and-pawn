@@ -49,7 +49,8 @@ export const COLLECTION_SETS: readonly CollectionSetDef[] = [
     id: 'bronze-hoard',
     name: 'Bronze Hoard',
     locationId: 'ruins',
-    rewardText: '+10 s per run',
-    effects: [{ stat: 'runSeconds', add: 10 }],
+    // More than a Fresh Batteries level (+15 s): it comes late, ~65 min in.
+    rewardText: '+20 s per run',
+    effects: [{ stat: 'runSeconds', add: 20 }],
   },
 ];
