@@ -8,6 +8,10 @@ describe('decideTouch', () => {
     expect(decideTouch('pen', true)).toBe(false);
   });
 
+  it('stops counting as touch once a key is pressed', () => {
+    expect(decideTouch('keyboard', true)).toBe(false);
+  });
+
   it('guesses from the device before any press', () => {
     expect(decideTouch(null, true)).toBe(true);
     expect(decideTouch(null, false)).toBe(false);

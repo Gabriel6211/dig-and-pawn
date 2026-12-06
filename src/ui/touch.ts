@@ -3,14 +3,16 @@
  * wording (M3).
  *
  * The last press decides: a laptop with a touch screen counts as touch only
- * while it's being touched. Before any press, a device whose main pointer is
- * coarse (a finger, not a mouse) counts as touch.
+ * while it's being touched, and a key press (M2) counts as not touch, so the
+ * touch controls hide when a keyboard is used. Before any press, a device
+ * whose main pointer is coarse (a finger, not a mouse) counts as touch.
+ * `lastInput` is a pointer type ('touch', 'mouse', 'pen') or 'keyboard'.
  */
 export function decideTouch(
-  lastPointerType: string | null,
+  lastInput: string | null,
   coarsePointer: boolean,
 ): boolean {
-  return lastPointerType ? lastPointerType === 'touch' : coarsePointer;
+  return lastInput ? lastInput === 'touch' : coarsePointer;
 }
 
 /**
@@ -26,15 +28,20 @@ export function needsRotate(
   return touchDevice && height > width;
 }
 
-let lastPointerType: string | null = null;
+let lastInput: string | null = null;
 
-/** Starts remembering the last press's pointer type. Call once at start-up. */
+/**
+ * Starts remembering the last press's kind: its pointer type, or 'keyboard'.
+ * Call once at start-up.
+ */
 export function watchPointerType(): void {
+  const options = { capture: true, passive: true };
   window.addEventListener(
     'pointerdown',
-    (event) => (lastPointerType = event.pointerType),
-    { capture: true, passive: true },
+    (event) => (lastInput = event.pointerType),
+    options,
   );
+  window.addEventListener('keydown', () => (lastInput = 'keyboard'), options);
 }
 
 const matches = (query: string) =>
@@ -42,7 +49,7 @@ const matches = (query: string) =>
 
 /** True while the player plays by touch (see decideTouch). */
 export function usingTouch(): boolean {
-  return decideTouch(lastPointerType, matches('(pointer: coarse)'));
+  return decideTouch(lastInput, matches('(pointer: coarse)'));
 }
 
 /** True on a phone or tablet: the device has a touch screen as its main input. */

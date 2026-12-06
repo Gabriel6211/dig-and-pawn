@@ -73,6 +73,10 @@ const game = new Phaser.Game({
     default: 'arcade',
     arcade: { fixedStep: false },
   },
+  // Two touches at once (M2): one thumb walks with the joystick while the
+  // other presses Dig or a button. Phaser follows one touch unless told more;
+  // the mouse has its own pointer on top of these.
+  input: { activePointers: 2 },
   // The first scene in the list starts automatically. Scenes later in the list
   // draw on top of earlier ones, so the HUD overlay (UIScene) goes last.
   scene: [

@@ -4,7 +4,13 @@ import { gameStore } from '../systems/gameStore';
 import { countedMoney, moneyChangeText } from '../systems/juice';
 import type { Button } from '../ui/Button';
 import { COLORS } from '../ui/colors';
-import { HUD_BAND_HEIGHT, HUD_CENTRE_Y, HUD_MARGIN } from '../ui/hud';
+import {
+  fillBandHeight,
+  HUD_BAND_HEIGHT,
+  HUD_CENTRE_Y,
+  HUD_GAP,
+  HUD_MARGIN,
+} from '../ui/hud';
 import { HudPlaque } from '../ui/hudPlaque';
 import { PIXEL_FONT, PIXEL_FONT_SIZE } from '../ui/pixelFont';
 import { createPauseButton, hudLine, pauseButtonSize } from '../ui/pauseButton';
@@ -110,6 +116,12 @@ export class UIScene extends Phaser.Scene {
       pause.setPosition(
         width - HUD_MARGIN - hudLine(width, height) - Math.ceil(size / 2),
         HUD_CENTRE_Y,
+      );
+      // Easy to tap on a phone (M2): the band's height, out to the edge.
+      fillBandHeight(
+        pause,
+        pause.x - size / 2 - hudLine(width, height) - HUD_GAP / 2,
+        width,
       );
     });
   }

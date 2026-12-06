@@ -83,6 +83,7 @@ import {
   playerAnim,
 } from '../systems/playerAnim';
 import {
+  fillBandHeight,
   HUD_BAND_HEIGHT,
   HUD_BOTTOM_HEIGHT,
   HUD_CENTRE_Y,
@@ -107,6 +108,7 @@ import {
   type RunSummaryData,
 } from './sceneKeys';
 import { fadeIn } from './transition';
+import { TouchControls } from './touchControls';
 
 /**
  * Walking speed in game pixels per second. 240 = exactly 4 px per frame at
@@ -170,6 +172,8 @@ export class RunScene extends Phaser.Scene {
   private player!: Phaser.Physics.Arcade.Sprite;
   private playerBody!: Phaser.Physics.Arcade.Body;
   private keys!: DirectionKeys;
+  /** The joystick and Dig button, shown while playing by touch (M2). */
+  private touch!: TouchControls;
   private timerPlaque!: HudPlaque;
   private remainingMs = 0;
   private ended = false;
@@ -321,6 +325,7 @@ export class RunScene extends Phaser.Scene {
       return;
     }
     this.showEndButton();
+    this.touch.update(!this.overlayOpen, this.reading.canDig);
     if (this.overlayOpen) {
       this.animatePlayer({ x: 0, y: 0 });
       return;
@@ -328,12 +333,15 @@ export class RunScene extends Phaser.Scene {
 
     const held = (keys: Phaser.Input.Keyboard.Key[]) =>
       keys.some((key) => key.isDown);
-    const dir = moveDirection(
+    const keyDir = moveDirection(
       held(this.keys.left),
       held(this.keys.right),
       held(this.keys.up),
       held(this.keys.down),
     );
+    // The keys win over the joystick (M2); its length is its speed.
+    const stickDir = this.touch.direction();
+    const dir = keyDir.x !== 0 || keyDir.y !== 0 ? keyDir : stickDir;
     // When the direction changes, snap the player to a whole pixel. Then on a
     // diagonal both axes count up from the same point and round to the next
     // pixel on the same frame. Otherwise x and y step on different frames
@@ -349,9 +357,7 @@ export class RunScene extends Phaser.Scene {
       );
       this.lastDir = dir;
     }
-    if (dir.x !== 0 || dir.y !== 0) {
-      this.walkedPx += (PLAYER_SPEED * delta) / 1000;
-    }
+    this.walkedPx += (Math.hypot(dir.x, dir.y) * PLAYER_SPEED * delta) / 1000;
     this.playerBody.setVelocity(dir.x * PLAYER_SPEED, dir.y * PLAYER_SPEED);
 
     this.updateDetector();
@@ -503,17 +509,35 @@ export class RunScene extends Phaser.Scene {
     keyboard.on('keydown-TAB', toggleBag);
     keyboard.on('keydown-I', toggleBag);
     keyboard.on('keydown-M', () => this.toggleMute());
+    // Touch (M2): the Dig button digs, and the joystick walks.
+    this.touch = new TouchControls(this, () => {
+      if (free(performance.now())) this.dig();
+    });
+    // Pausing (P, the pause button, leaving the tab) lets go of the stick:
+    // the finger may lift while the run doesn't see it.
+    this.events.on(Phaser.Scenes.Events.PAUSE, () => this.touch.release());
     this.input.on(
       Phaser.Input.Events.POINTER_DOWN,
       (
         pointer: Phaser.Input.Pointer,
         over: Phaser.GameObjects.GameObject[],
       ) => {
-        // A click on the End run or bag button isn't a dig.
-        if (over.includes(this.endButton) || over.includes(this.bagPlaque)) {
+        // A click on the End run, bag or Dig button isn't a dig here.
+        if (
+          over.includes(this.endButton) ||
+          over.includes(this.bagPlaque) ||
+          over.some((object) => this.touch.owns(object))
+        ) {
           return;
         }
-        if (free(pointer.event?.timeStamp ?? performance.now())) this.dig();
+        if (!free(pointer.event?.timeStamp ?? performance.now())) return;
+        // With touch a tap on the beach doesn't dig (the Dig button does):
+        // it's where the left thumb starts the joystick. Mouse clicks dig.
+        if (pointer.wasTouch) {
+          if (over.length === 0 && !this.ended) this.touch.tryStart(pointer);
+          return;
+        }
+        this.dig();
       },
     );
   }
@@ -768,6 +792,7 @@ export class RunScene extends Phaser.Scene {
     this.signalBar.setVisible(false);
     this.beeper?.update(0, performance.now());
     this.playerBody.setVelocity(0, 0);
+    this.touch.release();
     // The last find's card would show through the overlay's dimmed backdrop.
     if (keepCard) return;
     this.foundCard?.destroy();
@@ -836,6 +861,21 @@ export class RunScene extends Phaser.Scene {
       this.bagPlaque.x - HUD_GAP - line - Math.ceil(this.endButton.width / 2),
       HUD_CENTRE_Y,
     );
+    // Easy to tap on a phone (M2): the band's whole height, and half the gap
+    // on each side. The bag's x is its left edge; End run's is its centre.
+    const pad = HUD_GAP / 2;
+    const bagLeft = this.bagPlaque.x;
+    fillBandHeight(
+      this.bagPlaque,
+      bagLeft - pad,
+      bagLeft + this.bagPlaque.width + pad,
+    );
+    const half = this.endButton.width / 2;
+    fillBandHeight(
+      this.endButton,
+      this.endButton.x - half - pad,
+      this.endButton.x + half + pad,
+    );
   }
 
   /**
@@ -847,11 +887,15 @@ export class RunScene extends Phaser.Scene {
     const { width, height } = this.scale;
     const k = uiScale(width, height);
     const size = cardSize(k);
+    // Above the Dig button while the touch controls show (M2).
+    const bottom = this.touch.visible
+      ? this.touch.digTop
+      : height - HUD_BOTTOM_HEIGHT;
     const card = createItemCard(this, item, k)
       .setScrollFactor(0, 0, true)
       .setPosition(
         width - HUD_MARGIN - size.width - px(8, k),
-        height - HUD_BOTTOM_HEIGHT - size.height - px(8, k),
+        bottom - size.height - px(8, k),
       );
     this.foundCard = card;
     // Slides in from the right edge (A10), then fades out.
@@ -1058,6 +1102,7 @@ export class RunScene extends Phaser.Scene {
       this.confirmOpen = false;
     }
     this.showEndButton();
+    this.touch.update(false, false); // hide the touch controls
     this.playerBody.setVelocity(0, 0);
     // Stand still where he is, facing the same way.
     const still = playerAnim({

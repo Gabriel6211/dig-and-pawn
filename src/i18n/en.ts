@@ -337,6 +337,7 @@ export const en = {
   'run.swapped': 'Swapped!',
   'run.leftBehind': 'Left it behind',
   'run.endRun': 'End run',
+  'run.dig': 'Dig',
   'run.bagFull.title': 'Bag full - head back?',
   'run.bagFull.message': 'You can keep looking and swap items.',
   'run.bagFull.yes': 'Head back',
