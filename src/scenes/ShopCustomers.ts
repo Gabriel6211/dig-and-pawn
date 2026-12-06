@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { t } from '../i18n';
 import { playSfx } from '../audio/audio';
 import { SHOP_DAY_MS } from '../data/balance';
 import type { SpriteSheetKey } from '../data/spriteSheets';
@@ -262,7 +263,7 @@ export class ShopCustomers {
         customer.setFlipX(false).play('idle-up');
         this.scene.time.delayedCall(LOOK_MS, () => {
           if (slot === null) {
-            this.bubble(targetX, 'Nothing for sale?', COLORS.textDim);
+            this.bubble(targetX, t('customer.nothing'), COLORS.textDim);
           } else {
             this.look(slot, type);
           }
@@ -295,7 +296,7 @@ export class ShopCustomers {
     const result = visit as Visit | null;
     const x = this.floor.shelfX(slot);
     if (!result) {
-      this.bubble(x, "Oh, it's gone.", COLORS.textDim);
+      this.bubble(x, t('customer.gone'), COLORS.textDim);
     } else {
       recordLook(this.report, result);
       this.bubble(
@@ -311,7 +312,7 @@ export class ShopCustomers {
         if (tip > 0) {
           // A moment later, so it reads as something extra.
           this.scene.time.delayedCall(TIP_DELAY_MS, () => {
-            this.moneyPop(x, `+$${tip} tip`, TIP_COLOR);
+            this.moneyPop(x, t('customer.tip', { tip }), TIP_COLOR);
             playSfx('tipCoin');
           });
         }

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { t } from '../i18n';
 import { iconCentre } from '../art/iconBounds';
 import type { ItemDef } from '../types/items';
 import { drawPixelIcon } from '../ui/Button';
@@ -220,7 +221,7 @@ export class DisplayCase extends Phaser.GameObjects.Container {
       this.fillBox(72, 54, 6, 20, 0xc7aee0, null);
       this.fillBox(65, 61, 20, 6, 0xc7aee0, null);
       this.cushion();
-      this.plateBox(30, 145, 90, 28, ['EMPTY'], [SHOP_THEME.text]);
+      this.plateBox(30, 145, 90, 28, [t('shop.caseEmpty')], [SHOP_THEME.text]);
     } else {
       drawPixelIcon(g, SHOP_ICONS.lock, d(57), d(42), d(4));
       // Darken the whole case.
@@ -230,7 +231,7 @@ export class DisplayCase extends Phaser.GameObjects.Container {
         141,
         140,
         56,
-        ['UNLOCK IN', 'SKILLS'],
+        [t('shop.caseLocked1'), t('shop.caseLocked2')],
         [0xc9bfa8, SHOP_THEME.gold],
       );
     }

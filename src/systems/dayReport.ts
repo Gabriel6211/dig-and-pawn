@@ -4,6 +4,7 @@
  * day (not saved: reloading during a day ends it).
  */
 import { REPORT_MIN_LOOKS } from '../data/balance';
+import { t } from '../i18n';
 import type { DailyEventDef } from '../types/dailyEvents';
 import type { ItemInstance } from '../types/items';
 import { CUSTOMER_TYPE_IDS, type CustomerType } from './customers';
@@ -63,16 +64,20 @@ export function createDayReport(
 export function shopUpgradeEffects(modifiers: Readonly<Modifiers>): string[] {
   const effects: string[] = [];
   if (modifiers.customersPerDay > 0) {
-    effects.push(`Lights +${modifiers.customersPerDay} customers`);
+    effects.push(t('effect.lights', { amount: modifiers.customersPerDay }));
   }
   if (modifiers.collectorWeight !== 1) {
-    effects.push(`Collectors x${modifiers.collectorWeight}`);
+    effects.push(t('effect.collectors', { amount: modifiers.collectorWeight }));
   }
   if (modifiers.priceTolerance > 0) {
-    effects.push(`Prices +${Math.round(modifiers.priceTolerance * 100)}%`);
+    effects.push(
+      t('effect.prices', {
+        percent: Math.round(modifiers.priceTolerance * 100),
+      }),
+    );
   }
   if (modifiers.cleaning > 0) {
-    effects.push(`Cleaning +${modifiers.cleaning} condition`);
+    effects.push(t('effect.cleaning', { amount: modifiers.cleaning }));
   }
   return effects;
 }

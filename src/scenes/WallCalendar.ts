@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { t } from '../i18n';
 import { SHOP_THEME } from '../ui/shopTheme';
 import { type Rect, ShopProp, type ShopPropOptions } from './ShopProp';
 
@@ -57,6 +58,10 @@ export class WallCalendar extends ShopProp {
       rects: calendarRects(),
       scale: Math.max(1, Math.round(1.7 * options.k)),
     };
-    super(scene, x, y, art, { ...options, name: 'Calendar', tipBelow: true });
+    super(scene, x, y, art, {
+      ...options,
+      name: t('calendar.tooltip'),
+      tipBelow: true,
+    });
   }
 }

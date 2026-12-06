@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { t } from '../i18n';
 import { playSfx } from '../audio/audio';
 import type { CalendarDay } from '../systems/dailyEvents';
 import type { DailyEventDef } from '../types/dailyEvents';
@@ -17,7 +18,15 @@ import { blockFontFor, bodyFontFor } from '../ui/pixelFont';
 import { MIN_HEIGHT, MIN_WIDTH, px } from './layout';
 
 // Design pixels of the 960x540 safe area; scaled by k with px().
-const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as const;
+const WEEKDAYS = [
+  'calendar.mon',
+  'calendar.tue',
+  'calendar.wed',
+  'calendar.thu',
+  'calendar.fri',
+  'calendar.sat',
+  'calendar.sun',
+] as const;
 const COLUMNS = WEEKDAYS.length;
 const PAD = 24;
 const CELL = { width: 120, height: 88 };
@@ -129,7 +138,7 @@ export class CalendarPanel {
         scene,
         x + Math.floor(width / 2),
         y + Math.floor(p(BAND_HEIGHT) / 2),
-        'CALENDAR',
+        t('calendar.title'),
         18,
         k,
         PAPER.face,
@@ -141,7 +150,7 @@ export class CalendarPanel {
         this.text(
           left + i * cellW + Math.floor(cellW / 2),
           y + p(BAND_HEIGHT) + Math.floor(p(WEEKDAYS_HEIGHT) / 2),
-          name,
+          t(name),
           10,
           i >= 5 ? PAPER.red : PAPER.label,
         ),
@@ -182,7 +191,7 @@ export class CalendarPanel {
       detailMiddle,
       k,
       {
-        label: 'Close',
+        label: t('common.close'),
         look: 'orange',
         width: BUTTON.width,
         height: BUTTON.height,
@@ -323,7 +332,13 @@ export class CalendarPanel {
             (badgeH - blockFontFor(NUMBER * this.options.k).height) / 2,
           ),
       );
-      const today = this.text(0, badgeY + p(13), 'TODAY', 10, PAPER.red);
+      const today = this.text(
+        0,
+        badgeY + p(13),
+        t('calendar.todayBadge'),
+        10,
+        PAPER.red,
+      );
       today.x = w - p(8) - Math.ceil(today.width);
       page.add([badge, label, today]);
     } else {
@@ -439,12 +454,17 @@ export class CalendarPanel {
       textX += p(STICKER) + p(14);
     }
     const i = this.selected;
-    const when = i === 0 ? 'today' : i === 1 ? 'tomorrow' : `in ${i} days`;
-    const weekday = WEEKDAYS[(day - 1) % COLUMNS];
+    const when =
+      i === 0
+        ? t('calendar.today')
+        : i === 1
+          ? t('calendar.tomorrow')
+          : t('calendar.inDays', { count: i });
+    const weekday = t(WEEKDAYS[(day - 1) % COLUMNS]);
     const lines = [
-      [`${weekday}, day ${day} (${when})`, 10, PAPER.red],
-      [event?.name ?? 'No event', 14, PAPER.value],
-      [event?.description ?? 'A normal day: nothing special.', 10, PAPER.label],
+      [t('calendar.dayLine', { weekday, day, when }), 10, PAPER.red],
+      [event?.name ?? t('calendar.noEvent'), 14, PAPER.value],
+      [event?.description ?? t('calendar.normalDay'), 10, PAPER.label],
     ] as const;
     const texts = lines.map(([value, cap, tint]) => {
       const font = bodyFontFor(cap * k);

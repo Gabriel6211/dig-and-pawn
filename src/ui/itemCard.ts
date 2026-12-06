@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { ITEMS } from '../data/items';
 import { gameStore } from '../systems/gameStore';
 import { estimateFor, estimateText } from '../systems/appraisal';
-import { conditionLabel } from '../systems/value';
+import { conditionText } from './conditionText';
 import type { ItemDef, ItemInstance } from '../types/items';
 import { RARITY_COLORS } from './colors';
 import { px } from '../scenes/layout';
@@ -91,11 +91,7 @@ export function createItemCard(
     slot,
     line(0, def.name, PAPER.value),
     line(1, def.rarity.toUpperCase(), PAPER.label, left + chip + 4 + p(6)),
-    line(
-      2,
-      `${conditionLabel(item.condition)} ${item.condition}%`,
-      PAPER.label,
-    ),
+    line(2, conditionText(item.condition), PAPER.label),
     line(3, estimateText(estimate, item), known ? PAPER.value : PAPER.label),
   ]);
 }

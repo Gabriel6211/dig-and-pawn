@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
+import { t } from '../i18n';
 import { playSfx } from '../audio/audio';
 import {
-  BRANCH_NAMES,
   levelId,
   TREE_LABELS,
   TREE_PLACEHOLDERS,
@@ -145,7 +145,12 @@ const LOOK: Record<Status, Look> = {
 };
 
 /** Appraisal has no number, so its levels are words. */
-const APPRAISAL_WORDS = ['Hidden', 'Shown', 'Narrow', 'Narrower'];
+const APPRAISAL_WORDS = [
+  'upgrades.appraisal.0',
+  'upgrades.appraisal.1',
+  'upgrades.appraisal.2',
+  'upgrades.appraisal.3',
+] as const;
 
 /** A track's stat in words for a state, e.g. "8" bag slots or "75 s". */
 function statText(trackId: string, s: Readonly<GameState>): string {
@@ -171,7 +176,9 @@ function statText(trackId: string, s: Readonly<GameState>): string {
     case 'cleaning':
       return `+${getModifiers(s).cleaning}`;
     default:
-      return APPRAISAL_WORDS[trackLevel(s, trackId)] ?? '';
+      return t(
+        APPRAISAL_WORDS[trackLevel(s, trackId)] ?? 'upgrades.appraisal.0',
+      );
   }
 }
 
@@ -334,7 +341,7 @@ export class UpgradesScene extends Phaser.Scene {
       this,
       0,
       p(TITLE.y),
-      'SKILL TREE',
+      t('upgrades.title'),
       20,
       this.k,
       PAPER.red,
@@ -446,7 +453,7 @@ export class UpgradesScene extends Phaser.Scene {
       this.k,
       {
         ...BACK,
-        label: 'Back to shop',
+        label: t('upgrades.back'),
         look: 'paper',
         onClick: () => fadeTo(this, SceneKey.Shop),
       },
@@ -481,7 +488,7 @@ export class UpgradesScene extends Phaser.Scene {
   /** A branch name in its colour, with a small square before it. */
   private makeLabel(label: (typeof TREE_LABELS)[number]): void {
     const color = BRANCH_COLOR[label.branch];
-    const text = this.text(10, BRANCH_NAMES[label.branch], color);
+    const text = this.text(10, t(`upgrades.branch.${label.branch}`), color);
     const square = this.p(8);
     const width = square + this.p(6) + Math.ceil(text.width);
     const back = { left: 0, centre: 0.5, right: 1 }[label.anchor];
@@ -599,7 +606,7 @@ export class UpgradesScene extends Phaser.Scene {
     item.lock?.setVisible(status === 'locked');
     if (!item.price) return;
     item.price
-      .setText(status === 'owned' ? 'OWNED' : `$${item.def.cost}`)
+      .setText(status === 'owned' ? t('upgrades.owned') : `$${item.def.cost}`)
       .setTint(look.ink);
     item.price.setPosition(
       -Math.floor(item.price.width / 2),
@@ -678,19 +685,23 @@ export class UpgradesScene extends Phaser.Scene {
     const found = def ? upgradeLevel(def.id) : undefined;
     let footer: { price: string; words: string } | null = null;
     if (item.kind === 'root') {
-      header('START', PAPER.red, 'TIER 0');
-      paragraph(14, 'Pawn shop', PAPER.value);
-      paragraph(10, 'Every branch grows from here.', PAPER.label);
+      header(t('upgrades.start'), PAPER.red, t('upgrades.tier', { tier: 0 }));
+      paragraph(14, t('upgrades.root'), PAPER.value);
+      paragraph(10, t('upgrades.rootText'), PAPER.label);
     } else if (!def || !found) {
-      header('NEW BRANCH', PAPER.label, 'TIER 1');
-      paragraph(14, 'Coming soon', PAPER.value);
-      paragraph(10, 'Room for a future upgrade.', PAPER.label);
+      header(
+        t('upgrades.newBranch'),
+        PAPER.label,
+        t('upgrades.tier', { tier: 1 }),
+      );
+      paragraph(14, t('upgrades.soon'), PAPER.value);
+      paragraph(10, t('upgrades.soonText'), PAPER.label);
     } else {
       const { track, level } = found;
       header(
-        BRANCH_NAMES[def.branch],
+        t(`upgrades.branch.${def.branch}`),
         BRANCH_COLOR[def.branch],
-        `TIER ${upgradeTier(def.id)}`,
+        t('upgrades.tier', { tier: upgradeTier(def.id) }),
       );
       paragraph(14, track.name, PAPER.value);
       const levelText = toRight(
@@ -714,7 +725,7 @@ export class UpgradesScene extends Phaser.Scene {
         next(value);
       };
       paragraph(10, def.description, PAPER.label);
-      row('Level', levelText);
+      row(t('upgrades.level'), levelText);
       const owned = withoutEvent(state); // what upgrades do, not today's event
       const before = statText(track.id, withLevel(owned, track.id, level - 1));
       const after = statText(track.id, withLevel(owned, track.id, level));
@@ -727,14 +738,18 @@ export class UpgradesScene extends Phaser.Scene {
         return m ? `${m.track.name} ${m.level}` : u.name;
       });
       if (missing.length)
-        paragraph(10, `Needs ${missing.join(', ')}`, PAPER.red);
+        paragraph(
+          10,
+          t('upgrades.needs', { names: missing.join(', ') }),
+          PAPER.red,
+        );
       footer = {
         price: `$${def.cost}`,
         words: {
-          owned: 'Owned',
-          available: 'Click to buy',
-          poor: `Need $${def.cost - state.money} more`,
-          locked: 'Locked',
+          owned: t('upgrades.status.owned'),
+          available: t('upgrades.status.available'),
+          poor: t('upgrades.status.poor', { amount: def.cost - state.money }),
+          locked: t('upgrades.status.locked'),
           soon: '',
         }[status],
       };

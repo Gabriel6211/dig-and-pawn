@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { t } from '../i18n';
 import { beepOutput, playSfx } from '../audio/audio';
 import { Beeper } from '../audio/beeper';
 import { DETECTORS } from '../data/detectors';
@@ -93,14 +94,9 @@ export class DetectorsScene extends Phaser.Scene {
     const art = this.add.graphics();
     content.add(art);
 
-    const title = this.text(14, 0, 'DETECTORS', COLORS.gold);
+    const title = this.text(14, 0, t('detectors.title'), COLORS.gold);
     title.setPosition(Math.floor((p(MIN_WIDTH) - title.width) / 2), p(24));
-    const legend = this.text(
-      10,
-      0,
-      'Deeper targets hold rarer finds. More range finds them sooner.',
-      COLORS.text,
-    );
+    const legend = this.text(10, 0, t('detectors.legend'), COLORS.text);
     // Centred, but clear of the money in the top left corner.
     const legendX = Math.floor((p(MIN_WIDTH) - legend.width) / 2);
     legend.setPosition(Math.max(p(LEGEND_LEFT), legendX), p(60));
@@ -112,16 +108,13 @@ export class DetectorsScene extends Phaser.Scene {
 
     const back = createMenuButton(this, p(BACK.x), p(BACK.y), this.k, {
       ...BACK,
-      label: this.mapLocationId ? 'Back to map' : 'Back to shop',
+      label: this.mapLocationId
+        ? t('detectors.backMap')
+        : t('detectors.backShop'),
       look: 'wood',
       onClick: () => this.leave(),
     });
-    const note = this.text(
-      10,
-      0,
-      'Deeper Coil and Batteries add to any detector.',
-      COLORS.text,
-    );
+    const note = this.text(10, 0, t('detectors.note'), COLORS.text);
     note.setPosition(p(256), p(BACK.y - 5));
     content.add([back, note]);
     new Menu(this, [...this.rows.map((r) => r.button), back]);
@@ -232,7 +225,11 @@ export class DetectorsScene extends Phaser.Scene {
       );
       button
         .setLabel(
-          equipped ? 'Equipped' : owned ? 'Equip' : `Buy $${detector.cost}`,
+          equipped
+            ? t('detectors.equipped')
+            : owned
+              ? t('detectors.equip')
+              : t('detectors.buy', { cost: detector.cost }),
         )
         .setChunky(look.chunky, look.fill, look.text);
     }
@@ -263,8 +260,13 @@ export class DetectorsScene extends Phaser.Scene {
       content.add(label);
       return label;
     };
-    add(10, TICKET.top + 16, 'DETECTOR', PAPER.label).x = left;
-    const number = add(10, TICKET.top + 16, `No. ${index + 1}`, PAPER.label);
+    add(10, TICKET.top + 16, t('detectors.ticket'), PAPER.label).x = left;
+    const number = add(
+      10,
+      TICKET.top + 16,
+      t('detectors.number', { number: index + 1 }),
+      PAPER.label,
+    );
     number.x = right - Math.ceil(number.width);
     drawDashes(art, left, p(TICKET.top + 36), right - left, p(8), p(4));
 
@@ -330,13 +332,15 @@ export class DetectorsScene extends Phaser.Scene {
   }
 }
 
+const yesNo = (value: boolean) => t(value ? 'detectors.yes' : 'detectors.no');
+
 /** Label and value of each stat on a detector's ticket. */
 function statLines(detector: DetectorDef): [string, string][] {
   return [
-    ['Range', `${detector.radiusPx / PX_PER_METRE} m`],
-    ['Depth', `${detector.maxDepthCm} cm`],
-    ['Run time', `${detector.runSeconds} s`],
-    ['Ignores junk', detector.discrimination ? 'Yes' : 'No'],
-    ['Names metal', detector.targetId ? 'Yes' : 'No'],
+    [t('detectors.range'), `${detector.radiusPx / PX_PER_METRE} m`],
+    [t('detectors.depth'), `${detector.maxDepthCm} cm`],
+    [t('detectors.runTime'), `${detector.runSeconds} s`],
+    [t('detectors.ignoresJunk'), yesNo(detector.discrimination)],
+    [t('detectors.namesMetal'), yesNo(Boolean(detector.targetId))],
   ];
 }

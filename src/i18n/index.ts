@@ -1,5 +1,5 @@
 /**
- * The game's text in the player's language (T1): t('settings.back').
+ * The game's text in the player's language (T1): t('common.back').
  *
  * Pure TypeScript. main.ts sets the language from the save; scenes call t()
  * while they're being built, never in a module-level constant (that would
@@ -20,15 +20,6 @@ let current: Language = 'en';
 
 export function isLanguage(value: unknown): value is Language {
   return typeof value === 'string' && Object.hasOwn(LANGUAGES, value);
-}
-
-/** The first of the browser's languages the game has ('es-UY' is 'es'). */
-export function browserLanguage(preferred: readonly string[]): Language {
-  for (const tag of preferred) {
-    const base = tag.toLowerCase().split('-')[0];
-    if (isLanguage(base)) return base;
-  }
-  return 'en';
 }
 
 export function getLanguage(): Language {

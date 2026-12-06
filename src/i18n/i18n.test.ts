@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { canStamp } from '../art/stamp';
+import { decisionLine } from '../systems/customers';
+import { conditionText } from '../ui/conditionText';
 import { en } from './en';
 import { es } from './es';
-import { browserLanguage, format, isLanguage, setLanguage, t } from './index';
+import { format, isLanguage, setLanguage, t } from './index';
 import type { Text } from './types';
 
 afterEach(() => setLanguage('en'));
@@ -23,6 +25,22 @@ describe('t', () => {
   });
 });
 
+describe('text from the rules', () => {
+  it('follows the language when the scene asks, not when the module loads', () => {
+    expect(conditionText(95)).toBe('Mint 95%');
+    expect(decisionLine('steal', 'steal')).toBe('What a steal!');
+    setLanguage('es');
+    expect(conditionText(95)).toBe('Impecable 95%');
+    expect(decisionLine('steal', 'steal')).toBe('¡Qué ganga!');
+  });
+
+  it('picks the plural of the customer names', () => {
+    setLanguage('es');
+    expect(t('customer.collector', { count: 1 })).toBe('coleccionista');
+    expect(t('customer.collector', { count: 3 })).toBe('coleccionistas');
+  });
+});
+
 describe('format', () => {
   it('picks the plural and fills placeholders', () => {
     const items = { one: '{count} item', other: '{count} items' };
@@ -35,14 +53,9 @@ describe('format', () => {
   });
 });
 
-describe('browserLanguage', () => {
-  it('takes the first one the game has, else English', () => {
-    expect(browserLanguage(['fr-FR', 'es-UY', 'en'])).toBe('es');
-    expect(browserLanguage(['fr'])).toBe('en');
-    expect(browserLanguage([])).toBe('en');
-  });
-
+describe('isLanguage', () => {
   it("doesn't take object keys for languages", () => {
+    expect(isLanguage('es')).toBe(true);
     expect(isLanguage('toString')).toBe(false);
   });
 });

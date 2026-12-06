@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
+import { t } from '../i18n';
 import { CUSTOMER_LESSON, type HintDef } from '../data/hints';
-import { CUSTOMER_TYPE_IDS, CUSTOMER_TYPE_NAMES } from '../systems/customers';
+import { CUSTOMER_TYPE_IDS } from '../systems/customers';
 import { gameStore } from '../systems/gameStore';
 import {
   currentHint,
@@ -267,7 +268,7 @@ export class HintScene extends Phaser.Scene {
 
     if (hint.rarities) {
       for (const rarity of RARITIES) {
-        const name = rarity[0].toUpperCase() + rarity.slice(1);
+        const name = t(`rarity.${rarity}`);
         const box = body.height;
         parts.push(label(name, pad + p(8) + box + p(8), y, PAPER.value));
         const swatch = this.add
@@ -284,7 +285,7 @@ export class HintScene extends Phaser.Scene {
       const size = portraitSize(this.k);
       const x = pad + size + p(12);
       for (const type of CUSTOMER_TYPE_IDS) {
-        const { many } = CUSTOMER_TYPE_NAMES[type];
+        const many = t(`customer.${type}`, { count: 2 });
         const name = many[0].toUpperCase() + many.slice(1);
         const about = label(
           CUSTOMER_LESSON[type],
@@ -320,13 +321,19 @@ export class HintScene extends Phaser.Scene {
     let height = y - p(10) + pad;
     if (hint.choice) {
       const half = p(CHOICE.width / 2);
-      button('I know how to play', 'paper', CHOICE, pad + half, () =>
+      button(t('hint.choiceSkip'), 'paper', CHOICE, pad + half, () =>
         gameStore.update((state) => {
           state.onboarding.skipped = true;
         }),
       );
       this.primary = () => this.finish([hint.id]);
-      button('Show me how', 'orange', CHOICE, pad + inner - half, this.primary);
+      button(
+        t('hint.choiceShow'),
+        'orange',
+        CHOICE,
+        pad + inner - half,
+        this.primary,
+      );
       height = y + p(CHOICE.height) + pad;
     } else if (hint.ok) {
       const place = lessonPlace(hint);
@@ -337,7 +344,7 @@ export class HintScene extends Phaser.Scene {
         parts.push(label(count, pad, countY, PAPER.label));
       }
       button(
-        last ? 'Got it' : 'Next',
+        last ? t('hint.gotIt') : t('hint.next'),
         'orange',
         BUTTON,
         pad + inner - p(BUTTON.width / 2),
@@ -654,7 +661,7 @@ export class HintScene extends Phaser.Scene {
       this.scale.height - size - px(12, this.k),
     );
     const down = this.bounce(time) > 0.6;
-    this.key(0, 'SPACE', x, y, width, size, down);
+    this.key(0, t('hint.space'), x, y, width, size, down);
   }
 
   /** Rings the meter, says closer or further, and helps whoever is lost. */
@@ -673,7 +680,7 @@ export class HintScene extends Phaser.Scene {
     if (s.nextMs <= 0) {
       const change = guide.strength - s.last;
       if (Math.abs(change) > 0.005) {
-        s.text = change > 0 ? 'Closer!' : 'Further away';
+        s.text = change > 0 ? t('hint.closer') : t('hint.further');
       }
       s.last = guide.strength;
       s.nextMs = TREND_MS;
@@ -694,7 +701,7 @@ export class HintScene extends Phaser.Scene {
     const label = this.keyLabels[0].setText(s.text);
     // Above the player's head, where the eyes are.
     label
-      .setTint(s.text === 'Closer!' ? CLOSER : PAPER.red)
+      .setTint(s.text === t('hint.closer') ? CLOSER : PAPER.red)
       .setPosition(
         Math.round((player.left + player.right - label.width) / 2),
         player.top - font.height - px(16, this.k),
@@ -743,7 +750,7 @@ export class HintScene extends Phaser.Scene {
       this.add.bitmapText(x, y, font.font, value, font.size).setTint(tint);
     const parts: Phaser.GameObjects.GameObject[] = [
       g,
-      text('YOUR FIRST DAY', p(TASKS.pad), p(12), PAPER.red),
+      text(t('hint.firstDay'), p(TASKS.pad), p(12), PAPER.red),
     ];
     drawTicket(g, 0, 0, width, height, this.k);
     const dashes = width - 2 * p(TASKS.pad);

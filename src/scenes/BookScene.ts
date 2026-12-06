@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { t } from '../i18n';
+import { conditionText } from '../ui/conditionText';
 import { COLLECTION_SETS } from '../data/collections';
 import { LOCATIONS } from '../data/locations';
 import {
@@ -9,7 +11,6 @@ import {
 } from '../systems/collection';
 import { gameStore } from '../systems/gameStore';
 import type { HintFacts } from '../systems/onboarding';
-import { conditionLabel } from '../systems/value';
 import type { CollectionSetDef } from '../types/collections';
 import type { ItemDef, Rarity } from '../types/items';
 import { makeClickable } from '../ui/clickable';
@@ -593,7 +594,7 @@ export class BookScene extends Phaser.Scene {
       this.p(12) + Math.floor(size / 2),
     );
     content.add(pause);
-    const label = this.newText('Close', 15).setTint(BOOK.paper);
+    const label = this.newText(t('common.close'), 15).setTint(BOOK.paper);
     const pad = this.p(14);
     const cross = 7 * u;
     const width = 2 * pad + Math.ceil(label.width) + this.p(8) + cross;
@@ -634,12 +635,23 @@ export class BookScene extends Phaser.Scene {
   private drawLeft(): void {
     const items = this.items;
     const found = items.filter((d) => this.found(d)).length;
-    const heading = this.label(LEFT.x, 88, 'COLLECTIONS', 12, BOOK.inkSoft);
+    const heading = this.label(
+      LEFT.x,
+      88,
+      t('book.collections'),
+      12,
+      BOOK.inkSoft,
+    );
     heading.setLetterSpacing(2);
     const name = LOCATIONS[this.tab].name;
     this.label(LEFT.x, 106, name, 28, BOOK.recess).y += this.p(2);
     this.label(LEFT.x, 106, name, 28, BOOK.ink);
-    const count = this.label(0, 112, `${found} of ${items.length} found`, 14);
+    const count = this.label(
+      0,
+      112,
+      t('book.found', { found, total: items.length }),
+      14,
+    );
     count.setTint(BOOK.inkSoft).x = this.p(LEFT.right) - Math.ceil(count.width);
 
     const g = this.graphics();
@@ -736,7 +748,7 @@ export class BookScene extends Phaser.Scene {
     const pillX = this.p(DETAIL_X);
     const pillY = this.p(112);
     const pillH = this.p(22);
-    const rarity = item.rarity[0].toUpperCase() + item.rarity.slice(1);
+    const rarity = t(`rarity.${item.rarity}`);
     const pad = this.p(8);
     const textY = pillY + Math.floor((pillH - this.capOf(12)) / 2);
     const pill = this.newText(rarity, 12).setTint(RARITY_INK[item.rarity]);
@@ -757,7 +769,7 @@ export class BookScene extends Phaser.Scene {
     }
     const text = found
       ? item.description
-      : `Not found yet. Keep digging at the ${LOCATIONS[this.tab].name}.`;
+      : t('book.notFound', { location: LOCATIONS[this.tab].name });
     this.label(DETAIL_X, 144, text, 13, BOOK.ink)
       .setLineSpacing(this.p(3))
       .setMaxWidth(this.p(RIGHT.right - DETAIL_X));
@@ -766,8 +778,8 @@ export class BookScene extends Phaser.Scene {
     const stored = state.backroom.filter((i) => i.defId === item.id).length;
     let statX = this.p(RIGHT.x);
     for (const [name, value] of [
-      ['Best found', found && best != null ? conditionText(best) : '?'],
-      ['In storage', found ? `${stored}` : '-'],
+      [t('book.bestFound'), found && best != null ? conditionText(best) : '?'],
+      [t('book.inStorage'), found ? `${stored}` : '-'],
     ]) {
       const label = this.newText(name, 13).setTint(BOOK.inkSoft);
       label.setPosition(statX, this.p(206));
@@ -781,8 +793,10 @@ export class BookScene extends Phaser.Scene {
   }
 
   private drawSets(): void {
-    this.label(RIGHT.x, 246, 'SETS', 14, BOOK.inkSoft).setLetterSpacing(2);
-    const hint = this.label(0, 247, 'Click a set to find its pieces', 12);
+    this.label(RIGHT.x, 246, t('book.sets'), 14, BOOK.inkSoft).setLetterSpacing(
+      2,
+    );
+    const hint = this.label(0, 247, t('book.setsHint'), 12);
     hint.setTint(BOOK.inkSoft).x = this.p(RIGHT.right) - Math.ceil(hint.width);
     this.sets.forEach((set, i) => this.drawSet(set, this.setY(i)));
   }
@@ -840,14 +854,17 @@ export class BookScene extends Phaser.Scene {
     this.label(
       x + 10,
       y + 72,
-      `${done ? 'Active' : 'Reward'}: ${set.rewardText}`,
+      t('book.setReward', {
+        state: done ? t('book.active') : t('book.reward'),
+        reward: set.rewardText,
+      }),
       12,
       done ? BOOK.greenInk : BOOK.inkSoft,
     );
 
     // Right side: a check and "Active", or how many are missing.
     const state = this.newText(
-      done ? 'Active' : `${items.length - found} to go`,
+      done ? t('book.active') : t('book.toGo', { count: items.length - found }),
       done ? 14 : 13,
     ).setTint(done ? BOOK.greenInk : BOOK.inkSoft);
     const check = done ? 9 * u + this.p(5) : 0;
@@ -946,9 +963,4 @@ export class BookScene extends Phaser.Scene {
     this.page.add(t);
     return t;
   }
-}
-
-/** e.g. "Good 87%". */
-function conditionText(condition: number): string {
-  return `${conditionLabel(condition)} ${condition}%`;
 }

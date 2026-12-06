@@ -14,24 +14,15 @@ import {
   PRICE_REACTION_MAX,
 } from '../data/balance';
 import { ITEMS } from '../data/items';
+import { t } from '../i18n';
 import type { ItemDef, ItemInstance, Rarity } from '../types/items';
-import { reactionFor, REACTION_TEXT, type Reaction } from './pricing';
+import { reactionFor, reactionText, type Reaction } from './pricing';
 import type { Rng } from './rng';
 import { customerValue } from './value';
 
 export type CustomerType = keyof typeof CUSTOMER_TYPES;
 
 export const CUSTOMER_TYPE_IDS = Object.keys(CUSTOMER_TYPES) as CustomerType[];
-
-/** Names for the end-of-day report, singular and plural. */
-export const CUSTOMER_TYPE_NAMES: Record<
-  CustomerType,
-  { one: string; many: string }
-> = {
-  tourist: { one: 'tourist', many: 'tourists' },
-  collector: { one: 'collector', many: 'collectors' },
-  bargainHunter: { one: 'bargain hunter', many: 'bargain hunters' },
-};
 
 /**
  * Why a customer bought or passed:
@@ -145,15 +136,17 @@ export function decisionLine(reaction: Reaction, reason: Reason): string {
   switch (reason) {
     case 'wantsIt':
       return reaction === 'pricey'
-        ? "Pricey, but I'll take it."
-        : REACTION_TEXT[reaction];
+        ? t('reaction.priceyTake')
+        : reactionText(reaction);
     case 'notMyThing':
       return reaction === 'fair'
-        ? 'Fair. Not my thing.'
-        : 'Pricey. Not for me.';
+        ? t('reaction.fairNotMine')
+        : t('reaction.priceyNotMine');
     case 'tooMuch':
-      return reaction === 'fair' ? 'Fair. Not today.' : REACTION_TEXT[reaction];
+      return reaction === 'fair'
+        ? t('reaction.fairNotToday')
+        : reactionText(reaction);
     default:
-      return REACTION_TEXT[reaction];
+      return reactionText(reaction);
   }
 }

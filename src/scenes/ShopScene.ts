@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { t, type PlainKey } from '../i18n';
 import { playMusic, playSfx } from '../audio/audio';
 import { SHOP_FAST_FORWARD } from '../data/balance';
 import { SHOP_MUSIC } from '../data/sounds';
@@ -20,7 +21,7 @@ import {
   notebookLines,
   notebookVerdict,
   quickPrices,
-  VERDICT_TEXT,
+  verdictText,
   type QuickPrice,
 } from '../systems/pricing';
 import { backroomOrder, type StorageSort } from '../systems/shop';
@@ -36,7 +37,6 @@ import {
 } from '../systems/shop';
 import { bestFinds } from '../systems/collection';
 import { getModifiers, trackLevel } from '../systems/upgrades';
-import { conditionLabel } from '../systems/value';
 import { RARITIES, type ItemInstance, type Rarity } from '../types/items';
 import { formatTime } from '../systems/run';
 import { makeClickable } from '../ui/clickable';
@@ -50,6 +50,7 @@ import {
 } from '../ui/shopTheme';
 import { CASE_H, CASE_W, DisplayCase } from './DisplayCase';
 import { COLORS, RARITY_COLORS } from '../ui/colors';
+import { conditionText } from '../ui/conditionText';
 import { ITEM_SLOT_SIZE, ItemSlot, itemSlotScale } from '../ui/itemArt';
 import { itemDefOf } from '../ui/itemCard';
 import { claimKey, Menu } from '../ui/Menu';
@@ -202,11 +203,11 @@ const HEADER_Y = TRAY_Y + 10;
 // The selected item's panel.
 const PANEL_X = ITEM_PANEL.x + PANEL_PAD;
 const PANEL_WIDTH = ITEM_PANEL.width - 2 * PANEL_PAD;
-const QUICK_LABELS: Record<QuickPrice, string> = {
-  bargain: 'Bargain',
-  fair: 'Fair',
-  high: 'High',
-};
+const QUICK_LABELS = {
+  bargain: 'shop.quick.bargain',
+  fair: 'shop.quick.fair',
+  high: 'shop.quick.high',
+} as const satisfies Record<QuickPrice, PlainKey>;
 /** Digits the price box takes (MAX_PRICE has 5). */
 const MAX_DIGITS = 5;
 
@@ -498,8 +499,11 @@ export class ShopScene extends Phaser.Scene {
     if (this.customers.update(delta)) {
       this.customers.setSpeed(1);
       const { report } = this.customers;
-      const tips = report.tips > 0 ? ` +$${report.tips} tips` : '';
-      this.status = `Closed. Sold ${report.sales.length} for $${report.earned}${tips}.`;
+      const sold = { count: report.sales.length, earned: report.earned };
+      this.status =
+        report.tips > 0
+          ? t('shop.status.closedTips', { ...sold, tips: report.tips })
+          : t('shop.status.closed', sold);
       this.redraw();
       this.calendarPanel?.close();
       this.reportPanel = new DayReportPanel(
@@ -999,7 +1003,7 @@ export class ShopScene extends Phaser.Scene {
     const shadow = this.text(
       0,
       0,
-      'PAWN SHOP',
+      t('shop.sign'),
       0x2a120c,
       signSize,
       PIXEL_FONT_BOLD,
@@ -1007,7 +1011,7 @@ export class ShopScene extends Phaser.Scene {
     const title = this.text(
       0,
       0,
-      'PAWN SHOP',
+      t('shop.sign'),
       SHOP_THEME.gold,
       signSize,
       PIXEL_FONT_BOLD,
@@ -1057,11 +1061,14 @@ export class ShopScene extends Phaser.Scene {
     const pause = createPauseButton(this, h, this.k, () => togglePause(this));
     pause.y = centreY;
     this.content.add(pause);
-    const detector = add('Detector', SHOP_ICONS.detector, SHOP_THEME.wood, () =>
-      this.openDetectors(),
+    const detector = add(
+      t('shop.detector'),
+      SHOP_ICONS.detector,
+      SHOP_THEME.wood,
+      () => this.openDetectors(),
     );
     const skills = add(
-      'Skill tree',
+      t('shop.skillTree'),
       SHOP_ICONS.skillTree,
       SHOP_THEME.wood,
       () => this.openSkillTree(),
@@ -1084,7 +1091,7 @@ export class ShopScene extends Phaser.Scene {
     const h = this.p(PLAQUE.height);
     const midY = y + h / 2;
     this.moneyText.setText(`$${state.money}`);
-    this.dayText.setText(`Day ${state.day}`);
+    this.dayText.setText(t('shop.day', { day: state.day }));
     // A10: "+$X" / "-$X" floats out of the plaque when the money changes.
     const change = state.money - (this.shownMoney ?? state.money);
     this.shownMoney = state.money;
@@ -1165,7 +1172,7 @@ export class ShopScene extends Phaser.Scene {
     this.text(
       x,
       this.p(HEADER_Y),
-      'TODAY',
+      t('shop.today'),
       SHOP_THEME.text,
       this.headerFont,
       PIXEL_FONT_BOLD,
@@ -1215,8 +1222,8 @@ export class ShopScene extends Phaser.Scene {
       SHOP_THEME.primary,
       SHOP_THEME.primaryText,
       SHOP_ICONS.door,
-      'Open shop',
-      'Let customers in',
+      t('shop.open'),
+      t('shop.openSub'),
       0x5a3410,
       () => this.pressOpen(),
     );
@@ -1225,8 +1232,8 @@ export class ShopScene extends Phaser.Scene {
       SHOP_THEME.blue,
       0xf3f7ff,
       SHOP_ICONS.goDetecting,
-      'Go detecting',
-      'Start a new run',
+      t('shop.go'),
+      t('shop.goSub'),
       0xcfe2f7,
       () => this.leaveTo(SceneKey.LocationSelect),
     );
@@ -1235,8 +1242,8 @@ export class ShopScene extends Phaser.Scene {
       CLOSE_FILL,
       0xf3f7ff,
       SHOP_ICONS.door,
-      'Close shop',
-      'End the day now',
+      t('shop.close'),
+      t('shop.closeSub'),
       0xf7d2c4,
       () => this.pressClose(),
     ).setVisible(false);
@@ -1284,7 +1291,7 @@ export class ShopScene extends Phaser.Scene {
     const title = this.text(
       this.p(GRID_X),
       this.p(HEADER_Y),
-      'STORAGE',
+      t('shop.storage'),
       SHOP_THEME.text,
       this.headerFont,
       PIXEL_FONT_BOLD,
@@ -1356,7 +1363,7 @@ export class ShopScene extends Phaser.Scene {
 
     this.slotGraphics = this.add.graphics();
     this.content.add(this.slotGraphics);
-    this.emptyText = this.text(0, 0, 'Empty. Go detecting!', SHOP_THEME.label);
+    this.emptyText = this.text(0, 0, t('shop.empty'), SHOP_THEME.label);
     this.emptyText.setPosition(
       grid.x + Math.floor((grid.width - this.emptyText.width) / 2),
       grid.y + Math.floor((grid.height - this.textHeight) / 2),
@@ -1418,7 +1425,7 @@ export class ShopScene extends Phaser.Scene {
       this.p(GRID_X),
       Math.round(footerMid - this.body.height / 2),
       // Short, so it fits beside Sell junk at body size.
-      'Drag an item onto a shelf',
+      t('shop.dragHint'),
       SHOP_THEME.label,
       this.body.size,
       this.body.font,
@@ -1456,7 +1463,7 @@ export class ShopScene extends Phaser.Scene {
       this.text(
         this.p(I.infoX),
         this.p(I.frame.y + 42),
-        'CONDITION',
+        t('shop.condition'),
         SHOP_THEME.label,
         this.label.size,
         this.label.font,
@@ -1464,7 +1471,7 @@ export class ShopScene extends Phaser.Scene {
       this.text(
         this.p(I.infoX + 6),
         this.p(I.frame.y + 67),
-        'EST. VALUE',
+        t('shop.estValue'),
         SHOP_THEME.label,
         this.label.size,
         this.label.font,
@@ -1488,7 +1495,7 @@ export class ShopScene extends Phaser.Scene {
     this.displayLabel = this.text(
       boxX[0] + this.p(6),
       this.p(I.boxY + 6),
-      'DISPLAY IN SHOP',
+      t('shop.display'),
       SHOP_THEME.label,
       this.label.size,
       this.label.font,
@@ -1496,7 +1503,7 @@ export class ShopScene extends Phaser.Scene {
     this.sellLabel = this.text(
       boxX[1] + this.p(6),
       this.p(I.boxY + 6),
-      'SELL TO DEALER',
+      t('shop.sellDealer'),
       SHOP_THEME.label,
       this.label.size,
       this.label.font,
@@ -1518,7 +1525,7 @@ export class ShopScene extends Phaser.Scene {
     this.dealerSub = this.text(
       0,
       this.p(I.boxY + 28),
-      'instant cash',
+      t('shop.instantCash'),
       SHOP_THEME.label,
       body.size,
       body.font,
@@ -1568,7 +1575,7 @@ export class ShopScene extends Phaser.Scene {
       bottomY,
       boxW,
       tall,
-      'To shelf',
+      t('shop.toShelf'),
       SHOP_THEME.primary,
       SHOP_THEME.primaryText,
       () => this.toShelf(),
@@ -1579,7 +1586,7 @@ export class ShopScene extends Phaser.Scene {
       bottomY,
       boxW,
       tall,
-      'Sell now',
+      t('shop.sellNow'),
       SHOP_THEME.wood,
       SHOP_THEME.text,
       () => this.sellToDealer(),
@@ -1657,7 +1664,7 @@ export class ShopScene extends Phaser.Scene {
         bottomY,
         boxW,
         tall,
-        'Back to storage',
+        t('shop.backToStorage'),
         SHOP_THEME.wood,
         SHOP_THEME.text,
         () => this.toBackroom(),
@@ -1671,7 +1678,7 @@ export class ShopScene extends Phaser.Scene {
         this.p(I.boxY + 30) + index * this.p(24),
         boxW,
         this.p(20),
-        QUICK_LABELS[kind],
+        t(QUICK_LABELS[kind]),
         SHOP_THEME.chip,
         SHOP_THEME.text,
         () => this.setQuickPrice(kind),
@@ -1863,8 +1870,8 @@ export class ShopScene extends Phaser.Scene {
     if (placed === null) {
       this.status =
         target === undefined
-          ? 'The shelves are full.'
-          : `Shelf ${target + 1} is taken. Drag an item on it to swap.`;
+          ? t('shop.status.shelvesFull')
+          : t('shop.status.shelfTaken', { number: target + 1 });
       this.redraw();
       return;
     }
@@ -1885,7 +1892,7 @@ export class ShopScene extends Phaser.Scene {
     const swapped = out as ItemInstance | null | undefined;
     if (swapped === undefined) return;
     this.status = swapped
-      ? `${itemDefOf(swapped).name} went back to storage.`
+      ? t('shop.status.backToStorage', { name: itemDefOf(swapped).name })
       : '';
     this.select({ kind: 'shelf', slot });
   }
@@ -1906,7 +1913,7 @@ export class ShopScene extends Phaser.Scene {
     gameStore.update((state) => {
       const price = sellToDealer(state, item.uid);
       if (price !== null) {
-        this.status = `Dealer took ${name}: +$${price}`;
+        this.status = t('shop.status.dealerTook', { name, price });
         playSfx('cashRegister');
       }
     });
@@ -1920,10 +1927,10 @@ export class ShopScene extends Phaser.Scene {
     gameStore.update((state) => {
       const problem = expertAppraise(state, item.uid);
       if (problem === null) {
-        this.status = `Expert appraised ${name}: -$${fee}`;
+        this.status = t('shop.status.appraised', { name, fee: fee ?? 0 });
         playSfx('upgradeBought');
       } else if (problem === 'not-enough-money') {
-        this.status = `Appraisal costs $${fee}`;
+        this.status = t('shop.status.appraisalCosts', { fee: fee ?? 0 });
       }
     });
   }
@@ -1933,7 +1940,7 @@ export class ShopScene extends Phaser.Scene {
       const { count, earned } = sellAllJunk(state);
       if (count > 0) {
         this.soldJunk = true;
-        this.status = `Dealer took ${count} junk: +$${earned}`;
+        this.status = t('shop.status.dealerJunk', { count, earned });
         playSfx('cashRegister');
       }
     });
@@ -1972,7 +1979,9 @@ export class ShopScene extends Phaser.Scene {
     )[kind];
     this.draft = null;
     if (price === null) {
-      this.status = `${QUICK_LABELS[kind]}: customers haven't said yet.`;
+      this.status = t('shop.status.noOpinion', {
+        label: t(QUICK_LABELS[kind]),
+      });
       this.redraw();
       return;
     }
@@ -2017,11 +2026,11 @@ export class ShopScene extends Phaser.Scene {
       return;
     }
     if (!canOpenShop(gameStore.get())) {
-      this.status = 'Already opened today. Go detecting!';
+      this.status = t('shop.status.alreadyOpened');
     } else if (pricedSlots(gameStore.get()).length === 0) {
-      this.status = 'Put items on shelves and price them first.';
+      this.status = t('shop.status.needPriced');
     } else if (this.customers.open()) {
-      this.status = 'Open! Watch the customers react.';
+      this.status = t('shop.status.opened');
     }
     this.redraw();
   }
@@ -2049,7 +2058,7 @@ export class ShopScene extends Phaser.Scene {
   /** Go detecting or to the upgrades, but not while customers are in. */
   private leaveTo(scene: SceneKey): void {
     if (this.customers.isOpen) {
-      this.status = 'Close the shop first.';
+      this.status = t('shop.status.closeFirst');
       this.redraw();
       return;
     }
@@ -2106,7 +2115,10 @@ export class ShopScene extends Phaser.Scene {
   private onVisit(visit: Visit | null): void {
     if (visit) this.reacted = true;
     if (visit?.buys) {
-      this.status = `Sold ${itemDefOf(visit.item).name} for $${visit.price}!`;
+      this.status = t('shop.status.sold', {
+        name: itemDefOf(visit.item).name,
+        price: visit.price,
+      });
       this.redraw();
     }
   }
@@ -2124,30 +2136,36 @@ export class ShopScene extends Phaser.Scene {
         this.closeButton.setEnabled(!isClosing);
       }
       this.closeButton.setLabel(
-        isClosing ? 'Closing' : this.closeAsked ? 'Sure?' : 'Close shop',
+        isClosing
+          ? t('shop.closing')
+          : this.closeAsked
+            ? t('shop.sure')
+            : t('shop.close'),
       );
       this.closeButton.setSubtitle(
         isClosing
-          ? 'Last customers...'
+          ? t('shop.lastCustomers')
           : this.closeAsked
-            ? 'Press again to close'
-            : 'End the day now',
+            ? t('shop.pressAgain')
+            : t('shop.closeSub'),
       );
     }
     if (this.customers.isOpen) {
       const speed = this.customers.currentSpeed;
-      this.openButton.setLabel(`Speed: x${speed}`);
+      this.openButton.setLabel(t('shop.speed', { speed }));
       this.openButton.setSubtitle(
         this.customers.remainingMs > 0
-          ? `${formatTime(this.customers.remainingMs)} left`
-          : 'Closing',
+          ? t('shop.timeLeft', {
+              time: formatTime(this.customers.remainingMs),
+            })
+          : t('shop.closing'),
       );
     } else if (canOpenShop(state)) {
-      this.openButton.setLabel('Open shop');
-      this.openButton.setSubtitle('Let customers in');
+      this.openButton.setLabel(t('shop.open'));
+      this.openButton.setSubtitle(t('shop.openSub'));
     } else {
-      this.openButton.setLabel('Closed today');
-      this.openButton.setSubtitle('Go detecting');
+      this.openButton.setLabel(t('shop.closedToday'));
+      this.openButton.setSubtitle(t('shop.go'));
     }
     this.drawRibbon();
   }
@@ -2163,13 +2181,13 @@ export class ShopScene extends Phaser.Scene {
     if (!text) {
       if (this.customers.isOpen) text = '';
       else if (!canOpenShop(state)) {
-        text = 'Closed for today - go detecting';
+        text = t('shop.ribbon.closedToday');
         dot = 0xe5484d;
       } else if (pricedSlots(state).length > 0) {
-        text = 'Ready - press Open shop';
+        text = t('shop.ribbon.ready');
         dot = 0x59c135;
       } else {
-        text = 'Shop is closed - stock your shelves, then open up';
+        text = t('shop.ribbon.stock');
         dot = 0xe5484d;
       }
     }
@@ -2208,7 +2226,7 @@ export class ShopScene extends Phaser.Scene {
         : all.filter((item) => itemDefOf(item).rarity === rarityFilter);
     this.drawFilterChips(all);
     this.sortButton.setLabel(
-      storageSort === 'newest' ? 'Sort: Newest' : 'Sort: Rarity',
+      t(storageSort === 'newest' ? 'shop.sortNewest' : 'shop.sortRarity'),
     );
     const count = this.items.length;
     // Keep the selection valid after sales and moves.
@@ -2229,7 +2247,10 @@ export class ShopScene extends Phaser.Scene {
     this.updateOpenButton();
     const shelves = state.displaySlots;
     this.shelvesStocked.setText(
-      `Shelves ${shelves.filter(Boolean).length} / ${shelves.length} stocked`,
+      t('shop.stocked', {
+        stocked: shelves.filter(Boolean).length,
+        total: shelves.length,
+      }),
     );
     this.shelvesStocked.x =
       this.p(TODAY_PANEL.x + TODAY_PANEL.width - PANEL_PAD) -
@@ -2262,7 +2283,9 @@ export class ShopScene extends Phaser.Scene {
         rarity === null
           ? all.length
           : all.filter((item) => itemDefOf(item).rarity === rarity).length;
-      button.setLabel(rarity === null ? `All ${count}` : `${count}`);
+      button.setLabel(
+        rarity === null ? t('shop.filterAll', { count }) : `${count}`,
+      );
       button.setFill(
         rarity === rarityFilter ? SHOP_THEME.text : SHOP_THEME.chip,
         rarity === rarityFilter ? SHOP_THEME.panel : SHOP_THEME.text,
@@ -2324,8 +2347,8 @@ export class ShopScene extends Phaser.Scene {
     const shownEnd = Math.min(count, first + COLUMNS * ROWS);
     this.storageCount.setText(
       count > COLUMNS * ROWS
-        ? `${first + 1}-${shownEnd} of ${count}`
-        : `${count} item${count === 1 ? '' : 's'}`,
+        ? t('shop.range', { from: first + 1, to: shownEnd, total: count })
+        : t('shop.count', { count }),
     );
     this.emptyText.setVisible(count === 0);
     const g = this.slotGraphics.clear();
@@ -2433,13 +2456,13 @@ export class ShopScene extends Phaser.Scene {
     if (this.priceZone.input) this.priceZone.input.enabled = onShelf;
     this.drawQuickButtons(onShelf ? shelf : null);
     const junk = junkSale(state.backroom);
-    this.junkButton.setLabel(`Sell junk (${junk.count})`);
+    this.junkButton.setLabel(t('shop.sellJunk', { count: junk.count }));
     this.junkButton.setEnabled(junk.count > 0);
     if (!item) {
       this.nothingText.setText(
         this.selection.kind === 'shelf'
-          ? 'Empty shelf - drag an item here'
-          : 'Select an item in storage or on a shelf',
+          ? t('shop.emptyShelf')
+          : t('shop.selectItem'),
       );
       this.nothingText.x = Math.round(
         this.p(ITEM_PANEL.x + ITEM_PANEL.width / 2) -
@@ -2500,7 +2523,7 @@ export class ShopScene extends Phaser.Scene {
     }
     // The rarity chip: rarity colour with dark text.
     const chipY = this.p(f.y + 23);
-    this.rarityText.setText(def.rarity.toUpperCase());
+    this.rarityText.setText(t(`rarity.${def.rarity}`).toUpperCase());
     const chipH = this.smallTextHeight + this.p(6);
     g.fillStyle(color).fillRect(
       this.p(I.infoX),
@@ -2513,10 +2536,8 @@ export class ShopScene extends Phaser.Scene {
     // Condition: label, "Good - 90%", and 10 segments.
     // "CONDITION ... Good 89%" as in the mockup; the label steps aside if
     // a long word ("Excellent 100%") needs the whole row.
-    this.conditionText.setText(
-      `${conditionLabel(item.condition)} ${item.condition}%`,
-    );
-    this.inspectLabels[0].setText('CONDITION');
+    this.conditionText.setText(conditionText(item.condition));
+    this.inspectLabels[0].setText(t('shop.condition'));
     const roomLeft = this.p(I.infoWidth) - this.conditionText.width - this.p(8);
     if (this.inspectLabels[0].width > roomLeft) {
       this.inspectLabels[0].setText('');
@@ -2557,7 +2578,7 @@ export class ShopScene extends Phaser.Scene {
           ? `$${estimate.low}-$${estimate.high}`
           : '? ? ?',
     );
-    if (fee !== null) this.appraiseButton.setLabel(`Appraise $${fee}`);
+    if (fee !== null) this.appraiseButton.setLabel(t('shop.appraise', { fee }));
 
     // The two boxes.
     const boxX = [this.p(PANEL_X), this.p(PANEL_X + I.boxWidth + 6)];
@@ -2571,8 +2592,8 @@ export class ShopScene extends Phaser.Scene {
     }
     const notes = state.priceBook[item.defId];
     if (onShelf) {
-      this.displayLabel.setText('ON THE SHELF');
-      this.sellLabel.setText('QUICK PRICE');
+      this.displayLabel.setText(t('shop.onShelf'));
+      this.sellLabel.setText(t('shop.quickPrice'));
       // The price box.
       const step = this.p(22);
       const left = boxX[0] + this.p(6) + step;
@@ -2607,16 +2628,16 @@ export class ShopScene extends Phaser.Scene {
           priceTolerance(),
         );
         if (verdict) {
-          note = VERDICT_TEXT[verdict];
+          note = verdictText(verdict);
           tint = REACTION_COLORS[verdict];
-        } else note = 'No reactions yet';
+        } else note = t('shop.noReactions');
         const counters = shelfCountersLine(shelf);
         if (counters && (shelf.looks ?? 0) > 0) note += ` - ${counters}`;
       }
       this.noteText.setText(note).setTint(tint);
     } else {
-      this.displayLabel.setText('DISPLAY IN SHOP');
-      this.sellLabel.setText('SELL TO DEALER');
+      this.displayLabel.setText(t('shop.display'));
+      this.sellLabel.setText(t('shop.sellDealer'));
       this.noteText
         .setText(notebookLines(item, notes, priceTolerance())[0] ?? '')
         .setTint(SHOP_THEME.gold);
@@ -2625,7 +2646,9 @@ export class ShopScene extends Phaser.Scene {
       this.dealerSub.x = this.dealerText.x;
       this.dealerSub.y = this.dealerText.y + this.textHeight + this.p(4);
       const room = state.displaySlots.includes(null);
-      this.toShelfButton.setLabel(room ? 'To shelf' : 'Shelves full');
+      this.toShelfButton.setLabel(
+        room ? t('shop.toShelf') : t('shop.shelvesFull'),
+      );
       this.toShelfButton.setEnabled(room);
     }
     if (onShelf) this.noteText.y = this.p(I.boxY + 44);
@@ -2650,7 +2673,9 @@ export class ShopScene extends Phaser.Scene {
       if (!prices || !shelf) continue;
       const price = prices[kind];
       button.setLabel(
-        price === null ? QUICK_LABELS[kind] : `${QUICK_LABELS[kind]} $${price}`,
+        price === null
+          ? t(QUICK_LABELS[kind])
+          : `${t(QUICK_LABELS[kind])} $${price}`,
       );
       button.setLabelTint(
         price === null
