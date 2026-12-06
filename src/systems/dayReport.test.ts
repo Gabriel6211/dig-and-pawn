@@ -38,6 +38,7 @@ function visit(
     reason: buys ? 'wantsIt' : 'tooMuch',
     buys,
     tip,
+    goal: null,
   };
 }
 

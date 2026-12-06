@@ -31,6 +31,8 @@ import { cleanNotes } from './pricing';
 import { discoveredFrom } from './collection';
 import { readDetectors } from './detectors';
 import { isStorageSort } from './shop';
+import { isGoalStatus, isShopGoalKind, type ShopGoal } from './shopGoals';
+import { isShopPerkId, type PerkPoints } from './shopPerks';
 import type { StorageAdapter } from './storage';
 
 export const SAVE_KEY = 'dig-and-pawn.save';
@@ -92,6 +94,10 @@ export const MIGRATIONS: Record<number, Migration> = {
     isRecord(save.settings)
       ? { ...save, settings: { storageSort: 'newest', ...save.settings } }
       : save,
+  // v12 (E9): the daily shop goal and shop perks. Nothing to change:
+  // readState() gives a save without them no goal (one is picked in the
+  // shop) and no perk points.
+  11: (save) => save,
 };
 
 /** The text we store: plain JSON. */
@@ -273,6 +279,27 @@ function isPriceNotes(value: unknown): value is PriceNotes {
   );
 }
 
+function isShopGoal(value: unknown): value is ShopGoal {
+  return (
+    isRecord(value) &&
+    isNumber(value.day) &&
+    isGoalStatus(value.status) &&
+    isShopGoalKind(value.kind) &&
+    isNumber(value.target) &&
+    isNumber(value.progress)
+  );
+}
+
+function readPerkPoints(raw: Record<string, unknown>): PerkPoints {
+  const points: PerkPoints = {};
+  for (const [id, value] of Object.entries(raw)) {
+    if (isShopPerkId(id) && isNumber(value) && value > 0) {
+      points[id] = Math.floor(value);
+    }
+  }
+  return points;
+}
+
 function isStringOrNull(value: unknown): value is string | null {
   return value === null || isString(value);
 }
@@ -358,6 +385,10 @@ function readState(raw: Record<string, unknown>): GameState {
       discoveredFrom({ backroom, displaySlots, priceBook }),
     ),
     lastShopDay: read(raw, 'lastShopDay', isNumber, fresh.lastShopDay),
+    // A goal this version can't read mustn't cost the whole save: a new one
+    // is picked. Perks this version doesn't have are dropped.
+    shopGoal: isShopGoal(raw.shopGoal) ? raw.shopGoal : null,
+    perkPoints: readPerkPoints(read(raw, 'perkPoints', isRecord, {})),
     bagSize: read(raw, 'bagSize', isNumber, fresh.bagSize),
     purchasedUpgradeIds: read(
       raw,
