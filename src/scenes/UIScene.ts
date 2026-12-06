@@ -14,6 +14,7 @@ import { sceneFit } from './layout';
 import { togglePause } from './PauseScene';
 import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
+import { SHOP_USES_BAND } from './shopTabs';
 
 /**
  * The HUD: an overlay scene that runs at the same time as the screen below it
@@ -87,9 +88,11 @@ export class UIScene extends Phaser.Scene {
     // Paused counts too: the pause menu pauses the shop, which then isn't
     // "active", and our own pause button would appear on top of the shop's.
     const showInShop = () => {
-      const inShop = [SceneKey.Shop, SceneKey.Book].some(
-        (key) => this.scene.isActive(key) || this.scene.isPaused(key),
-      );
+      // A phone's shop tabs (M4) other than the floor use this band.
+      const inShop =
+        [SceneKey.Shop, SceneKey.Book].some(
+          (key) => this.scene.isActive(key) || this.scene.isPaused(key),
+        ) && !this.registry.get(SHOP_USES_BAND);
       money.setVisible(!inShop);
       pause?.setVisible(!inShop);
     };
