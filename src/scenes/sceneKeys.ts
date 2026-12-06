@@ -14,6 +14,7 @@
  * Title. Character (who to play as) comes between Title's New game and Shop.
  * MenuConfirm is a second Confirm for menus (Title, Pause and buying), so it
  * can't replace a question the paused run has open.
+ * Rotate (M1) covers everything on a phone held upright.
  */
 import type { Bag } from '../systems/bag';
 import type { DigResult } from '../systems/dig';
@@ -42,6 +43,7 @@ export const SceneKey = {
   Pause: 'Pause',
   Settings: 'Settings',
   MenuConfirm: 'MenuConfirm',
+  Rotate: 'Rotate',
 } as const;
 
 export type SceneKey = (typeof SceneKey)[keyof typeof SceneKey];

@@ -2,7 +2,13 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- No page zoom (M1): a pinch or double tap would zoom the page, not the game.
+         No viewport-fit=cover, on purpose: iPhone Safari then keeps the notch
+         and rounded corners outside the page, so nothing can end up under them. -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
+    />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png" />
     <title>Dig &amp; Pawn</title>
   </head>

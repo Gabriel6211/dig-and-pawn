@@ -68,9 +68,14 @@ export class PauseScene extends Phaser.Scene {
       this.paused = data.pausedKeys.map((key) => this.scene.get(key));
       return;
     }
-    this.paused = this.scene.manager
-      .getScenes(true)
-      .filter((s) => s !== this && s.scene.key !== SceneKey.UI);
+    this.paused = this.scene.manager.getScenes(true).filter(
+      (s) =>
+        s !== this &&
+        s.scene.key !== SceneKey.UI &&
+        // The rotate screen (M1) opens in the same frame and must keep
+        // listening for the phone being turned back.
+        s.scene.key !== SceneKey.Rotate,
+    );
     for (const scene of this.paused) scene.scene.pause();
   }
 
@@ -211,6 +216,10 @@ export class PauseScene extends Phaser.Scene {
     });
 
     onLayout(this, (width, height) => {
+      // Closing (Resume, Settings, Quit) already handed the paused scenes
+      // back; rebuilding now would reopen the menu over a running game. Phones
+      // resize often (rotation, the address bar), so this does happen (M1).
+      if (this.closing) return;
       // A different UI scale needs every size redone: rebuild the panel,
       // handing over the scenes it paused so closing still resumes them.
       if (Math.abs(uiScale(width, height) - this.k) > 0.001) {

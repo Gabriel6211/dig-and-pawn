@@ -83,3 +83,21 @@ export function computeViewport(
     top: offset(screenHeight, height),
   };
 }
+
+/**
+ * Below this many CSS pixels per game pixel, the beach camera zooms in (M1).
+ * Phones land at 0.33–0.38 (a 3x screen only 343 CSS px tall gets 1 physical
+ * pixel per game pixel); desktop and tablets never go below 0.5.
+ */
+const READABLE_CSS_PER_PIXEL = 0.8;
+
+/**
+ * How many times the Run scene's camera magnifies the beach (M1). The canvas
+ * zoom is shared by every screen and must fit 960x540, so on a phone the
+ * world comes out tiny; only the beach camera zooms in, by a whole number,
+ * so every game pixel stays the same size. 1 on desktop and tablets.
+ */
+export function beachZoom(cssZoom: number): number {
+  if (!(cssZoom > 0)) return 1;
+  return Math.max(1, Math.floor(READABLE_CSS_PER_PIXEL / cssZoom));
+}
