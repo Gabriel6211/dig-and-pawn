@@ -4,11 +4,17 @@ import { drawPixelIcon } from '../ui/Button';
 import { drawTicket, PAPER, TIP_WEIGHT } from '../ui/menuStyle';
 import { SHOP_THEME } from '../ui/shopTheme';
 import { px } from './layout';
-import { type Rect, ShopProp, type ShopPropOptions } from './ShopProp';
+import {
+  type Rect,
+  ShopProp,
+  type ShopPropOptions,
+  wallPropScale,
+} from './ShopProp';
 
 /** The board's art, in art pixels. */
 const WIDTH = 30;
-const HEIGHT = 22;
+export const BOARD_HEIGHT = 22;
+const HEIGHT = BOARD_HEIGHT;
 
 const OUTLINE = SHOP_THEME.outline;
 const FRAME = 0x8a5a3c;
@@ -80,7 +86,7 @@ export class GoalBoard extends ShopProp {
     y: number,
     options: Omit<ShopPropOptions, 'name'>,
   ) {
-    const scale = Math.max(1, Math.round(1.7 * options.k));
+    const scale = wallPropScale(options.k);
     super(
       scene,
       x,
@@ -95,10 +101,11 @@ export class GoalBoard extends ShopProp {
 
     this.mark = scene.make.graphics({}, false);
     drawPixelIcon(this.mark, MARK, 0, 0, scale);
-    this.mark.setPosition(right - 4 * scale, top - 8 * scale);
+    // On the board's top-right corner, so its bob stays under the event strip.
+    this.mark.setPosition(right - 5 * scale, top - 5 * scale);
     scene.tweens.add({
       targets: this.mark,
-      y: this.mark.y - 3 * scale,
+      y: this.mark.y - 2 * scale,
       duration: 450,
       yoyo: true,
       repeat: -1,

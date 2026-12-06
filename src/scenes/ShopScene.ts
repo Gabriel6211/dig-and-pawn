@@ -103,8 +103,9 @@ import {
 import { captureBackdrop } from './backdrop';
 import { CalendarPanel } from './CalendarPanel';
 import { Lectern } from './Lectern';
-import { WallCalendar } from './WallCalendar';
-import { GoalBoard } from './GoalBoard';
+import { CALENDAR_HEIGHT, WallCalendar } from './WallCalendar';
+import { BOARD_HEIGHT, GoalBoard } from './GoalBoard';
+import { wallPropScale } from './ShopProp';
 import { GoalPanel } from './GoalPanel';
 import { type FromBook, SceneKey } from './sceneKeys';
 import { createPauseButton } from '../ui/pauseButton';
@@ -139,14 +140,13 @@ const FEET_Y = 274;
 const BUBBLE_Y = 66;
 /** The lectern, against the wall left of the counter: its base's middle. */
 const LECTERN = { x: 31, y: 232 };
-/** The wall calendar (P8), over the counter: its bottom's middle. */
-const CALENDAR = { x: 84, y: 124 };
 /**
- * The notice board with today's goal (E9), on the wall over the lectern, left
- * of the calendar: below the day's event strip (which ends at y 69 and grows
- * with its text), and clear of the clock and the cases.
+ * Calendar (P8), clock and goal board (E9) in one row on the wall, centred on
+ * y (owner's layout: calendar left, clock middle, board right). Below the
+ * day's event strip, which ends at y 69 and grows with its text; the board
+ * ends before the first case even with all six built (x 214).
  */
-const GOAL_BOARD = { x: 36, y: 136 };
+const WALL_ROW = { y: 104, calendarX: 58, boardX: 170 };
 /** The cases' top (brief §3: y 164 at 1600 wide). */
 const CASES_TOP = 98.4;
 /** Case centres are this far apart, centred on the screen (brief: 4 cases). */
@@ -1043,10 +1043,13 @@ export class ShopScene extends Phaser.Scene {
       overlay: this.floorText,
       onOpen: () => this.openBook(),
     });
+    // Props stand on their bottom middle: half their height below the row.
+    const wallY = (artHeight: number) =>
+      this.p(WALL_ROW.y) + Math.round((artHeight * wallPropScale(this.k)) / 2);
     this.wallCalendar = new WallCalendar(
       this,
-      this.p(CALENDAR.x),
-      this.p(CALENDAR.y),
+      this.p(WALL_ROW.calendarX),
+      wallY(CALENDAR_HEIGHT),
       {
         k: this.k,
         body: this.body,
@@ -1056,8 +1059,8 @@ export class ShopScene extends Phaser.Scene {
     );
     this.goalBoard = new GoalBoard(
       this,
-      this.p(GOAL_BOARD.x),
-      this.p(GOAL_BOARD.y),
+      this.p(WALL_ROW.boardX),
+      wallY(BOARD_HEIGHT),
       {
         k: this.k,
         body: this.body,

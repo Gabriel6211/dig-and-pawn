@@ -49,6 +49,11 @@ function lighter(color: number): number {
   return mix(16, 0xff) | mix(8, 0xf1) | mix(0, 0xc8);
 }
 
+/** Game pixels per art pixel of the props on the wall (calendar, board). */
+export function wallPropScale(k: number): number {
+  return Math.max(1, Math.round(1.7 * k));
+}
+
 export interface ShopPropOptions {
   /** The tooltip. */
   name: string;
