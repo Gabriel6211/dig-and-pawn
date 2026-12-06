@@ -302,6 +302,15 @@ export function goalFullText(goal: Readonly<ShopGoal>): string {
   return t(`goal.full.${goal.kind}`, { count: goal.target });
 }
 
+/** The perk's level now: "Good name: level 1 now". */
+export function perkNowText(
+  state: Readonly<GameState>,
+  perk: ShopPerkId,
+): string {
+  const level = perkLevel(state.perkPoints[perk] ?? 0);
+  return t('goal.perkNow', { perk: perkName(perk), level });
+}
+
 /** Where the perk stands: "(0 of 1 points to reach level 1)", or at its top. */
 export function perkNextText(
   state: Readonly<GameState>,
@@ -310,7 +319,7 @@ export function perkNextText(
   const points = state.perkPoints[perk] ?? 0;
   const next = nextLevelAt(points);
   return next === null
-    ? t('goal.rewardMax', { perk: perkName(perk) })
+    ? t('goal.rewardMax')
     : t('goal.rewardNext', { points, next, level: perkLevel(points) + 1 });
 }
 

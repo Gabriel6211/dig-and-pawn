@@ -9,6 +9,7 @@ import {
   perkEffectText,
   perkName,
   perkNextText,
+  perkNowText,
   todaysGoal,
 } from '../systems/shopGoals';
 import type { GameState } from '../systems/state';
@@ -100,6 +101,7 @@ export class GoalPanel {
         PAPER.value,
         16,
       ]);
+      lines.push([perkNowText(state, perk), 10, PAPER.value, 2]);
       lines.push([perkNextText(state, perk), 10, PAPER.label, 2]);
       lines.push([perkEffectText(perk), 10, PAPER.label, 16]);
     }

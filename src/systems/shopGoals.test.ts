@@ -21,6 +21,7 @@ import {
   perkEffectText,
   perkName,
   perkNextText,
+  perkNowText,
   SHOP_GOAL_KINDS,
   justLeveledUp,
   possibleGoals,
@@ -316,7 +317,7 @@ describe('goal text', () => {
         );
         for (const points of [0, 5, 99]) {
           state.perkPoints[perk] = points;
-          paragraphs.push(perkNextText(state, perk));
+          paragraphs.push(perkNextText(state, perk), perkNowText(state, perk));
         }
       }
       for (const line of lines) {
