@@ -7,6 +7,7 @@ import {
   clampPrice,
   customerArrivals,
   customerVisit,
+  moveShelfItem,
   openShop,
   placeOnShelf,
   pricedSlots,
@@ -114,6 +115,40 @@ describe('shelves', () => {
     expect(swapOntoShelf(state, 'q', 9)).toBeUndefined();
     expect(state.displaySlots[0]?.item.uid).toBe('chain');
     expect(state.backroom.map((it) => it.uid)).toEqual(['q']);
+  });
+
+  it('moves a shelf item to an empty shelf, keeping its price and counters', () => {
+    const state = game();
+    placeOnShelf(state, 'chain', 0);
+    setShelfPrice(state, 0, 120);
+    state.displaySlots[0]!.looks = 3;
+    expect(moveShelfItem(state, 0, 2)).toBe(true);
+    expect(state.displaySlots[0]).toBeNull();
+    expect(state.displaySlots[2]).toMatchObject({
+      item: { uid: 'chain' },
+      price: 120,
+      looks: 3,
+    });
+  });
+
+  it('swaps two full shelves', () => {
+    const state = game();
+    placeOnShelf(state, 'chain', 0);
+    placeOnShelf(state, 'q', 1);
+    expect(moveShelfItem(state, 1, 0)).toBe(true);
+    expect(state.displaySlots[0]?.item.uid).toBe('q');
+    expect(state.displaySlots[1]?.item.uid).toBe('chain');
+  });
+
+  it('refuses an empty, missing or same shelf without changing anything', () => {
+    const state = game();
+    placeOnShelf(state, 'chain', 0);
+    const before = structuredClone(state.displaySlots);
+    expect(moveShelfItem(state, 1, 0)).toBe(false);
+    expect(moveShelfItem(state, 0, 0)).toBe(false);
+    expect(moveShelfItem(state, 0, 9)).toBe(false);
+    expect(moveShelfItem(state, 9, 0)).toBe(false);
+    expect(state.displaySlots).toEqual(before);
   });
 
   it('puts a shelf item back in the backroom', () => {

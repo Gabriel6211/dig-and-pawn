@@ -73,6 +73,23 @@ export function removeFromShelf(state: GameState, slot: number): boolean {
 }
 
 /**
+ * Moves shelf `from`'s item onto shelf `to` (E1): onto an empty shelf it just
+ * moves, onto a full one the two shelves swap. Each item keeps its price and
+ * its look and pass counters. Returns false, changing nothing, if `from` is
+ * empty, either shelf doesn't exist, or they are the same shelf.
+ */
+export function moveShelfItem(
+  state: GameState,
+  from: number,
+  to: number,
+): boolean {
+  const slots = state.displaySlots;
+  if (from === to || !slots[from] || slots[to] === undefined) return false;
+  [slots[from], slots[to]] = [slots[to], slots[from]];
+  return true;
+}
+
+/**
  * Sets a shelf's asking price (made whole and kept between $1 and MAX_PRICE)
  * and remembers it as the starting price for that kind of item. A new price
  * starts the shelf's look and pass counters again (E3). Returns the price

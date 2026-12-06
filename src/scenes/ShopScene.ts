@@ -22,12 +22,14 @@ import {
   notebookLines,
   notebookVerdict,
   quickPrices,
+  type Reaction,
   verdictText,
   type QuickPrice,
 } from '../systems/pricing';
 import { backroomOrder, type StorageSort } from '../systems/shop';
 import {
   canOpenShop,
+  moveShelfItem,
   placeOnShelf,
   pricedSlots,
   removeFromShelf,
@@ -37,6 +39,7 @@ import {
   type Visit,
 } from '../systems/shop';
 import { bestFinds } from '../systems/collection';
+import { iconCentre } from '../art/iconBounds';
 import { getModifiers, trackLevel } from '../systems/upgrades';
 import { RARITIES, type ItemInstance, type Rarity } from '../types/items';
 import { formatTime } from '../systems/run';
@@ -55,7 +58,7 @@ import { conditionText } from '../ui/conditionText';
 import { ITEM_SLOT_SIZE, ItemSlot, itemSlotScale } from '../ui/itemArt';
 import { itemDefOf } from '../ui/itemCard';
 import { claimKey, Menu } from '../ui/Menu';
-import { Panel } from '../ui/Panel';
+import { drawTicket, PAPER, TIP_WEIGHT } from '../ui/menuStyle';
 import {
   mockupFontScale,
   bodyFontFor,
@@ -74,6 +77,12 @@ import {
   uiScale,
 } from './layout';
 import { onLayout } from './resize';
+import {
+  rowAtThumb,
+  scrollThumb,
+  type StorageGridLayout,
+  storageGridLayout,
+} from './storageGrid';
 import { captureBackdrop } from './backdrop';
 import { CalendarPanel } from './CalendarPanel';
 import { Lectern } from './Lectern';
@@ -83,7 +92,7 @@ import { createPauseButton } from '../ui/pauseButton';
 import { togglePause } from './PauseScene';
 import { DayReportPanel } from './DayReportPanel';
 import { floatAway } from './effects';
-import { REACTION_COLORS, ShopCustomers } from './ShopCustomers';
+import { REACTION_COLORS, REACTION_INK, ShopCustomers } from './ShopCustomers';
 import { ShopRoom } from './ShopRoom';
 import { GlassCabinet } from './GlassCabinet';
 import { drawShopUpgrades } from './shopUpgradeDecor';
@@ -182,15 +191,13 @@ const TODAY_PANEL = { x: 708, y: TRAY_Y, width: 240, height: TRAY_HEIGHT };
 /** Space between a panel's frame and what's inside it. */
 const PANEL_PAD = 12;
 
-// The backroom grid. Item slots (A5) are the 28 px rarity frame at a
-// whole-number scale (itemSlotScale), so their size doesn't follow px(); see
-// grid(). If 7 columns don't fit the Storage panel, the gaps shrink.
-const COLUMNS = 7;
-const ROWS = 3;
-const SLOT_GAP = 5;
-const SLOT = 40;
+// The backroom grid: up to 7 x 3 slots in this area, fewer where the icons
+// need bigger slots to be drawn at 2x or 3x (storageGridLayout).
 const GRID_X = STORAGE_PANEL.x + PANEL_PAD;
 const GRID_Y = TRAY_Y + 64;
+const GRID_AREA = { width: STORAGE_PANEL.width - 2 * PANEL_PAD, height: 134 };
+/** The scroll bar, in the panel's padding right of the grid (design px). */
+const SCROLL_BAR = { x: GRID_X + GRID_AREA.width + 3, width: 4, hit: 10 };
 /** The rarity filter chips' row, above the grid. */
 const CHIPS_Y = TRAY_Y + 36;
 /**
@@ -280,7 +287,7 @@ export class ShopScene extends Phaser.Scene {
   /** The window changed size while customers were in; rebuild when they leave. */
   private relayoutPending = false;
   private selection: Selection = { kind: 'backroom', index: 0 };
-  /** The first backroom row shown, when there are more than ROWS rows. */
+  /** The first backroom row shown, when there are more rows than fit. */
   private scrollRow = 0;
   /** The price being typed for the selected shelf, or null when not typing. */
   private draft: string | null = null;
@@ -304,9 +311,17 @@ export class ShopScene extends Phaser.Scene {
   private room!: ShopRoom;
   /** One display case per shelf, plus a locked one while more can be bought. */
   private cases: DisplayCase[] = [];
+  /** How many shelves the cases were built for (see redraw). */
+  private builtShelves = 0;
+  /** A restart is queued; nothing more to draw until it happens. */
+  private restarting = false;
   private backroomIcons: Phaser.GameObjects.Image[] = [];
   /** Storage slot backgrounds, rarity borders and bars (brief §4a). */
   private slotGraphics!: Phaser.GameObjects.Graphics;
+  /** How many storage slots fit, and how big, at this UI scale. */
+  private gridLayout!: StorageGridLayout;
+  /** The storage scroll bar, shown when there are more rows than fit. */
+  private scrollBar!: Phaser.GameObjects.Graphics;
   private storageCount!: Phaser.GameObjects.BitmapText;
   private emptyText!: Phaser.GameObjects.BitmapText;
   private filterChips: { rarity: Rarity | null; button: Button }[] = [];
@@ -352,8 +367,10 @@ export class ShopScene extends Phaser.Scene {
   private priceText!: Phaser.GameObjects.BitmapText;
   private shelfButtons: Button[] = [];
   private quickButtons: Record<QuickPrice, Button> | null = null;
-  /** The backroom item being dragged towards a shelf, if any. */
+  /** The item being dragged towards a shelf, if any. */
   private dragging: ItemInstance | null = null;
+  /** The shelf it was picked up from, or null when it comes from storage. */
+  private dragFromShelf: number | null = null;
   private dragGhost!: ItemSlot;
   private backroomButtons: Button[] = [];
   private dealerButton!: Button;
@@ -368,7 +385,7 @@ export class ShopScene extends Phaser.Scene {
   /** The shelf under the mouse, for the looks/passes tooltip (E3). */
   private hoveredShelf: number | null = null;
   private shelfTip!: Phaser.GameObjects.BitmapText;
-  private shelfTipBox!: Panel;
+  private shelfTipBox!: Phaser.GameObjects.Graphics;
   private customers!: ShopCustomers;
 
   constructor() {
@@ -395,6 +412,8 @@ export class ShopScene extends Phaser.Scene {
     this.calendarPanel = null;
     this.hoveredShelf = null;
     this.cases = [];
+    this.builtShelves = 0;
+    this.restarting = false;
     this.backroomIcons = [];
     this.filterChips = [];
     this.hudButtons = [];
@@ -402,6 +421,7 @@ export class ShopScene extends Phaser.Scene {
     this.shelfButtons = [];
     this.quickButtons = null;
     this.dragging = null;
+    this.dragFromShelf = null;
     this.backroomButtons = [];
   }
 
@@ -418,6 +438,11 @@ export class ShopScene extends Phaser.Scene {
 
     this.cameras.main.setBackgroundColor(SHOP_THEME.tray);
     this.content = this.add.container();
+    this.gridLayout = storageGridLayout(
+      this.k,
+      this.p(GRID_AREA.width),
+      this.p(GRID_AREA.height),
+    );
     this.createFloor();
     this.createTray();
     this.createBackroom();
@@ -575,8 +600,8 @@ export class ShopScene extends Phaser.Scene {
       case 'item-icon': {
         // The first find, or anything whose price shows.
         const at0 = this.items.findIndex((item) => isValueKnown(item));
-        const i = Math.max(0, at0) - this.scrollRow * COLUMNS;
-        if (i < 0 || i >= COLUMNS * ROWS) return null;
+        const i = Math.max(0, at0) - this.scrollRow * this.columns;
+        if (i < 0 || i >= this.visibleSlots) return null;
         const { x, y } = this.slotPosition(i);
         return at(x, y, this.gridSlot, this.gridSlot);
       }
@@ -734,17 +759,31 @@ export class ShopScene extends Phaser.Scene {
     return ITEM_SLOT_SIZE * itemSlotScale(this.k);
   }
 
-  /** A storage slot's size in game pixels (brief: 68 px at 1600 wide). */
+  /** A storage slot's size in game pixels. */
   private get gridSlot(): number {
-    return this.p(SLOT);
+    return this.gridLayout.slot;
   }
 
   /** How big an item icon (24x24 art) is drawn in a storage slot: whole steps. */
   private get gridIconScale(): number {
-    return Math.max(1, Math.round((this.gridSlot - this.p(8)) / 24));
+    return this.gridLayout.iconScale;
   }
 
-  /** The storage grid in game pixels: 7 x 3 slots inside the Storage panel. */
+  /** Storage slots across and down. */
+  private get columns(): number {
+    return this.gridLayout.columns;
+  }
+
+  private get rows(): number {
+    return this.gridLayout.rows;
+  }
+
+  /** Slots shown at once. */
+  private get visibleSlots(): number {
+    return this.columns * this.rows;
+  }
+
+  /** The storage grid in game pixels, centred across its area of the Storage panel. */
   private grid(): {
     x: number;
     y: number;
@@ -752,11 +791,15 @@ export class ShopScene extends Phaser.Scene {
     width: number;
     height: number;
   } {
-    const size = this.gridSlot;
-    const gap = this.p(SLOT_GAP);
-    const width = COLUMNS * size + (COLUMNS - 1) * gap;
-    const height = ROWS * size + (ROWS - 1) * gap;
-    return { x: this.p(GRID_X), y: this.p(GRID_Y), gap, width, height };
+    const { gap, width, height } = this.gridLayout;
+    return {
+      x: this.p(GRID_X) + Math.floor((this.p(GRID_AREA.width) - width) / 2),
+      // Top-aligned under the chips: spare height goes below the grid.
+      y: this.p(GRID_Y),
+      gap,
+      width,
+      height,
+    };
   }
 
   /** Top-left of visible backroom slot `i`, in game pixels. */
@@ -764,8 +807,8 @@ export class ShopScene extends Phaser.Scene {
     const { x, y, gap } = this.grid();
     const step = this.gridSlot + gap;
     return {
-      x: x + (i % COLUMNS) * step,
-      y: y + Math.floor(i / COLUMNS) * step,
+      x: x + (i % this.columns) * step,
+      y: y + Math.floor(i / this.columns) * step,
     };
   }
 
@@ -827,6 +870,7 @@ export class ShopScene extends Phaser.Scene {
 
   private createFloor(): void {
     const shelves = gameStore.get().displaySlots.length;
+    this.builtShelves = shelves;
     // The wall, floor and furniture (A6); onLayout stretches the wall and floor.
     this.room = new ShopRoom(this, this.content, this.k, this.plateLabel);
 
@@ -854,7 +898,7 @@ export class ShopScene extends Phaser.Scene {
       const zone = this.add
         .zone(left, top, width, height)
         .setOrigin(0)
-        .setInteractive({ dropZone: slot < shelves })
+        .setInteractive({ dropZone: slot < shelves, draggable: slot < shelves })
         .setData('slot', slot);
       if (slot >= shelves) {
         // The locked case: more shelves come from the skill tree.
@@ -870,6 +914,29 @@ export class ShopScene extends Phaser.Scene {
           if (empty && this.selectedBackroomItem()) this.toShelf(slot);
           else this.select({ kind: 'shelf', slot });
         },
+      });
+      // Drag a shelf item onto another shelf to move it, or swap the two (E1).
+      zone.on('dragstart', () => {
+        const shelf = gameStore.get().displaySlots[slot];
+        this.dragging = shelf?.item ?? null;
+        this.dragFromShelf = shelf ? slot : null;
+      });
+      zone.on('drag', (pointer: Phaser.Input.Pointer) =>
+        this.moveDragGhost(pointer),
+      );
+      zone.on(
+        'drop',
+        (_p: Phaser.Input.Pointer, target: Phaser.GameObjects.Zone) => {
+          const to = target.getData('slot') as number | undefined;
+          if (this.dragFromShelf !== null && to !== undefined) {
+            this.moveShelf(this.dragFromShelf, to);
+          }
+        },
+      );
+      zone.on('dragend', () => {
+        this.dragging = null;
+        this.dragFromShelf = null;
+        this.dragGhost.setItem(null);
       });
       zone.on('pointerover', () => {
         this.hoveredShelf = slot;
@@ -927,8 +994,7 @@ export class ShopScene extends Phaser.Scene {
       .setTint(SHOP_THEME.text);
     // The looks/passes tooltip (E3) uses the ribbon's row, below the cases,
     // and hides the ribbon while it's up.
-    this.shelfTipBox = new Panel(this, 0, 0, 1, 1, 'tooltip', this.k);
-    this.shelfTipBox.setVisible(false);
+    this.shelfTipBox = this.add.graphics().setVisible(false);
     this.shelfTip = this.add
       .bitmapText(0, this.p(TIP_Y), this.body.font, '', this.body.size)
       .setVisible(false);
@@ -1355,8 +1421,8 @@ export class ShopScene extends Phaser.Scene {
         rarity === null
           ? undefined
           : { size: 1, rects: [[0, 0, 1, 1, RARITY_COLORS[rarity]]] },
-        // The chips are too narrow for body text: 5 of them share the row.
-        { font: PIXEL_FONT, size: this.smallFont },
+        // Body text, like the rest of the tray: the owner found the small
+        // pixel font too small next to it. Counts are short enough to fit.
       );
       this.filterChips.push({ rarity, button });
       cx += width + this.p(5);
@@ -1371,7 +1437,7 @@ export class ShopScene extends Phaser.Scene {
     );
 
     const size = this.gridSlot;
-    for (let i = 0; i < COLUMNS * ROWS; i++) {
+    for (let i = 0; i < this.visibleSlots; i++) {
       const { x, y } = this.slotPosition(i);
       const icon = this.add
         .image(
@@ -1387,7 +1453,7 @@ export class ShopScene extends Phaser.Scene {
         .zone(x, y, size, size)
         .setOrigin(0)
         .setInteractive({ draggable: true });
-      const itemIndex = () => this.scrollRow * COLUMNS + i;
+      const itemIndex = () => this.scrollRow * this.columns + i;
       const hasItem = () => itemIndex() < this.items.length;
       makeClickable(zone, {
         when: hasItem,
@@ -1397,7 +1463,7 @@ export class ShopScene extends Phaser.Scene {
       });
       // Drag and drop (E1): drag a storage item onto a shelf.
       zone.on('dragstart', () => {
-        this.dragging = this.items[this.scrollRow * COLUMNS + i] ?? null;
+        this.dragging = this.items[this.scrollRow * this.columns + i] ?? null;
       });
       zone.on('drag', (pointer: Phaser.Input.Pointer) =>
         this.moveDragGhost(pointer),
@@ -1418,6 +1484,7 @@ export class ShopScene extends Phaser.Scene {
       this.content.add(zone);
     }
     this.content.bringToTop(this.emptyText);
+    this.createScrollBar();
 
     // Footer (brief §4a): a hint, and Sell junk as a small outlined button,
     // both centred on one line (the mockup's align-items: center).
@@ -1439,6 +1506,79 @@ export class ShopScene extends Phaser.Scene {
       () => this.sellJunk(),
       SHOP_THEME.panel,
       SHOP_THEME.label,
+    );
+  }
+
+  /**
+   * A thin scroll bar right of the storage grid, shown when more rows exist
+   * than fit: drag the thumb or click the track (the mouse wheel scrolls too,
+   * see createControls). Drawn in drawScrollBar.
+   */
+  private createScrollBar(): void {
+    this.scrollBar = this.add.graphics();
+    this.content.add(this.scrollBar);
+    const grid = this.grid();
+    const hit = this.p(SCROLL_BAR.hit);
+    const zone = this.add
+      .zone(
+        this.p(SCROLL_BAR.x + SCROLL_BAR.width / 2) - Math.floor(hit / 2),
+        grid.y,
+        hit,
+        grid.height,
+      )
+      .setOrigin(0)
+      .setInteractive({ draggable: true });
+    const scrollToPointer = (pointer: Phaser.Input.Pointer) => {
+      const y = (pointer.worldY - this.content.y) / this.content.scale;
+      const row = rowAtThumb(
+        this.rows,
+        this.totalRows,
+        y - grid.y,
+        grid.height,
+        this.scrollThumbMin,
+      );
+      if (row === this.scrollRow) return;
+      this.scrollRow = row;
+      this.redraw();
+    };
+    makeClickable(zone, {
+      when: () => this.totalRows > this.rows,
+      onClick: scrollToPointer,
+    });
+    zone.on('drag', scrollToPointer);
+    this.content.add(zone);
+  }
+
+  /** Rows of storage items (with the filter on). */
+  private get totalRows(): number {
+    return Math.ceil(this.items.length / this.columns);
+  }
+
+  /** The thumb is never shorter than this, so it stays easy to grab. */
+  private get scrollThumbMin(): number {
+    return this.p(12);
+  }
+
+  /** The scroll bar: a dark track along the grid and a cream thumb. */
+  private drawScrollBar(): void {
+    const g = this.scrollBar.clear();
+    const grid = this.grid();
+    const thumb = scrollThumb(
+      this.rows,
+      this.totalRows,
+      this.scrollRow,
+      grid.height,
+      this.scrollThumbMin,
+    );
+    if (!thumb) return;
+    const x = this.p(SCROLL_BAR.x);
+    const w = Math.max(2, this.p(SCROLL_BAR.width));
+    g.fillStyle(SHOP_THEME.chip).fillRect(x, grid.y, w, grid.height);
+    g.fillStyle(SHOP_THEME.text).fillRect(
+      x,
+      grid.y + thumb.offset,
+      w,
+      thumb.length,
     );
   }
 
@@ -1787,7 +1927,8 @@ export class ShopScene extends Phaser.Scene {
         this.select({ kind: 'shelf', slot });
       } else if (dy > 0 && last >= 0) {
         // Down from the shelves: the backroom's first visible row.
-        const index = Math.min(last, this.scrollRow * COLUMNS + sel.slot);
+        const column = Math.min(sel.slot, this.columns - 1);
+        const index = Math.min(last, this.scrollRow * this.columns + column);
         this.select({ kind: 'backroom', index });
       }
       return;
@@ -1800,17 +1941,17 @@ export class ShopScene extends Phaser.Scene {
       const index = Phaser.Math.Clamp(sel.index + dx, 0, last);
       this.select({ kind: 'backroom', index });
     } else if (dy < 0) {
-      if (sel.index - COLUMNS >= 0) {
-        this.select({ kind: 'backroom', index: sel.index - COLUMNS });
+      if (sel.index - this.columns >= 0) {
+        this.select({ kind: 'backroom', index: sel.index - this.columns });
       } else {
         // Up from the top row: the shelves.
-        const slot = Math.min(shelfCount - 1, sel.index % COLUMNS);
+        const slot = Math.min(shelfCount - 1, sel.index % this.columns);
         this.select({ kind: 'shelf', slot });
       }
     } else if (dy > 0) {
       this.select({
         kind: 'backroom',
-        index: Math.min(last, sel.index + COLUMNS),
+        index: Math.min(last, sel.index + this.columns),
       });
     }
   }
@@ -1831,15 +1972,19 @@ export class ShopScene extends Phaser.Scene {
     this.selection = selection;
     this.draft = null;
     if (selection.kind === 'backroom') {
-      const row = Math.floor(selection.index / COLUMNS);
+      const row = Math.floor(selection.index / this.columns);
       if (row < this.scrollRow) this.scrollTo(row);
-      else if (row >= this.scrollRow + ROWS) this.scrollTo(row - ROWS + 1);
+      else if (row >= this.scrollRow + this.rows)
+        this.scrollTo(row - this.rows + 1);
     }
     this.redraw();
   }
 
   private scrollTo(row: number): void {
-    const maxRow = Math.max(0, Math.ceil(this.items.length / COLUMNS) - ROWS);
+    const maxRow = Math.max(
+      0,
+      Math.ceil(this.items.length / this.columns) - this.rows,
+    );
     this.scrollRow = Phaser.Math.Clamp(row, 0, maxRow);
   }
 
@@ -1896,6 +2041,17 @@ export class ShopScene extends Phaser.Scene {
       ? t('shop.status.backToStorage', { name: itemName(itemDefOf(swapped)) })
       : '';
     this.select({ kind: 'shelf', slot });
+  }
+
+  /** A shelf item dropped on another shelf: moved there, or the two swap. */
+  private moveShelf(from: number, to: number): void {
+    let moved = false;
+    gameStore.update((state) => {
+      moved = moveShelfItem(state, from, to);
+    });
+    if (!moved) return;
+    this.status = '';
+    this.select({ kind: 'shelf', slot: to });
   }
 
   private toBackroom(): void {
@@ -2219,7 +2375,19 @@ export class ShopScene extends Phaser.Scene {
 
   /** Redraws everything that depends on the state and the selection. */
   private redraw(): void {
+    if (this.restarting) return;
     const state = gameStore.get();
+    // The number of shelves changed under the open shop (the F9 panel's
+    // import or reset): the cases are built once, so build the shop again.
+    if (state.displaySlots.length !== this.builtShelves) {
+      this.restarting = true;
+      const kept = this.kept();
+      if (kept.selection.kind === 'shelf') {
+        kept.selection = { kind: 'shelf', slot: 0 };
+      }
+      this.scene.restart(kept);
+      return;
+    }
     const all = backroomOrder(state.backroom, storageSort);
     this.items =
       rarityFilter === null
@@ -2310,7 +2478,8 @@ export class ShopScene extends Phaser.Scene {
     this.ribbonText.setVisible(!show && this.ribbonText.text !== '');
     if (!show) return;
 
-    const tip = this.shelfTip.setText(line).setTint(this.priceTint(shelf));
+    // On paper, so the verdict's darker ink (REACTION_INK).
+    const tip = this.shelfTip.setText(line).setTint(this.priceInk(shelf));
     const margin = this.p(TIP_MARGIN);
     tip.x = Phaser.Math.Clamp(
       Math.round(this.shelfX(slot) - tip.width / 2),
@@ -2319,12 +2488,15 @@ export class ShopScene extends Phaser.Scene {
     );
     const padX = this.p(6);
     const height = Math.max(this.p(24), this.body.height + 8);
-    this.shelfTipBox
-      .setPosition(
-        tip.x - padX,
-        tip.y - Math.floor((height - this.body.height) / 2),
-      )
-      .resize(tip.width + 2 * padX, height);
+    drawTicket(
+      this.shelfTipBox.clear(),
+      tip.x - padX,
+      tip.y - Math.floor((height - this.body.height) / 2),
+      tip.width + 2 * padX,
+      height,
+      this.k,
+      TIP_WEIGHT,
+    );
   }
 
   /**
@@ -2332,30 +2504,41 @@ export class ShopScene extends Phaser.Scene {
    * pricey, gold pricey, white fair, green steal), dim when unknown or unpriced.
    */
   private priceTint(shelf: DisplayedItem): number {
-    if (shelf.price <= 0) return COLORS.textDim;
-    const verdict = notebookVerdict(
+    const verdict = this.priceVerdict(shelf);
+    return verdict ? REACTION_COLORS[verdict] : COLORS.textDim;
+  }
+
+  /** priceTint's colours, dark enough for paper (the shelf tooltip). */
+  private priceInk(shelf: DisplayedItem): number {
+    const verdict = this.priceVerdict(shelf);
+    return verdict ? REACTION_INK[verdict] : PAPER.label;
+  }
+
+  /** What the notebook says about a shelf's price, if it's priced and known. */
+  private priceVerdict(shelf: DisplayedItem): Reaction | null {
+    return notebookVerdict(
       shelf.item,
       shelf.price,
       gameStore.get().priceBook[shelf.item.defId],
       priceTolerance(),
     );
-    return verdict ? REACTION_COLORS[verdict] : COLORS.textDim;
   }
 
   private drawBackroom(): void {
     const count = this.items.length;
-    const first = this.scrollRow * COLUMNS;
-    const shownEnd = Math.min(count, first + COLUMNS * ROWS);
+    const first = this.scrollRow * this.columns;
+    const shownEnd = Math.min(count, first + this.visibleSlots);
     this.storageCount.setText(
-      count > COLUMNS * ROWS
+      count > this.visibleSlots
         ? t('shop.range', { from: first + 1, to: shownEnd, total: count })
         : t('shop.count', { count }),
     );
     this.emptyText.setVisible(count === 0);
+    this.drawScrollBar();
     const g = this.slotGraphics.clear();
     const size = this.gridSlot;
     const ring = Math.max(2, this.p(2));
-    for (let i = 0; i < COLUMNS * ROWS; i++) {
+    for (let i = 0; i < this.visibleSlots; i++) {
       const index = first + i;
       const item = this.items[index];
       const { x, y } = this.slotPosition(i);
@@ -2493,14 +2676,20 @@ export class ShopScene extends Phaser.Scene {
       fs - 2 * ring,
       fs - 2 * ring,
     );
+    const scale = Math.max(1, Math.floor((fs * 0.75) / 24));
+    // The glow is centred on the item's drawing, not its 24x24 square (A14).
+    // iconCentre() measures from the square's bottom middle, and the image's
+    // origin is its middle, 12 icon pixels higher.
+    const drawn = iconCentre(def.sprite);
+    const glowX = fx + fs / 2 + drawn.x * scale;
+    const glowY = fy + fs / 2 + (drawn.y + 12) * scale;
     for (const [r, a] of [
       [0.42, 0.1],
       [0.3, 0.12],
       [0.18, 0.14],
     ]) {
-      g.fillStyle(color, a).fillCircle(fx + fs / 2, fy + fs / 2, fs * r);
+      g.fillStyle(color, a).fillCircle(glowX, glowY, fs * r);
     }
-    const scale = Math.max(1, Math.floor((fs * 0.75) / 24));
     this.inspectImage
       .setTexture(def.sprite)
       .setScale(scale)

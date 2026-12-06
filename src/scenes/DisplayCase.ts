@@ -199,8 +199,11 @@ export class DisplayCase extends Phaser.GameObjects.Container {
       const glow = RARITY_COLORS[state.def.rarity];
       // Centred on the item's drawing, which rarely fills its icon evenly.
       const icon = iconCentre(state.def.sprite);
+      // The drawing, not its 24x24 square, stands on the cushion (like
+      // GlassCabinet.ts), so icons with empty rows below (House Key) don't float.
+      const itemY = d(98) + icon.gap * this.itemScale;
       const glowX = d(75) + icon.x * this.itemScale;
-      const glowY = d(98) + icon.y * this.itemScale;
+      const glowY = itemY + icon.y * this.itemScale;
       for (const [r, a] of [
         [36, 0.1],
         [26, 0.12],
@@ -212,7 +215,7 @@ export class DisplayCase extends Phaser.GameObjects.Container {
       this.itemImage
         .setTexture(state.def.sprite)
         .setScale(this.itemScale)
-        .setPosition(d(75), d(98))
+        .setPosition(d(75), itemY)
         .setVisible(true);
       this.drawTag(state.price, state.dot);
     } else if (state.kind === 'empty') {

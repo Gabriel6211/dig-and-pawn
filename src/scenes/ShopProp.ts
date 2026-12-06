@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { playSfx } from '../audio/audio';
 import { makeClickable } from '../ui/clickable';
 import { drawPixelIcon } from '../ui/Button';
-import { Panel } from '../ui/Panel';
+import { drawTicket, PAPER, TIP_WEIGHT } from '../ui/menuStyle';
 import { type PixelIcon, SHOP_THEME } from '../ui/shopTheme';
 import { px } from './layout';
 
@@ -109,22 +109,17 @@ export class ShopProp extends Phaser.GameObjects.Container {
 
     const { body, overlay } = options;
     const padX = px(8, this.k);
-    const label = scene.add.bitmapText(
-      padX,
-      px(6, this.k),
-      body.font,
-      options.name,
-      body.size,
-    );
+    const label = scene.add
+      .bitmapText(padX, px(6, this.k), body.font, options.name, body.size)
+      .setTint(PAPER.value);
     const tipW = Math.ceil(label.width) + 2 * padX;
     const tipH = body.height + px(12, this.k);
     const tipX = Math.max(x - Math.floor(tipW / 2), px(8, this.k));
     const tipGap = px(6, this.k);
     const tipY = options.tipBelow ? y + tipGap : y + top - tipH - tipGap;
-    this.tip = scene.add.container(tipX, tipY, [
-      new Panel(scene, 0, 0, tipW, tipH, 'tooltip', this.k),
-      label,
-    ]);
+    const paper = scene.make.graphics({}, false);
+    drawTicket(paper, 0, 0, tipW, tipH, this.k, TIP_WEIGHT);
+    this.tip = scene.add.container(tipX, tipY, [paper, label]);
     overlay.add(this.tip);
 
     // A Container's hit area is centred on it, so it's shifted up here.
