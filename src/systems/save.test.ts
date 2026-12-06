@@ -38,7 +38,13 @@ function playedGame(): GameState {
     equippedDetectorId: 'deep',
     unlockedLocationIds: ['beach', 'park'],
     stats: { runs: 4, itemsFound: 9, totalEarned: 2000, totalTips: 35 },
-    shopGoal: { day: 5, kind: 'earn', target: 120, progress: 40 },
+    shopGoal: {
+      day: 5,
+      status: 'accepted',
+      kind: 'earn',
+      target: 120,
+      progress: 40,
+    },
     perkPoints: { goodName: 3, wordOfMouth: 1 },
     onboarding: { seen: ['run-walk'], skipped: true },
     settings: {

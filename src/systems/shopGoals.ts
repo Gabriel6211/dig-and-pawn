@@ -5,8 +5,11 @@
  * tested in shopGoals.test.ts. Functions that take `state` change it in
  * place, so call them inside gameStore.update().
  *
- * A goal is picked once a day, before the shop opens, and only from goals
- * the player's stock (shelves and storage, junk left out) can reach.
+ * A goal is offered once a day, on the shop's notice board, and only from
+ * goals the player's stock (shelves and storage, junk left out) can reach.
+ * The player accepts or declines it before opening the shop (owner's
+ * choice); only an accepted goal counts sales. Opening the shop without
+ * answering lets the offer go.
  */
 import {
   GOAL_EARN_RATIO,
@@ -59,9 +62,17 @@ export function isShopGoalKind(value: unknown): value is ShopGoalKind {
   return typeof value === 'string' && Object.hasOwn(GOAL_PERK, value);
 }
 
+/** Waiting on the board, taken, or turned down. */
+export type GoalStatus = 'offered' | 'accepted' | 'declined';
+
+export function isGoalStatus(value: unknown): value is GoalStatus {
+  return value === 'offered' || value === 'accepted' || value === 'declined';
+}
+
 export interface ShopGoal {
   /** The day it's for. A goal from an earlier day is over. */
   day: number;
+  status: GoalStatus;
   kind: ShopGoalKind;
   /** How many sales, tips or dollars it asks for. */
   target: number;
@@ -149,8 +160,39 @@ export function ensureTodaysGoal(
   const pool = fresh.length > 0 ? fresh : options;
   if (pool.length === 0) return null;
   const { kind, target } = rng.pick(pool);
-  state.shopGoal = { day: state.day, kind, target, progress: 0 };
+  state.shopGoal = {
+    day: state.day,
+    status: 'offered',
+    kind,
+    target,
+    progress: 0,
+  };
   return state.shopGoal;
+}
+
+/**
+ * Today's goal while it's waiting for an answer: offered, and the shop
+ * hasn't opened today (opening lets it go). Null otherwise.
+ */
+export function offeredGoal(state: Readonly<GameState>): ShopGoal | null {
+  const goal = todaysGoal(state);
+  return goal?.status === 'offered' && state.lastShopDay < state.day
+    ? goal
+    : null;
+}
+
+/** Today's goal once accepted, else null. Only this one counts sales. */
+export function acceptedGoal(state: Readonly<GameState>): ShopGoal | null {
+  const goal = todaysGoal(state);
+  return goal?.status === 'accepted' ? goal : null;
+}
+
+/** Accepts (true) or declines today's offered goal. False if none is offered. */
+export function answerGoal(state: GameState, accept: boolean): boolean {
+  const goal = offeredGoal(state);
+  if (!goal) return false;
+  goal.status = accept ? 'accepted' : 'declined';
+  return true;
 }
 
 /** How a sale moved today's goal. */
@@ -169,7 +211,7 @@ export function recordGoalProgress(
   state: GameState,
   visit: Readonly<Visit>,
 ): GoalProgress | null {
-  const goal = todaysGoal(state);
+  const goal = acceptedGoal(state);
   if (!goal || !visit.buys || isGoalDone(goal)) return null;
   const add = progressFrom(goal.kind, visit);
   if (add === 0) return null;
@@ -261,13 +303,13 @@ export function perkLevelLines(state: Readonly<GameState>): string[] {
 }
 
 /**
- * How today's goal went, for the day report: null without one. A goal
- * reached today may have taken its perk up a level.
+ * How today's accepted goal went, for the day report: null without one. A
+ * goal reached today may have taken its perk up a level.
  */
 export function goalResult(
   state: Readonly<GameState>,
 ): { goal: ShopGoal; perk: ShopPerkId; newLevel: number | null } | null {
-  const goal = todaysGoal(state);
+  const goal = acceptedGoal(state);
   if (!goal) return null;
   const perk = GOAL_PERK[goal.kind];
   const leveled = isGoalDone(goal) && justLeveledUp(state, perk);

@@ -16,16 +16,16 @@ import { calendarDays, todaysEvent } from '../systems/dailyEvents';
 import { gameStore } from '../systems/gameStore';
 import { createRng } from '../systems/rng';
 import {
+  acceptedGoal,
+  answerGoal,
   ensureTodaysGoal,
   GOAL_PERK,
   goalProgressText,
   goalResult,
   goalText,
   isGoalDone,
-  perkEffectText,
+  offeredGoal,
   perkName,
-  perkProgressText,
-  todaysGoal,
 } from '../systems/shopGoals';
 import { moneyChangeText } from '../systems/juice';
 import type { DisplayedItem } from '../systems/state';
@@ -104,6 +104,8 @@ import { captureBackdrop } from './backdrop';
 import { CalendarPanel } from './CalendarPanel';
 import { Lectern } from './Lectern';
 import { WallCalendar } from './WallCalendar';
+import { GoalBoard } from './GoalBoard';
+import { GoalPanel } from './GoalPanel';
 import { type FromBook, SceneKey } from './sceneKeys';
 import { createPauseButton } from '../ui/pauseButton';
 import { usingTouch } from '../ui/touch';
@@ -139,6 +141,11 @@ const BUBBLE_Y = 66;
 const LECTERN = { x: 31, y: 232 };
 /** The wall calendar (P8), over the counter: its bottom's middle. */
 const CALENDAR = { x: 84, y: 124 };
+/**
+ * The notice board with today's goal (E9), on the wall between the clock and
+ * the cases: the one gap that stays free with all six cases built.
+ */
+const GOAL_BOARD = { x: 186, y: 122 };
 /** The cases' top (brief §3: y 164 at 1600 wide). */
 const CASES_TOP = 98.4;
 /** Case centres are this far apart, centred on the screen (brief: 4 cases). */
@@ -240,15 +247,8 @@ const MAX_DIGITS = 5;
 /** The Today panel's two big buttons (brief §4c): centre x, width, height. */
 const TODAY_X = TODAY_PANEL.x + TODAY_PANEL.width / 2;
 const TODAY_WIDTH = TODAY_PANEL.width - 2 * PANEL_PAD;
-/** 82 before the goal card (E9) took the room above them. */
-const TODAY_BUTTON_HEIGHT = 56;
-/**
- * Today's shop goal (E9): a dark well under the header, four short lines
- * (each fits ~30 characters, see shopGoals.test.ts): the goal, its progress,
- * which price helps, and the perk it adds a point to.
- */
-const GOAL_CARD = { y: TRAY_Y + 30, height: 60, padX: 6, line: 13.5 };
-const OPEN_Y = GOAL_CARD.y + GOAL_CARD.height + 6 + TODAY_BUTTON_HEIGHT / 2;
+const TODAY_BUTTON_HEIGHT = 82;
+const OPEN_Y = TRAY_Y + 34 + TODAY_BUTTON_HEIGHT / 2;
 /** Close shop: the red of the Sell now button's family. */
 const CLOSE_FILL = 0xa22633;
 /** How long Close shop waits for the second press. */
@@ -325,6 +325,8 @@ export class ShopScene extends Phaser.Scene {
   private hintPaused = false;
   /** The calendar (P8), while it's open. */
   private calendarPanel: CalendarPanel | null = null;
+  /** Today's goal from the notice board (E9), while it's open. */
+  private goalPanel: GoalPanel | null = null;
   /** The backroom, newest finds first: what the grid shows. */
   private items: ItemInstance[] = [];
 
@@ -363,6 +365,7 @@ export class ShopScene extends Phaser.Scene {
   private lectern!: Lectern;
   /** Opens the calendar (P8). */
   private wallCalendar!: WallCalendar;
+  private goalBoard!: GoalBoard;
   private goButton!: Button;
   /** In its place while customers are in. */
   private closeButton!: Button;
@@ -371,14 +374,6 @@ export class ShopScene extends Phaser.Scene {
   /** Sell junk was pressed on this visit (R2). */
   private soldJunk = false;
   private shelvesStocked!: Phaser.GameObjects.BitmapText;
-  /** The goal card (E9): its well, and its lines (goal, progress, hint, reward). */
-  private goalWell!: Phaser.GameObjects.Graphics;
-  private goalLines!: {
-    goal: Phaser.GameObjects.BitmapText;
-    progress: Phaser.GameObjects.BitmapText;
-    hint: Phaser.GameObjects.BitmapText;
-    reward: Phaser.GameObjects.BitmapText;
-  };
   // The floor hint ribbon (brief §3).
   private ribbon!: Phaser.GameObjects.Graphics;
   private ribbonText!: Phaser.GameObjects.BitmapText;
@@ -452,6 +447,7 @@ export class ShopScene extends Phaser.Scene {
     this.hintPaused = false;
     this.reportPanel = null;
     this.calendarPanel = null;
+    this.goalPanel = null;
     this.hoveredShelf = null;
     this.swipe = null;
     this.closePad = null;
@@ -519,6 +515,7 @@ export class ShopScene extends Phaser.Scene {
       [
         ...this.hudButtons,
         this.wallCalendar,
+        this.goalBoard,
         this.lectern,
         this.sortButton,
         ...this.filterChips.map((chip) => chip.button),
@@ -588,6 +585,7 @@ export class ShopScene extends Phaser.Scene {
           : t('shop.status.closed', sold);
       this.redraw();
       this.calendarPanel?.close();
+      this.goalPanel?.close();
       report.goal = goalResult(gameStore.get());
       this.reportPanel = new DayReportPanel(
         this,
@@ -610,8 +608,12 @@ export class ShopScene extends Phaser.Scene {
       busy:
         this.customers.isOpen ||
         this.reportPanel !== null ||
-        this.calendarPanel !== null,
-      open: this.customers.isOpen && this.calendarPanel === null,
+        this.calendarPanel !== null ||
+        this.goalPanel !== null,
+      open:
+        this.customers.isOpen &&
+        this.calendarPanel === null &&
+        this.goalPanel === null,
       reacted: this.reacted,
       soldJunk: this.soldJunk,
       visitors: totalVisitors(this.customers.report),
@@ -713,7 +715,12 @@ export class ShopScene extends Phaser.Scene {
    * is up. Returns true if it restarted.
    */
   private restartIfIdle(): boolean {
-    if (this.customers.isOpen || this.reportPanel || this.calendarPanel) {
+    if (
+      this.customers.isOpen ||
+      this.reportPanel ||
+      this.calendarPanel ||
+      this.goalPanel
+    ) {
       return false;
     }
     this.scene.restart(this.kept());
@@ -1046,7 +1053,22 @@ export class ShopScene extends Phaser.Scene {
         onOpen: () => this.openCalendar(),
       },
     );
-    this.room.behindCounter.add([this.wallCalendar, this.lectern]);
+    this.goalBoard = new GoalBoard(
+      this,
+      this.p(GOAL_BOARD.x),
+      this.p(GOAL_BOARD.y),
+      {
+        k: this.k,
+        body: this.body,
+        overlay: this.floorText,
+        onOpen: () => this.openGoal(),
+      },
+    );
+    this.room.behindCounter.add([
+      this.wallCalendar,
+      this.goalBoard,
+      this.lectern,
+    ]);
     this.content.add([this.actors, this.floorText]);
     // The floor hint ribbon (brief §3): what's going on, on a dark bar.
     this.ribbon = this.add.graphics();
@@ -1315,23 +1337,6 @@ export class ShopScene extends Phaser.Scene {
       this.body.size,
       this.body.font,
     );
-    this.goalWell = this.add.graphics();
-    this.content.add(this.goalWell);
-    const line = (row: number, tint: number) =>
-      this.text(
-        this.p(TODAY_PANEL.x + PANEL_PAD + GOAL_CARD.padX),
-        this.p(GOAL_CARD.y + 4 + row * GOAL_CARD.line),
-        '',
-        tint,
-        this.body.size,
-        this.body.font,
-      );
-    this.goalLines = {
-      goal: line(0, SHOP_THEME.text),
-      progress: line(1, SHOP_THEME.gold),
-      hint: line(2, SHOP_THEME.label),
-      reward: line(3, SHOP_THEME.gold),
-    };
     const big = (
       y: number,
       fill: number,
@@ -1957,7 +1962,7 @@ export class ShopScene extends Phaser.Scene {
     this.input.on(
       'wheel',
       (_p: unknown, _o: unknown, _dx: number, dy: number) => {
-        if (this.calendarPanel) return;
+        if (this.calendarPanel || this.goalPanel) return;
         this.scrollTo(this.scrollRow + Math.sign(dy));
         this.redraw();
       },
@@ -1970,6 +1975,11 @@ export class ShopScene extends Phaser.Scene {
     if (this.calendarPanel) {
       claimKey(event);
       this.calendarPanel.handleKey(event);
+      return;
+    }
+    if (this.goalPanel) {
+      claimKey(event);
+      this.goalPanel.handleKey(event);
       return;
     }
     // The day report takes every key while it's open; these close it.
@@ -2418,6 +2428,27 @@ export class ShopScene extends Phaser.Scene {
     });
   }
 
+  /** Today's goal (E9): offered (accept or decline), or how it's going. */
+  private openGoal(): void {
+    if (this.goalPanel || this.calendarPanel || this.reportPanel) return;
+    this.goalPanel = new GoalPanel(this, this.content, {
+      state: gameStore.get(),
+      k: this.k,
+      onAnswer: (accept) => {
+        gameStore.update((state) => {
+          answerGoal(state, accept);
+        });
+        gameStore.save();
+        const goal = acceptedGoal(gameStore.get());
+        this.status = goal
+          ? t('goal.accepted', { goal: goalText(goal) })
+          : t('goal.declined');
+        this.redraw();
+      },
+      onClose: () => (this.goalPanel = null),
+    });
+  }
+
   private onVisit(visit: Visit | null): void {
     if (visit) this.reacted = true;
     if (visit?.buys) {
@@ -2588,37 +2619,16 @@ export class ShopScene extends Phaser.Scene {
    * Word of mouth 0/1"; once done, what the perk does instead of the hint.
    * Without a goal (nothing in stock yet), what gets one.
    */
+  /** The board's "!" while a goal is offered, its tag once accepted (E9). */
   private drawGoal(): void {
     const state = gameStore.get();
-    const goal = todaysGoal(state);
-    const x = this.p(TODAY_PANEL.x + PANEL_PAD);
-    const y = this.p(GOAL_CARD.y);
-    const w = this.p(TODAY_WIDTH);
-    const h = this.p(GOAL_CARD.height);
-    const edge = Math.max(2, this.p(2));
-    this.goalWell
-      .clear()
-      .fillStyle(SHOP_THEME.ink)
-      .fillRect(x, y, w, h)
-      // The money box's inset shadow: inset 0 3px 0 rgba(0, 0, 0, 0.5)
-      .fillStyle(0x000000, 0.5)
-      .fillRect(x, y, w, edge);
-    const { goal: goalLine, progress, hint, reward } = this.goalLines;
-    if (!goal) {
-      goalLine.setText(t('goal.none'));
-      progress.setText('');
-      hint.setText('');
-      reward.setText('');
-      return;
-    }
-    const done = isGoalDone(goal);
-    const perk = GOAL_PERK[goal.kind];
-    goalLine.setText(goalText(goal));
-    progress.setText(done ? t('goal.done') : goalProgressText(goal));
-    // Once it's done, which price helps no longer matters: what the perk does.
-    hint.setText(done ? perkEffectText(perk) : t(`goal.hint.${goal.kind}`));
-    // Points towards the perk's next level, e.g. "Reward: Good name 1/3".
-    reward.setText(t('goal.reward', { perk: perkProgressText(state, perk) }));
+    const goal = acceptedGoal(state);
+    const tag = goal
+      ? isGoalDone(goal)
+        ? t('goal.done')
+        : goalProgressText(goal)
+      : null;
+    this.goalBoard.show(offeredGoal(state) !== null, tag);
   }
 
   private drawShelves(): void {

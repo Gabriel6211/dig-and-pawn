@@ -62,6 +62,7 @@ import { rollTarget } from './loot';
 import { getsFirstFind, rollFirstFind } from './onboarding';
 import { createRng, type Rng } from './rng';
 import {
+  answerGoal,
   ensureTodaysGoal,
   isGoalDone,
   todaysGoal,
@@ -366,7 +367,9 @@ export function shopDay(
 ): void {
   sellAllJunk(state);
   restock(state, player);
+  // Every simulated player takes the goal; only AVERAGE_PLAYER prices for it.
   ensureTodaysGoal(state, rng);
+  answerGoal(state, true);
   priceShelves(state, player);
   if (pricedSlots(state).length > 0 && openShop(state)) {
     const modifiers = getModifiers(state);

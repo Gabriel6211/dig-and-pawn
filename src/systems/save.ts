@@ -31,7 +31,7 @@ import { cleanNotes } from './pricing';
 import { discoveredFrom } from './collection';
 import { readDetectors } from './detectors';
 import { isStorageSort } from './shop';
-import { isShopGoalKind, type ShopGoal } from './shopGoals';
+import { isGoalStatus, isShopGoalKind, type ShopGoal } from './shopGoals';
 import { isShopPerkId, type PerkPoints } from './shopPerks';
 import type { StorageAdapter } from './storage';
 
@@ -283,6 +283,7 @@ function isShopGoal(value: unknown): value is ShopGoal {
   return (
     isRecord(value) &&
     isNumber(value.day) &&
+    isGoalStatus(value.status) &&
     isShopGoalKind(value.kind) &&
     isNumber(value.target) &&
     isNumber(value.progress)

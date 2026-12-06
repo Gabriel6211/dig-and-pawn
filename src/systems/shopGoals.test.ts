@@ -9,12 +9,16 @@ import { createRng, type Rng } from './rng';
 import type { Visit } from './shop';
 import { setLanguage, t, LANGUAGES, type Language } from '../i18n';
 import {
+  acceptedGoal,
+  answerGoal,
   ensureTodaysGoal,
+  offeredGoal,
   GOAL_PERK,
   goalProgressText,
   goalText,
   isGoalDone,
   perkEffectText,
+  perkName,
   perkProgressText,
   SHOP_GOAL_KINDS,
   justLeveledUp,
@@ -47,7 +51,13 @@ function stateWith(backroom: ItemInstance[]): GameState {
 
 function withGoal(kind: ShopGoalKind, target = 1): GameState {
   const state = stateWith([penny()]);
-  state.shopGoal = { day: state.day, kind, target, progress: 0 };
+  state.shopGoal = {
+    day: state.day,
+    status: 'accepted',
+    kind,
+    target,
+    progress: 0,
+  };
   return state;
 }
 
@@ -126,13 +136,25 @@ describe('ensureTodaysGoal', () => {
   it("picks one of today's possible goals and keeps it", () => {
     const state = stateWith([penny()]);
     const goal = ensureTodaysGoal(state, first);
-    expect(goal).toEqual({ day: 3, kind: 'steals', target: 1, progress: 0 });
+    expect(goal).toEqual({
+      day: 3,
+      status: 'offered',
+      kind: 'steals',
+      target: 1,
+      progress: 0,
+    });
     expect(ensureTodaysGoal(state, createRng(9))).toBe(goal);
   });
 
   it("doesn't repeat yesterday's kind", () => {
     const state = stateWith([penny()]);
-    state.shopGoal = { day: 2, kind: 'steals', target: 1, progress: 1 };
+    state.shopGoal = {
+      day: 2,
+      status: 'accepted',
+      kind: 'steals',
+      target: 1,
+      progress: 1,
+    };
     expect(ensureTodaysGoal(state, first)?.kind).toBe('bargainHunter');
   });
 
@@ -143,6 +165,46 @@ describe('ensureTodaysGoal', () => {
     const opened = stateWith([penny()]);
     opened.lastShopDay = opened.day;
     expect(ensureTodaysGoal(opened, first)).toBeNull();
+  });
+});
+
+describe('answerGoal', () => {
+  function offered(): GameState {
+    const state = stateWith([penny()]);
+    ensureTodaysGoal(state, first);
+    return state;
+  }
+
+  it('accepts or declines the offered goal, once', () => {
+    const yes = offered();
+    expect(offeredGoal(yes)).not.toBeNull();
+    expect(answerGoal(yes, true)).toBe(true);
+    expect(acceptedGoal(yes)?.status).toBe('accepted');
+    expect(offeredGoal(yes)).toBeNull();
+    expect(answerGoal(yes, false)).toBe(false);
+    const no = offered();
+    expect(answerGoal(no, false)).toBe(true);
+    expect(no.shopGoal?.status).toBe('declined');
+    expect(acceptedGoal(no)).toBeNull();
+  });
+
+  it('lets the offer go once the shop has opened', () => {
+    const state = offered();
+    state.lastShopDay = state.day;
+    expect(offeredGoal(state)).toBeNull();
+    expect(answerGoal(state, true)).toBe(false);
+  });
+
+  it('counts sales only for an accepted goal', () => {
+    const steal = sale({ reaction: 'steal' });
+    const waiting = offered();
+    expect(recordGoalProgress(waiting, steal)).toBeNull();
+    const declined = offered();
+    answerGoal(declined, false);
+    expect(recordGoalProgress(declined, steal)).toBeNull();
+    const taken = offered();
+    answerGoal(taken, true);
+    expect(recordGoalProgress(taken, steal)?.justDone).toBe(true);
   });
 });
 
@@ -221,26 +283,33 @@ describe('justLeveledUp', () => {
   });
 });
 
-describe('goal card text', () => {
-  // The shop's goal card (ShopScene) fits about 30 characters a line.
-  const MAX = 30;
+describe('goal note text', () => {
+  // The board's note (GoalPanel) fits about 40 characters a line.
+  const MAX = 40;
 
   it('fits every line in every language', () => {
     for (const language of Object.keys(LANGUAGES) as Language[]) {
       setLanguage(language);
-      const lines = [t('goal.none'), t('goal.done')];
+      const lines = [t('goal.none'), t('goal.done'), t('goal.noGoalToday')];
       const state = createNewGame();
       for (const kind of SHOP_GOAL_KINDS) {
         for (const target of kind === 'earn' ? [99_999] : [1, 2, 3]) {
-          const goal = { day: 1, kind, target, progress: target };
+          const goal = {
+            day: 1,
+            status: 'accepted' as const,
+            kind,
+            target,
+            progress: target,
+          };
           lines.push(goalText(goal), goalProgressText(goal));
         }
         lines.push(t(`goal.hint.${kind}`));
         const perk = GOAL_PERK[kind];
         lines.push(perkEffectText(perk));
+        lines.push(t('goal.panelReward', { perk: perkName(perk) }));
         for (const points of [0, 5, 99]) {
           state.perkPoints[perk] = points;
-          lines.push(t('goal.reward', { perk: perkProgressText(state, perk) }));
+          lines.push(perkProgressText(state, perk));
         }
       }
       for (const line of lines) {
