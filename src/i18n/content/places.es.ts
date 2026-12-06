@@ -25,7 +25,7 @@ export const COLLECTIONS_ES: Record<
     name: 'Monedas antiguas',
     rewardText: 'Los clientes pagan un 10% más',
   },
-  'bronze-hoard': { name: 'Tesoro de bronce', rewardText: '+20 s por salida' },
+  'bronze-hoard': { name: 'Tesoro de bronce', rewardText: '+15 s por salida' },
 };
 
 export const LOCATIONS_ES: Record<
