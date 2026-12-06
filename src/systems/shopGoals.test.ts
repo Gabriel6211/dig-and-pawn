@@ -7,10 +7,16 @@ import {
 import type { ItemInstance } from '../types/items';
 import { createRng, type Rng } from './rng';
 import type { Visit } from './shop';
+import { setLanguage, t, LANGUAGES, type Language } from '../i18n';
 import {
   ensureTodaysGoal,
+  GOAL_PERK,
   goalProgressText,
+  goalText,
   isGoalDone,
+  perkEffectText,
+  perkProgressText,
+  SHOP_GOAL_KINDS,
   justLeveledUp,
   possibleGoals,
   recordGoalProgress,
@@ -212,5 +218,35 @@ describe('justLeveledUp', () => {
     expect(justLeveledUp(state, 'goodName')).toBe(true);
     state.perkPoints.goodName = two + 1;
     expect(justLeveledUp(state, 'goodName')).toBe(false);
+  });
+});
+
+describe('goal card text', () => {
+  // The shop's goal card (ShopScene) fits about 30 characters a line.
+  const MAX = 30;
+
+  it('fits every line in every language', () => {
+    for (const language of Object.keys(LANGUAGES) as Language[]) {
+      setLanguage(language);
+      const lines = [t('goal.none'), t('goal.done')];
+      const state = createNewGame();
+      for (const kind of SHOP_GOAL_KINDS) {
+        for (const target of kind === 'earn' ? [99_999] : [1, 2, 3]) {
+          const goal = { day: 1, kind, target, progress: target };
+          lines.push(goalText(goal), goalProgressText(goal));
+        }
+        lines.push(t(`goal.hint.${kind}`));
+        const perk = GOAL_PERK[kind];
+        lines.push(perkEffectText(perk));
+        for (const points of [0, 5, 99]) {
+          state.perkPoints[perk] = points;
+          lines.push(t('goal.reward', { perk: perkProgressText(state, perk) }));
+        }
+      }
+      for (const line of lines) {
+        expect(line.length, `${language}: "${line}"`).toBeLessThanOrEqual(MAX);
+      }
+    }
+    setLanguage('en');
   });
 });

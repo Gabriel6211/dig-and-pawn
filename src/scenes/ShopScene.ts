@@ -241,12 +241,13 @@ const MAX_DIGITS = 5;
 const TODAY_X = TODAY_PANEL.x + TODAY_PANEL.width / 2;
 const TODAY_WIDTH = TODAY_PANEL.width - 2 * PANEL_PAD;
 /** 82 before the goal card (E9) took the room above them. */
-const TODAY_BUTTON_HEIGHT = 60;
+const TODAY_BUTTON_HEIGHT = 56;
 /**
- * Today's shop goal (E9): a dark well under the header, three lines: the
- * goal and its progress, which price helps, and the perk it adds a point to.
+ * Today's shop goal (E9): a dark well under the header, four short lines
+ * (each fits ~30 characters, see shopGoals.test.ts): the goal, its progress,
+ * which price helps, and the perk it adds a point to.
  */
-const GOAL_CARD = { y: TRAY_Y + 30, height: 56, padX: 6, line: 17 };
+const GOAL_CARD = { y: TRAY_Y + 30, height: 60, padX: 6, line: 13.5 };
 const OPEN_Y = GOAL_CARD.y + GOAL_CARD.height + 6 + TODAY_BUTTON_HEIGHT / 2;
 /** Close shop: the red of the Sell now button's family. */
 const CLOSE_FILL = 0xa22633;
@@ -1327,9 +1328,9 @@ export class ShopScene extends Phaser.Scene {
       );
     this.goalLines = {
       goal: line(0, SHOP_THEME.text),
-      progress: line(0, SHOP_THEME.gold),
-      hint: line(1, SHOP_THEME.label),
-      reward: line(2, SHOP_THEME.gold),
+      progress: line(1, SHOP_THEME.gold),
+      hint: line(2, SHOP_THEME.label),
+      reward: line(3, SHOP_THEME.gold),
     };
     const big = (
       y: number,
@@ -2583,7 +2584,7 @@ export class ShopScene extends Phaser.Scene {
   }
 
   /**
-   * The goal card (E9): "Sell 2 as steals  1/2", "Try Bargain", "Reward:
+   * The goal card (E9): "Sell 2 as steals", "1/2", "Try Bargain", "Reward:
    * Word of mouth 0/1"; once done, what the perk does instead of the hint.
    * Without a goal (nothing in stock yet), what gets one.
    */
@@ -2614,9 +2615,6 @@ export class ShopScene extends Phaser.Scene {
     const perk = GOAL_PERK[goal.kind];
     goalLine.setText(goalText(goal));
     progress.setText(done ? t('goal.done') : goalProgressText(goal));
-    progress.x =
-      this.p(TODAY_PANEL.x + TODAY_PANEL.width - PANEL_PAD - GOAL_CARD.padX) -
-      progress.width;
     // Once it's done, which price helps no longer matters: what the perk does.
     hint.setText(done ? perkEffectText(perk) : t(`goal.hint.${goal.kind}`));
     // Points towards the perk's next level, e.g. "Reward: Good name 1/3".
