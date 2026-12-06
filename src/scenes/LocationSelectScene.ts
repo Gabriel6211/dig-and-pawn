@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { t } from '../i18n';
 import { itemName, locationName, locationDescription } from '../i18n/content';
 import type { PaletteKey } from '../art/palette';
 import { playSfx } from '../audio/audio';
@@ -183,7 +184,7 @@ export class LocationSelectScene extends Phaser.Scene {
     ]);
 
     const back = new Button(this, 0, 0, {
-      label: 'Back to shop',
+      label: t('upgrades.back'),
       width: this.p(136),
       height: this.p(32),
       k: this.k,
@@ -541,7 +542,7 @@ export class LocationSelectScene extends Phaser.Scene {
   private drawEventPlaque(): void {
     const event = todaysEvent(gameStore.get());
     const g = this.eventPlaque.clear();
-    this.eventName.setText(event ? `Today: ${event.name}` : '');
+    this.eventName.setText(event ? t('map.today', { event: event.name }) : '');
     this.eventEffect.setText(event?.effectText ?? '');
     if (!event) return;
     const pad = this.p(EVENT.pad);
@@ -598,7 +599,7 @@ export class LocationSelectScene extends Phaser.Scene {
     const tier = this.text(
       0,
       this.p(NAME_Y),
-      `TIER ${location.tier}`,
+      t('upgrades.tier', { tier: location.tier }),
       SHOP_THEME.gold,
     );
     tier.x = right - Math.ceil(tier.width);
@@ -634,7 +635,12 @@ export class LocationSelectScene extends Phaser.Scene {
       this.drawFact(fact, left, right, this.p(FACTS_Y + i * FACT_LINE)),
     );
     this.details.add(
-      this.text(left, this.p(NOTABLE_Y), 'Notable finds', SHOP_THEME.gold),
+      this.text(
+        left,
+        this.p(NOTABLE_Y),
+        t('map.notableFinds'),
+        SHOP_THEME.gold,
+      ),
     );
     // The biggest whole-number scale whose row of four fits the panel.
     const gap = this.p(GRID.gap);
@@ -686,7 +692,11 @@ export class LocationSelectScene extends Phaser.Scene {
     const zone = this.add.zone(x, y, size, size).setOrigin(0).setInteractive();
     zone.on('pointerover', () =>
       this.itemName
-        .setText(found ? itemName(item) : `Not found yet: ${item.rarity}`)
+        .setText(
+          found
+            ? itemName(item)
+            : t('map.notFound', { rarity: t(`rarity.${item.rarity}`) }),
+        )
         .setTint(RARITY_COLORS[item.rarity]),
     );
     zone.on('pointerout', () => this.itemName.setText(''));
@@ -697,10 +707,12 @@ export class LocationSelectScene extends Phaser.Scene {
     const location = this.selected;
     const action = locationAction(gameStore.get(), location);
     const label = {
-      go: 'Go detecting',
-      unlock: `Unlock $${location.unlockCost}`,
-      blocked: `Unlock $${location.unlockCost}`,
-      'buy-detector': `Get the ${requiredDetectorName(location)}`,
+      go: t('shop.go'),
+      unlock: t('map.unlock', { cost: location.unlockCost }),
+      blocked: t('map.unlock', { cost: location.unlockCost }),
+      'buy-detector': t('map.getDetector', {
+        name: requiredDetectorName(location) ?? '',
+      }),
     }[action];
     this.action.setLabel(label).setEnabled(action !== 'blocked');
   }
@@ -757,22 +769,27 @@ function groundFacts(location: LocationDef): Fact[] {
   const h = locationToday(gameStore.get(), location).groundHardness;
   const ground =
     h < 1
-      ? 'Very soft'
+      ? t('map.ground.verySoft')
       : h <= 1
-        ? 'Soft'
+        ? t('map.ground.soft')
         : h <= 1.1
-          ? 'Firm'
+          ? t('map.ground.firm')
           : h <= 1.2
-            ? 'Hard'
-            : 'Very hard';
+            ? t('map.ground.hard')
+            : t('map.ground.veryHard');
   // Gold when today's event changed it.
   const groundColor =
     h === location.groundHardness ? SHOP_THEME.text : SHOP_THEME.gold;
   const j = location.junkRatio;
-  const junk = j >= 0.45 ? 'Lots' : j >= 0.35 ? 'Some' : 'Little';
+  const junk =
+    j >= 0.45
+      ? t('map.junk.lots')
+      : j >= 0.35
+        ? t('map.junk.some')
+        : t('map.junk.little');
   return [
-    { label: 'Ground', value: ground, color: groundColor },
-    { label: 'Junk', value: junk, color: SHOP_THEME.text },
+    { label: t('map.ground'), value: ground, color: groundColor },
+    { label: t('map.junk'), value: junk, color: SHOP_THEME.text },
   ];
 }
 
@@ -781,12 +798,12 @@ function findFacts(location: LocationDef): Fact[] {
   const { found, total, best } = locationFinds(gameStore.get(), location.id);
   return [
     {
-      label: 'Best find',
-      value: best ? best.toUpperCase() : 'None yet',
+      label: t('map.bestFind'),
+      value: best ? t(`dig.tier.${best}`) : t('map.noneYet'),
       color: best ? RARITY_COLORS[best] : SHOP_THEME.label,
     },
     {
-      label: 'Discovered',
+      label: t('map.discovered'),
       value: `${found} / ${total}`,
       color: SHOP_THEME.text,
     },
@@ -802,17 +819,21 @@ function unlockFacts(location: LocationDef): Fact[] {
   for (const before of LOCATIONS) {
     if (before.tier !== location.tier - 1) continue;
     const done = isLocationUnlocked(state, before);
-    if (!done) add(locationName(before), 'Locked', false);
+    if (!done) add(locationName(before), t('upgrades.status.locked'), false);
   }
   const detector = location.requiresDetectorId;
   if (detector) {
     const owned = state.ownedDetectorIds.includes(detector);
     add(
-      `${requiredDetectorName(location)} detector`,
-      owned ? 'Owned' : 'Not owned',
+      t('map.detectorFact', { name: requiredDetectorName(location) ?? '' }),
+      owned ? t('upgrades.status.owned') : t('map.notOwned'),
       owned,
     );
   }
-  add('Money', `$${location.unlockCost}`, state.money >= location.unlockCost);
+  add(
+    t('map.money'),
+    `$${location.unlockCost}`,
+    state.money >= location.unlockCost,
+  );
   return facts;
 }

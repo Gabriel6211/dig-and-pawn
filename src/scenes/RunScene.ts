@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { t } from '../i18n';
 import { itemName, locationName, collectionName } from '../i18n/content';
 import { beepOutput, playMusic } from '../audio/audio';
 import { Beeper } from '../audio/beeper';
@@ -636,7 +637,7 @@ export class RunScene extends Phaser.Scene {
     if (this.ended || this.overlayOpen) return;
     const { target, canDig } = this.reading;
     if (!target || !canDig) {
-      this.popUp('Nothing here', COLORS.textDim);
+      this.popUp(t('run.nothingHere'), COLORS.textDim);
       return;
     }
     this.targets = this.targets.filter((t) => t !== target);
@@ -676,7 +677,7 @@ export class RunScene extends Phaser.Scene {
     if (result.abandoned) {
       // The first find stays in the ground: giving up can't lose it.
       if (target === this.firstFind) this.targets.push(target);
-      this.popUp('Gave up', COLORS.textDim);
+      this.popUp(t('run.gaveUp'), COLORS.textDim);
       return;
     }
     this.clockHeld = false;
@@ -686,7 +687,7 @@ export class RunScene extends Phaser.Scene {
     // Three misses break the item and it's lost: nothing to count.
     if (result.condition === 0) {
       this.stats.itemsBroken++;
-      this.popUp(`${itemName(item)} broke!`, COLORS.danger);
+      this.popUp(t('run.broke', { item: itemName(item) }), COLORS.danger);
       return;
     }
     const found = createItemInstance(
@@ -706,10 +707,10 @@ export class RunScene extends Phaser.Scene {
       // Not after 0:00: the run is ending anyway.
       if (filled && this.remainingMs > 0) {
         this.ask({
-          title: 'Bag full - head back?',
-          message: 'You can keep looking and swap items.',
-          yesLabel: 'Head back',
-          noLabel: 'Keep looking',
+          title: t('run.bagFull.title'),
+          message: t('run.bagFull.message'),
+          yesLabel: t('run.bagFull.yes'),
+          noLabel: t('run.bagFull.no'),
         });
       }
     } else {
@@ -725,10 +726,10 @@ export class RunScene extends Phaser.Scene {
    */
   private askEndRun(): void {
     this.ask({
-      title: 'End the run now?',
-      message: 'Your bag is kept.',
-      yesLabel: 'Yes',
-      noLabel: 'No',
+      title: t('run.end.title'),
+      message: t('run.end.message'),
+      yesLabel: t('run.end.yes'),
+      noLabel: t('run.end.no'),
     });
   }
 
@@ -792,7 +793,7 @@ export class RunScene extends Phaser.Scene {
         if (!newItem) return;
         const kept = bag.items.includes(newItem);
         this.popUp(
-          kept ? 'Swapped!' : 'Left it behind',
+          kept ? t('run.swapped') : t('run.leftBehind'),
           kept ? COLORS.gold : COLORS.textDim,
         );
       },
@@ -907,7 +908,7 @@ export class RunScene extends Phaser.Scene {
     if (this.endButton?.active && this.endButton.height === size) return;
     this.endButton?.destroy();
     this.endButton = new Button(this, 0, 0, {
-      label: 'End run',
+      label: t('run.endRun'),
       height: size,
       fontSize: pixelFontSize(HUD_TEXT_SCALE),
       k,

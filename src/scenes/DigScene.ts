@@ -5,7 +5,8 @@ import type { PaletteKey } from '../art/palette';
 import { FRAME_BORDER, RARITY_RAMP } from '../art/rarityFrames';
 import { DIG_PRESS_JUICE } from '../data/juice';
 import { REVEAL_SOUNDS } from '../data/sounds';
-import { t } from '../i18n';
+import { t, type PlainKey } from '../i18n';
+import type { Rarity } from '../types/items';
 import {
   abandon,
   advance,
@@ -72,6 +73,12 @@ const FLASH_MS = 140;
 /** A popped word ("Nice!") stays, then fades over the rest of POP_MS. */
 const POP_HOLD_MS = 250;
 const POP_MS = 700;
+/** The big word for a rare or better find; the key is translated when shown. */
+const BANNER_KEYS: Partial<Record<Rarity, PlainKey>> = {
+  rare: 'dig.banner.rare',
+  epic: 'dig.banner.epic',
+  legendary: 'dig.banner.legendary',
+};
 /** How long the found item takes to rise out of the hole. */
 const RISE_MS = 500;
 
@@ -334,12 +341,12 @@ export class DigScene extends Phaser.Scene {
     if (outcome === 'hit') {
       if (!last) playSfx('digHit');
       this.showFlash({ kind: 'hit', ...target });
-      this.pop('Nice!', 'y');
+      this.pop(t('dig.nice'), 'y');
       this.puffSand();
     } else {
       if (!last) playSfx('digMiss');
       this.showFlash({ kind: 'miss' });
-      this.pop('Crack!', 'k');
+      this.pop(t('dig.crack'), 'k');
       this.drawCracks();
       if (!gameStore.get().settings.reduceMotion) this.shake();
     }
@@ -594,7 +601,7 @@ export class DigScene extends Phaser.Scene {
     const reduceMotion = gameStore.get().settings.reduceMotion;
     if (this.dig.status === 'broken') {
       playSfx('itemBreak');
-      this.pop('Broken!', 'E');
+      this.pop(t('dig.broken'), 'E');
       this.breakSlot(reduceMotion);
       if (!reduceMotion) this.shake();
       burst(this, this.centre.x, this.centre.y, {
@@ -613,7 +620,10 @@ export class DigScene extends Phaser.Scene {
     // Hit-stop: everything holds still, then the reveal.
     this.time.delayedCall(juice.freezeMs, () => {
       playSfx(REVEAL_SOUNDS[rarity]);
-      this.pop(juice.banner || 'Got it!', RARITY_RAMP[rarity].light);
+      this.pop(
+        juice.banner ? t(BANNER_KEYS[rarity] ?? 'dig.gotIt') : t('dig.gotIt'),
+        RARITY_RAMP[rarity].light,
+      );
       this.reveal(reduceMotion);
       this.digData.onReveal();
       const ramp = RARITY_RAMP[rarity];

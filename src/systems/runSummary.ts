@@ -2,6 +2,7 @@
  * The end of a run (C7): what you found, what it's worth, and moving it into
  * the shop. Pure rules, no Phaser, so they're tested in runSummary.test.ts.
  */
+import { t } from '../i18n';
 import { ITEMS } from '../data/items';
 import { RARITIES, type ItemDef, type ItemInstance } from '../types/items';
 import { recordFinds } from './collection';
@@ -93,6 +94,6 @@ export function finishRun(
  */
 export function endedEarlyText(remainingMs: number): string | null {
   return remainingMs > 0
-    ? `Ended early - ${formatTime(remainingMs)} left`
+    ? t('summary.endedEarly', { time: formatTime(remainingMs) })
     : null;
 }

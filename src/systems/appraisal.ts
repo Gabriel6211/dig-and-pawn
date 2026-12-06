@@ -11,6 +11,7 @@
  * of that kind of item, so a narrower range always sits inside the wider one.
  * A paid expert appraisal reveals one item's exact value.
  */
+import { t } from '../i18n';
 import {
   APPRAISAL_BASE_WIDTH,
   APPRAISAL_LEVEL_NARROWING,
@@ -99,13 +100,13 @@ export function estimateText(
   item: ItemInstance,
   defs: readonly ItemDef[] = ITEMS,
 ): string {
-  if (estimate.kind === 'unknown') return 'Value ???';
+  if (estimate.kind === 'unknown') return t('estimate.unknown');
   if (estimate.kind === 'range') {
-    return `Est. $${estimate.low}-$${estimate.high}`;
+    return t('estimate.range', { low: estimate.low, high: estimate.high });
   }
   return isAutoPriced(item, defs)
-    ? `Value ~$${estimate.value}`
-    : `Value $${estimate.value}`;
+    ? t('estimate.auto', { value: estimate.value })
+    : t('estimate.exact', { value: estimate.value });
 }
 
 /**
