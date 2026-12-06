@@ -128,10 +128,11 @@ const BUBBLE_Y = 66;
 /** The lectern, against the wall left of the counter: its base's middle. */
 const LECTERN = { x: 31, y: 232 };
 /**
- * Grandpa's treasure map (P9), on the wall between the cases and the door,
- * above the cases so even six of them never cover it: its bottom's middle.
+ * Grandpa's treasure map (P9), on the wall right of the right lamp, above the
+ * cases so even six of them never cover it: its bottom's middle. Not nearer
+ * the door: the first days' checklist covers that corner (tested 2026-12-06).
  */
-const TREASURE_MAP = { x: 762, y: 95 };
+const TREASURE_MAP = { x: 680, y: 95 };
 /** The wall calendar (P8), over the counter: its bottom's middle. */
 const CALENDAR = { x: 84, y: 124 };
 /** The cases' top (brief §3: y 164 at 1600 wide). */

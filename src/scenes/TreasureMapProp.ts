@@ -19,7 +19,8 @@ export class TreasureMapProp extends ShopProp {
       width: MAP_ART.width,
       height: MAP_ART.height,
       rects: treasureMapRects({ found }),
-      scale: Math.max(1, Math.round(1.2 * options.k)),
+      // Big enough to tell the pieces apart on the wall.
+      scale: Math.max(2, Math.round(2.2 * options.k)),
     };
     super(scene, x, y, art, {
       ...options,
