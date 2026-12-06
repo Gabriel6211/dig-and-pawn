@@ -308,7 +308,36 @@ export function perkNowText(
   perk: ShopPerkId,
 ): string {
   const level = perkLevel(state.perkPoints[perk] ?? 0);
-  return t('goal.perkNow', { perk: perkName(perk), level });
+  return t('goal.perkNow', {
+    perk: perkName(perk),
+    level,
+    bonus: perkBonusText(perk, level),
+  });
+}
+
+/**
+ * What the perk gives in all at this level, like getModifiers adds it up:
+ * "add" perks add per level, "multiply" perks multiply per level.
+ */
+function perkBonusText(perk: ShopPerkId, level: number): string {
+  if (level === 0) return t('perk.now.none');
+  switch (perk) {
+    case 'wordOfMouth':
+      return t('perk.now.wordOfMouth', {
+        amount: SHOP_PERK_EFFECTS.wordOfMouth.add * level,
+      });
+    case 'goodName':
+      return t('perk.now.goodName', {
+        percent: Math.round(SHOP_PERK_EFFECTS.goodName.add * level * 100),
+      });
+    case 'friendlyShop':
+    case 'collectors':
+      return t(`perk.now.${perk}`, {
+        percent: Math.round(
+          (SHOP_PERK_EFFECTS[perk].multiply ** level - 1) * 100,
+        ),
+      });
+  }
 }
 
 /** Where the perk stands: "(0 of 1 points to reach level 1)", or at its top. */
