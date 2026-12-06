@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { t } from '../i18n';
 import { drawPocket, drawSatchel, SATCHEL_HANDLE } from '../art/satchel';
 import { replaceItem, type Bag } from '../systems/bag';
 import { formatTime } from '../systems/run';
@@ -156,29 +157,35 @@ export class BagScene extends Phaser.Scene {
       0,
       0,
       this.choosing
-        ? 'BAG FULL!'
-        : `BAG ${this.bag.items.length}/${this.bag.size}`,
+        ? t('bag.full')
+        : t('bag.title', {
+            count: this.bag.items.length,
+            size: this.bag.size,
+          }),
       14,
       k,
       COLORS.gold,
     );
     this.timeText = text().setOrigin(1, 0);
-    if (this.choosing) this.timeText.setText('Drop one item or the new one');
+    if (this.choosing) this.timeText.setText(t('bag.chooseHint'));
     this.itemSlots = Array.from({ length: this.bag.size }, () =>
       new ItemSlot(this, 0, 0).setScale(size.slotScale),
     );
-    this.emptyText = text('Empty pocket', COLORS.text);
-    const tooltipLabel = text(this.choosing ? 'DROP THIS?' : '', COLORS.text);
+    this.emptyText = text(t('bag.emptyPocket'), COLORS.text);
+    const tooltipLabel = text(
+      this.choosing ? t('bag.dropThis') : '',
+      COLORS.text,
+    );
     const panelWidth = size.panelWidth;
 
     // The new item, shown above the tooltip during the full-bag choice.
     let newLabel: Phaser.GameObjects.BitmapText | null = null;
     let newCard: Phaser.GameObjects.Container | null = null;
     if (this.bagData.newItem) {
-      newLabel = text('NEW FIND', COLORS.gold);
+      newLabel = text(t('bag.newFind'), COLORS.gold);
       newCard = createItemCard(this, this.bagData.newItem, k);
       this.discard = createMenuButton(this, 0, 0, k, {
-        label: 'Discard new',
+        label: t('bag.discardNew'),
         look: 'danger',
         width: gridWidth / k,
         height: BUTTON_HEIGHT,
@@ -256,7 +263,7 @@ export class BagScene extends Phaser.Scene {
     if (this.choosing) return;
     const remaining = this.bagData.remainingMs();
     this.timeText
-      .setText(`Time ${formatTime(remaining)}`)
+      .setText(t('bag.time', { time: formatTime(remaining) }))
       .setTint(remaining <= WARNING_MS ? COLORS.danger : COLORS.text);
   }
 

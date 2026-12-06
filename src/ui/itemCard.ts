@@ -3,6 +3,7 @@ import { itemName } from '../i18n/content';
 import { ITEMS } from '../data/items';
 import { gameStore } from '../systems/gameStore';
 import { estimateFor, estimateText } from '../systems/appraisal';
+import { t } from '../i18n';
 import { conditionText } from './conditionText';
 import type { ItemDef, ItemInstance } from '../types/items';
 import { RARITY_COLORS } from './colors';
@@ -91,7 +92,7 @@ export function createItemCard(
     back,
     slot,
     line(0, itemName(def), PAPER.value),
-    line(1, def.rarity.toUpperCase(), PAPER.label, left + chip + 4 + p(6)),
+    line(1, t(`dig.tier.${def.rarity}`), PAPER.label, left + chip + 4 + p(6)),
     line(2, conditionText(item.condition), PAPER.label),
     line(3, estimateText(estimate, item), known ? PAPER.value : PAPER.label),
   ]);

@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
+import { t } from '../i18n';
 import { itemName } from '../i18n/content';
 import { estimateFor, estimateText } from '../systems/appraisal';
 import { gameStore } from '../systems/gameStore';
 import { endedEarlyText, sortByRarity } from '../systems/runSummary';
-import { conditionLabel } from '../systems/value';
+import { conditionText } from '../ui/conditionText';
 import { COLORS, paletteColor, RARITY_COLORS } from '../ui/colors';
 import { itemDefOf } from '../ui/itemCard';
 import { Menu } from '../ui/Menu';
@@ -131,7 +132,7 @@ export class RunSummaryScene extends Phaser.Scene {
         this,
         s(MIN_WIDTH / 2),
         s(70),
-        'RUN SUMMARY',
+        t('summary.title'),
         20,
         k,
         PAPER.red,
@@ -140,13 +141,16 @@ export class RunSummaryScene extends Phaser.Scene {
     drawDashes(g, left, s(116), right - left, s(8), s(4));
     centred(
       94,
-      `Day ${this.summary.day} - ${this.summary.locationName}`,
+      t('summary.day', {
+        day: this.summary.day,
+        place: this.summary.locationName,
+      }),
       PAPER.label,
     );
 
     const sorted = sortByRarity(items);
     if (sorted.length === 0) {
-      centred(LIST_TOP, 'Your bag was empty.', PAPER.label);
+      centred(LIST_TOP, t('summary.empty'), PAPER.label);
     }
     const shown = sorted.length > MAX_ROWS ? MAX_ROWS - 1 : sorted.length;
     sorted.slice(0, shown).forEach((item, i) => {
@@ -160,7 +164,7 @@ export class RunSummaryScene extends Phaser.Scene {
       const condition = text(
         CONDITION_X,
         y,
-        `${conditionLabel(item.condition)} ${item.condition}%`,
+        conditionText(item.condition),
         PAPER.label,
       );
       // Rare-or-better values are hidden (C8): show the appraisal range (E5).
@@ -179,7 +183,7 @@ export class RunSummaryScene extends Phaser.Scene {
       text(
         LIST_LEFT,
         LIST_TOP + shown * ROW_HEIGHT,
-        `+${sorted.length - shown} more`,
+        t('dayReport.more', { count: sorted.length - shown }),
         PAPER.label,
       );
       rows++;
@@ -188,24 +192,36 @@ export class RunSummaryScene extends Phaser.Scene {
     // A tear line under the list, then the count.
     const lineY = LIST_TOP + rows * ROW_HEIGHT + 4;
     drawDashes(g, left, s(lineY), right - left, s(8), s(4));
-    text(LIST_LEFT, lineY + 16, `${items.length} to storage`, PAPER.value);
+    text(
+      LIST_LEFT,
+      lineY + 16,
+      t('summary.toStorage', { count: items.length }),
+      PAPER.value,
+    );
     // Ended with the button or Esc (C10): how much time was left. Shown only.
     const early = endedEarlyText(this.summary.remainingMs);
     if (early) rightAligned(LIST_RIGHT, lineY + 16, early, PAPER.value);
 
     centred(
       404,
-      `Targets dug: ${stats.targetsDug}   Broken: ${stats.itemsBroken}`,
+      t('summary.stats', {
+        dug: stats.targetsDug,
+        broken: stats.itemsBroken,
+      }),
       PAPER.label,
     );
 
     const { completedSets } = this.summary;
     if (completedSets.length > 0) {
-      centred(424, `Set complete: ${completedSets.join(', ')}!`, PAPER.red);
+      centred(
+        424,
+        t('summary.setComplete', { sets: completedSets.join(', ') }),
+        PAPER.red,
+      );
     }
 
     const back = createMenuButton(this, s(MIN_WIDTH / 2), s(474), k, {
-      label: 'Back to shop',
+      label: t('dayReport.back'),
       look: 'orange',
       width: 280,
       height: 52,
