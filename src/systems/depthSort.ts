@@ -28,10 +28,21 @@ export function playerDepth(feetY: number): number {
 
 /**
  * A prop that covers the player turns see-through to this alpha, so you can
- * see where you are behind a ruins tree or under palm crowns. It shows the
- * prop is still there, unlike hiding it.
+ * see where you are behind a ruins tree or an umbrella. It shows the prop is
+ * still there, unlike hiding it.
  */
 export const SEE_THROUGH_ALPHA = 0.5;
+
+/**
+ * Palm crowns fade further: they cover the whole body and often overlap, and
+ * two crowns at 0.5 left only a quarter of the player showing, green on green.
+ */
+export const SEE_THROUGH_OVERHEAD_ALPHA = 0.3;
+
+/** How see-through `prop` gets while it covers the player. */
+export function seeThroughAlpha(prop: MapProp): number {
+  return prop.overhead ? SEE_THROUGH_OVERHEAD_ALPHA : SEE_THROUGH_ALPHA;
+}
 
 /** Seconds the fade between solid and see-through takes. */
 export const SEE_THROUGH_FADE_S = 0.15;

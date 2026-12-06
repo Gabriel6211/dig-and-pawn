@@ -4,6 +4,7 @@ import {
   playerDepth,
   playerSpots,
   propDepth,
+  seeThroughAlpha,
   spotsUnder,
 } from './depthSort';
 import type { MapProp } from './tiledMap';
@@ -68,6 +69,12 @@ describe('see-through props', () => {
     const crown = { ...prop(0, true), y: 400 };
     expect(spotsUnder(crown, 9_000, spotsAt(50, 480)).length).toBeGreaterThan(
       0,
+    );
+  });
+
+  it('fades palm crowns further than props on the ground', () => {
+    expect(seeThroughAlpha(prop(0, true))).toBeLessThan(
+      seeThroughAlpha(umbrella),
     );
   });
 });

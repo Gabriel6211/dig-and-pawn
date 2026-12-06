@@ -72,8 +72,8 @@ import {
   playerDepth,
   playerSpots,
   propDepth,
-  SEE_THROUGH_ALPHA,
   SEE_THROUGH_FADE_S,
+  seeThroughAlpha,
   spotsUnder,
 } from '../systems/depthSort';
 import { Button } from '../ui/Button';
@@ -408,13 +408,14 @@ export class RunScene extends Phaser.Scene {
 
   /**
    * Props drawn over the player (behind a ruins tree, under palm crowns)
-   * fade to see-through, so you never lose him. Only painted pixels count:
-   * standing in the empty corner of an umbrella's picture changes nothing.
+   * fade to see-through, so you never lose the player. Only painted pixels
+   * count: standing in the empty corner of an umbrella's picture changes
+   * nothing.
    */
   private fadeProps(feet: { x: number; y: number }, deltaMs: number): void {
     const spots = playerSpots(feet, PLAYER_HEIGHT);
-    const step =
-      (1 - SEE_THROUGH_ALPHA) * (deltaMs / 1000 / SEE_THROUGH_FADE_S);
+    // Solid to half see-through in SEE_THROUGH_FADE_S.
+    const step = (0.5 * deltaMs) / 1000 / SEE_THROUGH_FADE_S;
     const { scale } = this.map;
     for (const { prop, image } of this.props) {
       const covers = spotsUnder(prop, feet.y, spots).some(
@@ -426,7 +427,7 @@ export class RunScene extends Phaser.Scene {
             prop.frame,
           ) ?? 0) > 0,
       );
-      const goal = covers ? SEE_THROUGH_ALPHA : 1;
+      const goal = covers ? seeThroughAlpha(prop) : 1;
       if (image.alpha === goal) continue;
       image.setAlpha(
         image.alpha < goal
