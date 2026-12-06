@@ -97,6 +97,8 @@ describe('migration', () => {
       money: 50,
       onboarding: { seen: [], skipped: true }, // a game under way (R2)
       stats: { ...createNewGame().stats, runs: 3 },
+      // Credit for what it has done (P9): 3 runs found the torn corner.
+      objective: { celebrated: ['torn-corner'], hoardFound: false },
     });
   });
 

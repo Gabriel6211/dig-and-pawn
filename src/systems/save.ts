@@ -29,6 +29,7 @@ import {
 import { isLanguage } from '../i18n';
 import { cleanNotes } from './pricing';
 import { discoveredFrom } from './collection';
+import { metMilestones } from './objective';
 import { readDetectors } from './detectors';
 import { isStorageSort } from './shop';
 import type { StorageAdapter } from './storage';
@@ -92,6 +93,9 @@ export const MIGRATIONS: Record<number, Migration> = {
     isRecord(save.settings)
       ? { ...save, settings: { storageSort: 'newest', ...save.settings } }
       : save,
+  // v12 (P9): the objective. Nothing to change: readState() gives a save
+  // without it credit for what it has already done, already celebrated.
+  11: (save) => save,
 };
 
 /** The text we store: plain JSON. */
@@ -326,7 +330,7 @@ function readState(raw: Record<string, unknown>): GameState {
     isStringArray,
     fresh.unlockedLocationIds,
   );
-  return {
+  const state: GameState = {
     version: SAVE_VERSION,
     // A character this version doesn't have mustn't cost the whole save.
     character: isCharacterId(raw.character) ? raw.character : DEFAULT_CHARACTER,
@@ -417,5 +421,30 @@ function readState(raw: Record<string, unknown>): GameState {
         ? settings.storageSort
         : fresh.settings.storageSort,
     },
+    objective: fresh.objective,
+  };
+  state.objective = readObjective(raw, state);
+  return state;
+}
+
+/**
+ * The objective (P9). A save from before it gets credit for every milestone
+ * it can already prove, counted as celebrated so a long game isn't greeted by
+ * a pile of reward moments at once.
+ */
+function readObjective(
+  raw: Record<string, unknown>,
+  state: Readonly<GameState>,
+): GameState['objective'] {
+  if (raw.objective === undefined) {
+    return {
+      celebrated: metMilestones(state).map((m) => m.id),
+      hoardFound: false,
+    };
+  }
+  const objective = read(raw, 'objective', isRecord, {});
+  return {
+    celebrated: read(objective, 'celebrated', isStringArray, []),
+    hoardFound: read(objective, 'hoardFound', isBoolean, false),
   };
 }

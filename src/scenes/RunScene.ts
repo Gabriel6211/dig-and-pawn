@@ -60,6 +60,7 @@ import type { LocationDef } from '../types/locations';
 import { getModifiers } from '../systems/upgrades';
 import { locationToday } from '../systems/dailyEvents';
 import { completedSets, newlyCompletedSets } from '../systems/collection';
+import { mapPieces } from '../systems/objective';
 import { finishRun, type RunStats } from '../systems/runSummary';
 import {
   readRunMap,
@@ -1075,6 +1076,7 @@ export class RunScene extends Phaser.Scene {
     const day = gameStore.get().day;
     let items = [...this.bag.items];
     const setsBefore = completedSets(gameStore.get());
+    const piecesBefore = mapPieces(gameStore.get()).found;
     gameStore.update((state) => {
       items = finishRun(state, items, createRng(Date.now() >>> 0)); // cleaned (P3), as stored
     });
@@ -1088,6 +1090,8 @@ export class RunScene extends Phaser.Scene {
       ),
       remainingMs: Math.max(0, this.remainingMs),
     };
+    const pieces = mapPieces(gameStore.get());
+    if (pieces.found > piecesBefore) result.mapPiece = pieces;
     // The summary opens over a blurred picture of the run. A frame later, when
     // any overlay closed above is gone from the screen.
     gameStore.save();

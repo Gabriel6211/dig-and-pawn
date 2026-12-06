@@ -6,6 +6,7 @@ import {
   itemName,
   locationName,
   locationDescription,
+  milestoneTodo,
 } from '../i18n/content';
 import type { PaletteKey } from '../art/palette';
 import { playSfx } from '../audio/audio';
@@ -19,6 +20,11 @@ import {
   placeArt,
 } from '../data/locationMap';
 import { isDiscovered } from '../systems/collection';
+import {
+  hoardBonusPercent,
+  mapPieces,
+  nextMilestone,
+} from '../systems/objective';
 import { locationToday, todaysEvent } from '../systems/dailyEvents';
 import { gameStore } from '../systems/gameStore';
 import type { HintFacts } from '../systems/onboarding';
@@ -135,6 +141,11 @@ export class LocationSelectScene extends Phaser.Scene {
   private eventPlaque!: Phaser.GameObjects.Graphics;
   private eventName!: Phaser.GameObjects.BitmapText;
   private eventEffect!: Phaser.GameObjects.BitmapText;
+  /** The lost hoard's progress (P9), bottom left above Back. */
+  private objectivePlaque!: Phaser.GameObjects.Graphics;
+  private objectiveTitle!: Phaser.GameObjects.BitmapText;
+  private objectiveText!: Phaser.GameObjects.BitmapText;
+  private objectiveBox: Edges = { left: 0, top: 0, right: 0, bottom: 0 };
   private menu!: Menu;
   /** Tab was used last, so Enter belongs to the Menu's focused button. */
   private tabbing = false;
@@ -163,6 +174,9 @@ export class LocationSelectScene extends Phaser.Scene {
     this.eventPlaque = this.add.graphics();
     this.eventName = this.text(0, 0, '', SHOP_THEME.gold);
     this.eventEffect = this.text(0, 0, '', SHOP_THEME.text);
+    this.objectivePlaque = this.add.graphics();
+    this.objectiveTitle = this.text(0, 0, '', SHOP_THEME.gold);
+    this.objectiveText = this.text(0, 0, '', SHOP_THEME.text);
 
     this.panelBox = this.add.graphics();
     this.details = this.add.container();
@@ -243,6 +257,7 @@ export class LocationSelectScene extends Phaser.Scene {
         Math.floor(height / 2) - MAP_CENTRE.y,
       );
       back.setPosition(margin + this.p(68), height - margin - this.p(16));
+      this.drawObjectivePlaque();
     });
     this.redraw();
     fadeIn(this);
@@ -254,6 +269,7 @@ export class LocationSelectScene extends Phaser.Scene {
   }
 
   hintAnchor(name: string): Edges | null {
+    if (name === 'objective') return this.objectiveBox;
     if (name !== 'action') return null;
     const { x, y } = this.panel;
     const width = this.p(PANEL.width);
@@ -541,7 +557,63 @@ export class LocationSelectScene extends Phaser.Scene {
       sprite.setVisible(!location || isLocationUnlocked(state, location));
     }
     this.drawEventPlaque();
+    this.drawObjectivePlaque();
     this.drawDetails();
+  }
+
+  /**
+   * The long-term goal (P9): map pieces found and the next step, always on
+   * the map so the player never loses sight of it. Bottom left, above Back,
+   * and no wider than the space beside the panel.
+   */
+  private drawObjectivePlaque(): void {
+    const state = gameStore.get();
+    const pieces = mapPieces(state);
+    const next = nextMilestone(state);
+    this.objectiveTitle.setText(
+      `${t('objective.title')}  ${t('objective.pieces', pieces)}`,
+    );
+    const pad = this.p(EVENT.pad);
+    const gap = this.p(EVENT.gap);
+    const { width, height } = this.scale;
+    const margin = this.p(PANEL.margin);
+    const panelX = width - this.p(PANEL.width) - margin;
+    const maxText = Math.min(this.p(340), panelX - 2 * margin - 2 * pad);
+    this.objectiveText
+      .setMaxWidth(maxText)
+      .setText(
+        next
+          ? t('objective.next', { todo: milestoneTodo(next) })
+          : t('objective.done', { percent: hoardBonusPercent() }),
+      );
+    const textWidth = Math.ceil(
+      Math.max(this.objectiveTitle.width, this.objectiveText.width),
+    );
+    const inner = this.objectiveTitle.height + gap + this.objectiveText.height;
+    const boxHeight = Math.ceil(inner) + 2 * pad;
+    const x = margin;
+    // Above the Back button (32 high) with a gap.
+    const y = height - margin - this.p(32) - this.p(12) - boxHeight;
+    pixelFrame(
+      this.objectivePlaque.clear(),
+      x,
+      y,
+      textWidth + 2 * pad,
+      boxHeight,
+      SHOP_THEME.wood,
+      this.line,
+    );
+    this.objectiveTitle.setPosition(x + pad, y + pad);
+    this.objectiveText.setPosition(
+      x + pad,
+      y + pad + this.objectiveTitle.height + gap,
+    );
+    this.objectiveBox = {
+      left: x,
+      top: y,
+      right: x + textWidth + 2 * pad,
+      bottom: y + boxHeight,
+    };
   }
 
   /** Today's event (P8): its icon, its name and what it does. */

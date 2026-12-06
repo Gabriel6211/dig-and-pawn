@@ -77,6 +77,8 @@ export interface RunSummaryData {
   stats: RunStats;
   /** Names of the collection sets these finds completed (P6). */
   completedSets: string[];
+  /** Map pieces now, when this run found one (P9); missing otherwise. */
+  mapPiece?: { found: number; total: number };
   /** Time left on the clock when the run ended, in ms; 0 when it ran out (C10). */
   remainingMs: number;
 }
