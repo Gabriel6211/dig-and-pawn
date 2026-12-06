@@ -111,7 +111,9 @@ export class TouchControls {
    * nothing else, it becomes the stick's finger. Returns true if it did.
    */
   tryStart(pointer: Phaser.Input.Pointer): boolean {
-    if (!this.shown || this.finger || !pointer.wasTouch) return false;
+    // usingTouch(), not `shown`: the first touch after a key press switches
+    // to touch, and the controls only appear on the next frame.
+    if (this.finger || !pointer.wasTouch || !usingTouch()) return false;
     const { width } = this.scene.scale;
     if (pointer.x >= width / 2 || pointer.y < HUD_BAND_HEIGHT) return false;
     this.finger = pointer;
@@ -140,6 +142,7 @@ export class TouchControls {
 
   /** Lets go of the stick: an overlay opened, the run paused or ended. */
   release(): void {
+    if (!this.finger) return;
     this.finger = null;
     this.drawStick();
   }
@@ -152,7 +155,8 @@ export class TouchControls {
     const show = allowed && usingTouch();
     if (show !== this.shown) {
       this.shown = show;
-      if (!show) this.release();
+      if (!show) this.finger = null; // a key press or an overlay lets go
+      this.drawStick();
       this.digButton.setVisible(show);
       if (show) this.digButton.setInteractive();
       else this.digButton.disableInteractive();

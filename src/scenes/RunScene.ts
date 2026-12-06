@@ -534,7 +534,7 @@ export class RunScene extends Phaser.Scene {
         // With touch a tap on the beach doesn't dig (the Dig button does):
         // it's where the left thumb starts the joystick. Mouse clicks dig.
         if (pointer.wasTouch) {
-          if (over.length === 0) this.touch.tryStart(pointer);
+          if (over.length === 0 && !this.ended) this.touch.tryStart(pointer);
           return;
         }
         this.dig();
