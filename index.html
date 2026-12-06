@@ -10,6 +10,22 @@
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
     />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png" />
+    <!-- Phones: Add to Home Screen opens the game fullscreen, with no address
+         bar. The only way on iPhone, whose Safari has no fullscreen for pages
+         (Android and iPad go fullscreen on the first tap, see ui/fullscreen.ts). -->
+    <!-- use-credentials: Vercel previews sit behind a login, and the manifest
+         is fetched without cookies otherwise. -->
+    <link
+      rel="manifest"
+      href="/manifest.webmanifest"
+      crossorigin="use-credentials"
+    />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Dig &amp; Pawn" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="theme-color" content="#14181c" />
     <title>Dig &amp; Pawn</title>
   </head>
   <body>
