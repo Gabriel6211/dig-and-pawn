@@ -42,6 +42,7 @@ import {
 import type { UpgradeBranch, UpgradeDef } from '../types/upgrades';
 import type { Button } from '../ui/Button';
 import { makeClickable } from '../ui/clickable';
+import { TapPeek } from '../ui/tapPeek';
 import { COLORS, paletteColor } from '../ui/colors';
 import {
   createHeading,
@@ -52,6 +53,7 @@ import {
 } from '../ui/menuStyle';
 import { bodyFontFor } from '../ui/pixelFont';
 import { TREE_COIN, TREE_LOCK, TREE_QUESTION } from '../ui/uiKit';
+import { usingTouch } from '../ui/touch';
 import { addBackdrop } from './backdrop';
 import { confirmPurchase } from './confirmPurchase';
 import { MIN_WIDTH, px, safeArea, uiScale } from './layout';
@@ -256,6 +258,8 @@ export class UpgradesScene extends Phaser.Scene {
     moved: boolean;
   } | null = null;
   private back!: Button;
+  /** Touch: the first tap on a node shows its ticket, the second buys (M3). */
+  private peek!: TapPeek<number>;
 
   constructor() {
     super(SceneKey.Upgrades);
@@ -274,6 +278,7 @@ export class UpgradesScene extends Phaser.Scene {
   create(): void {
     this.k = uiScale(this.scale.width, this.scale.height);
     const p = (length: number) => this.p(length);
+    this.peek = new TapPeek(this, (index) => this.setHover(index ?? -1));
     this.cameras.main.setBackgroundColor(COLORS.ink);
     const backdrop = addBackdrop(this);
     const dim = this.add.rectangle(0, 0, 1, 1, COLORS.shade, 0.45).setOrigin(0);
@@ -438,17 +443,20 @@ export class UpgradesScene extends Phaser.Scene {
           this.canBuy(item),
       });
       zone.on('pointerover', (pointer: Phaser.Input.Pointer) => {
+        if (!this.peek.hovers(pointer)) return;
         if (!this.drag?.moved && this.onSheet(pointer)) this.setHover(i);
       });
       zone.on('pointerup', (pointer: Phaser.Input.Pointer) => {
         // A drag is not a click.
-        if (this.drag && !this.drag.moved && this.onSheet(pointer))
-          this.tryBuy(i);
+        if (this.drag && !this.drag.moved && this.onSheet(pointer)) {
+          if (this.peek.tap(pointer, i)) this.tryBuy(i);
+        }
       });
-      zone.on('pointerout', () => {
+      zone.on('pointerout', (pointer: Phaser.Input.Pointer) => {
+        if (!this.peek.hovers(pointer)) return;
         if (this.hovered === i) this.setHover(-1);
       });
-      this.tree.add(zone);
+      this.tree.add(this.peek.zone(zone));
     });
 
     // Stays put while the tree moves under it.
@@ -750,7 +758,11 @@ export class UpgradesScene extends Phaser.Scene {
         price: `$${def.cost}`,
         words: {
           owned: t('upgrades.status.owned'),
-          available: t('upgrades.status.available'),
+          available: t(
+            usingTouch()
+              ? 'upgrades.status.available.touch'
+              : 'upgrades.status.available',
+          ),
           poor: t('upgrades.status.poor', { amount: def.cost - state.money }),
           locked: t('upgrades.status.locked'),
           soon: '',
@@ -962,7 +974,8 @@ export class UpgradesScene extends Phaser.Scene {
         this.drag.moved = true;
       }
       if (!this.drag.moved) return;
-      this.setHover(-1); // no ticket while dragging
+      this.peek.close(); // no ticket while dragging
+      this.setHover(-1);
       this.setPan(this.drag.pan.x + dx, this.drag.pan.y + dy);
     });
     // Tags hear pointerup before the scene, so they still see the drag.

@@ -44,8 +44,11 @@ export function watchPointerType(): void {
   window.addEventListener('keydown', () => (lastInput = 'keyboard'), options);
 }
 
+// No window in the unit tests.
 const matches = (query: string) =>
-  typeof window.matchMedia === 'function' && window.matchMedia(query).matches;
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia(query).matches;
 
 /** True while the player plays by touch (see decideTouch). */
 export function usingTouch(): boolean {

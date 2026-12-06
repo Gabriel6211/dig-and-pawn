@@ -35,10 +35,12 @@ import {
 } from '../ui/menuStyle';
 import { fillRing } from '../ui/Panel';
 import { bodyFontFor } from '../ui/pixelFont';
+import { usingTouch } from '../ui/touch';
 import { placeBeside, px, safeArea, uiScale, type Edges } from './layout';
 import { createPortrait, portraitSize } from './customerPortrait';
 import { onLayout } from './resize';
 import { SceneKey } from './sceneKeys';
+import { digButtonPlace, stickSizes } from './touchControls';
 
 /** What a scene offers the tutorial: facts about it, and places to point at. */
 interface HintSource extends Phaser.Scene {
@@ -598,10 +600,17 @@ export class HintScene extends Phaser.Scene {
     }
     const player = this.playerOnScreen();
     if (!player) return;
+    // Touch has no keys (M3): the stick and the Dig button instead.
+    const touch = usingTouch();
+    if (kind === 'keys' || kind === 'space') {
+      this.keyLabels.forEach((label) => label.setVisible(!touch));
+    }
     if (kind === 'keys') {
-      this.drawWalkKeys(player);
+      if (touch) this.drawWalkStick(time);
+      else this.drawWalkKeys(player);
     } else if (kind === 'space') {
-      this.drawSpace(player, time);
+      if (touch) this.drawDigTap(time);
+      else this.drawSpace(player, time);
     } else {
       this.followSignal(source, player, delta);
     }
@@ -663,6 +672,44 @@ export class HintScene extends Phaser.Scene {
     );
     const down = this.bounce(time) > 0.6;
     this.key(0, t('hint.space'), x, y, width, size, down);
+  }
+
+  /**
+   * Touch (M3): a ghost stick on the left side, where a thumb starts it,
+   * with a hand pushing its knob round.
+   */
+  private drawWalkStick(time: number): void {
+    const { width, height } = this.scale;
+    const sizes = stickSizes(this.scale.zoom);
+    const x = Math.round(Math.max(width * 0.2, sizes.ring + px(24, this.k)));
+    const y = Math.round(height * 0.7);
+    const turn = gameStore.get().settings.reduceMotion
+      ? 0
+      : (time / (4 * BOUNCE_MS)) * 2 * Math.PI;
+    const reach = sizes.ring * 0.6;
+    const knobX = Math.round(x + Math.cos(turn) * reach);
+    const knobY = Math.round(y + Math.sin(turn) * reach);
+    const line = Math.max(2, Math.round(sizes.ring / 16));
+    this.art
+      .fillStyle(0x000000, 0.25)
+      .fillCircle(x, y, sizes.ring)
+      .lineStyle(line, COLORS.gold, 1)
+      .strokeCircle(x, y, sizes.ring)
+      .fillStyle(COLORS.text, 0.8)
+      .fillCircle(knobX, knobY, sizes.knob);
+    drawHand(this.art, knobX, knobY, 2 * this.unit);
+  }
+
+  /** Touch (M3): a gold ring round the Dig button and a hand tapping it. */
+  private drawDigTap(time: number): void {
+    const { width, height } = this.scale;
+    const dig = digButtonPlace(width, height, this.scale.zoom);
+    const u = this.unit;
+    this.art
+      .lineStyle(u, COLORS.gold, 1)
+      .strokeCircle(dig.x, dig.y, dig.r + 2 * u);
+    const lift = Math.round(this.bounce(time) * 3 * u);
+    drawHand(this.art, dig.x, dig.y - lift, 2 * u);
   }
 
   /** Rings the meter, says closer or further, and helps whoever is lost. */

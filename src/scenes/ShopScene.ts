@@ -45,6 +45,9 @@ import { getModifiers, trackLevel } from '../systems/upgrades';
 import { RARITIES, type ItemInstance, type Rarity } from '../types/items';
 import { formatTime } from '../systems/run';
 import { makeClickable } from '../ui/clickable';
+import { HOLD_MS, swipeRow, touchDragKind } from '../ui/gestures';
+import { openNumberPad } from '../ui/numberPad';
+import { TapPeek } from '../ui/tapPeek';
 import { Button, drawPixelIcon } from '../ui/Button';
 import { DAILY_EVENT_ICONS } from '../ui/dailyEventIcons';
 import {
@@ -90,6 +93,7 @@ import { Lectern } from './Lectern';
 import { WallCalendar } from './WallCalendar';
 import { type FromBook, SceneKey } from './sceneKeys';
 import { createPauseButton } from '../ui/pauseButton';
+import { usingTouch } from '../ui/touch';
 import { togglePause } from './PauseScene';
 import { DayReportPanel } from './DayReportPanel';
 import { floatAway } from './effects';
@@ -384,6 +388,16 @@ export class ShopScene extends Phaser.Scene {
   /** One line on the shop floor saying what's going on (open, closed, what to do). */
   /** The shelf under the mouse, for the looks/passes tooltip (E3). */
   private hoveredShelf: number | null = null;
+  /** Touch: a tap on a shelf shows its looks and passes, like hover (M3). */
+  private shelfPeek!: TapPeek<number>;
+  /** Touch: a swipe on storage scrolls it (M3); where it started. */
+  private swipe: { startRow: number; startY: number } | null = null;
+  /** performance.now() when storage was last pressed, to tell a hold. */
+  private pressedAt = 0;
+  /** Touch: picks a held storage item up (window.setTimeout id). */
+  private holdTimer = 0;
+  /** Closes the phone's number pad, while it's open for a price (M3). */
+  private closePad: (() => void) | null = null;
   private shelfTip!: Phaser.GameObjects.BitmapText;
   private shelfTipBox!: Phaser.GameObjects.Graphics;
   private customers!: ShopCustomers;
@@ -411,6 +425,8 @@ export class ShopScene extends Phaser.Scene {
     this.reportPanel = null;
     this.calendarPanel = null;
     this.hoveredShelf = null;
+    this.swipe = null;
+    this.closePad = null;
     this.cases = [];
     this.builtShelves = 0;
     this.restarting = false;
@@ -438,6 +454,14 @@ export class ShopScene extends Phaser.Scene {
 
     this.cameras.main.setBackgroundColor(SHOP_THEME.tray);
     this.content = this.add.container();
+    this.shelfPeek = new TapPeek(this, (slot) => {
+      this.hoveredShelf = slot;
+      this.drawShelfTip();
+    });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      window.clearTimeout(this.holdTimer);
+      this.closePad?.();
+    });
     this.gridLayout = storageGridLayout(
       this.k,
       this.p(GRID_AREA.width),
@@ -908,11 +932,13 @@ export class ShopScene extends Phaser.Scene {
         continue;
       }
       makeClickable(zone, {
-        onClick: () => {
+        onClick: (pointer) => {
           // With a storage item selected, clicking an empty shelf puts it there.
           const empty = gameStore.get().displaySlots[slot] === null;
           if (empty && this.selectedBackroomItem()) this.toShelf(slot);
           else this.select({ kind: 'shelf', slot });
+          // Touch: the same tap shows what hover shows (M3).
+          this.shelfPeek.tap(pointer, slot);
         },
       });
       // Drag a shelf item onto another shelf to move it, or swap the two (E1).
@@ -938,15 +964,17 @@ export class ShopScene extends Phaser.Scene {
         this.dragFromShelf = null;
         this.dragGhost.setItem(null);
       });
-      zone.on('pointerover', () => {
+      zone.on('pointerover', (pointer: Phaser.Input.Pointer) => {
+        if (!this.shelfPeek.hovers(pointer)) return;
         this.hoveredShelf = slot;
         this.drawShelfTip();
       });
-      zone.on('pointerout', () => {
+      zone.on('pointerout', (pointer: Phaser.Input.Pointer) => {
+        if (!this.shelfPeek.hovers(pointer)) return;
         if (this.hoveredShelf === slot) this.hoveredShelf = null;
         this.drawShelfTip();
       });
-      this.content.add(zone);
+      this.content.add(this.shelfPeek.zone(zone));
     }
 
     // Shop upgrades (P3) over the cases and under the customers. Drawn once:
@@ -1463,13 +1491,25 @@ export class ShopScene extends Phaser.Scene {
           if (hasItem()) this.select({ kind: 'backroom', index: itemIndex() });
         },
       });
-      // Drag and drop (E1): drag a storage item onto a shelf.
-      zone.on('dragstart', () => {
+      // Drag and drop (E1): drag a storage item onto a shelf. Touch (M3):
+      // hold the item still to pick it up, as a quick swipe scrolls.
+      zone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+        this.pressedAt = performance.now();
+        if (pointer.wasTouch && hasItem()) this.holdToPickUp(pointer, i);
+      });
+      zone.on('dragstart', (pointer: Phaser.Input.Pointer) => {
+        const held = performance.now() - this.pressedAt;
+        if (pointer.wasTouch && touchDragKind(held) === 'scroll') {
+          window.clearTimeout(this.holdTimer);
+          this.swipe = { startRow: this.scrollRow, startY: pointer.y };
+          return;
+        }
         this.dragging = this.items[this.scrollRow * this.columns + i] ?? null;
       });
-      zone.on('drag', (pointer: Phaser.Input.Pointer) =>
-        this.moveDragGhost(pointer),
-      );
+      zone.on('drag', (pointer: Phaser.Input.Pointer) => {
+        if (this.swipe) this.swipeTo(pointer);
+        else this.moveDragGhost(pointer);
+      });
       zone.on(
         'drop',
         (_p: Phaser.Input.Pointer, target: Phaser.GameObjects.Zone) => {
@@ -1480,11 +1520,20 @@ export class ShopScene extends Phaser.Scene {
         },
       );
       zone.on('dragend', () => {
+        this.swipe = null;
         this.dragging = null;
         this.dragGhost.setItem(null);
       });
       this.content.add(zone);
     }
+    // A held item let go without moving was never dragged, so no dragend
+    // (which comes before this) put it back.
+    this.input.on(Phaser.Input.Events.POINTER_UP, () => {
+      window.clearTimeout(this.holdTimer);
+      if (!this.dragging) return;
+      this.dragging = null;
+      this.dragGhost.setItem(null);
+    });
     this.content.bringToTop(this.emptyText);
     this.createScrollBar();
 
@@ -1495,7 +1544,7 @@ export class ShopScene extends Phaser.Scene {
       this.p(GRID_X),
       Math.round(footerMid - this.body.height / 2),
       // Short, so it fits beside Sell junk at body size.
-      t('shop.dragHint'),
+      t(usingTouch() ? 'shop.dragHint.touch' : 'shop.dragHint'),
       SHOP_THEME.label,
       this.body.size,
       this.body.font,
@@ -1777,6 +1826,10 @@ export class ShopScene extends Phaser.Scene {
           this.redraw();
         }
       },
+    });
+    // Touch has no keys: the finger lifting opens the phone's number pad (M3).
+    this.priceZone.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+      if (pointer.wasTouch && this.draft !== null) this.openPad();
     });
     this.content.add(this.priceZone);
     this.shelfButtons = [
@@ -2116,6 +2169,22 @@ export class ShopScene extends Phaser.Scene {
     this.redraw();
   }
 
+  /** The phone's number pad types the price, as digit keys do (M3). */
+  private openPad(): void {
+    this.closePad?.();
+    this.closePad = openNumberPad({
+      maxDigits: MAX_DIGITS,
+      onInput: (digits) => {
+        this.draft = digits;
+        this.redraw();
+      },
+      onDone: () => {
+        this.closePad = null;
+        if (this.draft !== null) this.commitDraft();
+      },
+    });
+  }
+
   private commitDraft(): void {
     const draft = this.draft;
     this.draft = null;
@@ -2154,6 +2223,31 @@ export class ShopScene extends Phaser.Scene {
   }
 
   /** Moves the dragged item's ghost (its framed icon) under the mouse. */
+  /**
+   * Touch (M3): holding storage item `i` still for HOLD_MS picks it up, and
+   * the ghost shows under the finger before it moves.
+   */
+  private holdToPickUp(pointer: Phaser.Input.Pointer, i: number): void {
+    window.clearTimeout(this.holdTimer);
+    this.holdTimer = window.setTimeout(() => {
+      if (!pointer.isDown || this.swipe || this.dragging) return;
+      this.dragging = this.items[this.scrollRow * this.columns + i] ?? null;
+      this.moveDragGhost(pointer);
+    }, HOLD_MS);
+  }
+
+  /** Touch (M3): the storage rows follow a swipe. */
+  private swipeTo(pointer: Phaser.Input.Pointer): void {
+    if (!this.swipe) return;
+    const step = (this.gridSlot + this.grid().gap) * this.content.scale;
+    const maxRow = Math.max(0, this.totalRows - this.rows);
+    const dy = pointer.y - this.swipe.startY;
+    const row = swipeRow(this.swipe.startRow, dy, step, maxRow);
+    if (row === this.scrollRow) return;
+    this.scrollRow = row;
+    this.redraw();
+  }
+
   private moveDragGhost(pointer: Phaser.Input.Pointer): void {
     if (!this.dragging) return;
     const half = Math.floor(this.slotSize / 2);

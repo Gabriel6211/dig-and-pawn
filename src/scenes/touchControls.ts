@@ -33,6 +33,25 @@ const DEPTH = 100;
  * Everything is pinned to the screen (scrollFactor 0), so on phones the
  * unzoomed HUD camera draws it (beachCamera.ts).
  */
+/** The Dig button's centre and radius on screen; the tutorial points at it (M3). */
+export function digButtonPlace(
+  width: number,
+  height: number,
+  zoom: number,
+): { x: number; y: number; r: number } {
+  const r = thumbSize(DIG_RADIUS_CSS, zoom);
+  const edge = thumbSize(EDGE_CSS, zoom);
+  return { x: width - edge - r, y: height - edge - r, r };
+}
+
+/** The stick's ring and knob radii on screen, for the tutorial's picture (M3). */
+export function stickSizes(zoom: number): { ring: number; knob: number } {
+  return {
+    ring: thumbSize(STICK_RADIUS_CSS, zoom),
+    knob: thumbSize(KNOB_RADIUS_CSS, zoom),
+  };
+}
+
 export class TouchControls {
   private readonly ring: Phaser.GameObjects.Graphics;
   private readonly knob: Phaser.GameObjects.Graphics;
@@ -67,13 +86,11 @@ export class TouchControls {
 
     onLayout(scene, (width, height) => {
       const zoom = scene.scale.zoom;
-      this.stickRadius = thumbSize(STICK_RADIUS_CSS, zoom);
-      this.digRadius = thumbSize(DIG_RADIUS_CSS, zoom);
-      const edge = thumbSize(EDGE_CSS, zoom);
-      const r = this.digRadius;
-      this.digButton
-        .setPosition(width - edge - r, height - edge - r)
-        .setSize(2 * r, 2 * r);
+      this.stickRadius = stickSizes(zoom).ring;
+      const place = digButtonPlace(width, height, zoom);
+      const r = place.r;
+      this.digRadius = r;
+      this.digButton.setPosition(place.x, place.y).setSize(2 * r, 2 * r);
       // A circle the size of the button. A container's hit area is measured
       // from its top-left corner, so the circle's centre is (r, r).
       const hit = this.digButton.input?.hitArea as

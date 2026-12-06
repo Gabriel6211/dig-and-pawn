@@ -28,6 +28,7 @@ import {
   PAPER,
 } from '../ui/menuStyle';
 import { bodyFontFor } from '../ui/pixelFont';
+import { usingTouch } from '../ui/touch';
 import { askOverMenu } from './ConfirmScene';
 import { px, safeArea, uiScale } from './layout';
 import { onLayout } from './resize';
@@ -50,15 +51,18 @@ const CONTROLS_X = 472;
 /** Centre of the buttons under the controls list. */
 const RIGHT_CENTRE = (CONTROLS_X + PANEL_WIDTH - 24) / 2;
 
-/** The controls, for reading only (changing them would be its own task). */
-const CONTROLS: readonly (readonly [PlainKey, PlainKey])[] = [
-  ['controls.move', 'controls.move.keys'],
-  ['controls.dig', 'controls.dig.keys'],
-  ['controls.bag', 'controls.bag.keys'],
-  ['controls.endRun', 'controls.endRun.keys'],
-  ['controls.mute', 'controls.mute.keys'],
-  ['controls.pause', 'controls.pause.keys'],
-  ['controls.menus', 'controls.menus.keys'],
+/**
+ * The controls, for reading only (changing them would be its own task): the
+ * name, the keys, and what to do by touch (M3).
+ */
+const CONTROLS: readonly (readonly [PlainKey, PlainKey, PlainKey])[] = [
+  ['controls.move', 'controls.move.keys', 'controls.move.touch'],
+  ['controls.dig', 'controls.dig.keys', 'controls.dig.touch'],
+  ['controls.bag', 'controls.bag.keys', 'controls.bag.touch'],
+  ['controls.endRun', 'controls.endRun.keys', 'controls.endRun.touch'],
+  ['controls.mute', 'controls.mute.keys', 'controls.mute.touch'],
+  ['controls.pause', 'controls.pause.keys', 'controls.pause.touch'],
+  ['controls.menus', 'controls.menus.keys', 'controls.menus.touch'],
 ];
 
 /**
@@ -235,10 +239,11 @@ export class SettingsScene extends Phaser.Scene {
     new Menu(this, buttons);
 
     text(CONTROLS_X, 86, t('settings.controls'), PAPER.red);
-    CONTROLS.forEach(([name, keys], i) => {
+    const touch = usingTouch();
+    CONTROLS.forEach(([name, keys, byTouch], i) => {
       const y = 120 + i * 26; // leaves room for the two buttons below
       const label = text(CONTROLS_X, y, t(name), PAPER.label);
-      const value = text(0, y, t(keys));
+      const value = text(0, y, t(touch ? byTouch : keys));
       value.x = panelWidth - s(24) - Math.ceil(value.width);
       const start = Math.ceil(label.x + label.width) + s(8);
       drawDashes(g, start, s(y + 8), value.x - s(8) - start, s(2), s(2));

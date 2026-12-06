@@ -28,6 +28,7 @@ import { fillRing } from '../ui/Panel';
 import { bodyFontFor } from '../ui/pixelFont';
 import { createPauseButton } from '../ui/pauseButton';
 import { SHOP_ICONS } from '../ui/shopTheme';
+import { usingTouch } from '../ui/touch';
 import {
   BOOK,
   BookButton,
@@ -803,7 +804,12 @@ export class BookScene extends Phaser.Scene {
     this.label(RIGHT.x, 246, t('book.sets'), 14, BOOK.inkSoft).setLetterSpacing(
       2,
     );
-    const hint = this.label(0, 247, t('book.setsHint'), 12);
+    const hint = this.label(
+      0,
+      247,
+      t(usingTouch() ? 'book.setsHint.touch' : 'book.setsHint'),
+      12,
+    );
     hint.setTint(BOOK.inkSoft).x = this.p(RIGHT.right) - Math.ceil(hint.width);
     this.sets.forEach((set, i) => this.drawSet(set, this.setY(i)));
   }

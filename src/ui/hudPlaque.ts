@@ -72,7 +72,11 @@ export class HudPlaque extends Phaser.GameObjects.Container {
       this.lit = lit;
       this.resize();
     };
-    this.on('pointerover', () => light(true));
+    // Touch has no hover (M3): the tap opens an overlay that catches the
+    // finger's lift, so the plaque would stay lit.
+    this.on('pointerover', (pointer: Phaser.Input.Pointer) => {
+      if (!pointer.wasTouch) light(true);
+    });
     this.on('pointerout', () => light(false));
     return this.resize();
   }
