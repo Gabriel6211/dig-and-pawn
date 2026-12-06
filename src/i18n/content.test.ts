@@ -3,10 +3,14 @@ import { COLLECTION_SETS } from '../data/collections';
 import { ITEMS } from '../data/items';
 import { DAILY_EVENTS } from '../data/dailyEvents';
 import { DETECTORS } from '../data/detectors';
+import { CUSTOMER_LESSON, FIRST_DAY_TASKS, HINTS } from '../data/hints';
 import { LOCATIONS } from '../data/locations';
 import { UPGRADES, UPGRADE_TRACKS } from '../data/upgrades';
 import {
   collectionName,
+  customerLesson,
+  firstDayTaskText,
+  hintText,
   collectionReward,
   itemDescription,
   detectorDescription,
@@ -22,6 +26,11 @@ import {
   upgradeDescription,
   upgradeName,
 } from './content';
+import {
+  CUSTOMER_LESSON_ES,
+  FIRST_DAY_TASKS_ES,
+  HINTS_ES,
+} from './content/hints.es';
 import { DETECTORS_ES } from './content/detectors.es';
 import { EVENTS_ES } from './content/events.es';
 import { TRACKS_ES } from './content/upgrades.es';
@@ -148,5 +157,29 @@ describe('Spanish upgrades, detectors and events', () => {
     expect(eventName(event)).toBe('Marea baja');
     expect(eventEffect(event)).toBe(EVENTS_ES['low-tide'].effectText());
     expect(eventDescription(event)).toBe(EVENTS_ES['low-tide'].description());
+  });
+});
+
+describe('Spanish tutorial', () => {
+  it('covers every hint, customer and first-day task, and nothing else', () => {
+    expect(Object.keys(HINTS_ES).sort()).toEqual(HINTS.map((h) => h.id).sort());
+    expect(Object.keys(CUSTOMER_LESSON_ES).sort()).toEqual(
+      Object.keys(CUSTOMER_LESSON).sort(),
+    );
+    expect(Object.keys(FIRST_DAY_TASKS_ES).sort()).toEqual(
+      FIRST_DAY_TASKS.map((task) => task.id).sort(),
+    );
+  });
+
+  it('follows the language when asked', () => {
+    const welcome = HINTS.find((h) => h.id === 'welcome')!;
+    const task = FIRST_DAY_TASKS[0];
+    expect(hintText(welcome)).toBe(welcome.text);
+    expect(firstDayTaskText(task)).toBe(task.text);
+    expect(customerLesson('collector', 'x')).toBe('x');
+    setLanguage('es');
+    expect(hintText(welcome)).toBe(HINTS_ES.welcome);
+    expect(firstDayTaskText(task)).toBe(FIRST_DAY_TASKS_ES[task.id]);
+    expect(customerLesson('collector', 'x')).toBe(CUSTOMER_LESSON_ES.collector);
   });
 });
