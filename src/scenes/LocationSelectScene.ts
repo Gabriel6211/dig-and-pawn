@@ -1,6 +1,12 @@
 import Phaser from 'phaser';
 import { t } from '../i18n';
-import { itemName, locationName, locationDescription } from '../i18n/content';
+import {
+  eventEffect,
+  eventName,
+  itemName,
+  locationName,
+  locationDescription,
+} from '../i18n/content';
 import type { PaletteKey } from '../art/palette';
 import { playSfx } from '../audio/audio';
 import { LOCATIONS } from '../data/locations';
@@ -542,8 +548,10 @@ export class LocationSelectScene extends Phaser.Scene {
   private drawEventPlaque(): void {
     const event = todaysEvent(gameStore.get());
     const g = this.eventPlaque.clear();
-    this.eventName.setText(event ? t('map.today', { event: event.name }) : '');
-    this.eventEffect.setText(event?.effectText ?? '');
+    this.eventName.setText(
+      event ? t('map.today', { event: eventName(event) }) : '',
+    );
+    this.eventEffect.setText(event ? eventEffect(event) : '');
     if (!event) return;
     const pad = this.p(EVENT.pad);
     const gap = this.p(EVENT.gap);

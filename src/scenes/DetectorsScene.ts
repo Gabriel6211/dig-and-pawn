@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { t } from '../i18n';
+import { detectorDescription, detectorName } from '../i18n/content';
 import { beepOutput, playSfx } from '../audio/audio';
 import { Beeper } from '../audio/beeper';
 import { DETECTORS } from '../data/detectors';
@@ -183,7 +184,11 @@ export class DetectorsScene extends Phaser.Scene {
     }
     // The red price already says why it can't be bought.
     if (detectorBuyProblem(state, detector.id) !== null) return;
-    confirmPurchase(this, detector, () => this.buy(detector));
+    confirmPurchase(
+      this,
+      { name: detectorName(detector), cost: detector.cost },
+      () => this.buy(detector),
+    );
   }
 
   private buy(detector: DetectorDef): void {
@@ -281,12 +286,12 @@ export class DetectorsScene extends Phaser.Scene {
         unit,
       );
     }
-    const name = add(14, TICKET.top + 127, detector.name, PAPER.value);
+    const name = add(14, TICKET.top + 127, detectorName(detector), PAPER.value);
     name.x = centre - Math.floor(name.width / 2);
     const description = add(
       10,
       TICKET.top + 152,
-      detector.description,
+      detectorDescription(detector),
       PAPER.label,
     )
       .setMaxWidth(right - left)

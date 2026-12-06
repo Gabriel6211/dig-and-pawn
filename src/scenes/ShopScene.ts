@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { itemName } from '../i18n/content';
 import { t, type PlainKey } from '../i18n';
+import { eventEffect, eventName } from '../i18n/content';
 import { playMusic, playSfx } from '../audio/audio';
 import { SHOP_FAST_FORWARD } from '../data/balance';
 import { SHOP_MUSIC } from '../data/sounds';
@@ -1205,7 +1206,9 @@ export class ShopScene extends Phaser.Scene {
     g.fillStyle(0x000000, 0.5).fillRect(inset.x, insetY, inset.w, line);
     g.fillStyle(SHOP_THEME.woodDark).fillRect(divider, y, line, h);
     drawPixelIcon(g, dayIcon, sunX, Math.round(midY - sun / 2), sunUnit);
-    this.eventText.setText(event ? `${event.name}: ${event.effectText}` : '');
+    this.eventText.setText(
+      event ? `${eventName(event)}: ${eventEffect(event)}` : '',
+    );
     if (event) {
       const stripY = y + h + this.p(PLAQUE.eventGap);
       const stripH = this.p(PLAQUE.eventHeight);

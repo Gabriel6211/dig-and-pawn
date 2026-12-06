@@ -1,5 +1,11 @@
 import Phaser from 'phaser';
 import { t } from '../i18n';
+import {
+  trackName,
+  trackStatName,
+  upgradeDescription,
+  upgradeName,
+} from '../i18n/content';
 import { playSfx } from '../audio/audio';
 import {
   levelId,
@@ -703,7 +709,7 @@ export class UpgradesScene extends Phaser.Scene {
         BRANCH_COLOR[def.branch],
         t('upgrades.tier', { tier: upgradeTier(def.id) }),
       );
-      paragraph(14, track.name, PAPER.value);
+      paragraph(14, trackName(track), PAPER.value);
       const levelText = toRight(
         add(10, `${level}/${track.costs.length}`, PAPER.value),
       );
@@ -724,19 +730,16 @@ export class UpgradesScene extends Phaser.Scene {
         }
         next(value);
       };
-      paragraph(10, def.description, PAPER.label);
+      paragraph(10, upgradeDescription(def), PAPER.label);
       row(t('upgrades.level'), levelText);
       const owned = withoutEvent(state); // what upgrades do, not today's event
       const before = statText(track.id, withLevel(owned, track.id, level - 1));
       const after = statText(track.id, withLevel(owned, track.id, level));
       row(
-        track.statName,
+        trackStatName(track),
         toRight(add(10, `${before} -> ${after}`, PAPER.value)),
       );
-      const missing = missingPrerequisites(state, def.id).map((u) => {
-        const m = upgradeLevel(u.id);
-        return m ? `${m.track.name} ${m.level}` : u.name;
-      });
+      const missing = missingPrerequisites(state, def.id).map(upgradeName);
       if (missing.length)
         paragraph(
           10,
@@ -819,7 +822,9 @@ export class UpgradesScene extends Phaser.Scene {
     const item = this.items[index];
     const def = item?.def;
     if (!def || !this.canBuy(item)) return;
-    confirmPurchase(this, def, () => this.buy(item, def));
+    confirmPurchase(this, { name: upgradeName(def), cost: def.cost }, () =>
+      this.buy(item, def),
+    );
   }
 
   private buy(item: TreeItem, def: UpgradeDef): void {
