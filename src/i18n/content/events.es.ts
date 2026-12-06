@@ -34,7 +34,7 @@ export const EVENTS_ES: Record<string, EventTextEs> = {
       `Hay multitud en el pueblo: unos ${FESTIVAL_CUSTOMERS} clientes más visitan tu tienda y los turistas son ${FESTIVAL_TOURISTS} veces más probables. Buen día para tener los estantes llenos.`,
   },
   'lucky-ground': {
-    name: 'Suelo afortunado',
+    name: 'Día de suerte',
     effectText: () => 'Más suerte con los hallazgos raros',
     description: () =>
       'Te sientes con suerte: mejores probabilidades de hallazgos raros en todos los lugares. Buen día para una salida larga.',

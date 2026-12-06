@@ -119,7 +119,8 @@ describe('Spanish upgrades, detectors and events', () => {
 
   it('keep event names short enough for a calendar cell', () => {
     for (const entry of Object.values(EVENTS_ES)) {
-      expect(entry.name.length).toBeLessThanOrEqual(20);
+      // A calendar cell fits about 15 characters ("Suelo afortunado", 16, spilled over).
+      expect(entry.name.length).toBeLessThanOrEqual(15);
     }
   });
 
