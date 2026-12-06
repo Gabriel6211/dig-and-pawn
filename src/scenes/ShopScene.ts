@@ -142,10 +142,11 @@ const LECTERN = { x: 31, y: 232 };
 /** The wall calendar (P8), over the counter: its bottom's middle. */
 const CALENDAR = { x: 84, y: 124 };
 /**
- * The notice board with today's goal (E9), on the wall right of the clock and
- * above the cases' tops (98.4), so six cases still fit under it.
+ * The notice board with today's goal (E9), on the wall over the lectern, left
+ * of the calendar: below the day's event strip (which ends at y 69 and grows
+ * with its text), and clear of the clock and the cases.
  */
-const GOAL_BOARD = { x: 206, y: 97 };
+const GOAL_BOARD = { x: 36, y: 136 };
 /** The cases' top (brief §3: y 164 at 1600 wide). */
 const CASES_TOP = 98.4;
 /** Case centres are this far apart, centred on the screen (brief: 4 cases). */
