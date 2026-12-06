@@ -2,7 +2,7 @@ import type { CustomerType } from '../../systems/customers';
 
 /**
  * The tutorial in Spanish (T3), by hint id (src/data/hints.ts). Button names
- * match the Spanish UI in es.ts: Ir a detectar, Terminar, Chatarra, Abrir tienda.
+ * match the Spanish UI in es.ts: Ir a detectar, Terminar salida, Chatarra, Abrir tienda.
  */
 export const HINTS_ES: Record<string, string> = {
   welcome: '¡Bienvenido a tu casa de empeños! ¿Es tu primera vez aquí?',
@@ -20,7 +20,7 @@ export const HINTS_ES: Record<string, string> = {
   'dig-needle':
     'Pulsa Espacio cuando la aguja esté en el dorado. Cada fallo daña el objeto.',
   'run-head-back':
-    '¡Buen hallazgo! Sigue buscando hasta que se acabe el tiempo, o pulsa Terminar para volver.',
+    '¡Buen hallazgo! Sigue buscando hasta que se acabe el tiempo, o pulsa Terminar salida para volver.',
   rarity:
     'Tus hallazgos están en el depósito. Su color es su rareza: cuanto más raros, más valen.',
   junk: 'Chapas, clavos y otra basura son chatarra: valen apenas un dólar, no gastes un estante en ellos. Pulsa Chatarra y el comerciante te compra todo de una vez.',
