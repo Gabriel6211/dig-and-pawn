@@ -336,11 +336,11 @@ export const es: Translation = {
   'perk.effect.wordOfMouth':
     'Boca a boca: vienen {amount} clientes más cada día, por cada nivel. Para siempre.',
   'perk.effect.friendlyShop':
-    'Tienda amable: los clientes dan propina {times} veces más a menudo, por cada nivel. Para siempre.',
+    'Tienda amable: los clientes dan propina un {percent}% más a menudo, por cada nivel. Para siempre.',
   'perk.effect.goodName':
     'Buena fama: los clientes pagan un {percent}% más, por cada nivel. Para siempre.',
   'perk.effect.collectors':
-    'Coleccionistas: vienen {times} veces más coleccionistas, por cada nivel. Para siempre.',
+    'Coleccionistas: vienen un {percent}% más de coleccionistas, por cada nivel. Para siempre.',
   'perk.level': '{perk} nv {level}',
   'book.collections': 'COLECCIONES',
   'book.found': '{found} de {total} encontrados',

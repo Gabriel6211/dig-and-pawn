@@ -334,11 +334,11 @@ export const en = {
   'perk.effect.wordOfMouth':
     'Word of mouth: {amount} more customers come every day, for every level. Lasts forever.',
   'perk.effect.friendlyShop':
-    'Friendly shop: customers tip {times}x as often, for every level. Lasts forever.',
+    'Friendly shop: customers tip {percent}% more often, for every level. Lasts forever.',
   'perk.effect.goodName':
     'Good name: customers pay {percent}% more, for every level. Lasts forever.',
   'perk.effect.collectors':
-    'Collector fame: {times}x as many collectors come in, for every level. Lasts forever.',
+    'Collector fame: {percent}% more collectors come in, for every level. Lasts forever.',
   'perk.level': '{perk} lv {level}',
   'book.collections': 'COLLECTIONS',
   'book.found': '{found} of {total} found',

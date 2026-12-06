@@ -290,8 +290,9 @@ export function perkEffectText(perk: ShopPerkId): string {
       });
     case 'friendlyShop':
     case 'collectors':
+      // "50% more", not "1.5x": no decimals to write per language.
       return t(`perk.effect.${perk}`, {
-        times: SHOP_PERK_EFFECTS[perk].multiply,
+        percent: Math.round((SHOP_PERK_EFFECTS[perk].multiply - 1) * 100),
       });
   }
 }
