@@ -13,6 +13,7 @@ import {
 import { MAPS } from '../data/maps';
 import { MUSIC } from '../data/sounds';
 import { SPRITE_PATH, SPRITE_SHEETS } from '../data/spriteSheets';
+import { MAP_PIECES, MAP_WALL, TREASURE_MAP_PATH } from '../data/treasureMap';
 import { COLORS } from '../ui/colors';
 import { Panel } from '../ui/Panel';
 import { PIXEL_FONT } from '../ui/pixelFont';
@@ -119,6 +120,11 @@ export class PreloadScene extends Phaser.Scene {
         frameWidth: anim.frameWidth,
         frameHeight: anim.frameHeight,
       });
+    }
+
+    // Grandpa's treasure map (P9).
+    for (const { key, file } of [...MAP_PIECES, MAP_WALL]) {
+      this.load.image(key, TREASURE_MAP_PATH + file);
     }
 
     for (const { keeper, keeperFile } of Object.values(CHARACTERS)) {

@@ -2,8 +2,8 @@ import Phaser from 'phaser';
 import { t } from '../i18n';
 import { milestoneName, milestoneStory, milestoneTodo } from '../i18n/content';
 import { playSfx } from '../audio/audio';
-import { MAP_ART, treasureMapRects } from '../art/treasureMap';
 import { HOARD_MILESTONES } from '../data/objective';
+import { MAP_PIECE_SIZE, MAP_PIECES } from '../data/treasureMap';
 import {
   foundPieces,
   isMilestoneMet,
@@ -12,7 +12,6 @@ import {
   pieceIndex,
 } from '../systems/objective';
 import type { GameState } from '../systems/state';
-import { drawPixelIcon } from '../ui/Button';
 import { makeClickable } from '../ui/clickable';
 import { COLORS } from '../ui/colors';
 import {
@@ -29,8 +28,9 @@ import { MIN_HEIGHT, MIN_WIDTH, px } from './layout';
 const SIZE = { width: 800, height: 470 };
 const PAD = 24;
 const BAND_HEIGHT = 46;
-/** Game pixels per map art pixel, before the UI scale. */
-const MAP_SCALE = 7;
+/** A piece not found yet: its shape, faint, where it goes. */
+const MISSING_ALPHA = 0.18;
+const GLOW = 0xf7d27a;
 const LIST = { gap: 32, row: 24 };
 const STORY_GAP = 18;
 const BUTTON = { width: 112, height: 44 };
@@ -107,23 +107,44 @@ export class TreasureMapPanel {
       ),
     ]);
 
-    // The map, with the pieces just found outlined in gold.
-    const unit = Math.max(1, Math.round(MAP_SCALE * k));
+    // The map: the pieces found stack into it, the rest are faint shapes.
+    // Whole game pixels per art pixel, so the pixels stay square.
+    const unit = Math.max(1, Math.round(k));
+    const found = foundPieces(state);
     const glow = fresh.map((id) => pieceIndex(id)).filter((i) => i >= 0);
-    const art = scene.add.graphics();
-    drawPixelIcon(
-      art,
-      {
-        size: MAP_ART.height,
-        rects: treasureMapRects({ found: foundPieces(state), glow }),
-      },
-      left,
-      top,
-      unit,
-    );
-    const mapBottom = top + MAP_ART.height * unit;
+    const piece = (i: number, dx = 0, dy = 0) =>
+      scene.add
+        .image(left + dx, top + dy, MAP_PIECES[i].key)
+        .setOrigin(0)
+        .setScale(unit);
+    MAP_PIECES.forEach((_, i) => {
+      if (!found[i]) {
+        this.root.add(
+          piece(i).setTintFill(PAPER.dashes).setAlpha(MISSING_ALPHA),
+        );
+        return;
+      }
+      // Just found: a gold line around it that pulses a few times.
+      if (glow.includes(i)) {
+        const outline = [
+          [-unit, 0],
+          [unit, 0],
+          [0, -unit],
+          [0, unit],
+        ].map(([dx, dy]) => piece(i, 2 * dx, 2 * dy).setTintFill(GLOW));
+        this.root.add(outline);
+        scene.tweens.add({
+          targets: outline,
+          alpha: 0.2,
+          duration: 450,
+          yoyo: true,
+          repeat: 3,
+        });
+      }
+      this.root.add(piece(i));
+    });
+    const mapBottom = top + MAP_PIECE_SIZE.height * unit;
     this.root.add([
-      art,
       this.text(
         left,
         mapBottom + p(12),
@@ -134,7 +155,7 @@ export class TreasureMapPanel {
     ]);
 
     // Every step: its name if reached, ??? if not. Click one to read it.
-    const listX = left + MAP_ART.width * unit + p(LIST.gap);
+    const listX = left + MAP_PIECE_SIZE.width * unit + p(LIST.gap);
     const columnWidth = x + width - p(PAD) - listX;
     HOARD_MILESTONES.forEach((m, i) => {
       const met = isMilestoneMet(state, m);

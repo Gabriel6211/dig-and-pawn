@@ -17,6 +17,11 @@ export interface PropArt {
   width: number;
   height: number;
   rects: Rect[];
+  /**
+   * A texture key: drawn instead of rects, for art made as a picture (P9's
+   * map). Lit, it gets the same gold line, traced around its shape.
+   */
+  image?: string;
   /** Game pixels per art pixel. */
   scale: number;
   /** A shadow on the floor, as wide as this. */
@@ -70,8 +75,10 @@ export interface ShopPropOptions {
  * x/y is the middle of its base. The shop's Menu treats it like a Button.
  */
 export class ShopProp extends Phaser.GameObjects.Container {
-  private readonly normal: Phaser.GameObjects.Graphics;
-  private readonly lit: Phaser.GameObjects.Graphics;
+  private readonly normal:
+    Phaser.GameObjects.Graphics | Phaser.GameObjects.Container;
+  private readonly lit:
+    Phaser.GameObjects.Graphics | Phaser.GameObjects.Container;
   private readonly tip: Phaser.GameObjects.Container;
   private readonly k: number;
   private readonly onOpen: () => void;
@@ -102,8 +109,13 @@ export class ShopProp extends Phaser.GameObjects.Container {
       );
       return drawPixelIcon(g, { size: height, rects }, left, top, s);
     };
-    this.normal = draw(art.rects);
-    this.lit = draw(litRects(art.rects));
+    if (art.image) {
+      this.normal = this.picture(art.image, left, top, s, false);
+      this.lit = this.picture(art.image, left, top, s, true);
+    } else {
+      this.normal = draw(art.rects);
+      this.lit = draw(litRects(art.rects));
+    }
 
     this.add([this.normal, this.lit]);
 
@@ -159,6 +171,33 @@ export class ShopProp extends Phaser.GameObjects.Container {
   press(): void {
     playSfx('uiClick');
     this.onOpen();
+  }
+
+  /**
+   * A picture prop, lit or not. The gold line is its shape filled gold and
+   * drawn one art pixel off in each direction, underneath.
+   */
+  private picture(
+    key: string,
+    left: number,
+    top: number,
+    s: number,
+    lit: boolean,
+  ): Phaser.GameObjects.Container {
+    const image = (dx: number, dy: number) =>
+      this.scene.make
+        .image({ key, x: left + dx, y: top + dy }, false)
+        .setOrigin(0)
+        .setScale(s);
+    const glow = lit
+      ? [
+          [-s, 0],
+          [s, 0],
+          [0, -s],
+          [0, s],
+        ].map(([dx, dy]) => image(dx, dy).setTintFill(GLOW))
+      : [];
+    return this.scene.make.container({}, false).add([...glow, image(0, 0)]);
   }
 
   private draw(): void {

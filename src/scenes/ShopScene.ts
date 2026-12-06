@@ -90,11 +90,7 @@ import { Lectern } from './Lectern';
 import { WallCalendar } from './WallCalendar';
 import { TreasureMapProp } from './TreasureMapProp';
 import { TreasureMapPanel } from './TreasureMapPanel';
-import {
-  foundPieces,
-  markCelebrated,
-  uncelebratedMilestones,
-} from '../systems/objective';
+import { markCelebrated, uncelebratedMilestones } from '../systems/objective';
 import { type FromBook, SceneKey } from './sceneKeys';
 import { createPauseButton } from '../ui/pauseButton';
 import { togglePause } from './PauseScene';
@@ -1022,7 +1018,6 @@ export class ShopScene extends Phaser.Scene {
       this,
       this.p(TREASURE_MAP.x),
       this.p(TREASURE_MAP.y),
-      foundPieces(gameStore.get()),
       {
         k: this.k,
         body: this.body,
