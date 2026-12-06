@@ -92,6 +92,9 @@ export const MIGRATIONS: Record<number, Migration> = {
     isRecord(save.settings)
       ? { ...save, settings: { storageSort: 'newest', ...save.settings } }
       : save,
+  // v12 (P9): the objective. Nothing to change: progress is worked out from
+  // the save, and Grandpa's map opens once to show it.
+  11: (save) => save,
 };
 
 /** The text we store: plain JSON. */
@@ -326,7 +329,7 @@ function readState(raw: Record<string, unknown>): GameState {
     isStringArray,
     fresh.unlockedLocationIds,
   );
-  return {
+  const state: GameState = {
     version: SAVE_VERSION,
     // A character this version doesn't have mustn't cost the whole save.
     character: isCharacterId(raw.character) ? raw.character : DEFAULT_CHARACTER,
@@ -417,5 +420,20 @@ function readState(raw: Record<string, unknown>): GameState {
         ? settings.storageSort
         : fresh.settings.storageSort,
     },
+    objective: readObjective(raw),
+  };
+  return state;
+}
+
+/**
+ * The objective (P9). Milestones are worked out from the save, so a save from
+ * before it already has credit for everything it did; with nothing marked
+ * celebrated, Grandpa's map opens once and shows it all.
+ */
+function readObjective(raw: Record<string, unknown>): GameState['objective'] {
+  const objective = read(raw, 'objective', isRecord, {});
+  return {
+    celebrated: read(objective, 'celebrated', isStringArray, []),
+    hoardFound: read(objective, 'hoardFound', isBoolean, false),
   };
 }

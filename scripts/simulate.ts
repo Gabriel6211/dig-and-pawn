@@ -1,7 +1,8 @@
 /**
  * npm run sim: plays many fresh saves with an "average player" through the
  * real game rules (src/systems/simulation.ts) and prints how fast money comes
- * in, when each upgrade, detector and location is bought, and whether the
+ * in, when each upgrade, detector and location is bought, when each step of
+ * the long-term objective (P9) is met, and whether the
  * pacing targets (PACING_TARGETS in src/systems/simulation.ts) are met.
  *
  *   npm run sim                  200 games
@@ -17,6 +18,7 @@ import {
   progressionTiers,
   simulateMany,
   summarizeGoals,
+  summarizeMilestones,
   tierMinutes,
   type SimResult,
 } from '../src/systems/simulation';
@@ -104,6 +106,23 @@ console.log(
     summarizeGoals(results).map((s) => [
       s.goal.name,
       dollars(s.goal.cost),
+      Number.isFinite(s.medianRun) ? s.medianRun : '-',
+      minutes(s.medianMinutes),
+      `${minutes(s.p10Minutes)}-${minutes(s.p90Minutes)}`,
+      `${s.reachedIn}/${games}`,
+    ]),
+  ),
+);
+
+// --- Objective (P9) -----------------------------------------------------------
+console.log(
+  '\nTHE LOST HOARD (once everything is bought, the player goes back for missing map pieces)',
+);
+console.log(
+  table(
+    ['Milestone', 'Run', 'Minutes', '10%-90% of games', 'Met in'],
+    summarizeMilestones(results).map((s) => [
+      s.name,
       Number.isFinite(s.medianRun) ? s.medianRun : '-',
       minutes(s.medianMinutes),
       `${minutes(s.p10Minutes)}-${minutes(s.p90Minutes)}`,

@@ -112,6 +112,9 @@ describe('hints', () => {
     expect(step(s, { screen: 'Upgrades' })).toBe('tree-buy');
     s.purchasedUpgradeIds.push('bag-1');
     expect(step(s, { screen: 'Upgrades' })).toBeNull();
+    // The long-term goal (P9) first, then the other places.
+    expect(step(s, { screen: 'LocationSelect' })).toBe('objective');
+    markSeen(s, ['objective']); // Got it
     expect(step(s, { screen: 'LocationSelect' })).toBe('map-unlocks');
     s.stats.runs = 2;
     expect(step(s, shop)).toBe('detectors');

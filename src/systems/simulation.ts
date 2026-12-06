@@ -58,6 +58,14 @@ import { getsFirstFind, rollFirstFind } from './onboarding';
 import { createRng, type Rng } from './rng';
 import { locationToday } from './dailyEvents';
 import { runDurationMs } from './run';
+import { HOARD_MILESTONES } from '../data/objective';
+import {
+  canDigHoard,
+  findHoard,
+  isMilestoneMet,
+  isObjectiveComplete,
+  metMilestones,
+} from './objective';
 import { finishRun } from './runSummary';
 import {
   customerArrivals,
@@ -168,6 +176,8 @@ export interface SimResult {
   days: DayLog[];
   /** Goal id → when it was bought. */
   reached: Record<string, { run: number; minutes: number }>;
+  /** Objective milestone id (P9) → when it was met. */
+  milestones: Record<string, { run: number; minutes: number }>;
 }
 
 export interface SimOptions {
@@ -179,12 +189,14 @@ export interface SimOptions {
 }
 
 /**
- * Plays one fresh save until every goal is bought or `maxRuns` runs are over.
- * Each run is at the best location unlocked so far (the Beach at first).
+ * Plays one fresh save until every goal is bought and the hoard is found (P9),
+ * or `maxRuns` runs are over. Each run is at the best location unlocked so far
+ * (the Beach at first). Once everything is bought, the player goes back to the
+ * earliest location whose map piece is missing, then digs up the hoard.
  */
 export function simulateGame({
   seed,
-  maxRuns = 150,
+  maxRuns = 250,
   player = AVERAGE_PLAYER,
   events = true,
 }: SimOptions): SimResult {
@@ -196,13 +208,20 @@ export function simulateGame({
   const goals = allGoals();
   const days: DayLog[] = [];
   const reached: SimResult['reached'] = {};
+  const milestones: SimResult['milestones'] = {};
   let seconds = 0;
 
   for (let run = 1; run <= maxRuns; run++) {
     const before = state.stats.totalEarned;
     const tipsBefore = state.stats.totalTips;
-    const found = playRun(state, bestUnlockedLocation(state), rng, player);
+    const shopping = Object.keys(reached).length < goals.length;
+    const place =
+      (!shopping && missingPieceLocation(state)) || bestUnlockedLocation(state);
+    // The final dig is one run; the sim doesn't play the dig itself.
+    const hoardRun = !shopping && canDigHoard(state);
+    const found = playRun(state, place, rng, player);
     finishRun(state, found.items, eventRng);
+    if (hoardRun) findHoard(state);
     if (!events) state.dailyEventId = null;
     shopDay(state, rng, player);
     seconds +=
@@ -213,6 +232,9 @@ export function simulateGame({
     const minutes = seconds / 60;
     const bought = buyGoals(state, goals);
     for (const id of bought) reached[id] = { run, minutes };
+    for (const m of metMilestones(state)) {
+      milestones[m.id] ??= { run, minutes };
+    }
     days.push({
       run,
       minutes,
@@ -222,9 +244,26 @@ export function simulateGame({
       money: state.money,
       bought,
     });
-    if (Object.keys(reached).length === goals.length) break;
+    if (
+      Object.keys(reached).length === goals.length &&
+      isObjectiveComplete(state)
+    ) {
+      break;
+    }
   }
-  return { days, reached };
+  return { days, reached, milestones };
+}
+
+/** The first unlocked location whose map piece (P9) is still missing. */
+function missingPieceLocation(state: GameState): LocationDef | undefined {
+  const open = HOARD_MILESTONES.flatMap((m) =>
+    m.goal.kind === 'set' && !isMilestoneMet(state, m)
+      ? [m.goal.locationId]
+      : [],
+  );
+  return LOCATIONS.find(
+    (l) => open.includes(l.id) && state.unlockedLocationIds.includes(l.id),
+  );
 }
 
 /**
@@ -460,6 +499,34 @@ export function summarizeGoals(results: readonly SimResult[]): GoalSummary[] {
     const minutes = hits.map((h) => h.minutes);
     return {
       goal,
+      reachedIn: hits.length,
+      medianRun: median(hits.map((h) => h.run)),
+      medianMinutes: median(minutes),
+      p10Minutes: percentile(minutes, 0.1),
+      p90Minutes: percentile(minutes, 0.9),
+    };
+  });
+}
+
+export interface MilestoneSummary {
+  name: string;
+  /** How many of the games met it. */
+  reachedIn: number;
+  medianRun: number;
+  medianMinutes: number;
+  p10Minutes: number;
+  p90Minutes: number;
+}
+
+/** When each objective milestone (P9) is met, across the games. */
+export function summarizeMilestones(
+  results: readonly SimResult[],
+): MilestoneSummary[] {
+  return HOARD_MILESTONES.map(({ id, name }) => {
+    const hits = results.flatMap((r) => r.milestones[id] ?? []);
+    const minutes = hits.map((h) => h.minutes);
+    return {
+      name,
       reachedIn: hits.length,
       medianRun: median(hits.map((h) => h.run)),
       medianMinutes: median(minutes),

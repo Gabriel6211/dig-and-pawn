@@ -25,7 +25,7 @@ import { DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME } from './audioSettings';
 import type { StorageSort } from './shop';
 
 /** The save format version. Bump it whenever GameState's shape changes. */
-export const SAVE_VERSION = 11;
+export const SAVE_VERSION = 12;
 
 /** An item on a shop shelf, with the price the player chose. */
 export interface DisplayedItem {
@@ -96,6 +96,14 @@ export interface Onboarding {
   skipped: boolean;
 }
 
+/** The long-term objective's progress (P9, systems/objective.ts). */
+export interface ObjectiveProgress {
+  /** Milestone ids whose reward moment was shown. */
+  celebrated: string[];
+  /** The final dig is done. The only milestone the save can't work out. */
+  hoardFound: boolean;
+}
+
 export interface GameState {
   version: number;
   /** Who the player is, chosen when the game starts. */
@@ -127,6 +135,7 @@ export interface GameState {
   equippedDetectorId: string;
   unlockedLocationIds: string[];
   stats: GameStats;
+  objective: ObjectiveProgress;
   onboarding: Onboarding;
   settings: Settings;
 }
@@ -153,6 +162,7 @@ export function createNewGame(): GameState {
     equippedDetectorId: STARTING_DETECTOR_ID,
     unlockedLocationIds: [STARTING_LOCATION_ID],
     stats: { runs: 0, itemsFound: 0, totalEarned: 0, totalTips: 0 },
+    objective: { celebrated: [], hoardFound: false },
     onboarding: { seen: [], skipped: false },
     settings: {
       muted: false,
@@ -187,6 +197,7 @@ export function hasProgress(state: Readonly<GameState>): boolean {
       game.equippedDetectorId,
       game.unlockedLocationIds,
       game.stats,
+      game.objective,
     ]);
   return progress(state) !== progress(fresh);
 }
