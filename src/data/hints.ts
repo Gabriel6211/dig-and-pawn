@@ -405,10 +405,13 @@ export const HINTS: readonly HintDef[] = [
 
 /** The first day's tasks, ticked off on a ticket: done once this is true. */
 export const FIRST_DAY_TASKS: readonly {
+  /** Looks up its Spanish text (src/i18n/content/hints.es.ts). */
+  id: string;
   text: string;
   done: (state: Readonly<GameState>, facts: HintFacts) => boolean;
 }[] = [
   {
+    id: 'find',
     text: 'Find something',
     done: (s, f) =>
       ranOnce(s) ||
@@ -416,9 +419,17 @@ export const FIRST_DAY_TASKS: readonly {
       f.canDig === true ||
       (f.bagItems ?? 0) > 0,
   },
-  { text: 'Dig it up', done: (s, f) => ranOnce(s) || (f.bagItems ?? 0) > 0 },
-  { text: 'Go back to the shop', done: ranOnce },
-  { text: 'Put it on a shelf', done: (s) => stocked(s) || opened(s) },
-  { text: 'Open the shop', done: opened },
-  { text: 'Sell it', done: (s) => madeSale(s) },
+  {
+    id: 'dig',
+    text: 'Dig it up',
+    done: (s, f) => ranOnce(s) || (f.bagItems ?? 0) > 0,
+  },
+  { id: 'back', text: 'Go back to the shop', done: ranOnce },
+  {
+    id: 'shelf',
+    text: 'Put it on a shelf',
+    done: (s) => stocked(s) || opened(s),
+  },
+  { id: 'open', text: 'Open the shop', done: opened },
+  { id: 'sell', text: 'Sell it', done: (s) => madeSale(s) },
 ];

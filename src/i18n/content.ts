@@ -5,6 +5,12 @@ import type { DailyEventDef } from '../types/dailyEvents';
 import type { DetectorDef } from '../types/detectors';
 import type { UpgradeDef } from '../types/upgrades';
 import { upgradeLevel, type UpgradeTrack } from '../data/upgrades';
+import type { CustomerType } from '../systems/customers';
+import {
+  CUSTOMER_LESSON_ES,
+  FIRST_DAY_TASKS_ES,
+  HINTS_ES,
+} from './content/hints.es';
 import { DETECTORS_ES } from './content/detectors.es';
 import { EVENTS_ES } from './content/events.es';
 import { TRACKS_ES } from './content/upgrades.es';
@@ -119,4 +125,19 @@ export function eventDescription(
     (spanish() ? EVENTS_ES[def.id]?.description() : undefined) ??
     def.description
   );
+}
+
+/** A tutorial hint's text (src/data/hints.ts). */
+export function hintText(hint: { id: string; text: string }): string {
+  return (spanish() ? HINTS_ES[hint.id] : undefined) ?? hint.text;
+}
+
+/** What a kind of customer likes, for the tutorial; english is CUSTOMER_LESSON's. */
+export function customerLesson(type: CustomerType, english: string): string {
+  return (spanish() ? CUSTOMER_LESSON_ES[type] : undefined) ?? english;
+}
+
+/** One of the first day's tasks (FIRST_DAY_TASKS). */
+export function firstDayTaskText(task: { id: string; text: string }): string {
+  return (spanish() ? FIRST_DAY_TASKS_ES[task.id] : undefined) ?? task.text;
 }

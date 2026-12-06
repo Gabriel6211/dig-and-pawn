@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { t } from '../i18n';
 import { CUSTOMER_LESSON, type HintDef } from '../data/hints';
+import { customerLesson, hintText } from '../i18n/content';
 import { CUSTOMER_TYPE_IDS } from '../systems/customers';
 import { gameStore } from '../systems/gameStore';
 import {
@@ -259,7 +260,7 @@ export class HintScene extends Phaser.Scene {
     const inner = p(hint.choice ? CHOICE.textWidth : textWidth);
     const label = (value: string, x: number, y: number, tint: number) =>
       this.add.bitmapText(x, y, body.font, value, body.size).setTint(tint);
-    const text = label(hint.text, pad, pad, PAPER.value)
+    const text = label(hintText(hint), pad, pad, PAPER.value)
       .setMaxWidth(inner)
       .setLineSpacing(p(3));
     const ticket = this.add.graphics();
@@ -288,7 +289,7 @@ export class HintScene extends Phaser.Scene {
         const many = t(`customer.${type}`, { count: 2 });
         const name = many[0].toUpperCase() + many.slice(1);
         const about = label(
-          CUSTOMER_LESSON[type],
+          customerLesson(type, CUSTOMER_LESSON[type]),
           x,
           y + body.height + p(8),
           PAPER.value,

@@ -9,6 +9,7 @@ import {
   TARGET_MIN_SPACING_PX,
 } from '../data/balance';
 import { FIRST_DAY_TASKS, HINTS, madeSale, type HintDef } from '../data/hints';
+import { firstDayTaskText } from '../i18n/content';
 import { ITEMS } from '../data/items';
 import type { ItemDef } from '../types/items';
 import type { LocationDef } from '../types/locations';
@@ -102,9 +103,9 @@ export function firstDayTasks(
   if (skipped || !seen.includes('welcome') || madeSale(state)) {
     return null;
   }
-  return FIRST_DAY_TASKS.map(({ text, done }) => ({
-    text,
-    done: done(state, facts),
+  return FIRST_DAY_TASKS.map((task) => ({
+    text: firstDayTaskText(task),
+    done: task.done(state, facts),
   }));
 }
 
