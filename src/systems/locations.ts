@@ -3,6 +3,7 @@
  * locations.test.ts. What a location drops is its data (src/data/locations.ts)
  * and loot.ts.
  */
+import { detectorName } from '../i18n/content';
 import { DETECTORS } from '../data/detectors';
 import { LOCATIONS } from '../data/locations';
 import type { LocationDef } from '../types/locations';
@@ -81,7 +82,8 @@ export function unlockLocation(
 export function requiredDetectorName(location: LocationDef): string | null {
   const id = location.requiresDetectorId;
   if (!id) return null;
-  return DETECTORS.find((d) => d.id === id)?.name ?? id;
+  const detector = DETECTORS.find((d) => d.id === id);
+  return detector ? detectorName(detector) : id;
 }
 
 /** The highest-tier location the player has unlocked (the Beach at first). */

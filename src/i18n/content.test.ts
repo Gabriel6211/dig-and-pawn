@@ -1,15 +1,30 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { COLLECTION_SETS } from '../data/collections';
 import { ITEMS } from '../data/items';
+import { DAILY_EVENTS } from '../data/dailyEvents';
+import { DETECTORS } from '../data/detectors';
 import { LOCATIONS } from '../data/locations';
+import { UPGRADES, UPGRADE_TRACKS } from '../data/upgrades';
 import {
   collectionName,
   collectionReward,
   itemDescription,
+  detectorDescription,
+  detectorName,
+  eventDescription,
+  eventEffect,
+  eventName,
   itemName,
   locationDescription,
   locationName,
+  trackName,
+  trackStatName,
+  upgradeDescription,
+  upgradeName,
 } from './content';
+import { DETECTORS_ES } from './content/detectors.es';
+import { EVENTS_ES } from './content/events.es';
+import { TRACKS_ES } from './content/upgrades.es';
 import { ITEMS_ES } from './content/items.es';
 import { COLLECTIONS_ES, LOCATIONS_ES } from './content/places.es';
 import { setLanguage } from './index';
@@ -64,5 +79,73 @@ describe('content helpers', () => {
     expect(locationDescription(place)).toBe(LOCATIONS_ES[place.id].description);
     setLanguage('en');
     expect(itemName(item)).toBe('Bottle Cap');
+  });
+});
+
+describe('Spanish upgrades, detectors and events', () => {
+  it('cover every id and nothing else', () => {
+    expect(Object.keys(TRACKS_ES).sort()).toEqual(ids(UPGRADE_TRACKS));
+    expect(Object.keys(DETECTORS_ES).sort()).toEqual(ids(DETECTORS));
+    expect(Object.keys(EVENTS_ES).sort()).toEqual(ids(DAILY_EVENTS));
+  });
+
+  it('have text everywhere', () => {
+    expect(filled(TRACKS_ES)).toBe(true);
+    expect(filled(DETECTORS_ES)).toBe(true);
+    for (const entry of Object.values(EVENTS_ES)) {
+      expect(entry.name.trim()).not.toBe('');
+      expect(entry.effectText().trim()).not.toBe('');
+      expect(entry.description().trim()).not.toBe('');
+    }
+  });
+
+  it('keep the numbers of the English texts', () => {
+    const numbers = (text: string) => text.match(/\d+/g) ?? [];
+    for (const def of DAILY_EVENTS) {
+      expect(numbers(EVENTS_ES[def.id].effectText())).toEqual(
+        numbers(def.effectText),
+      );
+      expect(numbers(EVENTS_ES[def.id].description())).toEqual(
+        numbers(def.description),
+      );
+    }
+    for (const def of UPGRADES) {
+      setLanguage('es');
+      const spanish = upgradeDescription(def);
+      setLanguage('en');
+      expect(numbers(spanish)).toEqual(numbers(def.description));
+    }
+  });
+
+  it('keep event names short enough for a calendar cell', () => {
+    for (const entry of Object.values(EVENTS_ES)) {
+      expect(entry.name.length).toBeLessThanOrEqual(20);
+    }
+  });
+
+  it('follow the language when asked', () => {
+    const upgrade = UPGRADES.find((u) => u.id === 'bag-2')!;
+    const track = UPGRADE_TRACKS[0];
+    const detector = DETECTORS[1];
+    const event = DAILY_EVENTS[0];
+    expect(upgradeName(upgrade)).toBe(upgrade.name);
+    expect(upgradeDescription(upgrade)).toBe(upgrade.description);
+    expect(trackName(track)).toBe(track.name);
+    expect(trackStatName(track)).toBe(track.statName);
+    expect(detectorName(detector)).toBe(detector.name);
+    expect(detectorDescription(detector)).toBe(detector.description);
+    expect(eventName(event)).toBe(event.name);
+    expect(eventEffect(event)).toBe(event.effectText);
+    expect(eventDescription(event)).toBe(event.description);
+    setLanguage('es');
+    expect(upgradeName(upgrade)).toBe('Bolsa más grande 2');
+    expect(upgradeDescription(upgrade)).toBe('+2 espacios en la bolsa.');
+    expect(trackName(track)).toBe('Bolsa más grande');
+    expect(trackStatName(track)).toBe('Espacios en la bolsa');
+    expect(detectorName(detector)).toBe('Barrido amplio');
+    expect(detectorDescription(detector)).toBe(DETECTORS_ES.wide.description);
+    expect(eventName(event)).toBe('Marea baja');
+    expect(eventEffect(event)).toBe(EVENTS_ES['low-tide'].effectText());
+    expect(eventDescription(event)).toBe(EVENTS_ES['low-tide'].description());
   });
 });

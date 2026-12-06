@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { t } from '../i18n';
+import { eventDescription, eventName } from '../i18n/content';
 import { playSfx } from '../audio/audio';
 import type { CalendarDay } from '../systems/dailyEvents';
 import type { DailyEventDef } from '../types/dailyEvents';
@@ -347,7 +348,13 @@ export class CalendarPanel {
     if (event) {
       const g = scene.add.graphics();
       this.drawSticker(g, middle - Math.floor(p(STICKER) / 2), p(30), event);
-      const name = this.text(middle, h - p(11), event.name, 10, PAPER.value);
+      const name = this.text(
+        middle,
+        h - p(11),
+        eventName(event),
+        10,
+        PAPER.value,
+      );
       page.add([g, name]);
     }
 
@@ -463,8 +470,12 @@ export class CalendarPanel {
     const weekday = t(WEEKDAYS[(day - 1) % COLUMNS]);
     const lines = [
       [t('calendar.dayLine', { weekday, day, when }), 10, PAPER.red],
-      [event?.name ?? t('calendar.noEvent'), 14, PAPER.value],
-      [event?.description ?? t('calendar.normalDay'), 10, PAPER.label],
+      [event ? eventName(event) : t('calendar.noEvent'), 14, PAPER.value],
+      [
+        event ? eventDescription(event) : t('calendar.normalDay'),
+        10,
+        PAPER.label,
+      ],
     ] as const;
     const texts = lines.map(([value, cap, tint]) => {
       const font = bodyFontFor(cap * k);

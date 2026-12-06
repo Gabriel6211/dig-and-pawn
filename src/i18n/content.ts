@@ -1,6 +1,13 @@
 import type { CollectionSetDef } from '../types/collections';
 import type { ItemDef } from '../types/items';
 import type { LocationDef } from '../types/locations';
+import type { DailyEventDef } from '../types/dailyEvents';
+import type { DetectorDef } from '../types/detectors';
+import type { UpgradeDef } from '../types/upgrades';
+import { upgradeLevel, type UpgradeTrack } from '../data/upgrades';
+import { DETECTORS_ES } from './content/detectors.es';
+import { EVENTS_ES } from './content/events.es';
+import { TRACKS_ES } from './content/upgrades.es';
 import { ITEMS_ES } from './content/items.es';
 import { COLLECTIONS_ES, LOCATIONS_ES } from './content/places.es';
 import { getLanguage } from './index';
@@ -48,6 +55,68 @@ export function locationDescription(
 ): string {
   return (
     (spanish() ? LOCATIONS_ES[def.id]?.description : undefined) ??
+    def.description
+  );
+}
+
+export function trackName(track: Pick<UpgradeTrack, 'id' | 'name'>): string {
+  return (spanish() ? TRACKS_ES[track.id]?.name : undefined) ?? track.name;
+}
+
+export function trackStatName(
+  track: Pick<UpgradeTrack, 'id' | 'statName'>,
+): string {
+  return (
+    (spanish() ? TRACKS_ES[track.id]?.statName : undefined) ?? track.statName
+  );
+}
+
+/** "Bigger Bag 2": the track's name and the level. */
+export function upgradeName(def: Pick<UpgradeDef, 'id' | 'name'>): string {
+  const found = upgradeLevel(def.id);
+  if (!spanish() || !found || !TRACKS_ES[found.track.id]) return def.name;
+  return `${trackName(found.track)} ${found.level}`;
+}
+
+export function upgradeDescription(
+  def: Pick<UpgradeDef, 'id' | 'description'>,
+): string {
+  const found = upgradeLevel(def.id);
+  const text = spanish() && found ? TRACKS_ES[found.track.id] : undefined;
+  if (!text || !found) return def.description;
+  return `${(found.level === 1 && text.firstLevel) || text.perLevel}.`;
+}
+
+export function detectorName(def: Pick<DetectorDef, 'id' | 'name'>): string {
+  return (spanish() ? DETECTORS_ES[def.id]?.name : undefined) ?? def.name;
+}
+
+export function detectorDescription(
+  def: Pick<DetectorDef, 'id' | 'description'>,
+): string {
+  return (
+    (spanish() ? DETECTORS_ES[def.id]?.description : undefined) ??
+    def.description
+  );
+}
+
+export function eventName(def: Pick<DailyEventDef, 'id' | 'name'>): string {
+  return (spanish() ? EVENTS_ES[def.id]?.name : undefined) ?? def.name;
+}
+
+export function eventEffect(
+  def: Pick<DailyEventDef, 'id' | 'effectText'>,
+): string {
+  return (
+    (spanish() ? EVENTS_ES[def.id]?.effectText() : undefined) ?? def.effectText
+  );
+}
+
+export function eventDescription(
+  def: Pick<DailyEventDef, 'id' | 'description'>,
+): string {
+  return (
+    (spanish() ? EVENTS_ES[def.id]?.description() : undefined) ??
     def.description
   );
 }

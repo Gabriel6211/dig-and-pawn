@@ -5,6 +5,7 @@
  */
 import { REPORT_MIN_LOOKS } from '../data/balance';
 import { t } from '../i18n';
+import { eventName } from '../i18n/content';
 import type { DailyEventDef } from '../types/dailyEvents';
 import type { ItemInstance } from '../types/items';
 import { CUSTOMER_TYPE_IDS, type CustomerType } from './customers';
@@ -53,7 +54,7 @@ export function createDayReport(
     tips: 0,
     looks: {},
     upgrades: shopUpgradeEffects(modifiers),
-    event: event?.id === 'festival' ? event.name : null,
+    event: event?.id === 'festival' ? eventName(event) : null,
   };
 }
 
