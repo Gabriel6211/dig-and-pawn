@@ -98,6 +98,24 @@ function changes(modifiers: Readonly<Modifiers>, stat: ModifierStat): boolean {
   return Math.abs(modifiers[stat] - NO_MODIFIERS[stat]) > 1e-9;
 }
 
+/**
+ * Where a stat's bonus comes from: "upgrades +2, perks +4", or just
+ * "upgrades" when there's one source (the total already says how much).
+ */
+function sourcesText(
+  stat: ModifierStat,
+  bySource: readonly (readonly [BonusSource, Modifiers])[],
+): string {
+  const parts = bySource.filter(([, modifiers]) => changes(modifiers, stat));
+  if (parts.length === 1) return t(`bonus.from.${parts[0][0]}`);
+  return parts
+    .map(
+      ([source, modifiers]) =>
+        `${t(`bonus.from.${source}`)} ${bonusValue(stat, modifiers)}`,
+    )
+    .join(', ');
+}
+
 /** The rows for every stat a bonus changes now, in STAT_ORDER. */
 export function activeBonuses(state: Readonly<GameState>): BonusRow[] {
   const sources = bonusSources(state);
@@ -113,12 +131,6 @@ export function activeBonuses(state: Readonly<GameState>): BonusRow[] {
     label: t(`bonus.${stat}`),
     what: t(`bonus.what.${stat}`),
     total: bonusValue(stat, total),
-    sources: bySource
-      .filter(([, modifiers]) => changes(modifiers, stat))
-      .map(
-        ([source, modifiers]) =>
-          `${t(`bonus.from.${source}`)} ${bonusValue(stat, modifiers)}`,
-      )
-      .join(', '),
+    sources: sourcesText(stat, bySource),
   }));
 }

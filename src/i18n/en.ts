@@ -312,7 +312,7 @@ export const en = {
   'goal.how.collector':
     'HOW: collectors pay more for rare items. Set a rare item to High; a collector who buys it counts.',
   'goal.done': 'Done!',
-  'goal.rewardPoint': 'REWARD: +1 point for {perk} (lasts forever)',
+  'goal.rewardPoint': 'REWARD: +1 point for {perk}',
   'goal.points': '{points}/{next} points to level {level}',
   'goal.pointsMax': 'Top level reached',
   'goal.perkLevels': 'Now {now}  >  level {level}: {next}',

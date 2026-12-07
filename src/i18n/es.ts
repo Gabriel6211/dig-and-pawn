@@ -314,7 +314,7 @@ export const es: Translation = {
   'goal.how.collector':
     'CÓMO: los coleccionistas pagan más por lo raro. Pon un objeto raro en Alto; si un coleccionista lo compra, cuenta.',
   'goal.done': '¡Hecho!',
-  'goal.rewardPoint': 'PREMIO: +1 punto para {perk} (para siempre)',
+  'goal.rewardPoint': 'PREMIO: +1 punto para {perk}',
   'goal.points': '{points}/{next} puntos para el nivel {level}',
   'goal.pointsMax': 'Nivel máximo alcanzado',
   'goal.perkLevels': 'Ahora {now}  >  nivel {level}: {next}',

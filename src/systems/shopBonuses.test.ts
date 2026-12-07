@@ -57,6 +57,17 @@ describe('activeBonuses', () => {
     });
   });
 
+  it('names a lone source without repeating its amount', () => {
+    const state: GameState = {
+      ...plainGame(),
+      purchasedUpgradeIds: [levelId('bag', 1)],
+    };
+    expect(activeBonuses(state)[0]).toMatchObject({
+      total: '+2',
+      sources: 'upgrades',
+    });
+  });
+
   it('only lists the stats that changed, shop stats first', () => {
     const state: GameState = {
       ...plainGame(),
