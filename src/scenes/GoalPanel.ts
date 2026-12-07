@@ -30,7 +30,7 @@ const WIDTH = 460;
 const HEADER = 76;
 const PAD = 28;
 const BUTTON = { width: 150, height: 44, gap: 16 };
-const TAB = { width: 180, height: 34, gap: 12 };
+const TAB = { width: 200, height: 34, gap: 10 };
 /** Between a bonus row's label, its sources and its total. */
 const ROW_GAP = 8;
 const DONE_INK = paletteColor('F');
@@ -143,9 +143,15 @@ export class GoalPanel {
     const p = (length: number) => px(length, k);
     this.body.removeAll(true);
 
-    const content = this.page === 'goal' ? this.goalTexts() : this.bonusRows();
+    // Both pages are measured so the note keeps one size when switching.
+    const goal = this.goalTexts();
+    const bonuses = this.bonusRows();
+    const [content, other] =
+      this.page === 'goal' ? [goal, bonuses] : [bonuses, goal];
+    for (const object of other.objects) object.destroy();
+    const contentHeight = Math.max(goal.height, bonuses.height);
     const height =
-      HEADER + Math.ceil(content.height / k) + 28 + BUTTON.height + PAD;
+      HEADER + Math.ceil(contentHeight / k) + 28 + BUTTON.height + PAD;
     const x = Math.floor((MIN_WIDTH - WIDTH) / 2);
     const y = Math.floor((MIN_HEIGHT - height) / 2);
 
