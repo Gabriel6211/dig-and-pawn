@@ -31,6 +31,12 @@ export function setLanguage(language: Language): void {
 }
 
 /** Picks one/other and fills in the {placeholders}. */
+/** A multiplier for text, one decimal at most: "2.3" (es "2,3"). */
+export function formatTimes(times: number): string {
+  const text = String(Math.round(times * 10) / 10);
+  return getLanguage() === 'es' ? text.replace('.', ',') : text;
+}
+
 export function format(
   text: Text,
   params: Readonly<Record<string, string | number>> = {},

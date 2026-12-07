@@ -3,7 +3,7 @@
  * board (E9): one row per stat, its total and where it comes from. Pure, so
  * it's tested in shopBonuses.test.ts.
  */
-import { t } from '../i18n';
+import { formatTimes, t } from '../i18n';
 import type { ModifierStat } from '../types/upgrades';
 import type { GameState } from './state';
 import {
@@ -79,7 +79,7 @@ export interface BonusRow {
   sources: string;
 }
 
-/** A stat's change from its neutral value, e.g. "+15 s", "+50%", "-30%". */
+/** A stat's change from its neutral value, e.g. "+15 s", "+5%", "x2.3", "-15%". */
 export function bonusValue(
   stat: ModifierStat,
   modifiers: Readonly<Modifiers>,
@@ -87,9 +87,12 @@ export function bonusValue(
   const value = modifiers[stat];
   const signed = (n: number, unit = '') =>
     `${n < 0 ? '-' : '+'}${Math.abs(n)}${unit}`;
-  // Multiplied stats start at 1: show how much more (or less) in percent.
+  // Multiplied stats start at 1: "x2.3" as a multiplier, or a cut in
+  // percent ("-15%"), which reads better than "x0.85".
   if (NO_MODIFIERS[stat] === 1) {
-    return signed(Math.round((value - 1) * 100), '%');
+    return value >= 1
+      ? `x${formatTimes(value)}`
+      : signed(Math.round((value - 1) * 100), '%');
   }
   if (PERCENT_ADD.has(stat)) return signed(Math.round(value * 100), '%');
   return signed(Math.round(value * 100) / 100, UNIT[stat] ?? '');

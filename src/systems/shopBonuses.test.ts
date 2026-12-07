@@ -27,7 +27,7 @@ describe('bonusValue', () => {
     expect(bonusValue('runSeconds', m)).toBe('+25 s');
     expect(bonusValue('detectorDepthCm', m)).toBe('+10 cm');
     expect(bonusValue('priceTolerance', m)).toBe('+16%');
-    expect(bonusValue('tipChance', m)).toBe('+125%');
+    expect(bonusValue('tipChance', m)).toBe('x2.3');
     expect(bonusValue('groundHardness', m)).toBe('-15%');
   });
 });

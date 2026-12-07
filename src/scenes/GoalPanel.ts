@@ -6,9 +6,9 @@ import {
   goalProgressText,
   isGoalDone,
   offeredGoal,
-  perkLevelsText,
+  perkNextText,
+  perkNowText,
   perkName,
-  perkProgress,
   perkPointsText,
   todaysGoal,
 } from '../systems/shopGoals';
@@ -38,7 +38,6 @@ const GOAL_TEXT = 500;
 const LIST_WIDTH = 420;
 const ROW_HEIGHT = 26;
 const ICON = 20;
-const BAR = { width: 140, height: 10 };
 /** The page tabs and the dashes under them, above the first paragraph. */
 const HEADER = 76;
 const PAD = 28;
@@ -279,40 +278,10 @@ export class GoalPanel {
       }
       add(t('goal.rewardPoint', { perk: perkName(perk) }), 12, PAPER.red, 18);
 
-      // How far the perk is to its next level: a bar filled to its points.
-      const { points, of } = perkProgress(state, perk);
-      const bar = this.scene.add.graphics();
-      const barWidth = p(BAR.width);
-      const line = Math.max(1, Math.round(k));
-      bar.fillStyle(DONE_INK, 1);
-      bar.fillRect(0, 0, Math.round((barWidth * points) / of), p(BAR.height));
-      bar.lineStyle(line, PAPER.value, 1);
-      bar.strokeRect(0, 0, barWidth, p(BAR.height));
-      const pointsText = this.text(
-        perkPointsText(state, perk),
-        10,
-        PAPER.label,
-      );
-      const gap = p(10);
-      const rowHeight = Math.max(p(BAR.height), Math.ceil(pointsText.height));
-      lines.push({
-        parts: [
-          {
-            object: bar,
-            dx: 0,
-            dy: Math.floor((rowHeight - p(BAR.height)) / 2),
-          },
-          {
-            object: pointsText,
-            dx: barWidth + gap,
-            dy: Math.floor((rowHeight - pointsText.height) / 2),
-          },
-        ],
-        width: barWidth + gap + Math.ceil(pointsText.width),
-        height: rowHeight,
-        gap: p(8),
-      });
-      add(perkLevelsText(state, perk), 10, PAPER.value, 6);
+      add(perkPointsText(state, perk), 10, PAPER.label, 4);
+      add(perkNowText(state, perk), 10, PAPER.value, 8);
+      const next = perkNextText(state, perk);
+      if (next) add(next, 10, PAPER.label, 2);
     }
     const height = lines.reduce((sum, line) => sum + line.height + line.gap, 0);
     return {
