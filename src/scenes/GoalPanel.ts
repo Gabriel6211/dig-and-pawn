@@ -36,8 +36,9 @@ const WIDTH = 600;
 const GOAL_TEXT = 500;
 /** The bonus list: its width, a row's height and its icon's size. */
 const LIST_WIDTH = 420;
-const ROW_HEIGHT = 26;
-const ICON = 20;
+// Every bonus at once (13 rows, two headings) must fit the 540-tall screen.
+const ROW_HEIGHT = 21;
+const ICON = 18;
 /** The page tabs and the dashes under them, above the first paragraph. */
 const HEADER = 76;
 const PAD = 28;
@@ -333,11 +334,11 @@ export class GoalPanel {
     for (const group of ['shop', 'dig'] as const) {
       const groupRows = rows.filter((row) => row.group === group);
       if (groupRows.length === 0) continue;
-      if (y > 0) y += p(10);
+      if (y > 0) y += p(8);
       const heading = this.text(t(`bonus.${group}`), 10, PAPER.red);
       objects.push(heading);
       at.push([heading, 0, y]);
-      y += Math.ceil(heading.height) + p(6);
+      y += Math.ceil(heading.height) + p(4);
       for (const row of groupRows) {
         const rowY = y;
         const highlight = scene.add
@@ -371,7 +372,7 @@ export class GoalPanel {
         highlight.on('pointerover', show);
         highlight.on('pointerdown', show);
         highlight.on('pointerout', hide);
-        y += rowHeight + p(2);
+        y += rowHeight;
       }
     }
     const hint = this.text(
@@ -379,7 +380,7 @@ export class GoalPanel {
       10,
       PAPER.label,
     );
-    y += p(10);
+    y += p(8);
     objects.push(hint, tip.root);
     at.push([hint, Math.floor((width - hint.width) / 2), y]);
     y += Math.ceil(hint.height);
