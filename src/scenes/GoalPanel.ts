@@ -28,7 +28,7 @@ import { MIN_HEIGHT, MIN_WIDTH, px } from './layout';
 // Wide enough for the Bonuses page's two columns.
 const WIDTH = 860;
 /** The goal page's paragraphs wrap to this. */
-const GOAL_TEXT = 440;
+const GOAL_TEXT = 560;
 const COLUMN_GAP = 36;
 const PIP = { width: 14, height: 10, gap: 4 };
 /** The page tabs and the dashes under them, above the first paragraph. */
@@ -358,9 +358,11 @@ export class GoalPanel {
       const built = groupRows.map((row) => {
         const label = this.text(row.label, 10, PAPER.value);
         const total = this.text(row.total, 10, PAPER.red);
-        const sources = this.text(row.sources, 10, PAPER.label).setMaxWidth(
-          Math.max(p(60), columnWidth - label.width - total.width - 2 * gap),
-        );
+        const sources = this.text(row.sources, 10, PAPER.label)
+          .setMaxWidth(
+            Math.max(p(60), columnWidth - label.width - total.width - 3 * gap),
+          )
+          .setRightAlign();
         const what = this.text(row.what, 10, PAPER.label).setMaxWidth(
           columnWidth,
         );
@@ -410,7 +412,15 @@ export class GoalPanel {
           for (const row of column.built) {
             const y = Math.round(rowY);
             row.label.setPosition(x, y);
-            row.sources.setPosition(x + Math.ceil(row.label.width) + gap, y);
+            // Right-aligned against the total, clear of the label.
+            row.sources.setPosition(
+              x +
+                columnWidth -
+                Math.ceil(row.total.width) -
+                gap -
+                Math.ceil(row.sources.width),
+              y,
+            );
             row.total.setPosition(
               x + columnWidth - Math.ceil(row.total.width),
               y,
