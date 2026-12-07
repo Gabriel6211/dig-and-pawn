@@ -14,6 +14,21 @@ import {
   type Modifiers,
 } from './upgrades';
 
+/** The page's two columns. */
+export type BonusGroup = 'shop' | 'dig';
+
+/** The shop's stats; the rest are the run's and the dig's. */
+const SHOP_STATS: ReadonlySet<ModifierStat> = new Set<ModifierStat>([
+  'customersPerDay',
+  'priceTolerance',
+  'tipChance',
+  'collectorWeight',
+  'touristWeight',
+  'displaySlots',
+  'cleaning',
+  'appraisal',
+]);
+
 /** The rows' order: the shop's bonuses, then the run's and the dig's. */
 const STAT_ORDER: readonly ModifierStat[] = [
   'customersPerDay',
@@ -52,8 +67,11 @@ const UNIT: Partial<Record<ModifierStat, string>> = {
 };
 
 export interface BonusRow {
+  group: BonusGroup;
   /** e.g. "Customers a day". */
   label: string;
+  /** What it does, e.g. "More customers come in each day". */
+  what: string;
   /** e.g. "+6". */
   total: string;
   /** e.g. "upgrades +2, perks +4". */
@@ -91,7 +109,9 @@ export function activeBonuses(state: Readonly<GameState>): BonusRow[] {
     return [source, modifiers] as const;
   });
   return STAT_ORDER.filter((stat) => changes(total, stat)).map((stat) => ({
+    group: SHOP_STATS.has(stat) ? 'shop' : 'dig',
     label: t(`bonus.${stat}`),
+    what: t(`bonus.what.${stat}`),
     total: bonusValue(stat, total),
     sources: bySource
       .filter(([, modifiers]) => changes(modifiers, stat))

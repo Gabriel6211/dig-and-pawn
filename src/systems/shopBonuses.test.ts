@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { levelId } from '../data/upgrades';
-import { setLanguage, LANGUAGES } from '../i18n';
+import { setLanguage, t, LANGUAGES } from '../i18n';
+import type { ModifierStat } from '../types/upgrades';
 import { activeBonuses, bonusValue } from './shopBonuses';
 import { createNewGame, type GameState } from './state';
 import { getModifiers, NO_MODIFIERS } from './upgrades';
@@ -48,7 +49,9 @@ describe('activeBonuses', () => {
     );
     const total = getModifiers(state).customersPerDay;
     expect(customers).toEqual({
+      group: 'shop',
       label: 'Customers a day',
+      what: 'More customers come in each day',
       total: `+${total}`,
       sources: `upgrades +2, perks +4, today +${total - 6}`,
     });
@@ -79,8 +82,13 @@ describe('activeBonuses', () => {
     ) as (keyof typeof LANGUAGES)[]) {
       setLanguage(language);
       for (const row of activeBonuses(state)) {
+        // A column holds about 45 characters a line.
         const line = `${row.label} ${row.sources} ${row.total}`;
         expect(line.length, line).toBeLessThanOrEqual(60);
+      }
+      for (const stat of Object.keys(NO_MODIFIERS) as ModifierStat[]) {
+        const what = t(`bonus.what.${stat}`);
+        expect(what.length, what).toBeLessThanOrEqual(45);
       }
     }
   });

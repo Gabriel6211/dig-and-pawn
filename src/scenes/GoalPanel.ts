@@ -6,10 +6,10 @@ import {
   goalProgressText,
   isGoalDone,
   offeredGoal,
-  perkEffectText,
+  perkLevelsText,
   perkName,
-  perkNextText,
-  perkNowText,
+  perkPips,
+  perkPointsText,
   todaysGoal,
 } from '../systems/shopGoals';
 import type { GameState } from '../systems/state';
@@ -25,7 +25,12 @@ import { bodyFontFor } from '../ui/pixelFont';
 import { MIN_HEIGHT, MIN_WIDTH, px } from './layout';
 
 // Design pixels of the 960x540 safe area; scaled by k with px().
-const WIDTH = 460;
+// Wide enough for the Bonuses page's two columns.
+const WIDTH = 860;
+/** The goal page's paragraphs wrap to this. */
+const GOAL_TEXT = 440;
+const COLUMN_GAP = 36;
+const PIP = { width: 14, height: 10, gap: 4 };
 /** The page tabs and the dashes under them, above the first paragraph. */
 const HEADER = 76;
 const PAD = 28;
@@ -33,6 +38,8 @@ const BUTTON = { width: 150, height: 44, gap: 16 };
 const TAB = { width: 200, height: 34, gap: 10 };
 /** Between a bonus row's label, its sources and its total. */
 const ROW_GAP = 8;
+/** Between two bonus rows. */
+const ROWS_GAP = 10;
 const DONE_INK = paletteColor('F');
 
 type Page = 'goal' | 'bonuses';
@@ -176,7 +183,7 @@ export class GoalPanel {
       tab(MIN_WIDTH / 2 + half, t('board.bonusTab'), 'bonuses'),
     ]);
 
-    content.place(p(x + PAD), p(y + HEADER));
+    content.place(p(x + PAD), p(y + HEADER), p(WIDTH - 2 * PAD));
     this.body.add(content.objects);
 
     const buttonY = p(y + height - PAD - BUTTON.height / 2);
@@ -219,120 +226,199 @@ export class GoalPanel {
       .setTint(tint);
   }
 
-  /** Today's goal: centred paragraphs, each wrapped to the paper's width. */
+  /** Today's goal: centred lines, each wrapped to GOAL_TEXT. */
   private goalTexts(): Content {
     const { state, k } = this.options;
     const p = (length: number) => px(length, k);
+    const textWidth = p(GOAL_TEXT);
     const goal = todaysGoal(state);
-    // [text, cap height, colour, gap before]
-    const lines: [string, number, number, number][] = [];
+    // Each line: what's on it, centred as one (each part at dx/dy inside
+    // the line), and the gap before it.
+    type Part = Phaser.GameObjects.BitmapText | Phaser.GameObjects.Graphics;
+    const lines: {
+      parts: { object: Part; dx: number; dy: number }[];
+      width: number;
+      height: number;
+      gap: number;
+    }[] = [];
+    const add = (value: string, cap: number, tint: number, gap: number) => {
+      const text = this.text(value, cap, tint)
+        .setMaxWidth(textWidth)
+        .setCenterAlign();
+      lines.push({
+        parts: [{ object: text, dx: 0, dy: 0 }],
+        width: Math.ceil(text.width),
+        height: Math.ceil(text.height),
+        gap: p(gap),
+      });
+    };
     if (!goal) {
-      lines.push([t('goal.none'), 12, PAPER.value, 0]);
+      add(t('goal.none'), 12, PAPER.value, 0);
     } else {
       const perk = GOAL_PERK[goal.kind];
       const done = isGoalDone(goal);
-      lines.push([goalFullText(goal), 16, PAPER.value, 0]);
+      add(goalFullText(goal), 16, PAPER.value, 0);
       if (goal.status === 'accepted') {
-        lines.push([
+        add(
           done
             ? t('goal.done')
             : t('goal.progress', { progress: goalProgressText(goal) }),
           12,
           done ? DONE_INK : PAPER.red,
           8,
-        ]);
+        );
       } else if (!this.offered) {
-        lines.push([t('goal.noGoalToday'), 12, PAPER.label, 8]);
+        add(t('goal.noGoalToday'), 12, PAPER.label, 8);
       }
       if (goal.status !== 'declined' && !done) {
-        lines.push([t(`goal.how.${goal.kind}`), 10, PAPER.value, 16]);
+        add(t(`goal.how.${goal.kind}`), 10, PAPER.value, 16);
       }
-      lines.push([
-        t('goal.rewardPoint', { perk: perkName(perk) }),
+      add(t('goal.rewardPoint', { perk: perkName(perk) }), 12, PAPER.red, 18);
+
+      // The perk's points as pips, the one this goal would add in red.
+      const { points, of } = perkPips(state, perk);
+      const adds = goal.status !== 'declined' && !done && points < of;
+      const pips = this.scene.add.graphics();
+      for (let i = 0; i < of; i++) {
+        const x = i * p(PIP.width + PIP.gap);
+        if (i < points || (adds && i === points)) {
+          pips.fillStyle(i < points ? DONE_INK : PAPER.red, 1);
+          pips.fillRect(x, 0, p(PIP.width), p(PIP.height));
+        } else {
+          pips.lineStyle(Math.max(1, Math.round(k)), PAPER.label, 1);
+          pips.strokeRect(x, 0, p(PIP.width), p(PIP.height));
+        }
+      }
+      const pipsWidth = of * p(PIP.width + PIP.gap) - p(PIP.gap);
+      const pointsText = this.text(
+        perkPointsText(state, perk),
         10,
-        PAPER.value,
-        16,
-      ]);
-      lines.push([perkNowText(state, perk), 10, PAPER.value, 2]);
-      lines.push([perkNextText(state, perk), 10, PAPER.label, 2]);
-      lines.push([perkEffectText(perk), 10, PAPER.label, 16]);
+        PAPER.label,
+      );
+      const gap = p(10);
+      const rowHeight = Math.max(p(PIP.height), Math.ceil(pointsText.height));
+      lines.push({
+        parts: [
+          {
+            object: pips,
+            dx: 0,
+            dy: Math.floor((rowHeight - p(PIP.height)) / 2),
+          },
+          {
+            object: pointsText,
+            dx: pipsWidth + gap,
+            dy: Math.floor((rowHeight - pointsText.height) / 2),
+          },
+        ],
+        width: pipsWidth + gap + Math.ceil(pointsText.width),
+        height: rowHeight,
+        gap: p(8),
+      });
+      add(perkLevelsText(state, perk), 10, PAPER.value, 6);
     }
-    const textWidth = p(WIDTH - 2 * PAD);
-    const texts = lines.map(([value, cap, tint]) =>
-      this.text(value, cap, tint).setMaxWidth(textWidth).setCenterAlign(),
-    );
-    const height = texts.reduce(
-      (sum, text, i) => sum + Math.ceil(text.height) + p(lines[i][3]),
-      0,
-    );
+    const height = lines.reduce((sum, line) => sum + line.height + line.gap, 0);
     return {
       height,
-      objects: texts,
-      place: (left, top) => {
+      objects: lines.flatMap((line) => line.parts.map((part) => part.object)),
+      place: (left, top, width) => {
         let lineY = top;
-        texts.forEach((text, i) => {
-          lineY += p(lines[i][3]);
-          text.setPosition(
-            left + Math.floor((textWidth - text.width) / 2),
-            Math.round(lineY),
-          );
-          lineY += Math.ceil(text.height);
-        });
+        for (const line of lines) {
+          lineY += line.gap;
+          const x = left + Math.floor((width - line.width) / 2);
+          for (const { object, dx, dy } of line.parts) {
+            object.setPosition(x + dx, Math.round(lineY) + dy);
+          }
+          lineY += line.height;
+        }
       },
     };
   }
 
-  /** Bonuses: one row per stat, "label  sources ... total". */
+  /** Bonuses: SHOP and DETECTING columns, a row per bonus (activeBonuses). */
   private bonusRows(): Content {
     const { state, k } = this.options;
     const p = (length: number) => px(length, k);
-    const textWidth = p(WIDTH - 2 * PAD);
     const rows = activeBonuses(state);
     if (rows.length === 0) {
       const none = this.text(t('bonus.none'), 10, PAPER.label)
-        .setMaxWidth(textWidth)
+        .setMaxWidth(p(GOAL_TEXT))
         .setCenterAlign();
       return {
         height: Math.ceil(none.height),
         objects: [none],
-        place: (left, top) =>
-          none.setPosition(
-            left + Math.floor((textWidth - none.width) / 2),
-            top,
-          ),
+        place: (left, top, width) =>
+          none.setPosition(left + Math.floor((width - none.width) / 2), top),
       };
     }
+    const columnWidth = p((WIDTH - 2 * PAD - COLUMN_GAP) / 2);
     const gap = p(ROW_GAP);
-    const built = rows.map((row) => {
-      const label = this.text(row.label, 10, PAPER.value);
-      const total = this.text(row.total, 10, PAPER.red);
-      const sources = this.text(row.sources, 10, PAPER.label).setMaxWidth(
-        Math.max(p(60), textWidth - label.width - total.width - 2 * gap),
-      );
-      const height = Math.ceil(
-        Math.max(label.height, total.height, sources.height),
-      );
-      return { label, total, sources, height };
+    const columns = (['shop', 'dig'] as const).map((group) => {
+      const heading = this.text(t(`bonus.${group}`), 12, PAPER.red);
+      const groupRows = rows.filter((row) => row.group === group);
+      const built = groupRows.map((row) => {
+        const label = this.text(row.label, 10, PAPER.value);
+        const total = this.text(row.total, 10, PAPER.red);
+        const sources = this.text(row.sources, 10, PAPER.label).setMaxWidth(
+          Math.max(p(60), columnWidth - label.width - total.width - 2 * gap),
+        );
+        const what = this.text(row.what, 10, PAPER.label).setMaxWidth(
+          columnWidth,
+        );
+        const top = Math.ceil(
+          Math.max(label.height, total.height, sources.height),
+        );
+        return {
+          label,
+          total,
+          sources,
+          what,
+          top,
+          height: top + p(2) + Math.ceil(what.height),
+        };
+      });
+      const none =
+        built.length === 0
+          ? this.text(t('bonus.groupNone'), 10, PAPER.label)
+          : null;
+      const headingHeight = Math.ceil(heading.height) + p(10);
+      const height =
+        headingHeight +
+        (none
+          ? Math.ceil(none.height)
+          : built.reduce((sum, row) => sum + row.height, 0) +
+            p(ROWS_GAP) * (built.length - 1));
+      return { heading, built, none, headingHeight, height };
     });
-    const rowGap = p(6);
-    const height =
-      built.reduce((sum, row) => sum + row.height, 0) +
-      rowGap * (built.length - 1);
     return {
-      height,
-      objects: built.flatMap((row) => [row.label, row.sources, row.total]),
+      height: Math.max(...columns.map((column) => column.height)),
+      objects: columns.flatMap((column) => [
+        column.heading,
+        ...(column.none ? [column.none] : []),
+        ...column.built.flatMap((row) => [
+          row.label,
+          row.sources,
+          row.total,
+          row.what,
+        ]),
+      ]),
       place: (left, top) => {
-        let rowY = top;
-        for (const row of built) {
-          const y = Math.round(rowY);
-          row.label.setPosition(left, y);
-          row.sources.setPosition(left + Math.ceil(row.label.width) + gap, y);
-          row.total.setPosition(
-            left + textWidth - Math.ceil(row.total.width),
-            y,
-          );
-          rowY += row.height + rowGap;
-        }
+        columns.forEach((column, i) => {
+          const x = left + i * (columnWidth + p(COLUMN_GAP));
+          column.heading.setPosition(x, top);
+          let rowY = top + column.headingHeight;
+          column.none?.setPosition(x, rowY);
+          for (const row of column.built) {
+            const y = Math.round(rowY);
+            row.label.setPosition(x, y);
+            row.sources.setPosition(x + Math.ceil(row.label.width) + gap, y);
+            row.total.setPosition(
+              x + columnWidth - Math.ceil(row.total.width),
+              y,
+            );
+            row.what.setPosition(x, y + row.top + p(2));
+            rowY += row.height + p(ROWS_GAP);
+          }
+        });
       },
     };
   }
@@ -342,5 +428,6 @@ export class GoalPanel {
 interface Content {
   height: number;
   objects: Phaser.GameObjects.GameObject[];
-  place: (left: number, top: number) => void;
+  /** Where the page's area starts, and its width. */
+  place: (left: number, top: number, width: number) => void;
 }

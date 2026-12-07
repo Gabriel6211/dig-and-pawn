@@ -16,6 +16,7 @@ import {
   GOAL_STEALS,
   GOAL_MORE_TIPS_STOCK,
   SHOP_PERK_EFFECTS,
+  SHOP_PERK_LEVELS,
 } from '../data/balance';
 import { ITEMS } from '../data/items';
 import { t } from '../i18n';
@@ -277,62 +278,30 @@ export function perkProgressText(
     : t('perk.progress', { perk: perkName(perk), points, next });
 }
 
-/** What the perk does, in a full sentence, e.g. "Good name: customers pay 8% more…". */
-export function perkEffectText(perk: ShopPerkId): string {
-  switch (perk) {
-    case 'wordOfMouth':
-      return t('perk.effect.wordOfMouth', {
-        amount: SHOP_PERK_EFFECTS.wordOfMouth.add,
-      });
-    case 'goodName':
-      return t('perk.effect.goodName', {
-        percent: Math.round(SHOP_PERK_EFFECTS.goodName.add * 100),
-      });
-    case 'friendlyShop':
-    case 'collectors':
-      // "50% more", not "1.5x": no decimals to write per language.
-      return t(`perk.effect.${perk}`, {
-        percent: Math.round((SHOP_PERK_EFFECTS[perk].multiply - 1) * 100),
-      });
-  }
-}
-
 /** The goal in full, for the board's note: "Sell 1 item at a High price". */
 export function goalFullText(goal: Readonly<ShopGoal>): string {
   return t(`goal.full.${goal.kind}`, { count: goal.target });
 }
 
-/** The perk's level now: "Good name: level 1 now". */
-export function perkNowText(
-  state: Readonly<GameState>,
-  perk: ShopPerkId,
-): string {
-  const level = perkLevel(state.perkPoints[perk] ?? 0);
-  return t('goal.perkNow', {
-    perk: perkName(perk),
-    level,
-    bonus: perkBonusText(perk, level),
-  });
-}
-
 /**
- * What the perk gives in all at this level, like getModifiers adds it up:
- * "add" perks add per level, "multiply" perks multiply per level.
+ * What the perk gives in all at a level, short: "+125% collectors". Like
+ * getModifiers adds it up: "add" perks add per level, "multiply" perks
+ * multiply per level.
  */
-function perkBonusText(perk: ShopPerkId, level: number): string {
-  if (level === 0) return t('perk.now.none');
+export function perkBonusText(perk: ShopPerkId, level: number): string {
+  if (level === 0) return t('perk.short.none');
   switch (perk) {
     case 'wordOfMouth':
-      return t('perk.now.wordOfMouth', {
+      return t('perk.short.wordOfMouth', {
         amount: SHOP_PERK_EFFECTS.wordOfMouth.add * level,
       });
     case 'goodName':
-      return t('perk.now.goodName', {
+      return t('perk.short.goodName', {
         percent: Math.round(SHOP_PERK_EFFECTS.goodName.add * level * 100),
       });
     case 'friendlyShop':
     case 'collectors':
-      return t(`perk.now.${perk}`, {
+      return t(`perk.short.${perk}`, {
         percent: Math.round(
           (SHOP_PERK_EFFECTS[perk].multiply ** level - 1) * 100,
         ),
@@ -340,16 +309,42 @@ function perkBonusText(perk: ShopPerkId, level: number): string {
   }
 }
 
-/** Where the perk stands: "(0 of 1 points to reach level 1)", or at its top. */
-export function perkNextText(
+/** The perk's points as pips: how many it has, out of its next level's. */
+export function perkPips(
+  state: Readonly<GameState>,
+  perk: ShopPerkId,
+): { points: number; of: number } {
+  const points = state.perkPoints[perk] ?? 0;
+  const of = nextLevelAt(points) ?? SHOP_PERK_LEVELS[SHOP_PERK_LEVELS.length - 1];
+  return { points: Math.min(points, of), of };
+}
+
+/** Beside the pips: "4/6 points to level 3", or the top level. */
+export function perkPointsText(
   state: Readonly<GameState>,
   perk: ShopPerkId,
 ): string {
   const points = state.perkPoints[perk] ?? 0;
   const next = nextLevelAt(points);
   return next === null
-    ? t('goal.rewardMax')
-    : t('goal.rewardNext', { points, next, level: perkLevel(points) + 1 });
+    ? t('goal.pointsMax')
+    : t('goal.points', { points, next, level: perkLevel(points) + 1 });
+}
+
+/** What it gives now and at the next level: "Now +50% → level 3: +125%". */
+export function perkLevelsText(
+  state: Readonly<GameState>,
+  perk: ShopPerkId,
+): string {
+  const level = perkLevel(state.perkPoints[perk] ?? 0);
+  const now = perkBonusText(perk, level);
+  return level >= SHOP_PERK_LEVELS.length
+    ? t('goal.perkTop', { now })
+    : t('goal.perkLevels', {
+        now,
+        level: level + 1,
+        next: perkBonusText(perk, level + 1),
+      });
 }
 
 /** One line per perk the shop has, e.g. "Good name lv 2", for the day report. */

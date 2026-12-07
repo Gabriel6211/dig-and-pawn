@@ -19,10 +19,10 @@ import {
   goalProgressText,
   goalText,
   isGoalDone,
-  perkEffectText,
+  perkLevelsText,
   perkName,
-  perkNextText,
-  perkNowText,
+  perkPips,
+  perkPointsText,
   SHOP_GOAL_KINDS,
   justLeveledUp,
   possibleGoals,
@@ -273,26 +273,42 @@ describe('recordGoalProgress', () => {
   });
 });
 
-describe('perkNowText', () => {
-  it("says what the perk's level gives in all", () => {
+describe('perk texts', () => {
+  it('say what the perk gives now and at its next level', () => {
     const state = createNewGame();
-    expect(perkNowText(state, 'goodName')).toBe(
-      'Good name level 0 now: no bonus yet',
-    );
-    state.perkPoints.goodName = SHOP_PERK_LEVELS[1]; // level 2
-    expect(perkNowText(state, 'goodName')).toBe(
-      `Good name level 2 now: customers pay ${Math.round(
-        SHOP_PERK_EFFECTS.goodName.add * 200,
-      )}% more`,
+    expect(perkLevelsText(state, 'goodName')).toBe(
+      `Now nothing  >  level 1: +${Math.round(
+        SHOP_PERK_EFFECTS.goodName.add * 100,
+      )}% prices`,
     );
     // Multiply perks compound per level, as getModifiers applies them.
-    state.perkPoints.collectors = SHOP_PERK_LEVELS[1];
-    const percent = Math.round(
-      (SHOP_PERK_EFFECTS.collectors.multiply ** 2 - 1) * 100,
+    state.perkPoints.collectors = SHOP_PERK_LEVELS[1]; // level 2
+    const percent = (level: number) =>
+      Math.round((SHOP_PERK_EFFECTS.collectors.multiply ** level - 1) * 100);
+    expect(perkLevelsText(state, 'collectors')).toBe(
+      `Now +${percent(2)}% collectors  >  level 3: +${percent(3)}% collectors`,
     );
-    expect(perkNowText(state, 'collectors')).toBe(
-      `Collector fame level 2 now: ${percent}% more collectors come in`,
+    state.perkPoints.collectors = 99;
+    expect(perkLevelsText(state, 'collectors')).toBe(
+      `Now +${percent(3)}% collectors (top level)`,
     );
+  });
+
+  it('count points toward the next level', () => {
+    const state = createNewGame();
+    const [one, two, three] = SHOP_PERK_LEVELS;
+    expect(perkPips(state, 'goodName')).toEqual({ points: 0, of: one });
+    state.perkPoints.friendlyShop = two;
+    expect(perkPips(state, 'friendlyShop')).toEqual({ points: two, of: three });
+    expect(perkPointsText(state, 'friendlyShop')).toBe(
+      `${two}/${three} points to level 3`,
+    );
+    state.perkPoints.friendlyShop = 99;
+    expect(perkPips(state, 'friendlyShop')).toEqual({
+      points: three,
+      of: three,
+    });
+    expect(perkPointsText(state, 'friendlyShop')).toBe('Top level reached');
   });
 });
 
@@ -335,13 +351,11 @@ describe('goal text', () => {
         }
         paragraphs.push(t(`goal.how.${kind}`));
         const perk = GOAL_PERK[kind];
-        paragraphs.push(
-          perkEffectText(perk),
-          t('goal.rewardPoint', { perk: perkName(perk) }),
-        );
+        paragraphs.push(t('goal.rewardPoint', { perk: perkName(perk) }));
         for (const points of [0, 1, 5, 99]) {
           state.perkPoints[perk] = points;
-          paragraphs.push(perkNextText(state, perk), perkNowText(state, perk));
+          lines.push(perkPointsText(state, perk));
+          paragraphs.push(perkLevelsText(state, perk));
         }
       }
       for (const line of lines) {
