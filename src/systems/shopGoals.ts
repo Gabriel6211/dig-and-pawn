@@ -315,7 +315,8 @@ export function perkPips(
   perk: ShopPerkId,
 ): { points: number; of: number } {
   const points = state.perkPoints[perk] ?? 0;
-  const of = nextLevelAt(points) ?? SHOP_PERK_LEVELS[SHOP_PERK_LEVELS.length - 1];
+  const of =
+    nextLevelAt(points) ?? SHOP_PERK_LEVELS[SHOP_PERK_LEVELS.length - 1];
   return { points: Math.min(points, of), of };
 }
 
