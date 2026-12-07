@@ -29,6 +29,8 @@ export const HINTS_ES: Record<string, string> = {
     'Este es tu libro de colecciones. Guarda cada tipo de objeto que encuentras. Completa un juego para ganar una mejora duradera, como una bolsa más grande. Haz clic para verlo.',
   calendar:
     'Algunos días son especiales, como una feria o la marea baja. Haz clic en el calendario para ver qué viene y prepararte. El evento de hoy aparece bajo el día.',
+  board:
+    'Este es el tablón de anuncios. Cada día ofrece un objetivo: cúmplelo y ganas un punto para una ventaja que dura para siempre. Su página Bonus muestra todo lo que te ayuda. Haz clic para verlo.',
   'rare-hidden':
     'Los objetos raros, épicos y legendarios no tienen precio fijo: tú descubres cuánto valen. Pon uno en un estante y prueba distintos precios.',
   'rare-price':
@@ -71,6 +73,8 @@ export const HINTS_TOUCH_ES: Record<string, string> = {
     'Este es tu libro de colecciones. Guarda cada tipo de objeto que encuentras. Completa un juego para ganar una mejora duradera, como una bolsa más grande. Tócalo para verlo.',
   calendar:
     'Algunos días son especiales, como una feria o la marea baja. Toca el calendario para ver qué viene y prepararte. El evento de hoy aparece bajo el día.',
+  board:
+    'Este es el tablón de anuncios. Cada día ofrece un objetivo: cúmplelo y ganas un punto para una ventaja que dura para siempre. Su página Bonus muestra todo lo que te ayuda. Tócalo para verlo.',
   'set-price':
     'Tú eliges el precio. Ganga vende rápido, Justo es un buen comienzo, Alto puede no venderse. O toca el precio para escribir el tuyo.',
   restock:

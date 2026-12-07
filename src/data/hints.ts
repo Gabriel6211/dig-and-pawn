@@ -2,6 +2,7 @@ import type { CustomerType } from '../systems/customers';
 import type { HintFacts, HintScreen } from '../systems/onboarding';
 import { junkSale } from '../systems/dealer';
 import { canOpenShop, pricedSlots } from '../systems/shop';
+import { offeredGoal } from '../systems/shopGoals';
 import type { GameState } from '../systems/state';
 import { nodeState } from '../systems/upgrades';
 import { UPGRADES } from './upgrades';
@@ -245,6 +246,20 @@ export const HINTS: readonly HintDef[] = [
     // Right after the book. Opening it before then doesn't count as seen.
     when: (s, f) => !f.busy && sawBook(s),
     done: (s, f) => sawBook(s) && f.calendar === true,
+  },
+  {
+    id: 'board',
+    screen: 'Shop',
+    later: true,
+    text: 'This is the notice board. Each day it offers a goal: reach it for a point toward a perk that lasts forever. Its Bonuses page shows everything that helps you. Click it to see.',
+    touchText:
+      'This is the notice board. Each day it offers a goal: reach it for a point toward a perk that lasts forever. Its Bonuses page shows everything that helps you. Tap it to see.',
+    anchor: 'board',
+    side: 'below',
+    guided: true,
+    // Once the first day's lessons are over, while a goal waits on it (E9).
+    when: (s, f) => !f.busy && madeSale(s) && offeredGoal(s) !== null,
+    done: (_s, f) => f.board === true,
   },
   {
     id: 'rare-hidden',

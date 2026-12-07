@@ -105,7 +105,7 @@ import { CalendarPanel } from './CalendarPanel';
 import { Lectern } from './Lectern';
 import { CALENDAR_HEIGHT, WallCalendar } from './WallCalendar';
 import { BOARD_HEIGHT, GoalBoard } from './GoalBoard';
-import { wallPropScale } from './ShopProp';
+import { type ShopProp, wallPropScale } from './ShopProp';
 import { GoalPanel } from './GoalPanel';
 import { type FromBook, SceneKey } from './sceneKeys';
 import { createPauseButton } from '../ui/pauseButton';
@@ -619,6 +619,7 @@ export class ShopScene extends Phaser.Scene {
       soldJunk: this.soldJunk,
       visitors: totalVisitors(this.customers.report),
       calendar: this.calendarPanel !== null,
+      board: this.goalPanel !== null,
       selected: item
         ? {
             onShelf: this.selection.kind === 'shelf',
@@ -649,7 +650,7 @@ export class ShopScene extends Phaser.Scene {
     const button = (b: Button) =>
       at(b.x - b.width / 2, b.y - b.height / 2, b.width, b.height);
     // x/y is the middle of a prop's base.
-    const prop = (o: Lectern | WallCalendar) =>
+    const prop = (o: ShopProp) =>
       at(o.x - o.width / 2, o.y - o.height, o.width, o.height);
     const [skills, detector, pause] = this.hudButtons;
     switch (name) {
@@ -700,6 +701,8 @@ export class ShopScene extends Phaser.Scene {
         return prop(this.lectern);
       case 'calendar':
         return prop(this.wallCalendar);
+      case 'board':
+        return prop(this.goalBoard);
       default:
         return null;
     }

@@ -47,6 +47,8 @@ export interface HintFacts {
   soldJunk?: boolean;
   /** Shop: the calendar (P8) is open. */
   calendar?: boolean;
+  /** Shop: the notice board's note (E9) is open. */
+  board?: boolean;
 }
 
 /**
