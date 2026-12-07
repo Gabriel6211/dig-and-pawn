@@ -309,8 +309,8 @@ export function perkBonusText(perk: ShopPerkId, level: number): string {
   }
 }
 
-/** The perk's points as pips: how many it has, out of its next level's. */
-export function perkPips(
+/** The perk's progress bar: how many points it has, out of its next level's. */
+export function perkProgress(
   state: Readonly<GameState>,
   perk: ShopPerkId,
 ): { points: number; of: number } {
@@ -320,7 +320,7 @@ export function perkPips(
   return { points: Math.min(points, of), of };
 }
 
-/** Beside the pips: "4/6 points to level 3", or the top level. */
+/** Beside the progress bar: "4/6 points to level 3", or the top level. */
 export function perkPointsText(
   state: Readonly<GameState>,
   perk: ShopPerkId,

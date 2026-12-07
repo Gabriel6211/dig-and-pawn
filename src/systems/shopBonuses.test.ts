@@ -49,6 +49,7 @@ describe('activeBonuses', () => {
     );
     const total = getModifiers(state).customersPerDay;
     expect(customers).toEqual({
+      stat: 'customersPerDay',
       group: 'shop',
       label: 'Customers a day',
       what: 'More customers come in each day',

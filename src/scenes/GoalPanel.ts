@@ -8,7 +8,7 @@ import {
   offeredGoal,
   perkLevelsText,
   perkName,
-  perkPips,
+  perkProgress,
   perkPointsText,
   todaysGoal,
 } from '../systems/shopGoals';
@@ -20,26 +20,30 @@ import {
   drawDashes,
   drawTicket,
   PAPER,
+  TIP_WEIGHT,
 } from '../ui/menuStyle';
+import { drawPixelIcon } from '../ui/Button';
+import { DAILY_EVENT_ICONS } from '../ui/dailyEventIcons';
+import { type PixelIcon, SHOP_ICONS } from '../ui/shopTheme';
+import { isTouchDevice } from '../ui/touch';
+import type { ModifierStat } from '../types/upgrades';
 import { bodyFontFor } from '../ui/pixelFont';
 import { MIN_HEIGHT, MIN_WIDTH, px } from './layout';
 
 // Design pixels of the 960x540 safe area; scaled by k with px().
-// Wide enough for the Bonuses page's two columns.
-const WIDTH = 860;
+const WIDTH = 600;
 /** The goal page's paragraphs wrap to this. */
-const GOAL_TEXT = 560;
-const COLUMN_GAP = 36;
-const PIP = { width: 14, height: 10, gap: 4 };
+const GOAL_TEXT = 500;
+/** The bonus list: its width, a row's height and its icon's size. */
+const LIST_WIDTH = 420;
+const ROW_HEIGHT = 26;
+const ICON = 20;
+const BAR = { width: 140, height: 10 };
 /** The page tabs and the dashes under them, above the first paragraph. */
 const HEADER = 76;
 const PAD = 28;
 const BUTTON = { width: 150, height: 44, gap: 16 };
 const TAB = { width: 200, height: 34, gap: 10 };
-/** Between a bonus row's label, its sources and its total. */
-const ROW_GAP = 8;
-/** Between two bonus rows. */
-const ROWS_GAP = 10;
 const DONE_INK = paletteColor('F');
 
 type Page = 'goal' | 'bonuses';
@@ -275,42 +279,36 @@ export class GoalPanel {
       }
       add(t('goal.rewardPoint', { perk: perkName(perk) }), 12, PAPER.red, 18);
 
-      // The perk's points as pips, the one this goal would add in red.
-      const { points, of } = perkPips(state, perk);
-      const adds = goal.status !== 'declined' && !done && points < of;
-      const pips = this.scene.add.graphics();
-      for (let i = 0; i < of; i++) {
-        const x = i * p(PIP.width + PIP.gap);
-        if (i < points || (adds && i === points)) {
-          pips.fillStyle(i < points ? DONE_INK : PAPER.red, 1);
-          pips.fillRect(x, 0, p(PIP.width), p(PIP.height));
-        } else {
-          pips.lineStyle(Math.max(1, Math.round(k)), PAPER.label, 1);
-          pips.strokeRect(x, 0, p(PIP.width), p(PIP.height));
-        }
-      }
-      const pipsWidth = of * p(PIP.width + PIP.gap) - p(PIP.gap);
+      // How far the perk is to its next level: a bar filled to its points.
+      const { points, of } = perkProgress(state, perk);
+      const bar = this.scene.add.graphics();
+      const barWidth = p(BAR.width);
+      const line = Math.max(1, Math.round(k));
+      bar.fillStyle(DONE_INK, 1);
+      bar.fillRect(0, 0, Math.round((barWidth * points) / of), p(BAR.height));
+      bar.lineStyle(line, PAPER.value, 1);
+      bar.strokeRect(0, 0, barWidth, p(BAR.height));
       const pointsText = this.text(
         perkPointsText(state, perk),
         10,
         PAPER.label,
       );
       const gap = p(10);
-      const rowHeight = Math.max(p(PIP.height), Math.ceil(pointsText.height));
+      const rowHeight = Math.max(p(BAR.height), Math.ceil(pointsText.height));
       lines.push({
         parts: [
           {
-            object: pips,
+            object: bar,
             dx: 0,
-            dy: Math.floor((rowHeight - p(PIP.height)) / 2),
+            dy: Math.floor((rowHeight - p(BAR.height)) / 2),
           },
           {
             object: pointsText,
-            dx: pipsWidth + gap,
+            dx: barWidth + gap,
             dy: Math.floor((rowHeight - pointsText.height) / 2),
           },
         ],
-        width: pipsWidth + gap + Math.ceil(pointsText.width),
+        width: barWidth + gap + Math.ceil(pointsText.width),
         height: rowHeight,
         gap: p(8),
       });
@@ -334,8 +332,13 @@ export class GoalPanel {
     };
   }
 
-  /** Bonuses: SHOP and DETECTING columns, a row per bonus (activeBonuses). */
+  /**
+   * Bonuses: one column, SHOP then DETECTING, a row per bonus with its icon,
+   * name and total. Pointing at a row (or tapping it) shows what it does and
+   * where it comes from, in a tooltip under it.
+   */
   private bonusRows(): Content {
+    const { scene } = this;
     const { state, k } = this.options;
     const p = (length: number) => px(length, k);
     const rows = activeBonuses(state);
@@ -350,89 +353,144 @@ export class GoalPanel {
           none.setPosition(left + Math.floor((width - none.width) / 2), top),
       };
     }
-    const columnWidth = p((WIDTH - 2 * PAD - COLUMN_GAP) / 2);
-    const gap = p(ROW_GAP);
-    const columns = (['shop', 'dig'] as const).map((group) => {
-      const heading = this.text(t(`bonus.${group}`), 12, PAPER.red);
+    const width = p(LIST_WIDTH);
+    const icon = p(ICON);
+    const rowHeight = p(ROW_HEIGHT);
+    const objects: Phaser.GameObjects.GameObject[] = [];
+    // [object, x, y] inside the list, made absolute by place().
+    const at: [Phaser.GameObjects.Components.Transform, number, number][] = [];
+    const tip = this.tooltip(width);
+    let y = 0;
+    for (const group of ['shop', 'dig'] as const) {
       const groupRows = rows.filter((row) => row.group === group);
-      const built = groupRows.map((row) => {
+      if (groupRows.length === 0) continue;
+      if (y > 0) y += p(10);
+      const heading = this.text(t(`bonus.${group}`), 10, PAPER.red);
+      objects.push(heading);
+      at.push([heading, 0, y]);
+      y += Math.ceil(heading.height) + p(6);
+      for (const row of groupRows) {
+        const rowY = y;
+        const highlight = scene.add
+          .rectangle(0, 0, width, rowHeight, PAPER.label, 0)
+          .setOrigin(0);
+        const image = statIcon(scene, row.stat, icon);
         const label = this.text(row.label, 10, PAPER.value);
         const total = this.text(row.total, 10, PAPER.red);
-        const sources = this.text(row.sources, 10, PAPER.label)
-          .setMaxWidth(
-            Math.max(p(60), columnWidth - label.width - total.width - 3 * gap),
-          )
-          .setRightAlign();
-        const what = this.text(row.what, 10, PAPER.label).setMaxWidth(
-          columnWidth,
+        const middle = (h: number) => rowY + Math.floor((rowHeight - h) / 2);
+        objects.push(highlight, image, label, total);
+        at.push(
+          [highlight, 0, rowY],
+          [image, p(4), middle(icon)],
+          [label, p(4) + icon + p(10), middle(label.height)],
+          [total, width - p(6) - Math.ceil(total.width), middle(total.height)],
         );
-        const top = Math.ceil(
-          Math.max(label.height, total.height, sources.height),
-        );
-        return {
-          label,
-          total,
-          sources,
-          what,
-          top,
-          height: top + p(2) + Math.ceil(what.height),
+        highlight.setInteractive();
+        const show = () => {
+          highlight.setFillStyle(PAPER.label, 0.18);
+          tip.show(
+            row.what,
+            t('bonus.fromLine', { sources: row.sources }),
+            highlight.x,
+            highlight.y + rowHeight,
+          );
         };
-      });
-      const none =
-        built.length === 0
-          ? this.text(t('bonus.groupNone'), 10, PAPER.label)
-          : null;
-      const headingHeight = Math.ceil(heading.height) + p(10);
-      const height =
-        headingHeight +
-        (none
-          ? Math.ceil(none.height)
-          : built.reduce((sum, row) => sum + row.height, 0) +
-            p(ROWS_GAP) * (built.length - 1));
-      return { heading, built, none, headingHeight, height };
-    });
+        const hide = () => {
+          highlight.setFillStyle(PAPER.label, 0);
+          tip.hide();
+        };
+        highlight.on('pointerover', show);
+        highlight.on('pointerdown', show);
+        highlight.on('pointerout', hide);
+        y += rowHeight + p(2);
+      }
+    }
+    const hint = this.text(
+      t(isTouchDevice() ? 'bonus.tap' : 'bonus.hover'),
+      10,
+      PAPER.label,
+    );
+    y += p(10);
+    objects.push(hint, tip.root);
+    at.push([hint, Math.floor((width - hint.width) / 2), y]);
+    y += Math.ceil(hint.height);
     return {
-      height: Math.max(...columns.map((column) => column.height)),
-      objects: columns.flatMap((column) => [
-        column.heading,
-        ...(column.none ? [column.none] : []),
-        ...column.built.flatMap((row) => [
-          row.label,
-          row.sources,
-          row.total,
-          row.what,
-        ]),
-      ]),
-      place: (left, top) => {
-        columns.forEach((column, i) => {
-          const x = left + i * (columnWidth + p(COLUMN_GAP));
-          column.heading.setPosition(x, top);
-          let rowY = top + column.headingHeight;
-          column.none?.setPosition(x, rowY);
-          for (const row of column.built) {
-            const y = Math.round(rowY);
-            row.label.setPosition(x, y);
-            // Right-aligned against the total, clear of the label.
-            row.sources.setPosition(
-              x +
-                columnWidth -
-                Math.ceil(row.total.width) -
-                gap -
-                Math.ceil(row.sources.width),
-              y,
-            );
-            row.total.setPosition(
-              x + columnWidth - Math.ceil(row.total.width),
-              y,
-            );
-            row.what.setPosition(x, y + row.top + p(2));
-            rowY += row.height + p(ROWS_GAP);
-          }
-        });
+      height: y,
+      objects,
+      place: (left, top, areaWidth) => {
+        const x0 = left + Math.floor((areaWidth - width) / 2);
+        for (const [object, x, objectY] of at) {
+          object.setPosition(x0 + x, top + objectY);
+        }
       },
     };
   }
+
+  /** The bonus rows' tooltip: a small paper ticket with two lines. */
+  private tooltip(width: number) {
+    const { scene } = this;
+    const { k } = this.options;
+    const p = (length: number) => px(length, k);
+    const paper = scene.add.graphics();
+    const what = this.text('', 10, PAPER.value).setMaxWidth(width - p(20));
+    const from = this.text('', 10, PAPER.label).setMaxWidth(width - p(20));
+    const root = scene.add
+      .container(0, 0, [paper, what, from])
+      .setVisible(false);
+    return {
+      root,
+      show: (whatText: string, fromText: string, x: number, y: number) => {
+        what.setText(whatText).setPosition(p(10), p(7));
+        from
+          .setText(fromText)
+          .setPosition(p(10), p(7) + Math.ceil(what.height) + p(3));
+        const w = Math.ceil(Math.max(what.width, from.width)) + p(20);
+        const h = Math.ceil(what.height + from.height) + p(17);
+        paper.clear();
+        drawTicket(paper, 0, 0, w, h, k, TIP_WEIGHT);
+        root.setPosition(x + p(30), y + p(2)).setVisible(true);
+      },
+      hide: () => root.setVisible(false),
+    };
+  }
 }
+
+/** A bonus's icon: its upgrade's, its event's, or coins for tips. */
+function statIcon(
+  scene: Phaser.Scene,
+  stat: ModifierStat,
+  size: number,
+): Phaser.GameObjects.Image | Phaser.GameObjects.Graphics {
+  const art = STAT_ICONS[stat];
+  if (typeof art === 'string') {
+    return scene.add.image(0, 0, art).setOrigin(0).setDisplaySize(size, size);
+  }
+  const graphics = scene.add.graphics();
+  const unit = Math.max(1, Math.floor(size / art.size));
+  const offset = Math.floor((size - unit * art.size) / 2);
+  drawPixelIcon(graphics, art, offset, offset, unit);
+  return graphics;
+}
+
+/** Upgrade textures (art/upgradeIcons.ts) or pixel icons, per stat. */
+const STAT_ICONS: Record<ModifierStat, string | PixelIcon> = {
+  customersPerDay: 'upgrade-lights',
+  priceTolerance: 'upgrade-velvet',
+  tipChance: SHOP_ICONS.coins,
+  collectorWeight: 'upgrade-cabinet',
+  touristWeight: DAILY_EVENT_ICONS.festival,
+  displaySlots: 'upgrade-shelf',
+  cleaning: 'upgrade-cleaning',
+  appraisal: 'upgrade-appraisal',
+  bagSlots: 'upgrade-bag',
+  runSeconds: 'upgrade-battery',
+  detectorDepthCm: 'upgrade-coil',
+  detectorRadius: 'upgrade-coil',
+  shovelAccuracy: 'upgrade-shovel',
+  rareFinds: DAILY_EVENT_ICONS['lucky-ground'],
+  groundHardness: DAILY_EVENT_ICONS.rain,
+  tidalTargets: DAILY_EVENT_ICONS['low-tide'],
+};
 
 /** A page's texts: their height, and where they go once the paper is sized. */
 interface Content {

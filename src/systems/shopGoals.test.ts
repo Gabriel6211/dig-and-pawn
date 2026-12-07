@@ -21,7 +21,7 @@ import {
   isGoalDone,
   perkLevelsText,
   perkName,
-  perkPips,
+  perkProgress,
   perkPointsText,
   SHOP_GOAL_KINDS,
   justLeveledUp,
@@ -297,14 +297,17 @@ describe('perk texts', () => {
   it('count points toward the next level', () => {
     const state = createNewGame();
     const [one, two, three] = SHOP_PERK_LEVELS;
-    expect(perkPips(state, 'goodName')).toEqual({ points: 0, of: one });
+    expect(perkProgress(state, 'goodName')).toEqual({ points: 0, of: one });
     state.perkPoints.friendlyShop = two;
-    expect(perkPips(state, 'friendlyShop')).toEqual({ points: two, of: three });
+    expect(perkProgress(state, 'friendlyShop')).toEqual({
+      points: two,
+      of: three,
+    });
     expect(perkPointsText(state, 'friendlyShop')).toBe(
       `${two}/${three} points to level 3`,
     );
     state.perkPoints.friendlyShop = 99;
-    expect(perkPips(state, 'friendlyShop')).toEqual({
+    expect(perkProgress(state, 'friendlyShop')).toEqual({
       points: three,
       of: three,
     });

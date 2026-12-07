@@ -67,6 +67,7 @@ const UNIT: Partial<Record<ModifierStat, string>> = {
 };
 
 export interface BonusRow {
+  stat: ModifierStat;
   group: BonusGroup;
   /** e.g. "Customers a day". */
   label: string;
@@ -127,6 +128,7 @@ export function activeBonuses(state: Readonly<GameState>): BonusRow[] {
     return [source, modifiers] as const;
   });
   return STAT_ORDER.filter((stat) => changes(total, stat)).map((stat) => ({
+    stat,
     group: SHOP_STATS.has(stat) ? 'shop' : 'dig',
     label: t(`bonus.${stat}`),
     what: t(`bonus.what.${stat}`),
