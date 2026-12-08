@@ -263,33 +263,18 @@ export function perkName(perk: ShopPerkId): string {
   return t(`perk.${perk}`);
 }
 
-/**
- * Where the goal's perk stands, e.g. "Good name 3/5" (points towards the
- * next level), or "Good name: top level".
- */
-export function perkProgressText(
-  state: Readonly<GameState>,
-  perk: ShopPerkId,
-): string {
-  const points = state.perkPoints[perk] ?? 0;
-  const next = nextLevelAt(points);
-  return next === null
-    ? t('perk.max', { perk: perkName(perk) })
-    : t('perk.progress', { perk: perkName(perk), points, next });
-}
-
 /** The goal in full, for the board's note: "Sell 1 item at a High price". */
 export function goalFullText(goal: Readonly<ShopGoal>): string {
   return t(`goal.full.${goal.kind}`, { count: goal.target });
 }
 
 /**
- * What the perk gives in all at a level, in words: "customers pay 16% more",
+ * What the perk gives in all at a level, in words: "Customers pay 16% more",
  * "2.3x as many collectors". Like getModifiers adds it up: "add" perks add
  * per level, "multiply" perks multiply per level.
  */
 export function perkBonusText(perk: ShopPerkId, level: number): string {
-  if (level === 0) return t('perk.short.none');
+  if (level === 0) return t('board.noBonus');
   switch (perk) {
     case 'wordOfMouth':
       return t('perk.short.wordOfMouth', {
@@ -307,38 +292,35 @@ export function perkBonusText(perk: ShopPerkId, level: number): string {
   }
 }
 
-/** Under the reward: "4/6 points to level 3", or the top level. */
-export function perkPointsText(
+/** "3 of 6 points to level 3", or "6 points, top level". */
+export function perkStatusText(
   state: Readonly<GameState>,
   perk: ShopPerkId,
 ): string {
   const points = state.perkPoints[perk] ?? 0;
   const next = nextLevelAt(points);
   return next === null
-    ? t('goal.pointsMax')
-    : t('goal.points', { points, next, level: perkLevel(points) + 1 });
+    ? t('board.statusMax', { points })
+    : t('board.status', { points, next, level: perkLevel(points) + 1 });
 }
 
-/** What the perk gives now: "Now: customers pay 8% more". */
+/** What the perk gives now: "Now: Customers pay 8% more". */
 export function perkNowText(
   state: Readonly<GameState>,
   perk: ShopPerkId,
 ): string {
   const level = perkLevel(state.perkPoints[perk] ?? 0);
-  const bonus = perkBonusText(perk, level);
-  return level >= SHOP_PERK_LEVELS.length
-    ? t('goal.perkTop', { bonus })
-    : t('goal.perkNow', { bonus });
+  return t('board.now', { bonus: perkBonusText(perk, level) });
 }
 
-/** What its next level gives, or null at the top: "At level 2: …". */
+/** What its next level gives, or null at the top: "Level 2: …". */
 export function perkNextText(
   state: Readonly<GameState>,
   perk: ShopPerkId,
 ): string | null {
   const level = perkLevel(state.perkPoints[perk] ?? 0);
   if (level >= SHOP_PERK_LEVELS.length) return null;
-  return t('goal.perkNext', {
+  return t('board.next', {
     level: level + 1,
     bonus: perkBonusText(perk, level + 1),
   });

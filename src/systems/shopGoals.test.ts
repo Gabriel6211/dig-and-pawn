@@ -22,7 +22,7 @@ import {
   perkNextText,
   perkNowText,
   perkName,
-  perkPointsText,
+  perkStatusText,
   SHOP_GOAL_KINDS,
   justLeveledUp,
   possibleGoals,
@@ -276,9 +276,9 @@ describe('recordGoalProgress', () => {
 describe('perk texts', () => {
   it('say in words what the perk gives now and at its next level', () => {
     const state = createNewGame();
-    expect(perkNowText(state, 'goodName')).toBe('Now: no bonus yet');
+    expect(perkNowText(state, 'goodName')).toBe('Now: No bonus yet');
     expect(perkNextText(state, 'goodName')).toBe(
-      `At level 1: customers pay ${Math.round(
+      `Level 1: Customers pay ${Math.round(
         SHOP_PERK_EFFECTS.goodName.add * 100,
       )}% more`,
     );
@@ -288,16 +288,16 @@ describe('perk texts', () => {
       'Now: 2.3x as many collectors',
     );
     expect(perkNextText(state, 'collectors')).toBe(
-      'At level 3: 3.4x as many collectors',
+      'Level 3: 3.4x as many collectors',
     );
     state.perkPoints.collectors = 99;
     expect(perkNowText(state, 'collectors')).toBe(
-      'Now: 3.4x as many collectors (top level)',
+      'Now: 3.4x as many collectors',
     );
     expect(perkNextText(state, 'collectors')).toBeNull();
     setLanguage('es');
     expect(perkNowText(state, 'collectors')).toBe(
-      'Ahora: 3,4 veces más coleccionistas (nivel máximo)',
+      'Ahora: 3,4x más coleccionistas',
     );
     setLanguage('en');
   });
@@ -306,11 +306,13 @@ describe('perk texts', () => {
     const state = createNewGame();
     const [, two, three] = SHOP_PERK_LEVELS;
     state.perkPoints.friendlyShop = two;
-    expect(perkPointsText(state, 'friendlyShop')).toBe(
-      `${two}/${three} points to level 3`,
+    expect(perkStatusText(state, 'friendlyShop')).toBe(
+      `${two} of ${three} points to level 3`,
     );
-    state.perkPoints.friendlyShop = 99;
-    expect(perkPointsText(state, 'friendlyShop')).toBe('Top level reached');
+    state.perkPoints.friendlyShop = three;
+    expect(perkStatusText(state, 'friendlyShop')).toBe(
+      `${three} points, top level`,
+    );
   });
 });
 
@@ -336,7 +338,7 @@ describe('goal text', () => {
   it('stays short in every language', () => {
     for (const language of Object.keys(LANGUAGES) as Language[]) {
       setLanguage(language);
-      const lines = [t('goal.none'), t('goal.done'), t('goal.noGoalToday')];
+      const lines = [t('goal.none'), t('goal.done'), t('board.noGoal')];
       const paragraphs: string[] = [];
       const state = createNewGame();
       for (const kind of SHOP_GOAL_KINDS) {
@@ -353,10 +355,10 @@ describe('goal text', () => {
         }
         paragraphs.push(t(`goal.how.${kind}`));
         const perk = GOAL_PERK[kind];
-        paragraphs.push(t('goal.rewardPoint', { perk: perkName(perk) }));
+        lines.push(perkName(perk));
         for (const points of [0, 1, 5, 99]) {
           state.perkPoints[perk] = points;
-          lines.push(perkPointsText(state, perk));
+          lines.push(perkStatusText(state, perk));
           paragraphs.push(
             perkNowText(state, perk),
             perkNextText(state, perk) ?? '',

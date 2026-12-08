@@ -51,35 +51,18 @@ export function getModifiers(
   upgrades: readonly UpgradeDef[] = UPGRADES,
 ): Modifiers {
   const total: Modifiers = { ...NO_MODIFIERS };
-  for (const effects of Object.values(bonusSources(state, upgrades))) {
-    applyEffects(total, effects);
+  for (const id of state.purchasedUpgradeIds) {
+    const upgrade = upgrades.find((u) => u.id === id);
+    if (!upgrade) continue; // an upgrade removed from the game: ignore it
+    applyEffects(total, upgrade.effects);
   }
+  applyEffects(total, completedSetEffects(state));
+  applyEffects(total, perkEffects(state));
+  applyEffects(total, todaysEvent(state)?.effects ?? []);
   return total;
 }
 
-/** Where a bonus comes from (the board's Bonuses page, E9). */
-export type BonusSource = 'upgrades' | 'sets' | 'perks' | 'event';
-
-/** Every effect the player has now, by where it comes from. */
-export function bonusSources(
-  state: Readonly<GameState>,
-  upgrades: readonly UpgradeDef[] = UPGRADES,
-): Record<BonusSource, readonly Modifier[]> {
-  return {
-    upgrades: state.purchasedUpgradeIds.flatMap(
-      // An upgrade removed from the game: ignore it.
-      (id) => upgrades.find((u) => u.id === id)?.effects ?? [],
-    ),
-    sets: completedSetEffects(state),
-    perks: perkEffects(state),
-    event: todaysEvent(state)?.effects ?? [],
-  };
-}
-
-export function applyEffects(
-  total: Modifiers,
-  effects: readonly Modifier[],
-): void {
+function applyEffects(total: Modifiers, effects: readonly Modifier[]): void {
   for (const effect of effects) {
     if ('add' in effect) total[effect.stat] += effect.add;
     else total[effect.stat] *= effect.multiply;

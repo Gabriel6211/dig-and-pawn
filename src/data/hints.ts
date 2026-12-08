@@ -251,9 +251,9 @@ export const HINTS: readonly HintDef[] = [
     id: 'board',
     screen: 'Shop',
     later: true,
-    text: 'This is the notice board. Each day it offers a goal: reach it for a point toward a perk that lasts forever. Its Bonuses page shows everything that helps you. Click it to see.',
+    text: 'This is the notice board. Each day it offers a goal: reach it for a point toward a perk that lasts forever. Its Perks page shows what your goals have earned. Click it to see.',
     touchText:
-      'This is the notice board. Each day it offers a goal: reach it for a point toward a perk that lasts forever. Its Bonuses page shows everything that helps you. Tap it to see.',
+      'This is the notice board. Each day it offers a goal: reach it for a point toward a perk that lasts forever. Its Perks page shows what your goals have earned. Tap it to see.',
     anchor: 'board',
     side: 'below',
     guided: true,
