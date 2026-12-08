@@ -29,6 +29,7 @@ import { setLanguage } from './i18n';
 import { gameStore } from './systems/gameStore';
 import { computeViewport } from './systems/scaling';
 import { watchCursor } from './ui/clickable';
+import { watchFullscreen } from './ui/fullscreen';
 import { applyPixelCursor } from './ui/cursor';
 import { watchPointerType } from './ui/touch';
 
@@ -141,6 +142,7 @@ window.addEventListener('resize', fitWindow);
 window.addEventListener('orientationchange', fitWindow);
 window.visualViewport?.addEventListener('resize', fitWindow);
 watchPointerType(); // touch or mouse? (M1, see ui/touch.ts)
+watchFullscreen(); // phones: the first tap hides the address bar (ui/fullscreen.ts)
 watchBrowser(game); // rotate screen, pause when hidden, iPhone audio (M1)
 
 // Autosave (scene changes also save, see scenes/transition.ts):

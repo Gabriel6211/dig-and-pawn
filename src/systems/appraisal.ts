@@ -2,28 +2,34 @@
  * Appraisal (E5): what the player can tell about an item's value. Pure rules,
  * no Phaser, so they're tested in appraisal.test.ts.
  *
- * Common and uncommon items show their value (C8). Rare-or-better items show
- * "Value ???" until the player buys Appraisal 1, then an estimated range like
- * "$40-$95". The range always contains the
+ * Every item shows "Value ???" until the player buys its rarity's Price Guide
+ * (E11): level 1 shows a rough range like "$40-$88", level 2 a close one and
+ * level 3 the exact value. The range always contains the
  * real value, but not in the middle: each item keeps one fixed spot inside it
  * (picked from its uid), so the midpoint doesn't give the value away. The
- * range narrows around that spot with Appraisal levels 2+ and with every sale
+ * range narrows around that spot with the guide's level and with every sale
  * of that kind of item, so a narrower range always sits inside the wider one.
- * A paid expert appraisal reveals one item's exact value.
+ * A paid expert appraisal reveals one item's exact value, once the player
+ * owns the Call an Expert skill (off Appraisal 1).
  */
 import { t } from '../i18n';
 import {
-  APPRAISAL_BASE_WIDTH,
-  APPRAISAL_LEVEL_NARROWING,
   APPRAISAL_MAX_SALES,
   APPRAISAL_MIN_WIDTH,
   APPRAISAL_SALE_NARROWING,
   EXPERT_APPRAISAL_FEE,
   MIN_ITEM_VALUE,
+  PRICE_GUIDE_WIDTH,
 } from '../data/balance';
 import { ITEMS } from '../data/items';
 import type { ItemDef, ItemInstance } from '../types/items';
-import { isAutoPriced, isValueKnown } from './pricing';
+import {
+  guideLevel,
+  isValueKnown,
+  NO_GUIDE,
+  priceGuide,
+  type PriceGuide,
+} from './pricing';
 import { stableFraction } from './rng';
 import type { GameState } from './state';
 import { getModifiers } from './upgrades';
@@ -36,17 +42,14 @@ export type Estimate =
   | { kind: 'unknown' };
 
 /**
- * How wide the range is, as a fraction of the real value: APPRAISAL_BASE_WIDTH
- * made 30% narrower per narrowing level (Appraisal levels after the first,
- * which only unlocks ranges) and 10% narrower per sale (up to
+ * How wide the range is, as a fraction of the real value: PRICE_GUIDE_WIDTH
+ * for the guide level (1 rough, 2 close), 10% narrower per sale (up to
  * APPRAISAL_MAX_SALES), never below APPRAISAL_MIN_WIDTH.
  */
-export function rangeWidth(appraisalLevel: number, sold: number): number {
+export function rangeWidth(guide: 1 | 2, sold: number): number {
   const sales = Math.min(Math.max(0, sold), APPRAISAL_MAX_SALES);
   const width =
-    APPRAISAL_BASE_WIDTH *
-    (1 - APPRAISAL_LEVEL_NARROWING) ** Math.max(0, appraisalLevel) *
-    (1 - APPRAISAL_SALE_NARROWING) ** sales;
+    PRICE_GUIDE_WIDTH[guide - 1] * (1 - APPRAISAL_SALE_NARROWING) ** sales;
   return Math.max(APPRAISAL_MIN_WIDTH, width);
 }
 
@@ -65,12 +68,12 @@ export function rangeSpot(item: ItemInstance): number {
  */
 export function valueRange(
   item: ItemInstance,
-  appraisalLevel: number,
+  guide: 1 | 2,
   sold: number,
   defs: readonly ItemDef[] = ITEMS,
 ): { low: number; high: number } {
   const value = estimatedValue(item, defs);
-  const width = rangeWidth(appraisalLevel, sold);
+  const width = rangeWidth(guide, sold);
   const spot = rangeSpot(item);
   return {
     low: Math.max(MIN_ITEM_VALUE, Math.floor(value * (1 - width * spot))),
@@ -84,29 +87,27 @@ export function estimateFor(
   item: ItemInstance,
   defs: readonly ItemDef[] = ITEMS,
 ): Estimate {
-  if (isValueKnown(item, defs)) {
+  const guide = priceGuide(state);
+  if (isValueKnown(item, guide, defs)) {
     return { kind: 'exact', value: estimatedValue(item, defs) };
   }
-  // Appraisal 1 unlocks ranges; each level after it narrows them.
-  const level = getModifiers(state).appraisal;
+  // Price Guide level 1 shows a rough range, level 2 a close one (E11).
+  const level = guideLevel(item, guide, defs);
   if (level < 1) return { kind: 'unknown' };
   const sold = state.priceBook[item.defId]?.sold ?? 0;
-  return { kind: 'range', ...valueRange(item, level - 1, sold, defs) };
+  return {
+    kind: 'range',
+    ...valueRange(item, level >= 2 ? 2 : 1, sold, defs),
+  };
 }
 
-/** The estimate as text: "Value ~$12", "Value $140" (appraised) or "Est. $40-$95". */
-export function estimateText(
-  estimate: Estimate,
-  item: ItemInstance,
-  defs: readonly ItemDef[] = ITEMS,
-): string {
+/** The estimate as text: "Value ???", "Est. $40-$95" or "Value $140". */
+export function estimateText(estimate: Estimate): string {
   if (estimate.kind === 'unknown') return t('estimate.unknown');
   if (estimate.kind === 'range') {
     return t('estimate.range', { low: estimate.low, high: estimate.high });
   }
-  return isAutoPriced(item, defs)
-    ? t('estimate.auto', { value: estimate.value })
-    : t('estimate.exact', { value: estimate.value });
+  return t('estimate.exact', { value: estimate.value });
 }
 
 /**
@@ -123,16 +124,23 @@ export function estimateGuess(estimate: Estimate): number | null {
 /** What an expert charges to appraise this item, or null if it can't be appraised. */
 export function expertFee(
   item: ItemInstance,
+  guide: PriceGuide = NO_GUIDE,
   defs: readonly ItemDef[] = ITEMS,
 ): number | null {
-  if (isValueKnown(item, defs)) return null;
+  if (isValueKnown(item, guide, defs)) return null;
   const def = defs.find((d) => d.id === item.defId);
   if (!def) throw new Error(`expertFee: unknown item id "${item.defId}"`);
   return EXPERT_APPRAISAL_FEE[def.rarity];
 }
 
+/** True once the player owns Call an Expert, so the shop offers expert appraisals. */
+export function canCallExpert(state: Readonly<GameState>): boolean {
+  return getModifiers(state).expertAppraisal > 0;
+}
+
 /** Why an item can't be appraised, or null when it can. */
-export type AppraiseProblem = 'not-found' | 'known' | 'not-enough-money';
+export type AppraiseProblem =
+  'locked' | 'not-found' | 'known' | 'not-enough-money';
 
 /**
  * Pays an expert to appraise a backroom item: takes the fee and marks the item
@@ -144,9 +152,10 @@ export function expertAppraise(
   uid: string,
   defs: readonly ItemDef[] = ITEMS,
 ): AppraiseProblem | null {
+  if (!canCallExpert(state)) return 'locked';
   const item = state.backroom.find((i) => i.uid === uid);
   if (!item) return 'not-found';
-  const fee = expertFee(item, defs);
+  const fee = expertFee(item, priceGuide(state), defs);
   if (fee === null) return 'known';
   if (state.money < fee) return 'not-enough-money';
   state.money -= fee;

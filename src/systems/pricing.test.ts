@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ItemInstance } from '../types/items';
 import {
   cleanNotes,
+  NO_GUIDE,
   notebookLines,
   notebookVerdict,
   quickPrices,
@@ -19,6 +20,15 @@ const item = (uid: string, defId: string, condition = 100): ItemInstance => ({
   foundDay: 1,
 });
 
+/** Every Price Guide at level 3: every value shows (E11). */
+const KNOWS_ALL = {
+  common: 3,
+  uncommon: 3,
+  rare: 3,
+  epic: 3,
+  legendary: 3,
+};
+
 // gold-chain: rare, base 20 → $100 mint, $52 at condition 65.
 const chain = item('c', 'gold-chain');
 
@@ -35,15 +45,29 @@ describe('reactionFor', () => {
 });
 
 describe('startingPrice', () => {
-  it('prices common and uncommon items at their value', () => {
-    expect(startingPrice(item('q', 'quarter'), undefined)).toBe(3);
+  it('prices items at their value once their Price Guide is at 3 (E11)', () => {
+    expect(startingPrice(item('q', 'quarter'), undefined, KNOWS_ALL)).toBe(3);
     // A worn silver ring: $24 × 0.524 = $12.58 → $13.
-    expect(startingPrice(item('s', 'silver-ring', 65), undefined)).toBe(13);
+    expect(
+      startingPrice(item('s', 'silver-ring', 65), undefined, KNOWS_ALL),
+    ).toBe(13);
+    // An appraised item shows its value without the guide.
+    expect(
+      startingPrice({ ...item('q', 'quarter'), appraised: true }, undefined),
+    ).toBe(3);
   });
 
-  it('leaves rare and better unpriced', () => {
+  it('leaves items unpriced while their value is hidden, commons too', () => {
     expect(startingPrice(chain, undefined)).toBe(0);
     expect(startingPrice(item('e', 'spanish-escudo'), {})).toBe(0);
+    expect(startingPrice(item('q', 'quarter'), undefined)).toBe(0);
+    // Price Guide 2 is a close range, not the value.
+    expect(
+      startingPrice(item('q', 'quarter'), undefined, {
+        ...NO_GUIDE,
+        common: 2,
+      }),
+    ).toBe(0);
   });
 
   it('uses your last price for that kind of item first', () => {
@@ -168,15 +192,17 @@ describe('cleanNotes', () => {
 });
 
 describe('quickPrices', () => {
-  it('uses a share of the value for common and uncommon items', () => {
+  it('uses a share of the value when the value is known', () => {
     // silver-ring: uncommon, $24.
-    expect(quickPrices(item('s', 'silver-ring'), undefined)).toEqual({
+    expect(
+      quickPrices(item('s', 'silver-ring'), undefined, 0, KNOWS_ALL),
+    ).toEqual({
       bargain: 19,
       fair: 25,
       high: 31,
     });
     // Never below $1, even on a $3 quarter.
-    expect(quickPrices(item('q', 'quarter'), undefined)).toEqual({
+    expect(quickPrices(item('q', 'quarter'), undefined, 0, KNOWS_ALL)).toEqual({
       bargain: 2,
       fair: 3,
       high: 4,
@@ -204,8 +230,9 @@ describe('quickPrices', () => {
 
 describe('valuePercent', () => {
   it('shows the price as a share of the value only when the value is shown', () => {
-    expect(valuePercent(item('s', 'silver-ring'), 24)).toBe(100);
-    expect(valuePercent(item('s', 'silver-ring'), 30)).toBe(125);
+    expect(valuePercent(item('s', 'silver-ring'), 24, KNOWS_ALL)).toBe(100);
+    expect(valuePercent(item('s', 'silver-ring'), 30, KNOWS_ALL)).toBe(125);
+    expect(valuePercent(item('s', 'silver-ring'), 24)).toBeNull();
     expect(valuePercent(chain, 100)).toBeNull();
   });
 });

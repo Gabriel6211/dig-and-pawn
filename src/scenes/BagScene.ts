@@ -6,6 +6,7 @@ import { formatTime } from '../systems/run';
 import { estimateFor, estimateGuess } from '../systems/appraisal';
 import { gameStore } from '../systems/gameStore';
 import { makeClickable } from '../ui/clickable';
+import type { ItemInstance } from '../types/items';
 import { TapPeek } from '../ui/tapPeek';
 import type { Button } from '../ui/Button';
 import { COLORS } from '../ui/colors';
@@ -13,7 +14,8 @@ import { ITEM_SLOT_SIZE, ItemSlot, itemSlotScale } from '../ui/itemArt';
 import { cardSize, createItemCard, itemDefOf } from '../ui/itemCard';
 import { createHeading, createMenuButton } from '../ui/menuStyle';
 import { blockFontFor, bodyFontFor } from '../ui/pixelFont';
-import { px, safeArea, uiScale } from './layout';
+import { sceneBand } from '../ui/hud';
+import { COMPACT_HEIGHT, COMPACT_WIDTH, px, sceneFit } from './layout';
 import { onLayout } from './resize';
 import { SceneKey, type BagData } from './sceneKeys';
 
@@ -39,8 +41,32 @@ const TEXT_ROW = 20;
 const CHOICE_GRACE_MS = 300;
 const WARNING_MS = 10_000;
 
+/**
+ * The phone layout (M4): the satchel fills the 480x224 phone box. In
+ * phone design pixels.
+ */
+const PHONE = {
+  pad: 10,
+  flap: 34,
+  contentTop: 42,
+  buttonHeight: 28,
+  /** Biggest pocket, so a small bag doesn't fill the screen. */
+  maxSlot: 44,
+  /** The item card beside the pockets, at this share of its size. */
+  card: 0.8,
+  /** The satchel's handle and seams, at this share of the scale. */
+  satchel: 0.6,
+};
+
 /** The design sizes above, scaled by UI scale `k` to whole pixels. */
-function scaledSizes(k: number, bagSize: number, choosing: boolean) {
+function scaledSizes(
+  k: number,
+  bagSize: number,
+  choosing: boolean,
+  /** On a phone: the room under the top band, in game pixels (else null). */
+  phoneRoom: number | null = null,
+) {
+  if (phoneRoom !== null) return phoneSizes(k, bagSize, choosing, phoneRoom);
   const pad = px(PAD, k);
   // A small bag has big pockets, so it doesn't look empty.
   const columns = bagSize <= 6 ? 3 : 4;
@@ -74,6 +100,74 @@ function scaledSizes(k: number, bagSize: number, choosing: boolean) {
     buttonHeight,
     textRow,
     cardHeight: card.height,
+    flap: px(FLAP, k),
+    satchelK: k,
+    cardK: k,
+    titleCap: 14,
+    /** The new find gets a pocket of its own (phone layout only). */
+    pockets: bagSize,
+  };
+}
+
+/**
+ * The phone bag (M4): two stacked cards don't fit 224 px, so the new find
+ * of the full-bag choice is a pocket at the end of the grid instead, and the
+ * one card beside the grid shows whichever pocket is selected.
+ */
+function phoneSizes(
+  k: number,
+  bagSize: number,
+  choosing: boolean,
+  room: number,
+) {
+  const p = (n: number) => px(n, k);
+  const pad = p(PHONE.pad);
+  const pockets = bagSize + (choosing ? 1 : 0);
+  const columns = pockets <= 6 ? 3 : pockets <= 8 ? 4 : 5;
+  const rows = Math.ceil(pockets / columns);
+  const satchelK = k * PHONE.satchel;
+  const panelWidth = p(COMPACT_WIDTH);
+  // Under the top band: the money and pause stay visible above it.
+  const panelHeight = Math.min(p(COMPACT_HEIGHT), room);
+  const contentTop = p(PHONE.contentTop);
+  const buttonHeight = p(PHONE.buttonHeight);
+  const slotGap = p(SLOT_GAP / 2);
+  const cardK = k * PHONE.card;
+  const card = cardSize(cardK);
+  // The pockets get what's left beside the card, and above the button.
+  const gridRoomX = panelWidth - 3 * pad - card.width;
+  const gridRoomY = panelHeight - contentTop - pad - buttonHeight - slotGap * 2;
+  const fits = Math.min(
+    Math.floor((gridRoomX + slotGap) / columns) - slotGap,
+    Math.floor((gridRoomY + slotGap) / rows) - slotGap,
+    p(PHONE.maxSlot),
+  );
+  // Item art only scales by whole numbers (docs/ART.md).
+  const slotScale = Math.max(1, Math.floor(fits / ITEM_SLOT_SIZE));
+  const slot = ITEM_SLOT_SIZE * slotScale;
+  const gridWidth = columns * (slot + slotGap) - slotGap;
+  const gridHeight = rows * (slot + slotGap) - slotGap;
+  const buttonTop = gridHeight + 2 * slotGap;
+  return {
+    columns,
+    slotScale,
+    contentHeight: panelHeight - contentTop - pad,
+    buttonTop,
+    pad,
+    slot,
+    slotGap,
+    gridWidth,
+    panelWidth,
+    panelHeight,
+    contentTop,
+    buttonHeight,
+    textRow: p(TEXT_ROW * 0.8),
+    cardHeight: card.height,
+    flap: p(PHONE.flap),
+    satchelK,
+    cardK,
+    titleCap: 10,
+    pockets,
   };
 }
 
@@ -120,6 +214,9 @@ export class BagScene extends Phaser.Scene {
    */
   private k = 1;
   private size = scaledSizes(1, 6, false);
+  /** The phone layout (M4, see phoneSizes). */
+  private compact = false;
+  private tooltipLabel!: Phaser.GameObjects.BitmapText;
 
   constructor() {
     super(SceneKey.Bag);
@@ -144,14 +241,22 @@ export class BagScene extends Phaser.Scene {
   }
 
   create(): void {
-    const k = uiScale(this.scale.width, this.scale.height);
+    const fit = sceneFit(this);
+    const k = fit.k;
     this.k = k;
-    const size = scaledSizes(k, this.bag.size, this.choosing);
+    this.compact = fit.compact;
+    const band = sceneBand(this);
+    const size = scaledSizes(
+      k,
+      this.bag.size,
+      this.choosing,
+      fit.compact ? this.scale.height - band.height - band.margin : null,
+    );
     this.size = size;
     const { pad, slot, gridWidth, panelHeight } = size;
     const dim = this.add.rectangle(0, 0, 1, 1, COLORS.shade, 0.55).setOrigin(0);
     const panel = this.add.graphics();
-    drawSatchel(panel, size.panelWidth, panelHeight, px(FLAP, k), k);
+    drawSatchel(panel, size.panelWidth, panelHeight, size.flap, size.satchelK);
     this.pockets = this.add.graphics();
     const font = bodyFontFor(10 * k);
     const text = (value = '', tint: number = COLORS.text) =>
@@ -167,13 +272,13 @@ export class BagScene extends Phaser.Scene {
             count: this.bag.items.length,
             size: this.bag.size,
           }),
-      14,
+      size.titleCap,
       k,
       COLORS.gold,
     );
     this.timeText = text().setOrigin(1, 0);
     if (this.choosing) this.timeText.setText(t('bag.chooseHint'));
-    this.itemSlots = Array.from({ length: this.bag.size }, () =>
+    this.itemSlots = Array.from({ length: size.pockets }, () =>
       new ItemSlot(this, 0, 0).setScale(size.slotScale),
     );
     this.emptyText = text(t('bag.emptyPocket'), COLORS.text);
@@ -181,19 +286,23 @@ export class BagScene extends Phaser.Scene {
       this.choosing ? t('bag.dropThis') : '',
       COLORS.text,
     );
+    this.tooltipLabel = tooltipLabel;
     const panelWidth = size.panelWidth;
 
     // The new item, shown above the tooltip during the full-bag choice.
     let newLabel: Phaser.GameObjects.BitmapText | null = null;
     let newCard: Phaser.GameObjects.Container | null = null;
     if (this.bagData.newItem) {
-      newLabel = text(t('bag.newFind'), COLORS.gold);
-      newCard = createItemCard(this, this.bagData.newItem, k);
+      // The phone shows the new find in a pocket of its own instead.
+      if (!fit.compact) {
+        newLabel = text(t('bag.newFind'), COLORS.gold);
+        newCard = createItemCard(this, this.bagData.newItem, k);
+      }
       this.footer = createMenuButton(this, 0, 0, k, {
         label: t('bag.discardNew'),
         look: 'danger',
         width: gridWidth / k,
-        height: BUTTON_HEIGHT,
+        height: size.buttonHeight / k,
         cap: 12,
         onClick: () => this.choose(this.bag.size),
       });
@@ -204,7 +313,7 @@ export class BagScene extends Phaser.Scene {
         label: t('bag.close'),
         look: 'paper',
         width: gridWidth / k,
-        height: BUTTON_HEIGHT,
+        height: size.buttonHeight / k,
         cap: 12,
         onClick: () => this.close(this.bag),
       });
@@ -215,10 +324,13 @@ export class BagScene extends Phaser.Scene {
 
     // One invisible hit box per slot: hover selects (and shows the tooltip),
     // click picks it in the full-bag choice. Touch: tap, then tap again.
-    const zones = Array.from({ length: this.bag.size }, (_, i) => {
+    // On a phone the last zone is the new find's pocket: picking it
+    // discards the new find, like the button.
+    const zones = Array.from({ length: size.pockets }, (_, i) => {
       const zone = this.add.zone(0, 0, slot, slot).setOrigin(0);
       makeClickable(zone, {
-        when: () => this.choosing && i < this.bag.items.length,
+        when: () =>
+          this.choosing && (i < this.bag.items.length || i === this.bag.size),
         onClick: (pointer) => {
           if (!this.isFresh(pointer.event?.timeStamp)) return;
           if (this.peek.tap(pointer, i)) this.choose(i);
@@ -232,16 +344,18 @@ export class BagScene extends Phaser.Scene {
 
     onLayout(this, (width, height) => {
       dim.setSize(width, height);
-      const safe = safeArea(width, height, k);
+      const { safe } = sceneFit(this);
       const x = safe.x + Math.floor((safe.width - panelWidth) / 2);
-      const y =
-        safe.y +
-        Math.floor((safe.height - panelHeight + px(SATCHEL_HANDLE, k)) / 2);
+      const handle = px(SATCHEL_HANDLE, size.satchelK);
+      // On a phone it hangs under the top band (its handle behind it).
+      const y = this.compact
+        ? sceneBand(this).height
+        : safe.y + Math.floor((safe.height - panelHeight + handle) / 2);
       panel.setPosition(x, y);
-      const flapMiddle = y + px(FLAP / 2, k);
+      const flapMiddle = y + Math.floor(size.flap / 2);
       title.setPosition(
         x + pad,
-        flapMiddle - Math.floor(blockFontFor(14 * k).height / 2),
+        flapMiddle - Math.floor(blockFontFor(size.titleCap * k).height / 2),
       );
       this.timeText.setPosition(
         x + panelWidth - pad,
@@ -259,12 +373,15 @@ export class BagScene extends Phaser.Scene {
         this.gridY + size.buttonTop + Math.floor(size.buttonHeight / 2),
       );
 
-      const right = this.gridX + gridWidth + pad;
+      const right = this.compact
+        ? x + panelWidth - pad - cardSize(size.cardK).width
+        : this.gridX + gridWidth + pad;
       const { textRow } = size;
       // Looking in the bag, the one card is centred beside the pockets.
-      let top = this.choosing
-        ? this.gridY
-        : this.gridY + Math.floor((size.contentHeight - size.cardHeight) / 2);
+      let top =
+        this.choosing && !this.compact
+          ? this.gridY
+          : this.gridY + Math.floor((size.contentHeight - size.cardHeight) / 2);
       if (newLabel && newCard) {
         newLabel.setPosition(right, top);
         newCard.setPosition(right, top + textRow);
@@ -273,6 +390,14 @@ export class BagScene extends Phaser.Scene {
       tooltipLabel.setPosition(right, top);
       this.tooltipX = right;
       this.tooltipY = this.choosing ? top + textRow : top;
+      if (this.compact && this.choosing) {
+        // One label and one card, centred beside the pockets.
+        const block = textRow + size.cardHeight;
+        tooltipLabel.setY(
+          this.gridY + Math.floor((size.contentHeight - block) / 2),
+        );
+        this.tooltipY = tooltipLabel.y + textRow;
+      }
       this.emptyText.setPosition(right + px(12, k), this.tooltipY + px(12, k));
       this.redraw();
     });
@@ -408,9 +533,9 @@ export class BagScene extends Phaser.Scene {
   /** Draws every slot (the selected one lit up) and the tooltip card. */
   private redraw(): void {
     this.pockets.clear();
-    for (let i = 0; i < this.bag.size; i++) {
+    for (let i = 0; i < this.size.pockets; i++) {
       const { x, y } = this.slotPosition(i);
-      const item = this.bag.items[i];
+      const item = i < this.bag.size ? this.bag.items[i] : this.bagData.newItem;
       drawPocket(
         this.pockets,
         x,
@@ -428,9 +553,17 @@ export class BagScene extends Phaser.Scene {
 
     this.tooltip?.destroy();
     this.tooltip = null;
-    const item = this.bag.items[this.selected];
+    let item: ItemInstance | undefined = this.bag.items[this.selected];
+    if (this.compact && this.choosing) {
+      // The new find's pocket (or Discard) shows the new find.
+      const isNew = this.selected === this.bag.size;
+      if (isNew) item = this.bagData.newItem;
+      this.tooltipLabel
+        .setText(isNew ? t('bag.newFind') : t('bag.dropThis'))
+        .setTint(isNew ? COLORS.gold : COLORS.text);
+    }
     if (item) {
-      this.tooltip = createItemCard(this, item, this.k).setPosition(
+      this.tooltip = createItemCard(this, item, this.size.cardK).setPosition(
         this.tooltipX,
         this.tooltipY,
       );

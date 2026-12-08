@@ -123,32 +123,53 @@ export const FIRST_FIND_MIN_CONDITION = 75;
 // while it's inside the target zone; then the next, smaller zone appears ahead of it and the
 // cursor speeds up. Positions and widths are fractions of the bar (0 = left end, 1 = right).
 
-/** Steps per dig by the item's rarity: 3 for common, one more per rarity. */
-export const DIG_STEPS: Record<Rarity, number> = {
-  common: 3,
-  uncommon: 4,
-  rare: 5,
-  epic: 6,
-  legendary: 7,
+/**
+ * Steps per dig (P13): each item sets its own (`digSteps` in data/items.ts), inside its
+ * rarity's band here. Rarer items take a little longer on average, but each band shares
+ * its counts with the next ones, so a 7-step dig could be anything from common to rare and
+ * counting steps doesn't tell the tier. The Trained Eye perk shows it (tierCue in systems/dig.ts).
+ * A test checks every item sits in its band.
+ */
+export const DIG_STEPS_RANGE: Record<
+  Rarity,
+  readonly [min: number, max: number]
+> = {
+  common: [5, 7],
+  uncommon: [6, 8],
+  rare: [7, 9],
+  epic: [8, 10],
+  legendary: [9, 11],
 };
+
+/** The Steady Spade perk (P13) takes steps off every dig, but never below this many. */
+export const DIG_MIN_STEPS = 3;
 
 /** The first step's target zone, as a fraction of the dial (0.2 = a fifth of it). */
 export const DIG_FIRST_TARGET_WIDTH = 0.2;
 
-/** Each step's target is this times the last one: 0.85 makes it 15% smaller. */
-export const DIG_TARGET_SHRINK = 0.85;
+/**
+ * Each step's target is this times the last one: 0.93 makes it 7% smaller. 0.85 until P13
+ * made digs longer (up to 11 steps): at 0.85 the 11th zone was a sliver. Tuned with
+ * `npm run sim` together with DIG_SPEED_GROWTH and DIG_MIN_REACTION_DISTANCE.
+ */
+export const DIG_TARGET_SHRINK = 0.93;
 
 /** The first step's cursor speed, in laps of the dial per second (0.7 goes round in 1.4 s). */
 export const DIG_FIRST_SPEED = 0.7;
 
-/** Each step's cursor is this times faster than the last: 1.15 = 15% faster. */
-export const DIG_SPEED_GROWTH = 1.15;
+/**
+ * Each step's cursor is this times faster than the last: 1.07 = 7% faster (1.15 until P13,
+ * see DIG_TARGET_SHRINK). Digs are harder through more steps and less time to aim, not
+ * through a last step nobody can hit.
+ */
+export const DIG_SPEED_GROWTH = 1.07;
 
 /**
  * A new target appears at least this far ahead of the cursor (in laps of travel), so there's
- * always time to react.
+ * always time to react. 0.5 until P13: less time to aim makes digs harder, and keeps the
+ * longer digs from eating the whole run.
  */
-export const DIG_MIN_REACTION_DISTANCE = 0.5;
+export const DIG_MIN_REACTION_DISTANCE = 0.4;
 
 /**
  * Grace window for a press, in ms: it's a hit if the cursor was inside the zone at any
@@ -230,12 +251,6 @@ export const CUSTOMER_GAP_MS: readonly [min: number, max: number] = [
 
 /** Fast-forward speed for the shop day. */
 export const SHOP_FAST_FORWARD = 3;
-
-/**
- * These rarities go on a shelf already priced at their value, and their card shows it. Rarer
- * items start with no price: working those out is the game.
- */
-export const AUTO_PRICED_RARITIES: readonly Rarity[] = ['common', 'uncommon'];
 
 /**
  * How a customer reacts, by price ÷ the item's value (every customer sees the real value, so
@@ -343,17 +358,18 @@ export const QUICK_PRICE_RATIO = {
   high: 1.3,
 } as const;
 
-// --- Appraisal (E5) ---------------------------------------------------------
+// --- Appraisal (E5) and the Price Guide (E11) ---------------------------------
 
 /**
- * Rare-or-better items show an estimated value range instead of their value. Its width, as a
- * fraction of the real value, before any narrowing: 1 means the range spans 100% of the value
- * (a $60 item might show $35-$95). The real value sits at a fixed, random spot inside it.
+ * No rarity shows its value for free (E11). Each rarity's Price Guide level
+ * turns its "Value ???" into a range, as wide as this fraction of the real
+ * value: level 1 a rough range (0.8: a $60 item might show $40-$88), level 2
+ * a close one, level 3 the exact value. The real value sits at a fixed,
+ * random spot inside the range.
  */
-export const APPRAISAL_BASE_WIDTH = 1;
-
-/** Each Appraisal upgrade level makes the range this much narrower (0.3 = 30%). */
-export const APPRAISAL_LEVEL_NARROWING = 0.3;
+export const PRICE_GUIDE_WIDTH: readonly [rough: number, close: number] = [
+  0.8, 0.3,
+];
 
 /** Each customer sale of that kind of item makes the range this much narrower... */
 export const APPRAISAL_SALE_NARROWING = 0.1;
@@ -365,12 +381,11 @@ export const APPRAISAL_MIN_WIDTH = 0.1;
 
 /**
  * What an expert charges to reveal one item's exact value, by rarity. A flat fee, not a share
- * of the value, so the fee can't be used to work out the value. Common and uncommon already
- * show their value, so they can't be appraised.
+ * of the value, so the fee can't be used to work out the value. Null: never appraised.
  */
 export const EXPERT_APPRAISAL_FEE: Record<Rarity, number | null> = {
-  common: null,
-  uncommon: null,
+  common: 3,
+  uncommon: 6,
   rare: 15,
   epic: 50,
   legendary: 150,

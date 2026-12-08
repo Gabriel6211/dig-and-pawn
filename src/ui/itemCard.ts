@@ -36,8 +36,8 @@ export function itemDefOf(item: ItemInstance): ItemDef {
 
 /**
  * An item card (C6), a paper ticket since A15: the item's picture, name,
- * rarity, condition label and its value: exact for common and uncommon (C8),
- * an estimated range for rarer items until an expert appraises them (E5).
+ * rarity, condition label and what's known of its value (hidden, a range or
+ * exact, from the Price Guide, E11), plus what that kind last sold for.
  * It's a Container, so move it with setPosition (top-left corner) and remove
  * it with destroy().
  */
@@ -83,10 +83,23 @@ export function createItemCard(
     if (label.width > right - x) label.setFont(PIXEL_FONT, pixelFontSize(1));
     return label;
   };
-  // Rare-or-better values stay hidden (C8): the card shows "Value ???", the
-  // appraisal range (E5), or the exact value once an expert has appraised it.
-  const estimate = estimateFor(gameStore.get(), item);
+  // Values stay hidden until learned (E11): the card shows "Value ???", a
+  // Price Guide range, or the exact value (Price Guide 3 or an expert).
+  const state = gameStore.get();
+  const estimate = estimateFor(state, item);
   const known = estimate.kind === 'exact';
+  const value = line(
+    3,
+    estimateText(estimate),
+    known ? PAPER.value : PAPER.label,
+  );
+  // What a customer last paid for this kind (E11), right of the value.
+  const lastSold = state.priceBook[item.defId]?.lastSold;
+  const sold =
+    lastSold === undefined
+      ? null
+      : line(3, t('shop.lastSold', { price: lastSold }), PAPER.value);
+  if (sold) sold.x = right - Math.ceil(sold.width);
   return scene.add.container(0, 0, [
     g,
     back,
@@ -94,6 +107,7 @@ export function createItemCard(
     line(0, itemName(def), PAPER.value),
     line(1, t(`dig.tier.${def.rarity}`), PAPER.label, left + chip + 4 + p(6)),
     line(2, conditionText(item.condition), PAPER.label),
-    line(3, estimateText(estimate, item), known ? PAPER.value : PAPER.label),
+    value,
+    ...(sold ? [sold] : []),
   ]);
 }

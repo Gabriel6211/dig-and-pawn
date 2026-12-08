@@ -24,7 +24,7 @@ import {
   tutorialRunning,
   type HintFacts,
 } from './onboarding';
-import { isAutoPriced, recordReaction } from './pricing';
+import { recordReaction } from './pricing';
 import { sellAllJunk } from './dealer';
 import { createRng } from './rng';
 import { migrate } from './save';
@@ -294,12 +294,11 @@ describe('the first find', () => {
     expect(getsFirstFind(s)).toBe(false);
   });
 
-  it('is a random uncommon item whose price shows', () => {
+  it('is a random uncommon item (RunScene marks it appraised, E11)', () => {
     const ids = new Set<string>();
     for (let seed = 1; seed <= 100; seed++) {
       const def = rollFirstFind(beach, createRng(seed));
       expect(def.rarity).toBe('uncommon');
-      expect(isAutoPriced(item('x', def.id))).toBe(true);
       ids.add(def.id);
     }
     expect(ids.size).toBeGreaterThan(1);
@@ -328,8 +327,8 @@ describe('the first find', () => {
 
   it("can't be broken by a bad dig", () => {
     const rng = createRng(1);
-    const tools = { targetWidthMultiplier: 1, speedMultiplier: 1 };
-    const dig = createDig('uncommon', tools, rng, FIRST_FIND_MIN_CONDITION);
+    const tools = { targetWidthMultiplier: 1, speedMultiplier: 1, stepCut: 0 };
+    const dig = createDig(6, tools, rng, FIRST_FIND_MIN_CONDITION);
     let misses = 0;
     while (currentStep(dig)) {
       dig.cursor = dig.targetStart > 0.5 ? 0 : 0.99;

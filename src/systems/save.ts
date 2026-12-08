@@ -94,11 +94,70 @@ export const MIGRATIONS: Record<number, Migration> = {
     isRecord(save.settings)
       ? { ...save, settings: { storageSort: 'newest', ...save.settings } }
       : save,
-  // v12 (E9): the daily shop goal and shop perks. Nothing to change:
+  // v12 (E11): the Price Guide replaces Appraisal. Its levels leave the save
+  // and their price goes back to the player. The notebook's new lastSold is
+  // optional: kinds sold before this version show none until the next sale.
+  11: refundAppraisal,
+  // v13 (P10): Velvet Displays and the Glass Cabinet left the skill tree to
+  // become collection rewards. A save that bought them gets back what it
+  // paid; a set it already completed gives the perk straight away.
+  12: refundRemovedUpgrades,
+  // v14 (E9): the daily shop goal and shop perks. Nothing to change:
   // readState() gives a save without them no goal (one is picked in the
   // shop) and no perk points.
-  11: (save) => save,
+  13: (save) => save,
 };
+
+/** What Appraisal 1-3 cost when E11 removed them. */
+const APPRAISAL_COSTS: Record<string, number> = {
+  'appraisal-1': 60,
+  'appraisal-2': 210,
+  'appraisal-3': 1890,
+};
+
+function refundAppraisal(
+  save: Record<string, unknown>,
+): Record<string, unknown> {
+  const ids = save.purchasedUpgradeIds;
+  if (!Array.isArray(ids)) return save;
+  const refund = ids.reduce<number>(
+    (sum, id) => sum + (APPRAISAL_COSTS[id as string] ?? 0),
+    0,
+  );
+  return {
+    ...save,
+    purchasedUpgradeIds: ids.filter((id) => !(id in APPRAISAL_COSTS)),
+    money: isNumber(save.money) ? save.money + refund : save.money,
+  };
+}
+
+/**
+ * What each upgrade removed from the tree cost (P10), for refunds. Written
+ * out here because upgrades.ts no longer has them.
+ */
+export const REMOVED_UPGRADE_COSTS: Readonly<Record<string, number>> = {
+  'velvet-1': 280,
+  'velvet-2': 620,
+  'velvet-3': 1150,
+  'cabinet-1': 760,
+};
+
+function refundRemovedUpgrades(
+  save: Record<string, unknown>,
+): Record<string, unknown> {
+  const owned = save.purchasedUpgradeIds;
+  if (!Array.isArray(owned) || !isNumber(save.money)) return save;
+  const removed = (id: unknown) =>
+    typeof id === 'string' && Object.hasOwn(REMOVED_UPGRADE_COSTS, id);
+  const refund = owned
+    .filter(removed)
+    .reduce((sum: number, id: string) => sum + REMOVED_UPGRADE_COSTS[id], 0);
+  return {
+    ...save,
+    money: save.money + refund,
+    purchasedUpgradeIds: owned.filter((id) => !removed(id)),
+  };
+}
 
 /** The text we store: plain JSON. */
 export function serialize(state: GameState): string {
@@ -266,6 +325,7 @@ const NOTE_FIELDS = [
   'tooPriceyMin',
   'lastPrice',
   'sold',
+  'lastSold',
 ] as const;
 
 /** One notebook page: only known fields, each a number if present. */

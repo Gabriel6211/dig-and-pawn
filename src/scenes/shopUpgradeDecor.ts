@@ -1,5 +1,10 @@
 import type Phaser from 'phaser';
+import {
+  CLEANING_STATION,
+  CLEANING_STATION_SIZE,
+} from '../art/cleaningStation';
 import type { PaletteKey } from '../art/palette';
+import { hasShopDecor } from '../systems/collection';
 import type { GameState } from '../systems/state';
 import { trackLevel } from '../systems/upgrades';
 import { paletteColor } from '../ui/colors';
@@ -7,9 +12,10 @@ import { paletteColor } from '../ui/colors';
 /**
  * The shop upgrades (P3) on the shop floor, so the shop visibly grows as you
  * buy them: an extra hanging lamp per Bright Lights level, red velvet on the
- * display cases and a cleaning bucket by the counter. Placeholder rectangles
- * until real art draws them. (Extra Shelf already shows: each level adds a
- * display case. The Glass Cabinet is drawn by GlassCabinet.ts.)
+ * display cases and a cleaning station by the counter. The lamps and velvet
+ * are placeholder rectangles until real art draws them. (Extra Shelf already shows: each level adds a
+ * display case. The Glass Cabinet is drawn by GlassCabinet.ts.) Since P10
+ * the velvet and the cabinet come from collection sets, not upgrades.
  */
 
 // Design pixels of the 960x540 safe area (ShopRoom.ts's numbers), scaled
@@ -18,12 +24,17 @@ import { paletteColor } from '../ui/colors';
 const LAMP_XS = [250, 710, 480];
 const LAMP = { top: 6, cordBottom: 70, low: 84, width: 18, shade: 8, bulb: 3 };
 const VELVET_HEIGHT = 4;
-/** In front of the counter (its front ends at y 245), at its left end. */
-const BUCKET = { x: 66, y: 234, width: 24, height: 22 };
+/**
+ * The cleaning station's base centre: in front of the counter (its front
+ * ends at y 245), at its left end.
+ */
+const STATION_BASE = { x: 78, y: 256 };
 
 export interface DecorLayout {
   /** A design length at the shop's UI scale. */
   p: (length: number) => number;
+  /** Game pixels per art pixel: the customers' and the desk's pixel size. */
+  unit: number;
   /** Each owned shelf's case centre, in game pixels. */
   shelfXs: readonly number[];
   /** The cases' top edge and width, in design pixels. */
@@ -52,8 +63,9 @@ export function drawShopUpgrades(
     box('y', x - 4, shadeTop + LAMP.shade, 8, LAMP.bulb);
   });
 
-  // Velvet Displays: red velvet along each owned case's top.
-  if (trackLevel(state, 'velvet') > 0) {
+  // Velvet Displays (Dress Uniform's set reward, P10): red velvet along each
+  // owned case's top.
+  if (hasShopDecor(state, 'velvet')) {
     for (const centre of layout.shelfXs) {
       const left = centre - p(layout.caseWidth / 2);
       const top = p(layout.caseTop);
@@ -68,14 +80,25 @@ export function drawShopUpgrades(
     }
   }
 
-  // Cleaning Station: a bucket of soapy water with a brush in it.
+  // Cleaning Station: a bucket of suds with a brush, a rag and a sponge, in
+  // the desk's pixel size, standing on the floor with a shadow under it.
   if (trackLevel(state, 'cleaning') > 0) {
-    const { x, y, width, height } = BUCKET;
-    box('3', x, y, width, height);
-    box('4', x + 2, y + 2, width - 4, height - 2);
-    box('L', x + 2, y + 2, width - 4, 4);
-    box('W', x + 4, y - 2, 4, 4);
-    box('C', x + 12, y - 4, 4, 4);
-    box('b', x + width - 6, y - 10, 2, 12);
+    const { unit } = layout;
+    const left = p(STATION_BASE.x) - (CLEANING_STATION_SIZE.width / 2) * unit;
+    const top = p(STATION_BASE.y) - CLEANING_STATION_SIZE.height * unit;
+    g.fillStyle(0x000000, 0.35).fillRect(
+      left + 2 * unit,
+      top + (CLEANING_STATION_SIZE.height - 1) * unit,
+      (CLEANING_STATION_SIZE.width - 2) * unit,
+      2 * unit,
+    );
+    for (const [x, y, w, h, color] of CLEANING_STATION) {
+      g.fillStyle(color).fillRect(
+        left + x * unit,
+        top + y * unit,
+        w * unit,
+        h * unit,
+      );
+    }
   }
 }

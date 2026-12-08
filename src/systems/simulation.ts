@@ -27,10 +27,17 @@ import {
   SHOP_DAY_MS,
   SHOP_FAST_FORWARD,
 } from '../data/balance';
+import { COLLECTION_SETS } from '../data/collections';
 import { DETECTORS } from '../data/detectors';
 import { ITEMS } from '../data/items';
 import { LOCATIONS } from '../data/locations';
-import { UPGRADE_TRACKS, UPGRADES, levelId } from '../data/upgrades';
+import {
+  UPGRADE_TRACKS,
+  UPGRADES,
+  levelId,
+  upgradeLevel,
+} from '../data/upgrades';
+import type { CollectionSetDef } from '../types/collections';
 import type { ItemDef, ItemInstance } from '../types/items';
 import type { LocationDef } from '../types/locations';
 import {
@@ -80,6 +87,7 @@ import {
   pricedSlots,
   setShelfPrice,
 } from './shop';
+import { completedSets } from './collection';
 import { createNewGame, type GameState } from './state';
 import { buyProblem, buyUpgrade, getModifiers } from './upgrades';
 import { customerValue, estimatedValue } from './value';
@@ -147,10 +155,29 @@ const DETECTOR_PREFIX = 'detector:';
 /** A location goal's id is its tier, e.g. 'tier-2', so pacing checks don't depend on names. */
 const TIER_PREFIX = 'tier-';
 
+/**
+ * Upgrade tracks the simulated player never buys because they do nothing for
+ * it: the Price Guide (E11) and Call an Expert only reveal values, and the
+ * simulation already prices every item from its true value. Buying them would
+ * only delay the next location or detector (E11 pushed tier 2 to 21+ min).
+ * Real players can put that money elsewhere too, so the economy is paced
+ * without them; blind early pricing is for playtests (e11-blind-early-pricing).
+ */
+export const SIM_SKIPPED_TRACKS: ReadonlySet<string> = new Set([
+  ...UPGRADE_TRACKS.filter((t) => t.rarity !== undefined).map((t) => t.id),
+  'expert',
+]);
+
+/** True for an upgrade level the simulation never buys (SIM_SKIPPED_TRACKS). */
+function simSkips(upgradeId: string): boolean {
+  const track = upgradeLevel(upgradeId)?.track;
+  return track !== undefined && SIM_SKIPPED_TRACKS.has(track.id);
+}
+
 /** Every goal in the game, cheapest first. */
 export function allGoals(): Goal[] {
   const goals: Goal[] = [
-    ...UPGRADES.map((u) => ({
+    ...UPGRADES.filter((u) => !simSkips(u.id)).map((u) => ({
       id: u.id,
       name: u.name,
       kind: 'upgrade' as const,
@@ -195,6 +222,11 @@ export interface SimResult {
   days: DayLog[];
   /** Goal id → when it was bought. */
   reached: Record<string, { run: number; minutes: number }>;
+  /**
+   * Collection set id → when it was completed (P10: the selling perks are
+   * set rewards, so when they arrive matters for pacing).
+   */
+  setsCompleted: Record<string, { run: number; minutes: number }>;
 }
 
 export interface SimOptions {
@@ -223,6 +255,7 @@ export function simulateGame({
   const goals = allGoals();
   const days: DayLog[] = [];
   const reached: SimResult['reached'] = {};
+  const setsCompleted: SimResult['setsCompleted'] = {};
   let seconds = 0;
 
   for (let run = 1; run <= maxRuns; run++) {
@@ -240,6 +273,9 @@ export function simulateGame({
     const minutes = seconds / 60;
     const bought = buyGoals(state, goals);
     for (const id of bought) reached[id] = { run, minutes };
+    for (const set of completedSets(state)) {
+      setsCompleted[set.id] ??= { run, minutes };
+    }
     days.push({
       run,
       minutes,
@@ -250,9 +286,12 @@ export function simulateGame({
       bought,
       shopGoal: goalLog(todaysGoal(state)),
     });
-    if (Object.keys(reached).length === goals.length) break;
+    // Played on until every set is complete too, so their times are known.
+    const allSets =
+      Object.keys(setsCompleted).length === COLLECTION_SETS.length;
+    if (Object.keys(reached).length === goals.length && allSets) break;
   }
-  return { days, reached };
+  return { days, reached, setsCompleted };
 }
 
 /**
@@ -336,7 +375,7 @@ export function playDig(
   minCondition = 0,
 ): { condition: number; seconds: number } {
   const dig = createDig(
-    def.rarity,
+    def.digSteps,
     digTools(state, groundHardness),
     rng,
     minCondition,
@@ -570,6 +609,31 @@ export function summarizeGoals(results: readonly SimResult[]): GoalSummary[] {
   });
 }
 
+export interface SetSummary {
+  set: CollectionSetDef;
+  /** How many of the games completed it. */
+  completedIn: number;
+  medianMinutes: number;
+  p10Minutes: number;
+  p90Minutes: number;
+}
+
+/** When each collection set was completed, across many games (P10). */
+export function summarizeSets(results: readonly SimResult[]): SetSummary[] {
+  return COLLECTION_SETS.map((set) => {
+    const minutes = results.flatMap(
+      (r) => r.setsCompleted[set.id]?.minutes ?? [],
+    );
+    return {
+      set,
+      completedIn: minutes.length,
+      medianMinutes: median(minutes),
+      p10Minutes: percentile(minutes, 0.1),
+      p90Minutes: percentile(minutes, 0.9),
+    };
+  });
+}
+
 /** The pacing targets, checked on the median game. */
 export const PACING_TARGETS = {
   /** The first purchase comes after this many runs. */
@@ -604,7 +668,11 @@ export function progressionTiers(): {
   detectors: Tier[];
   locations: Tier[];
 } {
-  const rings = UPGRADE_TRACKS.filter((t) => !t.after);
+  // Tracks the simulation skips (Price Guide, Call an Expert) are never
+  // reached, so they can't be in a ring.
+  const rings = UPGRADE_TRACKS.filter(
+    (t) => !t.after && !SIM_SKIPPED_TRACKS.has(t.id),
+  );
   const levels = Math.max(...rings.map((t) => t.costs.length));
   const upgrades = Array.from({ length: levels }, (_, i) => ({
     name: `Upgrade level ${i + 1}`,

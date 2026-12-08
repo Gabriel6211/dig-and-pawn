@@ -37,7 +37,7 @@ import { makeClickable } from '../ui/clickable';
 import { TapPeek } from '../ui/tapPeek';
 import { Button, drawPixelIcon } from '../ui/Button';
 import { COLORS, paletteColor, RARITY_COLORS } from '../ui/colors';
-import { HUD_BAND_HEIGHT, HUD_MARGIN } from '../ui/hud';
+import { HUD_MARGIN, sceneBand } from '../ui/hud';
 import { DAILY_EVENT_ICONS } from '../ui/dailyEventIcons';
 import { frameKey, ITEM_SLOT_SIZE, ItemSlot } from '../ui/itemArt';
 import { claimKey, Menu } from '../ui/Menu';
@@ -231,7 +231,7 @@ export class LocationSelectScene extends Phaser.Scene {
       const margin = this.p(PANEL.margin);
       const panelX = width - this.p(PANEL.width) - margin;
       // Below the pause button, which is in the top right corner.
-      const panelY = HUD_BAND_HEIGHT + 8;
+      const panelY = sceneBand(this).height + 8;
       const panelHeight = height - panelY - margin;
       this.panel.setPosition(panelX, panelY);
       pixelFrame(
@@ -570,7 +570,7 @@ export class LocationSelectScene extends Phaser.Scene {
     const textHeight = 2 * this.body.height + gap;
     const inner = Math.max(iconSize, textHeight);
     const x = HUD_MARGIN;
-    const y = HUD_BAND_HEIGHT + 8;
+    const y = sceneBand(this).height + 8;
     const textX = x + pad + iconSize + gap;
     const textY = y + pad + Math.floor((inner - textHeight) / 2);
     const textWidth = Math.ceil(

@@ -88,8 +88,13 @@ describe('simulation', () => {
   it('daily events make the game at most 12% shorter, tier 2 still on time', () => {
     const games = simulateMany(200);
     const plain = simulateMany(200, { events: false });
+    // Until the last purchase: since P10 a game plays on to finish its sets.
     const length = (results: typeof games) =>
-      median(results.map((r) => r.days[r.days.length - 1].minutes));
+      median(
+        results.map((r) =>
+          Math.max(...Object.values(r.reached).map((h) => h.minutes)),
+        ),
+      );
     const ratio = length(games) / length(plain);
     expect(ratio).toBeLessThan(1);
     expect(ratio).toBeGreaterThan(0.88);
@@ -113,8 +118,14 @@ describe('simulation', () => {
     // About +8% by 30 min and 2 min sooner overall since RUN-FEEL made runs
     // pay more; stronger perks would break the pacing targets again.
     expect(earnedBy(follower, 30)).toBeGreaterThan(1.05 * earnedBy(fair, 30));
+    // Time to buy every upgrade, not the last day: since P10 a game also runs
+    // until every collection set is done, which is down to finds, not money.
     const length = (results: typeof fair) =>
-      median(results.map((r) => r.days[r.days.length - 1].minutes));
+      median(
+        results.map((r) =>
+          Math.max(...Object.values(r.reached).map((g) => g.minutes)),
+        ),
+      );
     expect(length(follower)).toBeLessThan(0.985 * length(fair));
     // Always Fair still buys everything, only later.
     expect(fair.every((r) => Object.keys(r.reached).length > 0)).toBe(true);

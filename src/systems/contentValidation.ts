@@ -1,7 +1,9 @@
+import { DIG_STEPS_RANGE } from '../data/balance';
 import type { CollectionSetDef } from '../types/collections';
 import { RARITIES, type ItemDef } from '../types/items';
 import type { LocationDef } from '../types/locations';
 import type { UpgradeDef } from '../types/upgrades';
+import { upgradeLevel } from '../data/upgrades';
 
 export interface Content {
   items: readonly ItemDef[];
@@ -45,6 +47,17 @@ export function validateContent({
     }
     if (item.fragility < 0 || item.fragility > 1) {
       errors.push(`${where}: fragility ${item.fragility} must be 0–1`);
+    }
+    // P13: each rarity's band, so step counts never name the tier.
+    const [fewest, most] = DIG_STEPS_RANGE[item.rarity];
+    if (
+      !Number.isInteger(item.digSteps) ||
+      item.digSteps < fewest ||
+      item.digSteps > most
+    ) {
+      errors.push(
+        `${where}: digSteps ${item.digSteps} must be ${fewest}–${most} for ${item.rarity}`,
+      );
     }
     if (item.baseValue < 0) {
       errors.push(`${where}: baseValue ${item.baseValue} must not be negative`);
@@ -143,7 +156,12 @@ export function validateContent({
     }
     const cell = `${x},${y}`;
     const other = cells.get(cell);
-    if (other !== undefined) {
+    // A stacked track's levels (E11) share their one tag.
+    const sameTag =
+      other !== undefined &&
+      upgradeLevel(other)?.track.stacked === true &&
+      upgradeLevel(other)?.track === upgradeLevel(upgrade.id)?.track;
+    if (other !== undefined && !sameTag) {
       errors.push(`${where}: same tree position (${cell}) as "${other}"`);
     } else cells.set(cell, upgrade.id);
     if (upgrade.cost < 0) {

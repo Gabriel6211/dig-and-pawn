@@ -32,11 +32,11 @@ export const HINTS_ES: Record<string, string> = {
   board:
     'Este es el tablón de anuncios. Cada día ofrece un objetivo: cúmplelo y ganas un punto para una ventaja que dura para siempre. Su página Ventajas muestra lo que te han dado tus objetivos. Haz clic para verlo.',
   'rare-hidden':
-    'Los objetos raros, épicos y legendarios no tienen precio fijo: tú descubres cuánto valen. Pon uno en un estante y prueba distintos precios.',
+    'No ves el valor de este objeto: tú descubres cuánto vale. Ponlo en un estante y prueba distintos precios.',
   'rare-price':
     'Fíjate en lo que dicen los clientes: "¡Qué ganga!" significa que subas el precio, "¡Carísimo!" que lo bajes. Sus respuestas quedan anotadas.',
   'rare-skill':
-    '¿Necesitas ayuda? La mejora Tasación muestra un rango de precios para estos objetos. O, mientras está en el depósito, paga a un experto para saber su valor exacto.',
+    '¿Necesitas ayuda? La Guía de precios, en las mejoras, enseña los valores de cada rareza. Su mejora Llamar a un experto te deja pagar a un experto para saber el valor exacto de un objeto en el depósito.',
   damaged:
     'Este objeto está dañado, así que vale menos. Cuantos menos fallos al cavar, mejor su estado y su precio.',
   'set-price':

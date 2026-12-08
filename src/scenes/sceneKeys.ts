@@ -77,6 +77,8 @@ export interface RunSummaryData {
   stats: RunStats;
   /** Names of the collection sets these finds completed (P6). */
   completedSets: string[];
+  /** What those sets give, in the same order (P10), e.g. "Glass Cabinet: ...". */
+  setRewards?: string[];
   /** Time left on the clock when the run ended, in ms; 0 when it ran out (C10). */
   remainingMs: number;
 }
@@ -91,7 +93,7 @@ export interface FromBook {
 export interface DigData {
   /** Shown in the title only. */
   depthCm: number;
-  /** Its rarity sets the number of steps. */
+  /** Its `digSteps` sets the number of steps (P13); its rarity stays hidden. */
   item: ItemDef;
   /** The location's ground (P4): harder ground moves the cursor faster. */
   groundHardness: number;

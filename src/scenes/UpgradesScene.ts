@@ -16,13 +16,13 @@ import {
   UPGRADES,
   upgradeLevel,
   type TreeCell,
+  type UpgradeTrack,
 } from '../data/upgrades';
 import { bagSize } from '../systems/bag';
 import { detectorStats } from '../systems/detector';
 import { withoutEvent } from '../systems/dailyEvents';
 import { digTools } from '../systems/dig';
 import { gameStore } from '../systems/gameStore';
-import { customerShare } from '../systems/customers';
 import type { HintFacts } from '../systems/onboarding';
 import { runDurationMs } from '../systems/run';
 import { USUAL_CUSTOMERS_PER_DAY } from '../systems/shop';
@@ -39,11 +39,12 @@ import {
   type Direction,
   type NodeState,
 } from '../systems/upgrades';
+import { RARITIES } from '../types/items';
 import type { UpgradeBranch, UpgradeDef } from '../types/upgrades';
 import type { Button } from '../ui/Button';
 import { makeClickable } from '../ui/clickable';
 import { TapPeek } from '../ui/tapPeek';
-import { COLORS, paletteColor } from '../ui/colors';
+import { COLORS, paletteColor, RARITY_COLORS } from '../ui/colors';
 import {
   createHeading,
   createMenuButton,
@@ -70,6 +71,8 @@ const TITLE = { y: -206, dashes: -182, width: 208 };
 const BACK = { y: 205, width: 200, height: 44, cap: 13 };
 /** A tag's parts: its border, the branch's band and the price strip. */
 const TAG = { border: 2, band: 4, strip: 14 };
+/** A stacked tag's level pips (E11): size, gap, and room kept under the icon. */
+const PIP = { size: 4, gap: 3, room: 10 };
 const ROOT = 64;
 const LINE = 4;
 /** Drag further than this (with the button down) to pan instead of click. */
@@ -152,12 +155,12 @@ const LOOK: Record<Status, Look> = {
   },
 };
 
-/** Appraisal has no number, so its levels are words. */
-const APPRAISAL_WORDS = [
-  'upgrades.appraisal.0',
-  'upgrades.appraisal.1',
-  'upgrades.appraisal.2',
-  'upgrades.appraisal.3',
+/** The Price Guide has no number, so its levels are words (E11). */
+const GUIDE_WORDS = [
+  'upgrades.guide.0',
+  'upgrades.guide.1',
+  'upgrades.guide.2',
+  'upgrades.guide.3',
 ] as const;
 
 /** A track's stat in words for a state, e.g. "8" bag slots or "75 s". */
@@ -177,17 +180,36 @@ function statText(trackId: string, s: Readonly<GameState>): string {
     // P3: short values like the others; the row doesn't wrap.
     case 'lights':
       return `${Math.round(USUAL_CUSTOMERS_PER_DAY + getModifiers(s).customersPerDay)}`;
-    case 'velvet':
-      return `+${Math.round(getModifiers(s).priceTolerance * 100)}%`;
-    case 'cabinet':
-      return `${Math.round(customerShare('collector', getModifiers(s)) * 100)}%`;
     case 'cleaning':
       return `+${getModifiers(s).cleaning}`;
-    default:
+    // P13 dig perks: steps taken off every dig, and how much of the tier shows.
+    case 'spade': {
+      const cut = digTools(s).stepCut;
+      return cut === 0 ? '0' : `-${cut}`;
+    }
+    case 'eye':
+      return `${trackLevel(s, trackId)}/${RARITIES.length}`;
+    case 'expert':
       return t(
-        APPRAISAL_WORDS[trackLevel(s, trackId)] ?? 'upgrades.appraisal.0',
+        getModifiers(s).expertAppraisal > 0
+          ? 'upgrades.expert.1'
+          : 'upgrades.expert.0',
       );
+    default:
+      // Price Guide tracks (E11).
+      return t(GUIDE_WORDS[trackLevel(s, trackId)] ?? GUIDE_WORDS[0]);
   }
+}
+
+/**
+ * The level a stacked tag (E11) shows: the next one to buy, or the last one
+ * once every level is owned.
+ */
+function currentLevel(s: Readonly<GameState>, track: UpgradeTrack): UpgradeDef {
+  const level = Math.min(trackLevel(s, track.id) + 1, track.costs.length);
+  const def = UPGRADES.find((u) => u.id === levelId(track.id, level));
+  if (!def) throw new Error(`no level ${level} of ${track.id}`);
+  return def;
 }
 
 /** The state as if exactly `level` levels of a track were owned. */
@@ -208,7 +230,10 @@ function withLevel(
 /** Something drawn on the tree: START, an upgrade, or a "?" spot. */
 interface TreeItem {
   kind: 'root' | 'upgrade' | 'soon';
+  /** For a stacked track's tag, the level it shows now (see currentLevel). */
   def?: UpgradeDef;
+  /** A stacked track (E11): one tag for all its levels. */
+  stacked?: UpgradeTrack;
   /** Design px from START. */
   x: number;
   y: number;
@@ -376,6 +401,10 @@ export class UpgradesScene extends Phaser.Scene {
     this.items.push(root);
 
     for (const def of UPGRADES) {
+      const found = upgradeLevel(def.id);
+      const stacked = found?.track.stacked ? found.track : undefined;
+      // A stacked track gets one tag, made for its level 1.
+      if (stacked && found?.level !== 1) continue;
       const item = this.makeItem(
         'upgrade',
         def,
@@ -383,8 +412,11 @@ export class UpgradesScene extends Phaser.Scene {
         TREE_TAG.height,
         def,
       );
+      item.stacked = stacked;
       const { border, band, strip } = TAG;
-      const well = TREE_TAG.height - 2 * border - band - strip;
+      // A stacked tag keeps room under its icon for the level pips.
+      const well =
+        TREE_TAG.height - 2 * border - band - strip - (stacked ? PIP.room : 0);
       item.icon = this.addImage(item, def.icon, this.fit(16, well));
       const top = -Math.floor(p(item.height) / 2);
       item.icon.y = top + p(border + band) + Math.floor(p(well) / 2);
@@ -522,6 +554,9 @@ export class UpgradesScene extends Phaser.Scene {
 
   private redraw(): void {
     const state = gameStore.get();
+    for (const item of this.items) {
+      if (item.stacked) item.def = currentLevel(state, item.stacked);
+    }
     this.drawEdges(state);
     this.items.forEach((item, i) =>
       this.drawItem(state, item, i === this.hovered),
@@ -537,6 +572,12 @@ export class UpgradesScene extends Phaser.Scene {
 
   private owned(state: Readonly<GameState>, item: TreeItem): boolean {
     return this.statusOf(state, item) === 'owned';
+  }
+
+  /** Bought, or for a stacked tag at least one of its levels: its lines go green. */
+  private started(state: Readonly<GameState>, item: TreeItem): boolean {
+    if (item.stacked) return trackLevel(state, item.stacked.id) > 0;
+    return this.owned(state, item);
   }
 
   /** Lines: green once bought, brown to the next step, dashed further on. */
@@ -560,11 +601,11 @@ export class UpgradesScene extends Phaser.Scene {
       });
     };
     for (const { from, to, pixels } of this.edges) {
-      if (to.kind === 'soon' || !this.owned(state, from)) {
+      if (to.kind === 'soon' || !this.started(state, from)) {
         draw(pixels, PAPER.dashes, this.p(3), this.p(6));
       } else {
         draw(pixels, PAPER.border, t + 2 * this.p(2));
-        draw(pixels, this.owned(state, to) ? C('G') : PAPER.dashes, t);
+        draw(pixels, this.started(state, to) ? C('G') : PAPER.dashes, t);
       }
     }
   }
@@ -611,11 +652,34 @@ export class UpgradesScene extends Phaser.Scene {
       return;
     }
     if (!item.def) return;
-    g.fillStyle(BRANCH_COLOR[item.def.branch], look.icon);
+    // A Price Guide tag's band is its rarity's colour (E11).
+    const rarity = item.stacked?.rarity;
+    g.fillStyle(
+      rarity ? RARITY_COLORS[rarity] : BRANCH_COLOR[item.def.branch],
+      look.icon,
+    );
     g.fillRect(x + b, y + b, w - 2 * b, p(TAG.band));
     const stripH = p(TAG.strip);
     const stripY = y + h - b - stripH;
     g.fillStyle(look.strip).fillRect(x + b, stripY, w - 2 * b, stripH);
+    if (item.stacked) {
+      // One pip per level, green once bought, centred over the strip.
+      const levels = item.stacked.costs.length;
+      const owned = trackLevel(state, item.stacked.id);
+      const size = p(PIP.size);
+      const gap = p(PIP.gap);
+      const row = levels * size + (levels - 1) * gap;
+      const pipY = stripY - p(PIP.room - PIP.size) / 2 - size;
+      for (let i = 0; i < levels; i++) {
+        g.fillStyle(i < owned ? C('G') : PAPER.dashes);
+        g.fillRect(
+          -Math.floor(row / 2) + i * (size + gap),
+          Math.round(pipY),
+          size,
+          size,
+        );
+      }
+    }
     item.icon?.setAlpha(look.icon);
     item.lock?.setVisible(status === 'locked');
     if (!item.price) return;

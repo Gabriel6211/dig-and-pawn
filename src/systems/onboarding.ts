@@ -155,7 +155,10 @@ export function getsFirstFind(state: Readonly<GameState>): boolean {
   return state.stats.itemsFound === 0;
 }
 
-/** A random uncommon item of this location: a good sale whose price shows. */
+/**
+ * A random uncommon item of this location: a good sale. RunScene marks it
+ * appraised, so its price shows (E11).
+ */
 export function rollFirstFind(
   location: LocationDef,
   rng: Rng,

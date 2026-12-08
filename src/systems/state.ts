@@ -27,7 +27,7 @@ import type { ShopGoal } from './shopGoals';
 import type { PerkPoints } from './shopPerks';
 
 /** The save format version. Bump it whenever GameState's shape changes. */
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 14;
 
 /** An item on a shop shelf, with the price the player chose. */
 export interface DisplayedItem {
@@ -62,6 +62,8 @@ export interface PriceNotes {
   lastPrice?: number;
   /** How many of this kind customers have bought (E5). Narrows its appraisal range. */
   sold?: number;
+  /** What a customer last paid for this kind of item, in dollars, tip not counted (E11). */
+  lastSold?: number;
 }
 
 export interface GameStats {

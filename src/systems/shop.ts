@@ -8,7 +8,12 @@ import { ITEMS } from '../data/items';
 import { t } from '../i18n';
 import { RARITIES, type ItemDef, type ItemInstance } from '../types/items';
 import { simulateCustomer, type CustomerType, type Reason } from './customers';
-import { recordReaction, startingPrice, type Reaction } from './pricing';
+import {
+  priceGuide,
+  recordReaction,
+  startingPrice,
+  type Reaction,
+} from './pricing';
 import type { Rng } from './rng';
 import { sortByRarity } from './runSummary';
 import type { DisplayedItem, GameState } from './state';
@@ -23,8 +28,8 @@ export function clampPrice(price: number): number {
 
 /**
  * Moves a backroom item to a shelf, priced by startingPrice(): your last price
- * for that kind of item, its value if it's common/uncommon, or 0 (no price)
- * for a rarer item you've never priced. Goes on shelf `slot` if given (E1:
+ * for that kind of item, its value if you know it (Price Guide 3 or an
+ * expert, E11), or 0 (no price) for an item you've never priced. Goes on shelf `slot` if given (E1:
  * click or drag onto a shelf), else on the first empty one. Returns the shelf
  * index, or null if the item isn't in the backroom or the shelf is taken
  * (every shelf, when no slot is given).
@@ -38,7 +43,12 @@ export function placeOnShelf(
   const index = state.backroom.findIndex((item) => item.uid === uid);
   if (index < 0 || state.displaySlots[slot] !== null) return null;
   const [item] = state.backroom.splice(index, 1);
-  const price = startingPrice(item, state.priceBook[item.defId], defs);
+  const price = startingPrice(
+    item,
+    state.priceBook[item.defId],
+    priceGuide(state),
+    defs,
+  );
   state.displaySlots[slot] = { item, price };
   return slot;
 }
@@ -175,6 +185,7 @@ export function customerVisit(
   if (decision.buys) {
     const page = state.priceBook[item.defId];
     page.sold = (page.sold ?? 0) + 1;
+    page.lastSold = price;
     state.displaySlots[slot] = null;
     tip = rollTip(
       item,

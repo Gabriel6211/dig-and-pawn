@@ -3,29 +3,34 @@ import {
   DIG_FIRST_SPEED,
   DIG_FIRST_TARGET_WIDTH,
   DIG_MIN_REACTION_DISTANCE,
+  DIG_MIN_STEPS,
   DIG_PRESS_GRACE_MS,
+  DIG_STEPS_RANGE,
 } from '../data/balance';
-import { RARITIES, type Rarity } from '../types/items';
+import { RARITIES } from '../types/items';
 import {
   abandon,
   advance,
   createDig,
   currentStep,
   digResult,
+  digStepCount,
   digTools,
   isOnTarget,
   MISSES_TO_BREAK,
   press,
+  tierCue,
   travelTo,
   wasOnTarget,
   type Dig,
 } from './dig';
 import { createRng } from './rng';
 import { createNewGame } from './state';
+import { getModifiers } from './upgrades';
 
-const tools = { targetWidthMultiplier: 1, speedMultiplier: 1 };
-const newDig = (rarity: Rarity = 'common', seed = 1) =>
-  createDig(rarity, tools, createRng(seed));
+const tools = { targetWidthMultiplier: 1, speedMultiplier: 1, stepCut: 0 };
+const newDig = (steps = 5, seed = 1) =>
+  createDig(steps, tools, createRng(seed));
 
 /** Moves the cursor in 10 ms frames until it's inside the target. Returns ms taken. */
 function waitForTarget(dig: Dig): number {
@@ -39,14 +44,33 @@ function waitForTarget(dig: Dig): number {
 }
 
 describe('steps', () => {
-  it('has 3 steps for common and one more per rarity', () => {
-    expect(RARITIES.map((r) => newDig(r).steps.length)).toEqual([
-      3, 4, 5, 6, 7,
-    ]);
+  it("takes the item's own number of steps (P13)", () => {
+    expect([5, 7, 11].map((n) => newDig(n).steps.length)).toEqual([5, 7, 11]);
+  });
+
+  it('Steady Spade takes steps off, never below DIG_MIN_STEPS (P13)', () => {
+    const cut = (stepCut: number, steps: number) =>
+      createDig(steps, { ...tools, stepCut }, createRng(1)).steps.length;
+    expect(cut(2, 9)).toBe(7);
+    expect(cut(3, 5)).toBe(DIG_MIN_STEPS);
+    expect(cut(9, 11)).toBe(DIG_MIN_STEPS);
+    expect(digStepCount(2, 3)).toBe(2); // never more steps than the item has
+    const owner = createNewGame();
+    owner.purchasedUpgradeIds.push('shovel-1', 'spade-1', 'spade-2');
+    expect(digTools(owner).stepCut).toBe(2);
+  });
+
+  it("overlaps each rarity's step band with the next (contentValidation checks items)", () => {
+    // Each band shares counts with the next one, so no count names a tier.
+    for (let i = 1; i < RARITIES.length; i++) {
+      const lower = DIG_STEPS_RANGE[RARITIES[i - 1]];
+      const upper = DIG_STEPS_RANGE[RARITIES[i]];
+      expect(upper[0]).toBeLessThanOrEqual(lower[1]);
+    }
   });
 
   it('makes each step smaller and faster than the last', () => {
-    const { steps } = newDig('legendary');
+    const { steps } = newDig(11);
     expect(steps[0].targetWidth).toBeCloseTo(DIG_FIRST_TARGET_WIDTH);
     expect(steps[0].speed).toBeCloseTo(DIG_FIRST_SPEED);
     for (let i = 1; i < steps.length; i++) {
@@ -56,7 +80,7 @@ describe('steps', () => {
   });
 
   it('is the same for the same seed', () => {
-    expect(newDig('rare', 7)).toEqual(newDig('rare', 7));
+    expect(newDig(7, 7)).toEqual(newDig(7, 7));
   });
 
   it('gets its gear from digTools, which upgrades can change', () => {
@@ -64,8 +88,8 @@ describe('steps', () => {
     // Harder ground (P4) moves the cursor faster.
     expect(digTools(createNewGame(), 1.3).speedMultiplier).toBe(1.3);
     const easy = createDig(
-      'common',
-      { targetWidthMultiplier: 1.5, speedMultiplier: 0.5 },
+      5,
+      { targetWidthMultiplier: 1.5, speedMultiplier: 0.5, stepCut: 0 },
       createRng(1),
     );
     expect(easy.steps[0].targetWidth).toBeCloseTo(DIG_FIRST_TARGET_WIDTH * 1.5);
@@ -92,7 +116,7 @@ describe('cursor', () => {
   it('always places a new target far enough ahead to react', () => {
     for (let seed = 0; seed < 200; seed++) {
       const rng = createRng(seed);
-      const dig = createDig('legendary', tools, rng);
+      const dig = createDig(11, tools, rng);
       while (dig.status === 'digging') {
         const width = currentStep(dig)!.targetWidth;
         const travel = travelTo(
@@ -112,7 +136,7 @@ describe('cursor', () => {
 describe('hits and misses', () => {
   it('finds the item at 100 when every press is on target', () => {
     const rng = createRng(3);
-    const dig = createDig('common', tools, rng);
+    const dig = createDig(3, tools, rng);
     for (let i = 0; i < 3; i++) {
       waitForTarget(dig);
       expect(press(dig, rng)).toBe('hit');
@@ -123,7 +147,7 @@ describe('hits and misses', () => {
 
   it('starts the next step at once, without moving the cursor back', () => {
     const rng = createRng(3);
-    const dig = createDig('common', tools, rng);
+    const dig = createDig(5, tools, rng);
     waitForTarget(dig);
     const at = dig.cursor;
     press(dig, rng);
@@ -133,7 +157,7 @@ describe('hits and misses', () => {
 
   it('a press off target is a miss: 65, then 30', () => {
     const rng = createRng(3);
-    const dig = createDig('common', tools, rng);
+    const dig = createDig(3, tools, rng);
     expect(press(dig, rng)).toBe('miss'); // the target is never under the cursor at first
     expect(dig.condition).toBe(65);
     expect(press(dig, rng)).toBe('miss');
@@ -145,7 +169,7 @@ describe('hits and misses', () => {
 
   it('letting the cursor pass through the target costs nothing', () => {
     const rng = createRng(3);
-    const dig = createDig('common', tools, rng);
+    const dig = createDig(5, tools, rng);
     for (let ms = 0; ms < 10_000; ms += 10) advance(dig, 10); // many sweeps over the target
     expect(dig.current).toBe(0);
     expect(dig.misses).toBe(0);
@@ -156,7 +180,7 @@ describe('hits and misses', () => {
   it('breaks the item on the third miss, at once', () => {
     expect(MISSES_TO_BREAK).toBe(3);
     const rng = createRng(3);
-    const dig = createDig('legendary', tools, rng);
+    const dig = createDig(11, tools, rng);
     press(dig, rng);
     press(dig, rng);
     expect(dig.status).toBe('digging');
@@ -212,7 +236,7 @@ describe('grace window', () => {
 
   it('restarts the step clock on every new step', () => {
     const rng = createRng(3);
-    const dig = createDig('common', tools, rng);
+    const dig = createDig(5, tools, rng);
     advance(dig, 300);
     expect(dig.stepMs).toBe(300);
     press(dig, rng);
@@ -222,7 +246,7 @@ describe('grace window', () => {
 
 describe('abandoning', () => {
   it('gives up the dig', () => {
-    const dig = newDig('rare');
+    const dig = newDig(7);
     abandon(dig);
     expect(dig.status).toBe('abandoned');
     expect(digResult(dig).abandoned).toBe(true);
@@ -235,12 +259,12 @@ describe('abandoning', () => {
 
 describe('timing (simulated player)', () => {
   /** Seconds for a player who presses as soon as the cursor reaches the target. */
-  function seconds(rarity: Rarity): number {
+  function seconds(steps: number): number {
     let total = 0;
     const n = 200;
     for (let seed = 0; seed < n; seed++) {
       const rng = createRng(seed);
-      const dig = createDig(rarity, tools, rng);
+      const dig = createDig(steps, tools, rng);
       while (dig.status === 'digging') {
         total += waitForTarget(dig);
         press(dig, rng);
@@ -249,13 +273,47 @@ describe('timing (simulated player)', () => {
     return total / n / 1000;
   }
 
-  it('a dig takes a few seconds, longer for rarer items', () => {
-    const times = RARITIES.map(seconds);
-    console.info(times.map((t, i) => `${RARITIES[i]} ${t.toFixed(1)} s`));
+  it('a dig takes a few seconds, longer with more steps', () => {
+    const counts = [5, 6, 7, 8, 9, 10, 11];
+    const times = counts.map(seconds);
+    console.info(times.map((t, i) => `${counts[i]} steps ${t.toFixed(1)} s`));
     expect(times[0]).toBeGreaterThanOrEqual(2.5);
     expect(times[4]).toBeLessThanOrEqual(12);
     for (let i = 1; i < times.length; i++) {
       expect(times[i]).toBeGreaterThan(times[i - 1]);
     }
+  });
+});
+
+describe('tierCue (P13, Trained Eye)', () => {
+  it('shows nothing without the perk', () => {
+    for (const rarity of RARITIES) {
+      expect(tierCue(0, rarity)).toEqual({ kind: 'none' });
+    }
+  });
+
+  it('names one more tier per level, commonest first, and hides the rest', () => {
+    for (let level = 1; level <= RARITIES.length; level++) {
+      RARITIES.forEach((rarity, i) => {
+        expect(tierCue(level, rarity)).toEqual(
+          i < level ? { kind: 'exact', rarity } : { kind: 'unknown' },
+        );
+      });
+    }
+  });
+
+  it('names every tier at the top level', () => {
+    expect(tierCue(5, 'legendary')).toEqual({
+      kind: 'exact',
+      rarity: 'legendary',
+    });
+    expect(tierCue(1, 'legendary')).toEqual({ kind: 'unknown' });
+  });
+
+  it('reads the level from the Trained Eye upgrades', () => {
+    const state = createNewGame();
+    expect(getModifiers(state).tierReveal).toBe(0);
+    state.purchasedUpgradeIds.push('shovel-1', 'eye-1', 'eye-2');
+    expect(getModifiers(state).tierReveal).toBe(2);
   });
 });

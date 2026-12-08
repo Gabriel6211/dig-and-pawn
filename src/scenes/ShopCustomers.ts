@@ -176,7 +176,8 @@ export class ShopCustomers {
     });
     if (!opened) return false;
     this.rng = createRng(Date.now() >>> 0);
-    // Bright Lights (P3) bring more customers; the Glass Cabinet more collectors;
+    // Bright Lights (P3) bring more customers; the Glass Cabinet (a set reward,
+    // P10) more collectors;
     // a festival (P8) more customers, mostly tourists.
     this.modifiers = getModifiers(gameStore.get());
     this.arrivals = customerArrivals(

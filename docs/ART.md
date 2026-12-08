@@ -206,7 +206,7 @@ Art: `src/art/uiFrames.ts`, `uiIcons.ts`, `upgradeIcons.ts` (pixel maps, see
 | `icon-money`        | 8x8, drawn at 4x              | Gold coin, next to the money in the HUD.                                                                                                                                  |
 | `icon-time`         | 8x8, drawn at 4x              | Hourglass, next to the run timer.                                                                                                                                         |
 | `icon-bag`          | 8x8, drawn at 4x              | Satchel, next to the run's bag count.                                                                                                                                     |
-| `upgrade-<track>`   | 16x16, biggest whole scale    | Upgrade tree icons: bag, battery, coil, shovel, shelf, appraisal.                                                                                                         |
+| `upgrade-<track>`   | 16x16, biggest whole scale    | Upgrade tree icons: bag, battery, coil, shovel, shelf, appraisal, expert.                                                                                                 |
 
 **9-slice** means the image is cut into a 3x3 grid: corners stay as drawn, edges and the middle
 stretch. So all decoration (brackets, rivets, chamfers) lives in the corners, and every row and

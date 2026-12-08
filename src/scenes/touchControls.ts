@@ -3,7 +3,7 @@ import { t } from '../i18n';
 import { knobOffset, stickDirection, thumbSize } from '../systems/joystick';
 import type { Direction } from '../systems/run';
 import { COLORS } from '../ui/colors';
-import { HUD_BAND_HEIGHT, HUD_TEXT_SCALE } from '../ui/hud';
+import { sceneBand } from '../ui/hud';
 import { PIXEL_FONT, pixelFontSize } from '../ui/pixelFont';
 import { SHOP_THEME } from '../ui/shopTheme';
 import { usingTouch } from '../ui/touch';
@@ -75,7 +75,6 @@ export class TouchControls {
     this.digArt = scene.add.graphics();
     this.digLabel = scene.add
       .bitmapText(0, 0, PIXEL_FONT, t('run.dig'))
-      .setFontSize(pixelFontSize(HUD_TEXT_SCALE))
       .setOrigin(0.5);
     this.digButton = scene.add.container(0, 0, [this.digArt, this.digLabel]);
     for (const object of [this.ring, this.knob, this.digButton]) {
@@ -86,6 +85,8 @@ export class TouchControls {
 
     onLayout(scene, (width, height) => {
       const zoom = scene.scale.zoom;
+      // Bigger words on phones (M4), as the rest of the band.
+      this.digLabel.setFontSize(pixelFontSize(sceneBand(scene).labelScale));
       this.stickRadius = stickSizes(zoom).ring;
       const place = digButtonPlace(width, height, zoom);
       const r = place.r;
@@ -132,7 +133,9 @@ export class TouchControls {
     // to touch, and the controls only appear on the next frame.
     if (this.finger || !pointer.wasTouch || !usingTouch()) return false;
     const { width } = this.scene.scale;
-    if (pointer.x >= width / 2 || pointer.y < HUD_BAND_HEIGHT) return false;
+    if (pointer.x >= width / 2 || pointer.y < sceneBand(this.scene).height) {
+      return false;
+    }
     this.finger = pointer;
     this.origin = { x: pointer.x, y: pointer.y };
     this.drawStick();
