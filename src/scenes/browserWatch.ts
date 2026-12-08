@@ -60,7 +60,9 @@ export function watchBrowser(game: Phaser.Game): void {
     passive: true,
   });
 
-  game.canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+  game.canvas.addEventListener('contextmenu', (event) =>
+    event.preventDefault(),
+  );
   // Safari's own pinch event; preventing it stops the page zooming.
   document.addEventListener('gesturestart', (event) => event.preventDefault());
 }
