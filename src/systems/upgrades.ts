@@ -9,6 +9,7 @@
 import { UPGRADE_TRACKS, UPGRADES, levelId } from '../data/upgrades';
 import type { Modifier, ModifierStat, UpgradeDef } from '../types/upgrades';
 import { completedSetEffects } from './collection';
+import { objectiveEffects } from './objective';
 import { todaysEvent } from './dailyEvents';
 import { STARTING_DISPLAY_SLOTS } from '../data/balance';
 import type { GameState } from './state';
@@ -52,6 +53,7 @@ export function getModifiers(
     applyEffects(total, upgrade.effects);
   }
   applyEffects(total, completedSetEffects(state));
+  applyEffects(total, objectiveEffects(state)); // the hoard's bonus (P9)
   applyEffects(total, todaysEvent(state)?.effects ?? []);
   return total;
 }

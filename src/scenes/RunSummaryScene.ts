@@ -81,6 +81,7 @@ export class RunSummaryScene extends Phaser.Scene {
       stats: data.stats ?? { targetsDug: 0, itemsBroken: 0 },
       completedSets: data.completedSets ?? [],
       remainingMs: data.remainingMs ?? 0,
+      mapPiece: data.mapPiece,
     };
   }
 
@@ -225,14 +226,15 @@ export class RunSummaryScene extends Phaser.Scene {
       PAPER.label,
     );
 
-    const { completedSets } = this.summary;
-    if (completedSets.length > 0) {
-      centred(
-        424,
-        t('summary.setComplete', { sets: completedSets.join(', ') }),
-        PAPER.red,
-      );
-    }
+    // A completed set and the map piece it earned (P9) share the line.
+    const { completedSets, mapPiece } = this.summary;
+    const news = [
+      completedSets.length > 0
+        ? t('summary.setComplete', { sets: completedSets.join(', ') })
+        : '',
+      mapPiece ? t('summary.mapPiece', mapPiece) : '',
+    ].filter(Boolean);
+    if (news.length > 0) centred(424, news.join(' '), PAPER.red);
 
     const back = createMenuButton(this, s(MIN_WIDTH / 2), s(474), k, {
       label: t('dayReport.back'),

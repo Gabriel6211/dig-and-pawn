@@ -402,6 +402,16 @@ export const HINTS: readonly HintDef[] = [
   },
   // --- The rest of the game, one thing at a time ---
   {
+    // P9: the long-term goal, on the first visit after a run.
+    id: 'objective',
+    screen: 'LocationSelect',
+    text: "Your big goal: rebuild Grandpa's map. Complete a collection set at each place for its missing piece, then dig up the Lost Hoard. Your progress is shown here, and on the map in the shop.",
+    anchor: 'objective',
+    side: 'above',
+    ok: true,
+    when: ranOnce,
+  },
+  {
     id: 'map-unlocks',
     screen: 'LocationSelect',
     text: 'New places hide better finds. They cost money, and some need a better detector. Click one to see.',

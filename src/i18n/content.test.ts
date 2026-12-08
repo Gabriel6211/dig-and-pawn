@@ -37,6 +37,8 @@ import { EVENTS_ES } from './content/events.es';
 import { TRACKS_ES } from './content/upgrades.es';
 import { ITEMS_ES } from './content/items.es';
 import { COLLECTIONS_ES, LOCATIONS_ES } from './content/places.es';
+import { MILESTONES_ES } from './content/objective.es';
+import { HOARD_MILESTONES } from '../data/objective';
 import { setLanguage } from './index';
 
 afterEach(() => setLanguage('en'));
@@ -52,12 +54,14 @@ describe('Spanish content', () => {
     expect(Object.keys(ITEMS_ES).sort()).toEqual(ids(ITEMS));
     expect(Object.keys(COLLECTIONS_ES).sort()).toEqual(ids(COLLECTION_SETS));
     expect(Object.keys(LOCATIONS_ES).sort()).toEqual(ids(LOCATIONS));
+    expect(Object.keys(MILESTONES_ES).sort()).toEqual(ids(HOARD_MILESTONES));
   });
 
   it('has text everywhere', () => {
     expect(filled(ITEMS_ES)).toBe(true);
     expect(filled(COLLECTIONS_ES)).toBe(true);
     expect(filled(LOCATIONS_ES)).toBe(true);
+    expect(filled(MILESTONES_ES)).toBe(true);
   });
 
   it('keeps names short enough for the cards', () => {

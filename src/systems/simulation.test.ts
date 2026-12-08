@@ -83,6 +83,16 @@ describe('simulation', () => {
     expect(checks.filter((c) => !c.ok)).toEqual([]);
   });
 
+  // P9: bad luck can't block the objective. Every game finds the hoard, and
+  // the whole journey stays close to the time it takes to buy everything.
+  it('every game finds the lost hoard, in about an hour', () => {
+    const games = simulateMany(200);
+    expect(games.every((r) => r.milestones['the-hoard'])).toBe(true);
+    const hoard = median(games.map((r) => r.milestones['the-hoard'].minutes));
+    expect(hoard).toBeGreaterThan(45);
+    expect(hoard).toBeLessThan(90);
+  });
+
   // P8: events are a bonus on top; they mustn't hurry the game along too much.
   it('daily events make the game at most 12% shorter, tier 2 still on time', () => {
     const games = simulateMany(200);

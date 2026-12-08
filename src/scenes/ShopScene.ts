@@ -93,6 +93,9 @@ import { captureBackdrop } from './backdrop';
 import { CalendarPanel } from './CalendarPanel';
 import { Lectern } from './Lectern';
 import { WallCalendar } from './WallCalendar';
+import { TreasureMapProp } from './TreasureMapProp';
+import { TreasureMapPanel } from './TreasureMapPanel';
+import { markCelebrated, uncelebratedMilestones } from '../systems/objective';
 import { type FromBook, SceneKey } from './sceneKeys';
 import { createPauseButton } from '../ui/pauseButton';
 import { usingTouch } from '../ui/touch';
@@ -126,6 +129,12 @@ const FEET_Y = 274;
 const BUBBLE_Y = 66;
 /** The lectern, against the wall left of the counter: its base's middle. */
 const LECTERN = { x: 31, y: 232 };
+/**
+ * Grandpa's treasure map (P9), on the wall right of the right lamp, above the
+ * cases so even six of them never cover it: its bottom's middle. Not nearer
+ * the door: the first days' checklist covers that corner (tested 2026-12-06).
+ */
+const TREASURE_MAP = { x: 680, y: 95 };
 /** The wall calendar (P8), over the counter: its bottom's middle. */
 const CALENDAR = { x: 84, y: 124 };
 /** The cases' top (brief §3: y 164 at 1600 wide). */
@@ -307,6 +316,8 @@ export class ShopScene extends Phaser.Scene {
   private hintPaused = false;
   /** The calendar (P8), while it's open. */
   private calendarPanel: CalendarPanel | null = null;
+  /** Grandpa's map (P9), while it's open. */
+  private mapPanel: TreasureMapPanel | null = null;
   /** The backroom, newest finds first: what the grid shows. */
   private items: ItemInstance[] = [];
 
@@ -345,6 +356,8 @@ export class ShopScene extends Phaser.Scene {
   private lectern!: Lectern;
   /** Opens the calendar (P8). */
   private wallCalendar!: WallCalendar;
+  /** Opens Grandpa's map (P9). */
+  private treasureMap!: TreasureMapProp;
   private goButton!: Button;
   /** In its place while customers are in. */
   private closeButton!: Button;
@@ -428,6 +441,7 @@ export class ShopScene extends Phaser.Scene {
     this.hintPaused = false;
     this.reportPanel = null;
     this.calendarPanel = null;
+    this.mapPanel = null;
     this.hoveredShelf = null;
     this.swipe = null;
     this.closePad = null;
@@ -491,6 +505,7 @@ export class ShopScene extends Phaser.Scene {
       [
         ...this.hudButtons,
         this.wallCalendar,
+        this.treasureMap,
         this.lectern,
         this.sortButton,
         ...this.filterChips.map((chip) => chip.button),
@@ -551,6 +566,8 @@ export class ShopScene extends Phaser.Scene {
     // A camera still black from an earlier fade out would stay black.
     if (this.underBook) this.cameras.main.resetFX();
     else fadeIn(this);
+    // Grandpa's letter on day 1, then each new map piece's note (P9).
+    this.celebrateMilestones();
   }
 
   update(_time: number, delta: number): void {
@@ -566,6 +583,7 @@ export class ShopScene extends Phaser.Scene {
           : t('shop.status.closed', sold);
       this.redraw();
       this.calendarPanel?.close();
+      this.mapPanel?.close();
       this.reportPanel = new DayReportPanel(
         this,
         this.content,
@@ -587,8 +605,12 @@ export class ShopScene extends Phaser.Scene {
       busy:
         this.customers.isOpen ||
         this.reportPanel !== null ||
-        this.calendarPanel !== null,
-      open: this.customers.isOpen && this.calendarPanel === null,
+        this.calendarPanel !== null ||
+        this.mapPanel !== null,
+      open:
+        this.customers.isOpen &&
+        this.calendarPanel === null &&
+        this.mapPanel === null,
       reacted: this.reacted,
       soldJunk: this.soldJunk,
       visitors: totalVisitors(this.customers.report),
@@ -623,7 +645,7 @@ export class ShopScene extends Phaser.Scene {
     const button = (b: Button) =>
       at(b.x - b.width / 2, b.y - b.height / 2, b.width, b.height);
     // x/y is the middle of a prop's base.
-    const prop = (o: Lectern | WallCalendar) =>
+    const prop = (o: Lectern | WallCalendar | TreasureMapProp) =>
       at(o.x - o.width / 2, o.y - o.height, o.width, o.height);
     const [skills, detector, pause] = this.hudButtons;
     switch (name) {
@@ -674,6 +696,8 @@ export class ShopScene extends Phaser.Scene {
         return prop(this.lectern);
       case 'calendar':
         return prop(this.wallCalendar);
+      case 'treasure-map':
+        return prop(this.treasureMap);
       default:
         return null;
     }
@@ -690,7 +714,12 @@ export class ShopScene extends Phaser.Scene {
    * is up. Returns true if it restarted.
    */
   private restartIfIdle(): boolean {
-    if (this.customers.isOpen || this.reportPanel || this.calendarPanel) {
+    if (
+      this.customers.isOpen ||
+      this.reportPanel ||
+      this.calendarPanel ||
+      this.mapPanel
+    ) {
       return false;
     }
     this.scene.restart(this.kept());
@@ -1024,7 +1053,22 @@ export class ShopScene extends Phaser.Scene {
         onOpen: () => this.openCalendar(),
       },
     );
-    this.room.behindCounter.add([this.wallCalendar, this.lectern]);
+    this.treasureMap = new TreasureMapProp(
+      this,
+      this.p(TREASURE_MAP.x),
+      this.p(TREASURE_MAP.y),
+      {
+        k: this.k,
+        body: this.body,
+        overlay: this.floorText,
+        onOpen: () => this.openTreasureMap([]),
+      },
+    );
+    this.room.behindCounter.add([
+      this.wallCalendar,
+      this.treasureMap,
+      this.lectern,
+    ]);
     this.content.add([this.actors, this.floorText]);
     // The floor hint ribbon (brief §3): what's going on, on a dark bar.
     this.ribbon = this.add.graphics();
@@ -1918,7 +1962,7 @@ export class ShopScene extends Phaser.Scene {
     this.input.on(
       'wheel',
       (_p: unknown, _o: unknown, _dx: number, dy: number) => {
-        if (this.calendarPanel) return;
+        if (this.calendarPanel || this.mapPanel) return;
         this.scrollTo(this.scrollRow + Math.sign(dy));
         this.redraw();
       },
@@ -1931,6 +1975,11 @@ export class ShopScene extends Phaser.Scene {
     if (this.calendarPanel) {
       claimKey(event);
       this.calendarPanel.handleKey(event);
+      return;
+    }
+    if (this.mapPanel) {
+      claimKey(event);
+      this.mapPanel.handleKey(event);
       return;
     }
     // The day report takes every key while it's open; these close it.
@@ -2374,9 +2423,33 @@ export class ShopScene extends Phaser.Scene {
     });
   }
 
+  /**
+   * Grandpa's map (P9). `fresh` = milestones just reached: the reward
+   * moment, which also marks them celebrated so it shows once.
+   */
+  private openTreasureMap(fresh: readonly string[]): void {
+    if (this.mapPanel || this.calendarPanel) return;
+    gameStore.update((state) => {
+      for (const id of fresh) markCelebrated(state, id);
+    });
+    this.mapPanel = new TreasureMapPanel(this, this.content, {
+      state: gameStore.get(),
+      fresh,
+      k: this.k,
+      onClose: () => (this.mapPanel = null),
+    });
+  }
+
+  /** The reward moment (P9): a milestone reached since the map last opened. */
+  private celebrateMilestones(): void {
+    if (this.customers.isOpen || this.reportPanel) return;
+    const fresh = uncelebratedMilestones(gameStore.get()).map((m) => m.id);
+    if (fresh.length > 0) this.openTreasureMap(fresh);
+  }
+
   /** The calendar (P8) opens over the shop, also while customers are in. */
   private openCalendar(): void {
-    if (this.calendarPanel) return;
+    if (this.calendarPanel || this.mapPanel) return;
     this.calendarPanel = new CalendarPanel(this, this.content, {
       days: calendarDays(gameStore.get()),
       k: this.k,

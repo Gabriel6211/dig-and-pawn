@@ -17,6 +17,8 @@ import { EVENTS_ES } from './content/events.es';
 import { TRACKS_ES } from './content/upgrades.es';
 import { ITEMS_ES } from './content/items.es';
 import { COLLECTIONS_ES, LOCATIONS_ES } from './content/places.es';
+import { MILESTONES_ES } from './content/objective.es';
+import type { MilestoneDef } from '../types/objective';
 import { getLanguage } from './index';
 import { usingTouch } from '../ui/touch';
 
@@ -52,6 +54,23 @@ export function collectionReward(
     (spanish() ? COLLECTIONS_ES[set.id]?.rewardText : undefined) ??
     set.rewardText
   );
+}
+
+type MilestoneText = Pick<MilestoneDef, 'id' | 'name' | 'todo' | 'story'>;
+
+/** The lost hoard's milestones (P9). */
+export function milestoneName(def: Pick<MilestoneText, 'id' | 'name'>): string {
+  return (spanish() ? MILESTONES_ES[def.id]?.name : undefined) ?? def.name;
+}
+
+export function milestoneTodo(def: Pick<MilestoneText, 'id' | 'todo'>): string {
+  return (spanish() ? MILESTONES_ES[def.id]?.todo : undefined) ?? def.todo;
+}
+
+export function milestoneStory(
+  def: Pick<MilestoneText, 'id' | 'story'>,
+): string {
+  return (spanish() ? MILESTONES_ES[def.id]?.story : undefined) ?? def.story;
 }
 
 export function locationName(def: Pick<LocationDef, 'id' | 'name'>): string {
