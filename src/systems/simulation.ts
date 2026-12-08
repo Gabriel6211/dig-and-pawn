@@ -122,10 +122,18 @@ const DETECTOR_PREFIX = 'detector:';
 /** A location goal's id is its tier, e.g. 'tier-2', so pacing checks don't depend on names. */
 const TIER_PREFIX = 'tier-';
 
+/**
+ * Upgrades the simulated player never buys because they do nothing for it.
+ * Call an Expert only reveals values, and the simulation already knows every
+ * value, so buying it would only delay the next detector. Real players can
+ * skip it too.
+ */
+export const SIM_SKIPPED_UPGRADES: ReadonlySet<string> = new Set(['expert-1']);
+
 /** Every goal in the game, cheapest first. */
 export function allGoals(): Goal[] {
   const goals: Goal[] = [
-    ...UPGRADES.map((u) => ({
+    ...UPGRADES.filter((u) => !SIM_SKIPPED_UPGRADES.has(u.id)).map((u) => ({
       id: u.id,
       name: u.name,
       kind: 'upgrade' as const,

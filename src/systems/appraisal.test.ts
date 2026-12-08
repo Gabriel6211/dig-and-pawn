@@ -7,6 +7,7 @@ import {
   estimateGuess,
   estimateText,
   expertAppraise,
+  canCallExpert,
   expertFee,
   rangeSpot,
   rangeWidth,
@@ -179,8 +180,21 @@ describe('expert appraisal', () => {
     expect(expertFee({ ...item('a', RARE), appraised: true })).toBeNull();
   });
 
+  it('is locked until Call an Expert is bought, costing nothing', () => {
+    const state = createNewGame();
+    state.money = 100;
+    state.backroom = [item('a', RARE)];
+    expect(canCallExpert(state)).toBe(false);
+    expect(expertAppraise(state, 'a')).toBe('locked');
+    expect(state.money).toBe(100);
+    expect(state.backroom[0].appraised).toBeUndefined();
+    state.purchasedUpgradeIds = ['guide-rare-1', 'expert-1'];
+    expect(canCallExpert(state)).toBe(true);
+  });
+
   it('takes the fee and reveals the value', () => {
     const state = createNewGame();
+    state.purchasedUpgradeIds = ['guide-rare-1', 'expert-1'];
     state.money = 100;
     state.backroom = [item('a', RARE)];
     const fee = EXPERT_APPRAISAL_FEE.rare!;
@@ -195,6 +209,7 @@ describe('expert appraisal', () => {
 
   it("refuses when you can't pay or the item isn't in storage", () => {
     const state = createNewGame();
+    state.purchasedUpgradeIds = ['expert-1'];
     state.backroom = [item('a', RARE)];
     expect(expertAppraise(state, 'a')).toBe('not-enough-money');
     expect(state.backroom[0].appraised).toBeUndefined();

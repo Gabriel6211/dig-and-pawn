@@ -62,6 +62,7 @@ describe('the C9 upgrade data', () => {
       'guide-rare',
       'guide-epic',
       'guide-legendary',
+      'expert',
     ]);
     for (const track of UPGRADE_TRACKS) {
       for (let i = 1; i < track.costs.length; i++) {
@@ -81,6 +82,7 @@ describe('the C9 upgrade data', () => {
       expect(first.cost).toBeGreaterThan(byId(track.after!).cost);
     }
     expect(byId('lights-2').prerequisites).toEqual(['lights-1']);
+    expect(byId('expert-1').prerequisites).toEqual(['guide-rare-1']);
   });
 
   it('makes each level need the one before it', () => {

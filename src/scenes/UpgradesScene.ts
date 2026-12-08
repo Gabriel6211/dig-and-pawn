@@ -194,6 +194,12 @@ function statText(trackId: string, s: Readonly<GameState>): string {
     }
     case 'eye':
       return `${trackLevel(s, trackId)}/${RARITIES.length}`;
+    case 'expert':
+      return t(
+        getModifiers(s).expertAppraisal > 0
+          ? 'upgrades.expert.1'
+          : 'upgrades.expert.0',
+      );
     default:
       // Price Guide tracks (E11).
       return t(GUIDE_WORDS[trackLevel(s, trackId)] ?? GUIDE_WORDS[0]);

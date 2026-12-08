@@ -272,6 +272,8 @@ export const en = {
   'upgrades.guide.1': 'Rough',
   'upgrades.guide.2': 'Close',
   'upgrades.guide.3': 'Exact',
+  'upgrades.expert.0': 'No',
+  'upgrades.expert.1': 'On call',
   'upgrades.branch.detector': 'DETECTOR',
   'upgrades.branch.digging': 'DIGGING',
   'upgrades.branch.gear': 'GEAR',

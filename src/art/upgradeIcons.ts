@@ -122,6 +122,25 @@ export const UPGRADE_ICONS: Readonly<Record<string, PixelMap>> = {
     '...........odbo.',
     '............ooo.',
   ],
+  // A red rotary desk phone, for calling the expert: handset on top, steel dial.
+  'upgrade-expert': [
+    '................',
+    '..oooooooooooo..',
+    '.oEkkkkkkkkkkEo.',
+    'oEEEooooooooEEEo',
+    'oRRo........oRRo',
+    '.oo..oooooo..oo.',
+    '....oRRRRRRo....',
+    '...oERRooRRRo...',
+    '..oERRo55oRRRo..',
+    '..oERo5oo5oRRo..',
+    '..oERo5oo5oRRo..',
+    '..oERRo55oRRRo..',
+    '..oERRRooRRRRo..',
+    '..oRRRRRRRRRRo..',
+    '..oooooooooooo..',
+    '................',
+  ],
   // A hanging lamp: cord, brass shade, warm bulb and its glow (P3).
   'upgrade-lights': fromRects(16, [
     [7, 0, 2, 4, '2'],

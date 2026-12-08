@@ -34,7 +34,7 @@ export const HINTS_ES: Record<string, string> = {
   'rare-price':
     'Fíjate en lo que dicen los clientes: "¡Qué ganga!" significa que subas el precio, "¡Carísimo!" que lo bajes. Sus respuestas quedan anotadas.',
   'rare-skill':
-    '¿Necesitas ayuda? La Guía de precios, en las mejoras, enseña los valores de cada rareza. O, mientras está en el depósito, paga a un experto para saber su valor exacto.',
+    '¿Necesitas ayuda? La Guía de precios, en las mejoras, enseña los valores de cada rareza. Su mejora Llamar a un experto te deja pagar a un experto para saber el valor exacto de un objeto en el depósito.',
   damaged:
     'Este objeto está dañado, así que vale menos. Cuantos menos fallos al cavar, mejor su estado y su precio.',
   'set-price':
