@@ -481,18 +481,12 @@ export class UpgradesScene extends Phaser.Scene {
     });
 
     // Stays put while the tree moves under it.
-    this.back = createMenuButton(
-      this,
-      p(CENTRE.x),
-      p(BACK.y),
-      this.k,
-      {
-        ...BACK,
-        label: t('upgrades.back'),
-        look: 'paper',
-        onClick: () => fadeTo(this, SceneKey.Shop),
-      },
-    );
+    this.back = createMenuButton(this, p(CENTRE.x), p(BACK.y), this.k, {
+      ...BACK,
+      label: t('upgrades.back'),
+      look: 'paper',
+      onClick: () => fadeTo(this, SceneKey.Shop),
+    });
     this.content.add(this.back);
   }
 
