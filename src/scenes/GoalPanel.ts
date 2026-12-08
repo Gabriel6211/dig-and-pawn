@@ -629,12 +629,16 @@ export class GoalPanel {
     objects.push(...row.objects);
     const { have, need } = levelProgress(points);
     const count = this.text(`${have}/${need}`, 10, MUTED);
-    // Centre the digits themselves on the pips: the text box has empty
-    // line space under the glyphs, so centring the box sits them high.
-    const glyphs = count.getTextBounds(true).local;
+    // Centre the digits themselves on the pips: in this font a digit fills
+    // only the top of the line box, so centring the box sits them high.
+    const font = this.scene.cache.bitmapFont.get(count.font).data;
+    const digit = font.chars['0'.charCodeAt(0)];
+    const scale = count.fontSize / font.size;
     count.setPosition(
       left + row.width + p(8),
-      Math.round(at + row.height / 2 - glyphs.y - glyphs.height / 2),
+      Math.round(
+        at + row.height / 2 - (digit.yOffset + digit.height / 2) * scale,
+      ),
     );
     objects.push(count);
     at += row.height + p(8);
