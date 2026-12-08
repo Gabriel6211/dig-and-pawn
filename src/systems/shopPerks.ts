@@ -28,6 +28,21 @@ export function perkLevel(points: number): number {
   return SHOP_PERK_LEVELS.filter((needed) => points >= needed).length;
 }
 
+/**
+ * Where the points sit inside the current level: `have` of the `need` points
+ * that level takes on its own (levels at 1/3/6 take 1, 2 and 3). At the top
+ * level it is the last level's span, full. The board draws one square per
+ * point of this, so the squares always equal the wins still to go.
+ */
+export function levelProgress(points: number): { have: number; need: number } {
+  const level = perkLevel(points);
+  const top = level >= SHOP_PERK_LEVELS.length;
+  const index = top ? level - 1 : level;
+  const from = index === 0 ? 0 : SHOP_PERK_LEVELS[index - 1];
+  const need = SHOP_PERK_LEVELS[index] - from;
+  return { have: top ? need : points - from, need };
+}
+
 /** Points the next level needs, or null at the top level. */
 export function nextLevelAt(points: number): number | null {
   return SHOP_PERK_LEVELS.find((needed) => points < needed) ?? null;

@@ -26,6 +26,7 @@ import type { Rng } from './rng';
 import type { Visit } from './shop';
 import {
   nextLevelAt,
+  levelProgress,
   perkLevel,
   SHOP_PERK_IDS,
   type ShopPerkId,
@@ -292,16 +293,19 @@ export function perkBonusText(perk: ShopPerkId, level: number): string {
   }
 }
 
-/** "3 of 6 points to level 3", or "6 points, top level". */
+/** "1 of 3 points to level 3" (inside this level), or "6 points, top level". */
 export function perkStatusText(
   state: Readonly<GameState>,
   perk: ShopPerkId,
 ): string {
   const points = state.perkPoints[perk] ?? 0;
-  const next = nextLevelAt(points);
-  return next === null
-    ? t('board.statusMax', { points })
-    : t('board.status', { points, next, level: perkLevel(points) + 1 });
+  if (nextLevelAt(points) === null) return t('board.statusMax', { points });
+  const { have, need } = levelProgress(points);
+  return t('board.status', {
+    points: have,
+    next: need,
+    level: perkLevel(points) + 1,
+  });
 }
 
 /** What the perk gives now: "Now: Customers pay 8% more". */

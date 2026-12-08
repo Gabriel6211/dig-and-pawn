@@ -14,7 +14,7 @@ import {
   todaysGoal,
 } from '../systems/shopGoals';
 import {
-  nextLevelAt,
+  levelProgress,
   perkLevel,
   SHOP_PERK_IDS,
   type ShopPerkId,
@@ -49,7 +49,7 @@ const REWARD_CARD = 232;
 const COLUMN_GAP = 20;
 const BUTTON = { width: 150, cap: 14 };
 const TAB = { activeHeight: 44, height: 38, pad: 16, gap: 6 };
-const PIP = { size: 12, line: 2, gap: 3, levelGap: 7 };
+const PIP = { size: 12, line: 2, gap: 4 };
 const CARD_GAP = 12;
 
 const C = paletteColor;
@@ -402,10 +402,12 @@ export class GoalPanel {
     at += rowHeight + p(8);
 
     const points = game.perkPoints[perk] ?? 0;
-    const track = this.levelRow(left, at, points, {
-      ghost: state === 'done' ? undefined : points,
-      fresh: state === 'done' ? points - 1 : undefined,
-    });
+    const track = this.levelRow(
+      left,
+      at,
+      points,
+      state === 'done' ? 'fresh' : 'ghost',
+    );
     objects.push(...track.objects);
     at += track.height + p(6);
 
@@ -623,10 +625,10 @@ export class GoalPanel {
 
     const points = state.perkPoints[perk] ?? 0;
     const level = perkLevel(points);
-    const row = this.levelRow(left, at, points, {});
+    const row = this.levelRow(left, at, points);
     objects.push(...row.objects);
-    const towards = nextLevelAt(points) ?? points;
-    const count = this.text(`${points}/${towards}`, 10, MUTED);
+    const { have, need } = levelProgress(points);
+    const count = this.text(`${have}/${need}`, 10, MUTED);
     count.setPosition(
       left + row.width + p(8),
       at + Math.floor((row.height - count.height) / 2),
@@ -654,15 +656,16 @@ export class GoalPanel {
   // --- Pieces -----------------------------------------------------------------
 
   /**
-   * The level chip, then a pip per point up to the top level, with wider
-   * gaps where a level is reached. `ghost`: the pip a reward would fill,
-   * dashed red. `fresh`: the pip just earned, in green.
+   * The level chip, then one evenly spaced pip per point the current level
+   * takes (1, 2, then 3), so the pips always match the wins still to go.
+   * `ghost`: the pip a reward would fill, dashed red. `fresh`: the point just
+   * earned, in green; if it reached a level, the finished row is shown.
    */
   private levelRow(
     x: number,
     y: number,
     points: number,
-    marks: { ghost?: number; fresh?: number },
+    mark?: 'ghost' | 'fresh',
   ): {
     objects: Phaser.GameObjects.GameObject[];
     width: number;
@@ -671,35 +674,38 @@ export class GoalPanel {
     const { p, scene } = this;
     const level = perkLevel(points);
     const top = level >= SHOP_PERK_LEVELS.length;
+    let { have, need } = levelProgress(points);
+    // A point that just reached a level: show the row it finished, not the
+    // empty one after it, so the green pip is visible.
+    if (mark === 'fresh' && have === 0 && points > 0) {
+      ({ need } = levelProgress(points - 1));
+      have = need;
+    }
+    const ghost = mark === 'ghost' && !top ? have : -1;
+    const fresh = mark === 'fresh' && points > 0 ? have - 1 : -1;
     const chip = this.chip(level);
     const size = p(PIP.size);
     const height = Math.max(chip.height, size);
     chip.place(x, y + Math.floor((height - chip.height) / 2));
     const g = scene.add.graphics();
-    const pips = SHOP_PERK_LEVELS[SHOP_PERK_LEVELS.length - 1];
-    let pipX = x + chip.width + p(8);
+    const start = x + chip.width + p(8);
     const pipY = y + Math.floor((height - size) / 2);
     const line = p(PIP.line);
-    for (let i = 0; i < pips; i++) {
-      const filled = i < points;
-      if (i === marks.ghost) {
+    for (let i = 0; i < need; i++) {
+      const pipX = start + i * (size + p(PIP.gap));
+      if (i === ghost) {
         g.fillStyle(PIP_EMPTY).fillRect(pipX, pipY, size, size);
         dashedBorder(g, pipX, pipY, size, line, PAPER.red);
       } else {
+        const filled = i < have;
         const fill =
-          i === marks.fresh || (filled && top)
-            ? C('G')
-            : filled
-              ? ORANGE
-              : PIP_EMPTY;
+          i === fresh || (filled && top) ? C('G') : filled ? ORANGE : PIP_EMPTY;
         box(g, pipX, pipY, size, size, fill, INK, line);
       }
-      const levelEnd = SHOP_PERK_LEVELS.includes(i + 1);
-      pipX += size + p(levelEnd ? PIP.levelGap : PIP.gap);
     }
     return {
       objects: [...chip.objects, g],
-      width: pipX - x - p(PIP.levelGap),
+      width: start - x + need * size + (need - 1) * p(PIP.gap),
       height,
     };
   }

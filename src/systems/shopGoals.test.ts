@@ -302,12 +302,15 @@ describe('perk texts', () => {
     setLanguage('en');
   });
 
-  it('count points toward the next level', () => {
+  it('count points inside the current level', () => {
     const state = createNewGame();
-    const [, two, three] = SHOP_PERK_LEVELS;
-    state.perkPoints.friendlyShop = two;
+    const [one, two, three] = SHOP_PERK_LEVELS;
     expect(perkStatusText(state, 'friendlyShop')).toBe(
-      `${two} of ${three} points to level 3`,
+      `0 of ${one} points to level 1`,
+    );
+    state.perkPoints.friendlyShop = two + 1;
+    expect(perkStatusText(state, 'friendlyShop')).toBe(
+      `1 of ${three - two} points to level 3`,
     );
     state.perkPoints.friendlyShop = three;
     expect(perkStatusText(state, 'friendlyShop')).toBe(

@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { SHOP_PERK_EFFECTS, SHOP_PERK_LEVELS } from '../data/balance';
-import { nextLevelAt, perkEffects, perkLevel, withoutPerks } from './shopPerks';
+import {
+  levelProgress,
+  nextLevelAt,
+  perkEffects,
+  perkLevel,
+  withoutPerks,
+} from './shopPerks';
 import { createNewGame } from './state';
 import { getModifiers, NO_MODIFIERS } from './upgrades';
 
@@ -16,6 +22,27 @@ describe('perkLevel and nextLevelAt', () => {
     expect(nextLevelAt(0)).toBe(one);
     expect(nextLevelAt(one)).toBe(two);
     expect(nextLevelAt(three)).toBeNull();
+  });
+});
+
+describe('levelProgress', () => {
+  it('counts only the current level, so a level-up starts a fresh row', () => {
+    const [one, two, three] = SHOP_PERK_LEVELS;
+    expect(levelProgress(0)).toEqual({ have: 0, need: one });
+    expect(levelProgress(one)).toEqual({ have: 0, need: two - one });
+    expect(levelProgress(two - 1)).toEqual({
+      have: two - 1 - one,
+      need: two - one,
+    });
+    expect(levelProgress(two)).toEqual({ have: 0, need: three - two });
+    expect(levelProgress(three)).toEqual({
+      have: three - two,
+      need: three - two,
+    });
+    expect(levelProgress(three * 10)).toEqual({
+      have: three - two,
+      need: three - two,
+    });
   });
 });
 
