@@ -288,7 +288,8 @@ export const TREE_LABELS: readonly (TreeCell & {
 })[] = [
   { branch: 'detector', x: -322, y: -192, anchor: 'right' },
   { branch: 'detector', x: 322, y: -192, anchor: 'left' },
-  { branch: 'digging', x: -400, y: 42, anchor: 'centre' },
+  // Above the arm: Trained Eye (P13) fills the space below it.
+  { branch: 'digging', x: -400, y: -42, anchor: 'centre' },
   { branch: 'shop', x: 414, y: 42, anchor: 'centre' },
   { branch: 'gear', x: -322, y: 192, anchor: 'right' },
   { branch: 'knowledge', x: 322, y: 192, anchor: 'left' },
