@@ -160,6 +160,9 @@ const APPRAISAL_WORDS = [
   'upgrades.appraisal.3',
 ] as const;
 
+/** Trained Eye (P13) has no number either: what a dig shows of the tier. */
+const EYE_WORDS = ['upgrades.eye.0', 'upgrades.eye.1', 'upgrades.eye.2'] as const;
+
 /** A track's stat in words for a state, e.g. "8" bag slots or "75 s". */
 function statText(trackId: string, s: Readonly<GameState>): string {
   switch (trackId) {
@@ -183,6 +186,13 @@ function statText(trackId: string, s: Readonly<GameState>): string {
       return `${Math.round(customerShare('collector', getModifiers(s)) * 100)}%`;
     case 'cleaning':
       return `+${getModifiers(s).cleaning}`;
+    // P13 dig perks: steps taken off every dig, and how much of the tier shows.
+    case 'spade': {
+      const cut = digTools(s).stepCut;
+      return cut === 0 ? '0' : `-${cut}`;
+    }
+    case 'eye':
+      return t(EYE_WORDS[trackLevel(s, trackId)] ?? 'upgrades.eye.0');
     default:
       return t(
         APPRAISAL_WORDS[trackLevel(s, trackId)] ?? 'upgrades.appraisal.0',
