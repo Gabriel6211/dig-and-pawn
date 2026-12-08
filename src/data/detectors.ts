@@ -41,7 +41,7 @@ export const DETECTORS: readonly DetectorDef[] = [
     id: 'deep',
     name: 'Deep Probe',
     description: 'Narrow but deep. Names the metal. Long battery.',
-    cost: 1830,
+    cost: 2250,
     radiusPx: 144,
     maxDepthCm: 50,
     runSeconds: 90,

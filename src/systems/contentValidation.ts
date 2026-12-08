@@ -3,6 +3,7 @@ import type { CollectionSetDef } from '../types/collections';
 import { RARITIES, type ItemDef } from '../types/items';
 import type { LocationDef } from '../types/locations';
 import type { UpgradeDef } from '../types/upgrades';
+import { upgradeLevel } from '../data/upgrades';
 
 export interface Content {
   items: readonly ItemDef[];
@@ -155,7 +156,12 @@ export function validateContent({
     }
     const cell = `${x},${y}`;
     const other = cells.get(cell);
-    if (other !== undefined) {
+    // A stacked track's levels (E11) share their one tag.
+    const sameTag =
+      other !== undefined &&
+      upgradeLevel(other)?.track.stacked === true &&
+      upgradeLevel(other)?.track === upgradeLevel(upgrade.id)?.track;
+    if (other !== undefined && !sameTag) {
       errors.push(`${where}: same tree position (${cell}) as "${other}"`);
     } else cells.set(cell, upgrade.id);
     if (upgrade.cost < 0) {

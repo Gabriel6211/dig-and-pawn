@@ -92,7 +92,8 @@ export function upgradeDescription(
   const found = upgradeLevel(def.id);
   const text = spanish() && found ? TRACKS_ES[found.track.id] : undefined;
   if (!text || !found) return def.description;
-  return `${(found.level === 1 && text.firstLevel) || text.perLevel}.`;
+  const perLevel = (found.level === 1 && text.firstLevel) || text.perLevel;
+  return `${text.levels?.[found.level - 1] ?? perLevel}.`;
 }
 
 export function detectorName(def: Pick<DetectorDef, 'id' | 'name'>): string {

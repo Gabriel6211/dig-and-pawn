@@ -28,11 +28,16 @@ export type ModifierStat =
   | 'groundHardness'
   | 'tidalTargets'
   | 'rareFinds'
-  | 'appraisal'
   /** Steps taken off every dig (Steady Spade, P13). */
   | 'digStepCut'
   /** How much a dig shows of the buried item's tier (Trained Eye, P13; DIG_TIER_REVEAL). */
-  | 'tierReveal';
+  | 'tierReveal'
+  // Price Guide (E11): 0-3 per rarity, see PRICE_GUIDE_STAT in data/upgrades.ts.
+  | 'priceGuideCommon'
+  | 'priceGuideUncommon'
+  | 'priceGuideRare'
+  | 'priceGuideEpic'
+  | 'priceGuideLegendary';
 
 /** One effect of an upgrade, set or daily event: add to a stat, or multiply it. */
 export type Modifier =

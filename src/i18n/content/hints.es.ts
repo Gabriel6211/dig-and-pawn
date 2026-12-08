@@ -30,11 +30,11 @@ export const HINTS_ES: Record<string, string> = {
   calendar:
     'Algunos días son especiales, como una feria o la marea baja. Haz clic en el calendario para ver qué viene y prepararte. El evento de hoy aparece bajo el día.',
   'rare-hidden':
-    'Los objetos raros, épicos y legendarios no tienen precio fijo: tú descubres cuánto valen. Pon uno en un estante y prueba distintos precios.',
+    'No ves el valor de este objeto: tú descubres cuánto vale. Ponlo en un estante y prueba distintos precios.',
   'rare-price':
     'Fíjate en lo que dicen los clientes: "¡Qué ganga!" significa que subas el precio, "¡Carísimo!" que lo bajes. Sus respuestas quedan anotadas.',
   'rare-skill':
-    '¿Necesitas ayuda? La mejora Tasación muestra un rango de precios para estos objetos. O, mientras está en el depósito, paga a un experto para saber su valor exacto.',
+    '¿Necesitas ayuda? La Guía de precios, en las mejoras, enseña los valores de cada rareza. O, mientras está en el depósito, paga a un experto para saber su valor exacto.',
   damaged:
     'Este objeto está dañado, así que vale menos. Cuantos menos fallos al cavar, mejor su estado y su precio.',
   'set-price':

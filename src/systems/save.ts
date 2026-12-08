@@ -92,7 +92,34 @@ export const MIGRATIONS: Record<number, Migration> = {
     isRecord(save.settings)
       ? { ...save, settings: { storageSort: 'newest', ...save.settings } }
       : save,
+  // v12 (E11): the Price Guide replaces Appraisal. Its levels leave the save
+  // and their price goes back to the player. The notebook's new lastSold is
+  // optional: kinds sold before this version show none until the next sale.
+  11: refundAppraisal,
 };
+
+/** What Appraisal 1-3 cost when E11 removed them. */
+const APPRAISAL_COSTS: Record<string, number> = {
+  'appraisal-1': 60,
+  'appraisal-2': 210,
+  'appraisal-3': 1890,
+};
+
+function refundAppraisal(
+  save: Record<string, unknown>,
+): Record<string, unknown> {
+  const ids = save.purchasedUpgradeIds;
+  if (!Array.isArray(ids)) return save;
+  const refund = ids.reduce<number>(
+    (sum, id) => sum + (APPRAISAL_COSTS[id as string] ?? 0),
+    0,
+  );
+  return {
+    ...save,
+    purchasedUpgradeIds: ids.filter((id) => !(id in APPRAISAL_COSTS)),
+    money: isNumber(save.money) ? save.money + refund : save.money,
+  };
+}
 
 /** The text we store: plain JSON. */
 export function serialize(state: GameState): string {
@@ -260,6 +287,7 @@ const NOTE_FIELDS = [
   'tooPriceyMin',
   'lastPrice',
   'sold',
+  'lastSold',
 ] as const;
 
 /** One notebook page: only known fields, each a number if present. */

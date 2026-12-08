@@ -1,4 +1,10 @@
-import type { Modifier, UpgradeBranch, UpgradeDef } from '../types/upgrades';
+import type { Rarity } from '../types/items';
+import type {
+  Modifier,
+  ModifierStat,
+  UpgradeBranch,
+  UpgradeDef,
+} from '../types/upgrades';
 
 /** Size of an upgrade's tag on the tree, in design px. */
 export const TREE_TAG = { width: 52, height: 56 };
@@ -25,7 +31,7 @@ export interface UpgradeTrack {
   id: string;
   name: string;
   branch: UpgradeBranch;
-  /** Where each level sits on the tree, level 1 first (one point per cost). */
+  /** Where each level sits on the tree, level 1 first (one point per cost; one for a stacked track). */
   points: readonly TreeCell[];
   /** The stat it changes, shown in the popup ("Bag slots: 6 -> 8"). */
   statName: string;
@@ -33,6 +39,17 @@ export interface UpgradeTrack {
   perLevel: string;
   /** What level 1 does, when it differs from the others (e.g. unlocks something). */
   firstLevel?: string;
+  /** What each level does, when every level differs (Price Guide). Wins over perLevel. */
+  levels?: readonly string[];
+  /**
+   * One tag for every level (E11, owner's choice): the tag shows the next
+   * level to buy and a pip per level, so `points` has a single spot.
+   */
+  stacked?: boolean;
+  /** The icon's texture key, when it isn't `upgrade-<id>`. */
+  icon?: string;
+  /** Price Guide (E11): the rarity it teaches. Its tag's band is that rarity's colour. */
+  rarity?: Rarity;
   /**
    * The upgrade level 1 needs (P3), e.g. 'shelf-1'. Without it, level 1
    * hangs off the tree's hub.
@@ -44,10 +61,19 @@ export interface UpgradeTrack {
   costs: readonly number[];
 }
 
+/** Each rarity's Price Guide stat, 0-3 (E11). */
+export const PRICE_GUIDE_STAT: Record<Rarity, ModifierStat> = {
+  common: 'priceGuideCommon',
+  uncommon: 'priceGuideUncommon',
+  rare: 'priceGuideRare',
+  epic: 'priceGuideEpic',
+  legendary: 'priceGuideLegendary',
+};
+
 // Starting values for the C9 playtest; tune freely. On the tree (A11, the
 // owner's design) six arms fan out from START like a star: Batteries
 // up-left, Coil up-right, Digging left, Shop right, Gear down-left and
-// Appraisal down-right. Positions are 960x540 design px from START; all
+// the Price Guide (E11) in a row under START. Positions are 960x540 design px from START; all
 // of it fits on one sheet without tags touching (a test checks it).
 export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
   {
@@ -214,22 +240,75 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     effects: [{ stat: 'cleaning', add: 15 }],
     costs: [300],
   },
-  {
-    id: 'appraisal',
-    name: 'Appraisal',
-    branch: 'knowledge',
-    points: [
-      { x: 96, y: 64 },
-      { x: 192, y: 128 },
-      { x: 288, y: 192 },
-    ],
-    statName: 'Value ranges',
-    firstLevel: 'See value ranges for rare and better items',
-    perLevel: 'Value ranges 30% narrower',
-    effects: [{ stat: 'appraisal', add: 1 }],
-    costs: [60, 210, 1890],
-  },
+  // Price Guide (E11, the owner's design) replaces Appraisal: no rarity
+  // shows its value for free. One stacked tag per rarity, in a row under
+  // START, each needing the rarity before it: level 1 shows an approximate
+  // range, level 2 a close one, level 3 the exact value (see
+  // PRICE_GUIDE_WIDTH in balance.ts and systems/appraisal.ts).
+  ...priceGuideTracks(),
 ];
+
+function priceGuideTracks(): UpgradeTrack[] {
+  const guides: {
+    rarity: Rarity;
+    name: string;
+    at: TreeCell;
+    costs: readonly number[];
+  }[] = [
+    {
+      rarity: 'common',
+      name: 'Common',
+      at: { x: 0, y: 128 },
+      costs: [50, 330, 1760],
+    },
+    {
+      rarity: 'uncommon',
+      name: 'Uncommon',
+      at: { x: 70, y: 128 },
+      costs: [60, 440, 2380],
+    },
+    {
+      rarity: 'rare',
+      name: 'Rare',
+      at: { x: 140, y: 128 },
+      costs: [80, 590, 3230],
+    },
+    {
+      rarity: 'epic',
+      name: 'Epic',
+      at: { x: 210, y: 128 },
+      costs: [110, 780, 4370],
+    },
+    {
+      rarity: 'legendary',
+      name: 'Legendary',
+      at: { x: 280, y: 192 },
+      costs: [150, 1040, 5930],
+    },
+  ];
+  return guides.map((guide, i) => {
+    const things = `${guide.name.toLowerCase()} items`;
+    return {
+      id: `guide-${guide.rarity}`,
+      name: `Price Guide: ${guide.name}`,
+      branch: 'knowledge',
+      after: i > 0 ? `guide-${guides[i - 1].rarity}-1` : undefined,
+      points: [guide.at],
+      stacked: true,
+      icon: 'upgrade-appraisal',
+      rarity: guide.rarity,
+      statName: `${guide.name} values`,
+      perLevel: `${guide.name} values: rough, close, then exact`,
+      levels: [
+        `Rough value ranges for ${things}`,
+        `Close value ranges for ${things}`,
+        `Exact values for ${things}`,
+      ],
+      effects: [{ stat: PRICE_GUIDE_STAT[guide.rarity], add: 1 }],
+      costs: guide.costs,
+    };
+  });
+}
 
 /** The id of a track's level (1-based), e.g. levelId('bag', 2) = 'bag-2'. */
 export function levelId(trackId: string, level: number): string {
@@ -257,14 +336,14 @@ function trackLevels(track: UpgradeTrack): UpgradeDef[] {
     id: levelId(track.id, i + 1),
     branch: track.branch,
     name: `${track.name} ${i + 1}`,
-    description: `${(i === 0 && track.firstLevel) || track.perLevel}.`,
+    description: `${track.levels?.[i] ?? ((i === 0 && track.firstLevel) || track.perLevel)}.`,
     cost,
     prerequisites:
       i > 0 ? [levelId(track.id, i)] : track.after ? [track.after] : [],
     effects: track.effects,
-    icon: `upgrade-${track.id}`, // every level of a track shares its icon
-    x: track.points[i].x,
-    y: track.points[i].y,
+    icon: track.icon ?? `upgrade-${track.id}`, // every level of a track shares its icon
+    x: track.points[track.stacked ? 0 : i].x,
+    y: track.points[track.stacked ? 0 : i].y,
   }));
 }
 
@@ -296,7 +375,4 @@ export const TREE_LABELS: readonly (TreeCell & {
 ];
 
 /** Free spots for future branches, shown as dashed "?" nodes hanging off START. */
-export const TREE_PLACEHOLDERS: readonly TreeCell[] = [
-  { x: 0, y: -110 },
-  { x: 0, y: 110 },
-];
+export const TREE_PLACEHOLDERS: readonly TreeCell[] = [{ x: 0, y: -110 }];

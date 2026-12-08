@@ -308,6 +308,36 @@ describe('migration', () => {
     expect(migrate(bare)?.settings.storageSort).toBe('newest');
   });
 
+  it('v11 -> v12 (E11) refunds Appraisal and drops its levels', () => {
+    const game = playedGame();
+    const v11 = {
+      ...game,
+      version: 11,
+      money: 100,
+      purchasedUpgradeIds: ['bag-1', 'appraisal-1', 'appraisal-2'],
+    };
+    expect(MIGRATIONS[11](v11)).toMatchObject({
+      money: 100 + 60 + 210,
+      purchasedUpgradeIds: ['bag-1'],
+    });
+    const loaded = migrate(v11);
+    expect(loaded?.money).toBe(370);
+    expect(loaded?.purchasedUpgradeIds).toEqual(['bag-1']);
+    // Without Appraisal nothing changes.
+    expect(MIGRATIONS[11]({ ...v11, purchasedUpgradeIds: ['bag-1'] })).toEqual({
+      ...v11,
+      purchasedUpgradeIds: ['bag-1'],
+    });
+  });
+
+  it("keeps a notebook page's last sale price (E11)", () => {
+    const game = playedGame();
+    game.priceBook['gold-chain'] = { sold: 2, lastSold: 85 };
+    expect(migrate(JSON.parse(JSON.stringify(game)))?.priceBook).toMatchObject({
+      'gold-chain': { sold: 2, lastSold: 85 },
+    });
+  });
+
   it('keeps the storage sort through a save and load', () => {
     const storage = new MemoryStorageAdapter();
     saveGame(storage, playedGame());

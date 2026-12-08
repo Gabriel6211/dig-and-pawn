@@ -20,6 +20,7 @@ import { totalVisitors } from '../systems/dayReport';
 import type { HintFacts } from '../systems/onboarding';
 import {
   isValueKnown,
+  priceGuide,
   notebookLines,
   notebookVerdict,
   quickPrices,
@@ -361,6 +362,8 @@ export class ShopScene extends Phaser.Scene {
   private inspectImage!: Phaser.GameObjects.Image;
   private nameText!: Phaser.GameObjects.BitmapText;
   private rarityText!: Phaser.GameObjects.BitmapText;
+  /** "Last sold $42", right of the rarity chip, once that kind has sold (E11). */
+  private lastSoldText!: Phaser.GameObjects.BitmapText;
   private conditionText!: Phaser.GameObjects.BitmapText;
   private valueText!: Phaser.GameObjects.BitmapText;
   private inspectLabels: Phaser.GameObjects.BitmapText[] = [];
@@ -596,7 +599,7 @@ export class ShopScene extends Phaser.Scene {
       selected: item
         ? {
             onShelf: this.selection.kind === 'shelf',
-            hidden: !isValueKnown(item),
+            hidden: !isValueKnown(item, priceGuide(gameStore.get())),
             damaged: item.condition < 100,
           }
         : null,
@@ -633,7 +636,8 @@ export class ShopScene extends Phaser.Scene {
         return panel(TODAY_PANEL);
       case 'item-icon': {
         // The first find, or anything whose price shows.
-        const at0 = this.items.findIndex((item) => isValueKnown(item));
+        const guide = priceGuide(gameStore.get());
+        const at0 = this.items.findIndex((item) => isValueKnown(item, guide));
         const i = Math.max(0, at0) - this.scrollRow * this.columns;
         if (i < 0 || i >= this.visibleSlots) return null;
         const { x, y } = this.slotPosition(i);
@@ -1662,6 +1666,14 @@ export class ShopScene extends Phaser.Scene {
     const body = this.body;
     this.nameText = this.text(this.p(I.infoX), this.p(I.frame.y), '', 0xfff1d6);
     this.rarityText = this.text(0, 0, '', 0x23140a, small);
+    this.lastSoldText = this.text(
+      0,
+      0,
+      '',
+      SHOP_THEME.gold,
+      body.size,
+      body.font,
+    );
     this.inspectLabels = [
       this.text(
         this.p(I.infoX),
@@ -1810,7 +1822,7 @@ export class ShopScene extends Phaser.Scene {
     makeClickable(this.appraiseButton, {
       when: () => {
         const item = this.selectedBackroomItem();
-        const fee = item ? expertFee(item) : null;
+        const fee = item ? expertFee(item, priceGuide(gameStore.get())) : null;
         return fee !== null && gameStore.get().money >= fee;
       },
     });
@@ -2153,7 +2165,7 @@ export class ShopScene extends Phaser.Scene {
     const item = this.selectedBackroomItem();
     if (!item) return;
     const name = itemName(itemDefOf(item));
-    const fee = expertFee(item);
+    const fee = expertFee(item, priceGuide(gameStore.get()));
     gameStore.update((state) => {
       const problem = expertAppraise(state, item.uid);
       if (problem === null) {
@@ -2222,6 +2234,7 @@ export class ShopScene extends Phaser.Scene {
       shelf.item,
       gameStore.get().priceBook[shelf.item.defId],
       priceTolerance(),
+      priceGuide(gameStore.get()),
     )[kind];
     this.draft = null;
     if (price === null) {
@@ -2737,6 +2750,7 @@ export class ShopScene extends Phaser.Scene {
       this.inspectImage,
       this.nameText,
       this.rarityText,
+      this.lastSoldText,
       this.conditionText,
       this.valueText,
       ...this.inspectLabels,
@@ -2745,7 +2759,9 @@ export class ShopScene extends Phaser.Scene {
       this.noteText,
     );
     this.nothingText.setVisible(!item);
-    const fee = backroomItem ? expertFee(backroomItem) : null;
+    const fee = backroomItem
+      ? expertFee(backroomItem, priceGuide(gameStore.get()))
+      : null;
     this.appraiseButton.setVisible(fee !== null);
     this.backroomButtons.forEach((b) =>
       b.setVisible(backroomItem !== undefined),
@@ -2838,6 +2854,18 @@ export class ShopScene extends Phaser.Scene {
       chipH,
     );
     this.rarityText.setPosition(this.p(I.infoX) + this.p(5), chipY + this.p(3));
+
+    // What a customer last paid for this kind (E11), right of the chip.
+    const lastSold = state.priceBook[item.defId]?.lastSold;
+    this.lastSoldText
+      .setText(
+        lastSold === undefined ? '' : t('shop.lastSold', { price: lastSold }),
+      )
+      .setVisible(lastSold !== undefined);
+    this.lastSoldText.setPosition(
+      this.p(I.infoX + I.infoWidth) - this.lastSoldText.width,
+      chipY + Math.floor((chipH - this.lastSoldText.height) / 2),
+    );
 
     // Condition: label, "Good - 90%", and 10 segments.
     // "CONDITION ... Good 89%" as in the mockup; the label steps aside if
@@ -2969,6 +2997,7 @@ export class ShopScene extends Phaser.Scene {
           shelf.item,
           gameStore.get().priceBook[shelf.item.defId],
           priceTolerance(),
+          priceGuide(gameStore.get()),
         )
       : null;
     for (const [kind, button] of Object.entries(this.quickButtons) as [

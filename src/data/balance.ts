@@ -253,12 +253,6 @@ export const CUSTOMER_GAP_MS: readonly [min: number, max: number] = [
 export const SHOP_FAST_FORWARD = 3;
 
 /**
- * These rarities go on a shelf already priced at their value, and their card shows it. Rarer
- * items start with no price: working those out is the game.
- */
-export const AUTO_PRICED_RARITIES: readonly Rarity[] = ['common', 'uncommon'];
-
-/**
  * How a customer reacts, by price ÷ the item's value (every customer sees the real value, so
  * the same price always gets the same reaction; only buying is a chance). Up to `steal` (80%): "What a steal!";
  * up to `fair` (110%): "Fair price."; up to `pricey` (140%): "Hmm, pricey..."; above: "Way
@@ -364,17 +358,18 @@ export const QUICK_PRICE_RATIO = {
   high: 1.3,
 } as const;
 
-// --- Appraisal (E5) ---------------------------------------------------------
+// --- Appraisal (E5) and the Price Guide (E11) ---------------------------------
 
 /**
- * Rare-or-better items show an estimated value range instead of their value. Its width, as a
- * fraction of the real value, before any narrowing: 1 means the range spans 100% of the value
- * (a $60 item might show $35-$95). The real value sits at a fixed, random spot inside it.
+ * No rarity shows its value for free (E11). Each rarity's Price Guide level
+ * turns its "Value ???" into a range, as wide as this fraction of the real
+ * value: level 1 a rough range (0.8: a $60 item might show $40-$88), level 2
+ * a close one, level 3 the exact value. The real value sits at a fixed,
+ * random spot inside the range.
  */
-export const APPRAISAL_BASE_WIDTH = 1;
-
-/** Each Appraisal upgrade level makes the range this much narrower (0.3 = 30%). */
-export const APPRAISAL_LEVEL_NARROWING = 0.3;
+export const PRICE_GUIDE_WIDTH: readonly [rough: number, close: number] = [
+  0.8, 0.3,
+];
 
 /** Each customer sale of that kind of item makes the range this much narrower... */
 export const APPRAISAL_SALE_NARROWING = 0.1;
@@ -386,12 +381,11 @@ export const APPRAISAL_MIN_WIDTH = 0.1;
 
 /**
  * What an expert charges to reveal one item's exact value, by rarity. A flat fee, not a share
- * of the value, so the fee can't be used to work out the value. Common and uncommon already
- * show their value, so they can't be appraised.
+ * of the value, so the fee can't be used to work out the value. Null: never appraised.
  */
 export const EXPERT_APPRAISAL_FEE: Record<Rarity, number | null> = {
-  common: null,
-  uncommon: null,
+  common: 3,
+  uncommon: 6,
   rare: 15,
   epic: 50,
   legendary: 150,

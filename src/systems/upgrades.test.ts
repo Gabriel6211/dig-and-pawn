@@ -7,6 +7,7 @@ import {
   UPGRADES,
   upgradeLevel,
 } from '../data/upgrades';
+import { RARITIES } from '../types/items';
 import type { UpgradeDef } from '../types/upgrades';
 import { bagSize } from './bag';
 import { detectorStats } from './detector';
@@ -56,7 +57,11 @@ describe('the C9 upgrade data', () => {
       'velvet',
       'cabinet',
       'cleaning',
-      'appraisal',
+      'guide-common',
+      'guide-uncommon',
+      'guide-rare',
+      'guide-epic',
+      'guide-legendary',
     ]);
     for (const track of UPGRADE_TRACKS) {
       for (let i = 1; i < track.costs.length; i++) {
@@ -89,7 +94,8 @@ describe('the C9 upgrade data', () => {
     const fromHub = (c: { x: number; y: number }) =>
       Math.hypot(c.x - TREE_ROOT.x, c.y - TREE_ROOT.y);
     for (const track of UPGRADE_TRACKS) {
-      expect(track.points).toHaveLength(track.costs.length);
+      // A stacked track (E11) is one tag for all its levels.
+      expect(track.points).toHaveLength(track.stacked ? 1 : track.costs.length);
       for (let i = 1; i < track.points.length; i++) {
         expect(fromHub(track.points[i])).toBeGreaterThan(
           fromHub(track.points[i - 1]),
@@ -105,7 +111,12 @@ describe('the C9 upgrade data', () => {
   });
 
   it('keeps the tags apart, on the sheet', () => {
-    const spots = [...UPGRADES, ...TREE_PLACEHOLDERS];
+    // A stacked track's levels share one tag (E11): count it once.
+    const tags = UPGRADES.filter((u) => {
+      const found = upgradeLevel(u.id);
+      return !found?.track.stacked || found.level === 1;
+    });
+    const spots = [...tags, ...TREE_PLACEHOLDERS];
     spots.forEach((a, i) => {
       expect(Math.abs(a.x)).toBeLessThan(456 - TREE_TAG.width / 2);
       expect(Math.abs(a.y)).toBeLessThan(234 - TREE_TAG.height / 2);
@@ -116,6 +127,24 @@ describe('the C9 upgrade data', () => {
         if (!apart) throw new Error(`crowded: ${a.x},${a.y} and ${b.x},${b.y}`);
       }
     });
+  });
+
+  it('has one Price Guide tag per rarity, each needing the one before (E11)', () => {
+    const guides = UPGRADE_TRACKS.filter((t) => t.id.startsWith('guide-'));
+    expect(guides.map((t) => t.rarity)).toEqual([...RARITIES]);
+    guides.forEach((track, i) => {
+      expect(track.stacked).toBe(true);
+      expect(track.costs).toHaveLength(3);
+      expect(track.after).toBe(i === 0 ? undefined : `${guides[i - 1].id}-1`);
+    });
+    const byId = (id: string) => UPGRADES.find((u) => u.id === id)!;
+    expect(byId('guide-rare-2').prerequisites).toEqual(['guide-rare-1']);
+    expect(byId('guide-rare-1').description).toBe(
+      'Rough value ranges for rare items.',
+    );
+    expect(byId('guide-rare-3').description).toBe(
+      'Exact values for rare items.',
+    );
   });
 
   it('keeps the hub cell free', () => {

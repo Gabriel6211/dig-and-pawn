@@ -2,21 +2,25 @@
  * Customers and the price notebook (C8). Pure rules, no Phaser, so they're
  * tested in pricing.test.ts.
  *
- * Rare-or-better items hide their real value: the player sets a price, each
+ * Items hide their real value until learned: the player sets a price, each
  * customer reacts by comparing it with the value, and every reaction is
  * written in the price notebook, which turns into hints like "Fair ~$50-$60".
- * Common and uncommon items (AUTO_PRICED_RARITIES) show their value and go on
- * the shelf already priced.
+ * No rarity shows its value for free (E11): the Price Guide on the skill tree
+ * teaches it one rarity at a time (see PriceGuide), and an expert can appraise
+ * one item. Items whose value is known go on the shelf already priced.
  */
-import {
-  AUTO_PRICED_RARITIES,
-  PRICE_REACTION_MAX,
-  QUICK_PRICE_RATIO,
-} from '../data/balance';
+import { PRICE_REACTION_MAX, QUICK_PRICE_RATIO } from '../data/balance';
 import { ITEMS } from '../data/items';
+import { PRICE_GUIDE_STAT } from '../data/upgrades';
 import { t } from '../i18n';
-import type { ItemDef, ItemInstance } from '../types/items';
-import type { PriceNotes } from './state';
+import {
+  RARITIES,
+  type ItemDef,
+  type ItemInstance,
+  type Rarity,
+} from '../types/items';
+import type { GameState, PriceNotes } from './state';
+import { getModifiers } from './upgrades';
 import { customerValue, estimatedValue } from './value';
 
 export type Reaction = 'steal' | 'fair' | 'pricey' | 'tooPricey';
@@ -26,26 +30,54 @@ export function reactionText(reaction: Reaction): string {
   return t(`reaction.${reaction}`);
 }
 
-/** True for items that are priced for you and show their value (common, uncommon). */
-export function isAutoPriced(
-  item: ItemInstance,
-  defs: readonly ItemDef[] = ITEMS,
-): boolean {
+/** The player's Price Guide level for each rarity, 0-3 (E11). */
+export type PriceGuide = Readonly<Record<Rarity, number>>;
+
+/** Nothing learned yet: every value is hidden. */
+export const NO_GUIDE: PriceGuide = {
+  common: 0,
+  uncommon: 0,
+  rare: 0,
+  epic: 0,
+  legendary: 0,
+};
+
+/** The Price Guide levels the player owns. */
+export function priceGuide(state: Readonly<GameState>): PriceGuide {
+  const modifiers = getModifiers(state);
+  const guide = { ...NO_GUIDE };
+  for (const rarity of RARITIES)
+    guide[rarity] = modifiers[PRICE_GUIDE_STAT[rarity]];
+  return guide;
+}
+
+/** The ItemDef an ItemInstance points to. */
+function defOf(item: ItemInstance, defs: readonly ItemDef[]): ItemDef {
   const def = defs.find((d) => d.id === item.defId);
-  if (!def) throw new Error(`isAutoPriced: unknown item id "${item.defId}"`);
-  return AUTO_PRICED_RARITIES.includes(def.rarity);
+  if (!def) throw new Error(`unknown item id "${item.defId}"`);
+  return def;
+}
+
+/** The Price Guide level for this item's rarity, 0-3. */
+export function guideLevel(
+  item: ItemInstance,
+  guide: PriceGuide,
+  defs: readonly ItemDef[] = ITEMS,
+): number {
+  return guide[defOf(item, defs).rarity];
 }
 
 /**
- * True when the player can see the item's exact value (E5): common and
- * uncommon always, rarer items once an expert has appraised them. These items
+ * True when the player can see the item's exact value: its rarity's Price
+ * Guide is at level 3 (E11), or an expert has appraised it (E5). These items
  * show their value, go on the shelf priced at it, and show prices as a % of it.
  */
 export function isValueKnown(
   item: ItemInstance,
+  guide: PriceGuide = NO_GUIDE,
   defs: readonly ItemDef[] = ITEMS,
 ): boolean {
-  return item.appraised === true || isAutoPriced(item, defs);
+  return item.appraised === true || guideLevel(item, guide, defs) >= 3;
 }
 
 /**
@@ -55,10 +87,11 @@ export function isValueKnown(
 export function startingPrice(
   item: ItemInstance,
   notes: PriceNotes | undefined,
+  guide: PriceGuide = NO_GUIDE,
   defs: readonly ItemDef[] = ITEMS,
 ): number {
   if (notes?.lastPrice !== undefined) return notes.lastPrice;
-  return isValueKnown(item, defs) ? estimatedValue(item, defs) : 0;
+  return isValueKnown(item, guide, defs) ? estimatedValue(item, defs) : 0;
 }
 
 /** The reaction to a price, from price ÷ the item's value. */
@@ -155,9 +188,9 @@ export type QuickPrice = keyof typeof QUICK_PRICE_RATIO;
  * The prices behind the Bargain / Fair / High buttons (E1), in dollars for
  * this item, or null for a button that can't be used yet.
  *
- * - Common, uncommon and appraised (value shown): QUICK_PRICE_RATIO of what
+ * - Value known (Price Guide 3 or appraised): QUICK_PRICE_RATIO of what
  *   customers feel it's worth: its value, more with Velvet Displays (P3).
- * - Rare and better (value hidden): what the price notebook knows, so the
+ * - Value hidden: what the price notebook knows, so the
  *   buttons never give the value away. Bargain is the highest price called a
  *   steal, Fair the highest called fair, High the lowest called pricey. Each
  *   stays null until a customer has said it.
@@ -166,11 +199,12 @@ export function quickPrices(
   item: ItemInstance,
   notes: PriceNotes | undefined,
   tolerance = 0,
+  guide: PriceGuide = NO_GUIDE,
   defs: readonly ItemDef[] = ITEMS,
 ): Record<QuickPrice, number | null> {
   const $ = (ratio: number | undefined) =>
     ratio === undefined ? null : dollars(item, ratio, tolerance, defs);
-  if (isValueKnown(item, defs)) {
+  if (isValueKnown(item, guide, defs)) {
     return {
       bargain: $(QUICK_PRICE_RATIO.bargain),
       fair: $(QUICK_PRICE_RATIO.fair),
@@ -186,14 +220,15 @@ export function quickPrices(
 
 /**
  * The price as a whole percentage of the item's value (105 for $105 on a
- * $100 item), or null when the value is hidden (rare or better, not appraised).
+ * $100 item), or null when the value is hidden.
  */
 export function valuePercent(
   item: ItemInstance,
   price: number,
+  guide: PriceGuide = NO_GUIDE,
   defs: readonly ItemDef[] = ITEMS,
 ): number | null {
-  if (!isValueKnown(item, defs)) return null;
+  if (!isValueKnown(item, guide, defs)) return null;
   return Math.round((price / estimatedValue(item, defs)) * 100);
 }
 
