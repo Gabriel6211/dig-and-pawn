@@ -67,6 +67,11 @@ export const TRACKS_ES: Record<string, TrackTextEs> = {
     statName: 'Parte de coleccionistas',
     perLevel: 'El doble de coleccionistas',
   },
+  expert: {
+    name: 'Llamar a un experto',
+    statName: 'Tasación experta',
+    perLevel: 'Paga a un experto en el depósito para saber el valor exacto',
+  },
   cleaning: {
     name: 'Estación de limpieza',
     statName: 'Estado de los hallazgos',

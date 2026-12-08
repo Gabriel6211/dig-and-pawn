@@ -39,6 +39,7 @@ export const NO_MODIFIERS: Readonly<Modifiers> = {
   priceGuideRare: 0,
   priceGuideEpic: 0,
   priceGuideLegendary: 0,
+  expertAppraisal: 0,
 };
 
 /**

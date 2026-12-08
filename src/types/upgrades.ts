@@ -37,7 +37,9 @@ export type ModifierStat =
   | 'priceGuideUncommon'
   | 'priceGuideRare'
   | 'priceGuideEpic'
-  | 'priceGuideLegendary';
+  | 'priceGuideLegendary'
+  /** 1 once Call an Expert is bought: the shop's Appraise button appears. */
+  | 'expertAppraisal';
 
 /** One effect of an upgrade, set or daily event: add to a stat, or multiply it. */
 export type Modifier =

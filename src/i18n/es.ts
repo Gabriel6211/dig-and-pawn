@@ -270,6 +270,8 @@ export const es: Translation = {
   'upgrades.guide.1': 'Aproximado',
   'upgrades.guide.2': 'Cercano',
   'upgrades.guide.3': 'Exacto',
+  'upgrades.expert.0': 'No',
+  'upgrades.expert.1': 'Disponible',
   'upgrades.branch.detector': 'DETECTOR',
   'upgrades.branch.digging': 'CAVADO',
   'upgrades.branch.gear': 'EQUIPO',

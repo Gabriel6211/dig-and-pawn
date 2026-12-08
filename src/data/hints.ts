@@ -273,7 +273,7 @@ export const HINTS: readonly HintDef[] = [
     screen: 'Shop',
     later: true,
     lesson: 'rare',
-    text: "Want help? The Price Guide skills teach each rarity's values. Or, while it's in storage, pay an expert to tell you its exact value.",
+    text: "Want help? The Price Guide skills teach each rarity's values. Its Call an Expert skill lets you pay an expert to tell you an item's exact value while it's in storage.",
     anchor: 'skills',
     side: 'below',
     ok: true,

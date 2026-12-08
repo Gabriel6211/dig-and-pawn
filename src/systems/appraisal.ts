@@ -9,7 +9,8 @@
  * (picked from its uid), so the midpoint doesn't give the value away. The
  * range narrows around that spot with the guide's level and with every sale
  * of that kind of item, so a narrower range always sits inside the wider one.
- * A paid expert appraisal reveals one item's exact value.
+ * A paid expert appraisal reveals one item's exact value, once the player
+ * owns the Call an Expert skill (off Appraisal 1).
  */
 import { t } from '../i18n';
 import {
@@ -31,6 +32,7 @@ import {
 } from './pricing';
 import { stableFraction } from './rng';
 import type { GameState } from './state';
+import { getModifiers } from './upgrades';
 import { estimatedValue } from './value';
 
 /** What the player knows about an item's value: exact, a range, or nothing yet. */
@@ -131,8 +133,14 @@ export function expertFee(
   return EXPERT_APPRAISAL_FEE[def.rarity];
 }
 
+/** True once the player owns Call an Expert, so the shop offers expert appraisals. */
+export function canCallExpert(state: Readonly<GameState>): boolean {
+  return getModifiers(state).expertAppraisal > 0;
+}
+
 /** Why an item can't be appraised, or null when it can. */
-export type AppraiseProblem = 'not-found' | 'known' | 'not-enough-money';
+export type AppraiseProblem =
+  'locked' | 'not-found' | 'known' | 'not-enough-money';
 
 /**
  * Pays an expert to appraise a backroom item: takes the fee and marks the item
@@ -144,6 +152,7 @@ export function expertAppraise(
   uid: string,
   defs: readonly ItemDef[] = ITEMS,
 ): AppraiseProblem | null {
+  if (!canCallExpert(state)) return 'locked';
   const item = state.backroom.find((i) => i.uid === uid);
   if (!item) return 'not-found';
   const fee = expertFee(item, priceGuide(state), defs);

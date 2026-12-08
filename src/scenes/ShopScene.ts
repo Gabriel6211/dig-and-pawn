@@ -5,7 +5,12 @@ import { eventEffect, eventName } from '../i18n/content';
 import { playMusic, playSfx } from '../audio/audio';
 import { SHOP_FAST_FORWARD } from '../data/balance';
 import { SHOP_MUSIC } from '../data/sounds';
-import { estimateFor, expertAppraise, expertFee } from '../systems/appraisal';
+import {
+  canCallExpert,
+  estimateFor,
+  expertAppraise,
+  expertFee,
+} from '../systems/appraisal';
 import {
   dealerPrice,
   junkSale,
@@ -1822,8 +1827,9 @@ export class ShopScene extends Phaser.Scene {
     makeClickable(this.appraiseButton, {
       when: () => {
         const item = this.selectedBackroomItem();
-        const fee = item ? expertFee(item, priceGuide(gameStore.get())) : null;
-        return fee !== null && gameStore.get().money >= fee;
+        const state = gameStore.get();
+        const fee = item ? expertFee(item, priceGuide(state)) : null;
+        return fee !== null && canCallExpert(state) && state.money >= fee;
       },
     });
 
@@ -2762,7 +2768,8 @@ export class ShopScene extends Phaser.Scene {
     const fee = backroomItem
       ? expertFee(backroomItem, priceGuide(gameStore.get()))
       : null;
-    this.appraiseButton.setVisible(fee !== null);
+    // Hidden until the Call an Expert skill is bought.
+    this.appraiseButton.setVisible(fee !== null && canCallExpert(state));
     this.backroomButtons.forEach((b) =>
       b.setVisible(backroomItem !== undefined),
     );

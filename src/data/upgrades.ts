@@ -246,6 +246,23 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
   // range, level 2 a close one, level 3 the exact value (see
   // PRICE_GUIDE_WIDTH in balance.ts and systems/appraisal.ts).
   ...priceGuideTracks(),
+  // Call an Expert (owner's request): the paid expert appraisal used to be
+  // free to use from day one; now it's a skill. It hangs under Price Guide:
+  // Rare 1, right of the Back button (x -100..100, y 183..227 in
+  // UpgradesScene's BACK, which covered it at x 96). $1000
+  // (owner's pick): a late, luxury skill. The pacing simulation skips it
+  // (SIM_SKIPPED_UPGRADES).
+  {
+    id: 'expert',
+    name: 'Call an Expert',
+    branch: 'knowledge',
+    after: 'guide-rare-1',
+    points: [{ x: 140, y: 192 }],
+    statName: 'Expert appraisal',
+    perLevel: "Pay an expert in storage to learn an item's exact value",
+    effects: [{ stat: 'expertAppraisal', add: 1 }],
+    costs: [1000],
+  },
 ];
 
 function priceGuideTracks(): UpgradeTrack[] {
