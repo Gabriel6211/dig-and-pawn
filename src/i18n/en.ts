@@ -102,6 +102,8 @@ export const en = {
   'dig.tier.rare': 'RARE',
   'dig.tier.epic': 'EPIC',
   'dig.tier.legendary': 'LEGENDARY',
+  // Trained Eye 1 (P13): only whether the find is rare or better.
+  'dig.cue.unknown': '???',
   'common.close': 'Close',
   'rarity.common': 'Common',
   'rarity.uncommon': 'Uncommon',

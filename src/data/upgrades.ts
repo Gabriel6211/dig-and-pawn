@@ -120,6 +120,46 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     effects: [{ stat: 'displaySlots', add: 1 }],
     costs: [80, 260, 2310],
   },
+  // Dig perks (P13) branch off Better Shovel 1, mirroring the shop's off
+  // Extra Shelf 1: Steady Spade above the Digging arm, Trained Eye below it.
+  {
+    id: 'spade',
+    name: 'Steady Spade',
+    branch: 'digging',
+    after: 'shovel-1',
+    points: [
+      { x: -204, y: -64 },
+      { x: -294, y: -106 },
+      { x: -390, y: -148 },
+    ],
+    statName: 'Dig steps',
+    perLevel: 'Every dig takes 1 step less',
+    effects: [{ stat: 'digStepCut', add: 1 }],
+    // At the top of the tree's prices on purpose: bought mid-game, faster
+    // digs squash the later tiers' pacing (npm run sim, P13).
+    costs: [2400, 2600, 2800],
+  },
+  {
+    // Digs hide the find's tier (P13); this is the only way to see it before
+    // the find comes out. One level per tier, commonest first: see tierCue.
+    id: 'eye',
+    name: 'Trained Eye',
+    branch: 'digging',
+    after: 'shovel-1',
+    // Between the Digging arm and Bigger Bag, then a column at the left edge.
+    points: [
+      { x: -204, y: 64 },
+      { x: -300, y: 96 },
+      { x: -396, y: 70 },
+      { x: -396, y: 136 },
+      { x: -396, y: 200 },
+    ],
+    statName: 'Tiers known',
+    firstLevel: 'Digs name common finds; other tiers show ???',
+    perLevel: 'Digs name one more tier, next rarer',
+    effects: [{ stat: 'tierReveal', add: 1 }],
+    costs: [250, 500, 800, 1200, 2400],
+  },
   // Shop upgrades (P3) branch off Extra Shelf: Lights in the gap above the
   // Shop arm, Velvet mirrored below, Cabinet and Cleaning off Extra Shelf 2.
   {
@@ -248,7 +288,8 @@ export const TREE_LABELS: readonly (TreeCell & {
 })[] = [
   { branch: 'detector', x: -322, y: -192, anchor: 'right' },
   { branch: 'detector', x: 322, y: -192, anchor: 'left' },
-  { branch: 'digging', x: -400, y: 42, anchor: 'centre' },
+  // Above the arm: Trained Eye (P13) fills the space below it.
+  { branch: 'digging', x: -400, y: -42, anchor: 'centre' },
   { branch: 'shop', x: 414, y: 42, anchor: 'centre' },
   { branch: 'gear', x: -322, y: 192, anchor: 'right' },
   { branch: 'knowledge', x: 322, y: 192, anchor: 'left' },

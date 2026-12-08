@@ -39,7 +39,24 @@ const SHINE_WIDTH = 3;
  * shineAt and shineAt + SHINE_WIDTH - 1.
  */
 export function rarityFrame(rarity: Rarity, shineAt?: number): PixelMap {
-  const ramp = RARITY_RAMP[rarity];
+  return bevelFrame(RARITY_RAMP[rarity], shineAt);
+}
+
+/**
+ * The frame round a buried item while its tier is hidden (P13): sand
+ * colours that match no rarity, so the frame gives nothing away.
+ */
+export const HIDDEN_RAMP: FrameRamp = { dark: 'd', base: 'b', light: 't' };
+
+/** A frame's three shades: bevel shadow, main colour, bevel light. */
+export interface FrameRamp {
+  dark: PaletteKey;
+  base: PaletteKey;
+  light: PaletteKey;
+}
+
+/** A frame in any three shades (see rarityFrame). */
+export function bevelFrame(ramp: FrameRamp, shineAt?: number): PixelMap {
   const last = FRAME_SIZE - 1;
   const rows: string[] = [];
   for (let y = 0; y < FRAME_SIZE; y++) {

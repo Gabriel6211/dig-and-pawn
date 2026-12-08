@@ -28,7 +28,11 @@ export type ModifierStat =
   | 'groundHardness'
   | 'tidalTargets'
   | 'rareFinds'
-  | 'appraisal';
+  | 'appraisal'
+  /** Steps taken off every dig (Steady Spade, P13). */
+  | 'digStepCut'
+  /** How much a dig shows of the buried item's tier (Trained Eye, P13; DIG_TIER_REVEAL). */
+  | 'tierReveal';
 
 /** One effect of an upgrade, set or daily event: add to a stat, or multiply it. */
 export type Modifier =

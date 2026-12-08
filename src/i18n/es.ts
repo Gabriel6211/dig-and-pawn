@@ -99,6 +99,7 @@ export const es: Translation = {
   'dig.tier.rare': 'RARO',
   'dig.tier.epic': 'ÉPICO',
   'dig.tier.legendary': 'LEGENDARIO',
+  'dig.cue.unknown': '???',
   'common.close': 'Cerrar',
   'rarity.common': 'Común',
   'rarity.uncommon': 'Poco común',

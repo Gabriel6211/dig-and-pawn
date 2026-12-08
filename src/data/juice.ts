@@ -86,6 +86,17 @@ export interface DigPressJuice {
   shakeIntensity: number;
 }
 
+/**
+ * Presses while the tier is hidden (P13: no Trained Eye 2) all land the same,
+ * or the shake would give the tier away. Trained Eye 2 brings back
+ * DIG_PRESS_JUICE by rarity.
+ */
+export const DIG_PRESS_HIDDEN: DigPressJuice = {
+  dirt: 10,
+  shakeMs: 100,
+  shakeIntensity: 0.005,
+};
+
 export const DIG_PRESS_JUICE: Readonly<Record<Rarity, DigPressJuice>> = {
   common: { dirt: 8, shakeMs: 80, shakeIntensity: 0.003 },
   uncommon: { dirt: 10, shakeMs: 100, shakeIntensity: 0.005 },

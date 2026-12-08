@@ -24,6 +24,12 @@ export interface ItemDef {
   depthRange: readonly [min: number, max: number];
   /** How easily a tool damages it during a dig: 0 (sturdy) to 1 (very fragile). */
   fragility: number;
+  /**
+   * How many presses the dig takes (P13). Each item has its own, inside its
+   * rarity's band (DIG_STEPS_RANGE in balance.ts). The bands overlap on purpose,
+   * so counting steps doesn't give the tier away.
+   */
+  digSteps: number;
   /** Locations that can drop this item. */
   locationIds: readonly string[];
   /** Texture key for the item's icon. */

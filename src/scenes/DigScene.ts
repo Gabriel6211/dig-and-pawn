@@ -2,8 +2,18 @@ import Phaser from 'phaser';
 import { playSfx } from '../audio/audio';
 import { CRACKS, MYSTERY_KEY, MYSTERY_MAP } from '../art/digArt';
 import type { PaletteKey } from '../art/palette';
-import { FRAME_BORDER, RARITY_RAMP } from '../art/rarityFrames';
-import { DIG_PRESS_JUICE } from '../data/juice';
+import {
+  bevelFrame,
+  FRAME_BORDER,
+  HIDDEN_RAMP,
+  RARITY_RAMP,
+  type FrameRamp,
+} from '../art/rarityFrames';
+import {
+  DIG_PRESS_HIDDEN,
+  DIG_PRESS_JUICE,
+  type DigPressJuice,
+} from '../data/juice';
 import { REVEAL_SOUNDS } from '../data/sounds';
 import { t, type PlainKey } from '../i18n';
 import type { Rarity } from '../types/items';
@@ -16,13 +26,16 @@ import {
   digTools,
   MISSES_TO_BREAK,
   press,
+  tierCue,
   type Dig,
   type StepOutcome,
+  type TierCue,
 } from '../systems/dig';
 import { gameStore } from '../systems/gameStore';
 import { findJuice, strikeJuice } from '../systems/juice';
 import type { HintFacts } from '../systems/onboarding';
 import { createRng, type Rng } from '../systems/rng';
+import { getModifiers } from '../systems/upgrades';
 import type { Button } from '../ui/Button';
 import { makeSceneClickable } from '../ui/clickable';
 import { paletteColor as color, RARITY_COLORS } from '../ui/colors';
@@ -87,6 +100,14 @@ const BANNER_KEYS: Partial<Record<Rarity, PlainKey>> = {
 /** How long the found item takes to rise out of the hole. */
 const RISE_MS = 500;
 
+/** The frame round the buried item while its tier is hidden (P13). */
+const HIDDEN_FRAME_KEY = 'frame-hidden';
+/**
+ * Trained Eye's "???" ribbon for a tier it can't name yet (P13): sand shades
+ * that match no tier colour.
+ */
+const UNKNOWN_RAMP: FrameRamp = { dark: 'b', base: 't', light: 's' };
+
 /** The tier's name above the dial (DIGTIER): padding around its text. */
 const BANNER_PAD_X = 8;
 const BANNER_PAD_Y = 4;
@@ -144,8 +165,13 @@ export class DigScene extends Phaser.Scene {
   private word!: Phaser.GameObjects.BitmapText;
   /** Where popped words start: just above the tier's name. */
   private wordY = 0;
-  /** The item's tier, named in its colour above the dial (DIGTIER). */
+  /**
+   * The item's tier, named in its colour above the dial (DIGTIER), when
+   * Trained Eye shows it (P13); empty and 0 tall when it doesn't.
+   */
   private banner!: Phaser.GameObjects.Container;
+  /** How much of the tier this dig shows (P13, Trained Eye). */
+  private cue: TierCue = { kind: 'none' };
 
   constructor() {
     super(SceneKey.Dig);
@@ -157,8 +183,12 @@ export class DigScene extends Phaser.Scene {
     const seed = Date.now() >>> 0;
     console.info(`[dig] seed ${seed}`);
     this.rng = createRng(seed);
-    this.dig = createDig(
+    this.cue = tierCue(
+      getModifiers(gameStore.get()).tierReveal,
       data.item.rarity,
+    );
+    this.dig = createDig(
+      data.item.digSteps,
       digTools(gameStore.get(), data.groundHardness),
       this.rng,
       data.minCondition,
@@ -171,6 +201,7 @@ export class DigScene extends Phaser.Scene {
 
   create(): void {
     generatePixelTexture(this, MYSTERY_KEY, MYSTERY_MAP);
+    generatePixelTexture(this, HIDDEN_FRAME_KEY, bevelFrame(HIDDEN_RAMP));
     const k = this.digScale();
     this.k = k;
     this.a = uiArtScale(k);
@@ -210,7 +241,8 @@ export class DigScene extends Phaser.Scene {
     onLayout(this, (width, height) => {
       const size = 2 * px(DIAL_RADIUS, k);
       // The tier's name sits on top of the dial; both fit beside the player.
-      const above = this.banner.height + px(BANNER_GAP, k);
+      const above =
+        this.banner.height > 0 ? this.banner.height + px(BANNER_GAP, k) : 0;
       const boxWidth = Math.max(size, this.banner.width);
       const area = {
         left: CLEAR_GAP,
@@ -262,10 +294,8 @@ export class DigScene extends Phaser.Scene {
     const room = this.scale.height - band.height - band.bottom - 2 * CLEAR_GAP;
     const tall =
       2 * DIAL_RADIUS +
-      // The ribbon: 10 px capitals and its padding, then its gap.
-      10 +
-      2 * BANNER_PAD_Y +
-      BANNER_GAP +
+      // The ribbon, when shown: 10 px capitals and its padding, then its gap.
+      (this.cue.kind === 'none' ? 0 : 10 + 2 * BANNER_PAD_Y + BANNER_GAP) +
       (usingTouch() ? GIVE_UP.gap + GIVE_UP.height : 0);
     return Math.max(1, Math.min(fit.k, room / tall));
   }
@@ -274,15 +304,21 @@ export class DigScene extends Phaser.Scene {
    * The tier's name (COMMON … LEGENDARY) on a ribbon in its colour, in dark
    * ink: every tier colour is light enough to read it. The owner wanted only
    * this as the tier cue: no coloured ring or glow on the dial.
+   * Since P13 the tier is hidden: no ribbon at all without Trained Eye,
+   * then the tier's name for the tiers Trained Eye has learned and "???"
+   * for the rest.
    */
   private createBanner(): Phaser.GameObjects.Container {
     const { k, a } = this;
-    const { rarity } = this.digData.item;
-    const ramp = RARITY_RAMP[rarity];
+    const cue = this.cue;
+    if (cue.kind === 'none') return this.add.container(0, 0).setSize(0, 0);
+    const ramp = cue.kind === 'exact' ? RARITY_RAMP[cue.rarity] : UNKNOWN_RAMP;
+    const label =
+      cue.kind === 'exact' ? t(`dig.tier.${cue.rarity}`) : t('dig.cue.unknown');
     // Body-text size (10 px at 960x540, 14 px at 1440x778), not a heading.
     const font = bodyFontFor(px(10, k));
     const text = this.add
-      .bitmapText(0, 0, font.font, t(`dig.tier.${rarity}`), font.size)
+      .bitmapText(0, 0, font.font, label, font.size)
       .setTint(color('o'));
     const padX = px(BANNER_PAD_X, k);
     const padY = px(BANNER_PAD_Y, k);
@@ -407,7 +443,7 @@ export class DigScene extends Phaser.Scene {
     // and harder with each press (DIGTIER, strikeJuice). The result (reveal
     // or break) brings its own shake.
     const strike = strikeJuice(
-      this.digData.item.rarity,
+      this.pressJuice(),
       index,
       this.dig.steps.length,
       gameStore.get().settings.reduceMotion,
@@ -527,7 +563,20 @@ export class DigScene extends Phaser.Scene {
     this.needle.setRotation(this.dig.cursor * TAU);
   }
 
-  /** The unknown item in its rarity frame, centred on the dial. */
+  /**
+   * How hard presses land: by rarity when Trained Eye names the tier,
+   * otherwise the same for every find, or the shake would give it away (P13).
+   */
+  private pressJuice(): DigPressJuice {
+    return this.cue.kind === 'exact'
+      ? DIG_PRESS_JUICE[this.cue.rarity]
+      : DIG_PRESS_HIDDEN;
+  }
+
+  /**
+   * The unknown item, centred on the dial: in its rarity frame when Trained
+   * Eye names the tier, in a plain sand frame otherwise (P13).
+   */
   private createSlot(): void {
     const s = itemSlotScale(this.k);
     const size = ITEM_SLOT_SIZE * s;
@@ -535,7 +584,13 @@ export class DigScene extends Phaser.Scene {
       .rectangle(s, s, size - 2 * s, size - 2 * s, color('1'))
       .setOrigin(0);
     const frame = this.add
-      .image(0, 0, frameKey(this.digData.item.rarity))
+      .image(
+        0,
+        0,
+        this.cue.kind === 'exact'
+          ? frameKey(this.cue.rarity)
+          : HIDDEN_FRAME_KEY,
+      )
       .setOrigin(0)
       .setScale(s);
     const mystery = this.add
@@ -628,7 +683,7 @@ export class DigScene extends Phaser.Scene {
       this.centre.x + Math.cos(angle) * r,
       this.centre.y + Math.sin(angle) * r,
       {
-        count: DIG_PRESS_JUICE[this.digData.item.rarity].dirt,
+        count: this.pressJuice().dirt,
         colors: ['t', 'b', 's', 'd'],
         size: this.particleSize(),
         speed: [px(80, this.k), px(200, this.k)],

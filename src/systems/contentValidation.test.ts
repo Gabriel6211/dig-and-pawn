@@ -42,6 +42,7 @@ function item(overrides: Partial<ItemDef> = {}): ItemDef {
     material: 'copper',
     depthRange: [0, 10],
     fragility: 0.5,
+    digSteps: 5,
     locationIds: ['park'],
     sprite: 'item-coin',
     ...overrides,
@@ -214,6 +215,7 @@ describe('validateContent', () => {
       items: [
         item({
           fragility: 1.5,
+          digSteps: 11,
           depthRange: [30, 10],
           baseValue: -1,
         }),
@@ -223,6 +225,7 @@ describe('validateContent', () => {
     expect(errors).toEqual(
       expect.arrayContaining([
         'item "coin": fragility 1.5 must be 0–1',
+        'item "coin": digSteps 11 must be 5–7 for common',
         'item "coin": depthRange [30, 10] must be 0 ≤ min ≤ max',
         'item "coin": baseValue -1 must not be negative',
         'location "park": junkRatio 2 must be 0–1',

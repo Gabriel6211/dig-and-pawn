@@ -1,3 +1,4 @@
+import { DIG_STEPS_RANGE } from '../data/balance';
 import type { CollectionSetDef } from '../types/collections';
 import { RARITIES, type ItemDef } from '../types/items';
 import type { LocationDef } from '../types/locations';
@@ -45,6 +46,17 @@ export function validateContent({
     }
     if (item.fragility < 0 || item.fragility > 1) {
       errors.push(`${where}: fragility ${item.fragility} must be 0–1`);
+    }
+    // P13: each rarity's band, so step counts never name the tier.
+    const [fewest, most] = DIG_STEPS_RANGE[item.rarity];
+    if (
+      !Number.isInteger(item.digSteps) ||
+      item.digSteps < fewest ||
+      item.digSteps > most
+    ) {
+      errors.push(
+        `${where}: digSteps ${item.digSteps} must be ${fewest}–${most} for ${item.rarity}`,
+      );
     }
     if (item.baseValue < 0) {
       errors.push(`${where}: baseValue ${item.baseValue} must not be negative`);

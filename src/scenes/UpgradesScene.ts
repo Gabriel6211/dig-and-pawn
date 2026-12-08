@@ -39,6 +39,7 @@ import {
   type Direction,
   type NodeState,
 } from '../systems/upgrades';
+import { RARITIES } from '../types/items';
 import type { UpgradeBranch, UpgradeDef } from '../types/upgrades';
 import type { Button } from '../ui/Button';
 import { makeClickable } from '../ui/clickable';
@@ -183,6 +184,13 @@ function statText(trackId: string, s: Readonly<GameState>): string {
       return `${Math.round(customerShare('collector', getModifiers(s)) * 100)}%`;
     case 'cleaning':
       return `+${getModifiers(s).cleaning}`;
+    // P13 dig perks: steps taken off every dig, and how much of the tier shows.
+    case 'spade': {
+      const cut = digTools(s).stepCut;
+      return cut === 0 ? '0' : `-${cut}`;
+    }
+    case 'eye':
+      return `${trackLevel(s, trackId)}/${RARITIES.length}`;
     default:
       return t(
         APPRAISAL_WORDS[trackLevel(s, trackId)] ?? 'upgrades.appraisal.0',

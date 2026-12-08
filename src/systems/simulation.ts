@@ -308,7 +308,7 @@ export function playDig(
   minCondition = 0,
 ): { condition: number; seconds: number } {
   const dig = createDig(
-    def.rarity,
+    def.digSteps,
     digTools(state, groundHardness),
     rng,
     minCondition,

@@ -44,6 +44,38 @@ export const UPGRADE_ICONS: Readonly<Record<string, PixelMap>> = {
     [6, 10, 1, 2, 's'],
     [9, 11, 2, 2, '4'],
   ]),
+  // Steady Spade (P13): a pointed trowel with gold speed lines, for quicker digs.
+  'upgrade-spade': fromRects(16, [
+    [7, 0, 4, 2, 'd'],
+    [8, 2, 2, 4, 'w'],
+    [8, 6, 2, 1, '4'],
+    [5, 7, 8, 4, '5'],
+    [6, 11, 6, 2, '5'],
+    [7, 13, 4, 1, '5'],
+    [8, 14, 2, 1, '5'],
+    [6, 8, 1, 3, 'W'],
+    [11, 8, 1, 4, '4'],
+    [1, 8, 3, 1, 'Y'],
+    [0, 11, 4, 1, 'Y'],
+    [2, 14, 3, 1, 'Y'],
+  ]),
+  // Trained Eye (P13): an open eye with a blue iris, to see the tier.
+  'upgrade-eye': fromRects(16, [
+    [4, 5, 8, 6, '5'],
+    [2, 6, 12, 4, '5'],
+    [6, 5, 4, 6, 'L'],
+    [5, 6, 6, 4, 'L'],
+    [7, 7, 2, 2, 'o'],
+    [6, 6, 1, 1, 'W'],
+    [4, 4, 8, 1, 'o'],
+    [2, 5, 2, 1, 'o'],
+    [12, 5, 2, 1, 'o'],
+    [1, 6, 1, 4, 'o'],
+    [14, 6, 1, 4, 'o'],
+    [2, 10, 2, 1, 'o'],
+    [12, 10, 2, 1, 'o'],
+    [4, 11, 8, 1, 'o'],
+  ]),
   // A leather satchel with a brass clasp.
   'upgrade-bag': fromRects(16, [
     [6, 2, 4, 2, 'd'],

@@ -18,6 +18,7 @@ function testItem(id: string, rarity: Rarity, junk = false): ItemDef {
     material: 'other',
     depthRange: [0, 100],
     fragility: 0,
+    digSteps: 5,
     locationIds: ['test'],
     sprite: id,
     junk,

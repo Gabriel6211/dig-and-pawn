@@ -33,6 +33,18 @@ export const TRACKS_ES: Record<string, TrackTextEs> = {
     statName: 'Ancho de la zona',
     perLevel: 'Zonas de excavación un 15% más anchas',
   },
+  spade: {
+    name: 'Pala firme',
+    statName: 'Pasos de excavación',
+    perLevel: 'Cada excavación tiene 1 paso menos',
+  },
+  eye: {
+    name: 'Ojo entrenado',
+    statName: 'Rarezas conocidas',
+    firstLevel:
+      'Las excavaciones nombran los hallazgos comunes; el resto muestra ???',
+    perLevel: 'Las excavaciones nombran una rareza más, la siguiente',
+  },
   shelf: {
     name: 'Estante extra',
     statName: 'Estantes de la tienda',
