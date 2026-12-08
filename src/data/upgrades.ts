@@ -120,6 +120,42 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     effects: [{ stat: 'displaySlots', add: 1 }],
     costs: [80, 260, 2310],
   },
+  // Dig perks (P13) branch off Better Shovel 1, mirroring the shop's off
+  // Extra Shelf 1: Steady Spade above the Digging arm, Trained Eye below it.
+  {
+    id: 'spade',
+    name: 'Steady Spade',
+    branch: 'digging',
+    after: 'shovel-1',
+    points: [
+      { x: -204, y: -64 },
+      { x: -294, y: -106 },
+      { x: -390, y: -148 },
+    ],
+    statName: 'Dig steps',
+    perLevel: 'Every dig takes 1 step less',
+    effects: [{ stat: 'digStepCut', add: 1 }],
+    // Late-game on purpose: bought mid-game, faster digs squash the later
+    // tiers' pacing (npm run sim, P13).
+    costs: [2500, 6000, 12000],
+  },
+  {
+    // Digs hide the find's tier (P13); this is the only way to see it before
+    // the find comes out. Levels: see DIG_TIER_REVEAL in balance.ts.
+    id: 'eye',
+    name: 'Trained Eye',
+    branch: 'digging',
+    after: 'shovel-1',
+    points: [
+      { x: -204, y: 64 },
+      { x: -294, y: 106 },
+    ],
+    statName: 'Tier while digging',
+    firstLevel: 'Digs show if the find is rare or better',
+    perLevel: "Digs name the find's exact tier",
+    effects: [{ stat: 'tierReveal', add: 1 }],
+    costs: [300, 1200],
+  },
   // Shop upgrades (P3) branch off Extra Shelf: Lights in the gap above the
   // Shop arm, Velvet mirrored below, Cabinet and Cleaning off Extra Shelf 2.
   {

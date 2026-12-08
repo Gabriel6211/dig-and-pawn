@@ -6,11 +6,11 @@
  * flashes and the legendary shine. Particles, pop-ups and the freeze stay.
  */
 import {
-  DIG_PRESS_JUICE,
   FIND_JUICE,
   STRIKE_DETUNE_STEP,
   STRIKE_FIRST_VOLUME,
   STRIKE_SHAKE_GROWTH,
+  type DigPressJuice,
   type FindJuice,
 } from '../data/juice';
 import type { Rarity } from '../types/items';
@@ -24,16 +24,16 @@ export function findJuice(rarity: Rarity, reduceMotion: boolean): FindJuice {
 
 /**
  * One press of Space in a dig (DIGTIER): press `index` (0 = first) of
- * `steps`. Rarer items shake harder, and every press is harder than the last:
+ * `steps`, from `base` (DIG_PRESS_JUICE for the item's rarity when the tier
+ * is shown, else DIG_PRESS_HIDDEN, P13). Every press is harder than the last:
  * more shake, and a louder, lower strike sound. Reduce motion drops the shake.
  */
 export function strikeJuice(
-  rarity: Rarity,
+  base: DigPressJuice,
   index: number,
   steps: number,
   reduceMotion: boolean,
 ): { shakeMs: number; shakeIntensity: number; volume: number; detune: number } {
-  const base = DIG_PRESS_JUICE[rarity];
   const grow = 1 + STRIKE_SHAKE_GROWTH * index;
   const t = steps > 1 ? Math.min(1, index / (steps - 1)) : 1;
   return {

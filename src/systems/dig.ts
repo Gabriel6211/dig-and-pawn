@@ -4,8 +4,8 @@
  * inside the target zone: a hit. Pressing outside it is a miss. Letting the
  * cursor pass through it costs nothing: it comes round for another try. Either way the next step
  * starts at once: a smaller zone appears
- * ahead of the cursor and the cursor speeds up. Rarer items take more steps;
- * each miss damages the item and too many break it.
+ * ahead of the cursor and the cursor speeds up. Each item has its own number
+ * of steps (P13); each miss damages the item and too many break it.
  *
  * Pure: no Phaser, so everything here is tested in dig.test.ts. DigScene
  * calls advance() every frame and press() on Space, and draws the result.
@@ -18,12 +18,13 @@ import {
   DIG_FIRST_SPEED,
   DIG_FIRST_TARGET_WIDTH,
   DIG_MIN_REACTION_DISTANCE,
+  DIG_MIN_STEPS,
   DIG_PRESS_GRACE_MS,
   DIG_SPEED_GROWTH,
-  DIG_STEPS,
   DIG_TARGET_SHRINK,
+  DIG_TIER_REVEAL,
 } from '../data/balance';
-import type { Rarity } from '../types/items';
+import { RARITIES, type Rarity } from '../types/items';
 import type { Rng } from './rng';
 import type { GameState } from './state';
 import { getModifiers } from './upgrades';
@@ -37,6 +38,8 @@ export interface DigTools {
   targetWidthMultiplier: number;
   /** Multiplies every step's cursor speed: 0.9 = 10% slower. */
   speedMultiplier: number;
+  /** Steps taken off every dig (Steady Spade, P13); never below DIG_MIN_STEPS. */
+  stepCut: number;
 }
 
 /** How hard one step is. */
@@ -92,18 +95,53 @@ export function digTools(
   return {
     targetWidthMultiplier: 1 + modifiers.shovelAccuracy,
     speedMultiplier: groundHardness,
+    stepCut: modifiers.digStepCut,
   };
 }
 
-/** A fresh dig: the cursor starts at the top. */
+/**
+ * How many steps a dig takes: the item's own count (`digSteps`, P13) less
+ * the Steady Spade cut, but never below DIG_MIN_STEPS (an item that already
+ * has fewer keeps its own count).
+ */
+export function digStepCount(itemSteps: number, stepCut: number): number {
+  return Math.max(Math.min(DIG_MIN_STEPS, itemSteps), itemSteps - stepCut);
+}
+
+/**
+ * What the dig shows about the buried item's tier (P13): nothing until the
+ * player owns Trained Eye; level 1 says only whether it is rare or better
+ * ('valuable') or not ('ordinary'); level 2 names the exact tier.
+ */
+export type TierCue =
+  | { kind: 'none' }
+  | { kind: 'hint'; valuable: boolean }
+  | { kind: 'exact'; rarity: Rarity };
+
+export function tierCue(revealLevel: number, rarity: Rarity): TierCue {
+  if (revealLevel >= DIG_TIER_REVEAL.exact) return { kind: 'exact', rarity };
+  if (revealLevel >= DIG_TIER_REVEAL.hint) {
+    return {
+      kind: 'hint',
+      valuable: RARITIES.indexOf(rarity) >= RARITIES.indexOf('rare'),
+    };
+  }
+  return { kind: 'none' };
+}
+
+/**
+ * A fresh dig for an item that takes `itemSteps` steps (its `digSteps`):
+ * the cursor starts at the top.
+ */
 export function createDig(
-  rarity: Rarity,
+  itemSteps: number,
   tools: DigTools,
   rng: Rng,
   minCondition = 0,
 ): Dig {
   const steps: DigStep[] = [];
-  for (let i = 0; i < DIG_STEPS[rarity]; i++) {
+  const count = digStepCount(itemSteps, tools.stepCut);
+  for (let i = 0; i < count; i++) {
     steps.push({
       targetWidth: Math.min(
         0.5,

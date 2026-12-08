@@ -123,32 +123,59 @@ export const FIRST_FIND_MIN_CONDITION = 75;
 // while it's inside the target zone; then the next, smaller zone appears ahead of it and the
 // cursor speeds up. Positions and widths are fractions of the bar (0 = left end, 1 = right).
 
-/** Steps per dig by the item's rarity: 3 for common, one more per rarity. */
-export const DIG_STEPS: Record<Rarity, number> = {
-  common: 3,
-  uncommon: 4,
-  rare: 5,
-  epic: 6,
-  legendary: 7,
+/**
+ * Steps per dig (P13): each item sets its own (`digSteps` in data/items.ts), inside its
+ * rarity's band here. Rarer items take a little longer on average, but each band shares
+ * its counts with the next ones, so a 7-step dig could be anything from common to rare and
+ * counting steps doesn't tell the tier. The Trained Eye perk shows it (see DIG_TIER_REVEAL).
+ * A test checks every item sits in its band.
+ */
+export const DIG_STEPS_RANGE: Record<
+  Rarity,
+  readonly [min: number, max: number]
+> = {
+  common: [5, 7],
+  uncommon: [6, 8],
+  rare: [7, 9],
+  epic: [8, 10],
+  legendary: [9, 11],
 };
+
+/** The Steady Spade perk (P13) takes steps off every dig, but never below this many. */
+export const DIG_MIN_STEPS = 3;
+
+/**
+ * What the Trained Eye perk (P13) shows above the dial, by level: at 0 nothing, at 1 only
+ * whether the find is rare or better ("VALUABLE") or not ("ORDINARY"), at 2 the exact tier.
+ */
+export const DIG_TIER_REVEAL = { hint: 1, exact: 2 } as const;
 
 /** The first step's target zone, as a fraction of the dial (0.2 = a fifth of it). */
 export const DIG_FIRST_TARGET_WIDTH = 0.2;
 
-/** Each step's target is this times the last one: 0.85 makes it 15% smaller. */
-export const DIG_TARGET_SHRINK = 0.85;
+/**
+ * Each step's target is this times the last one: 0.93 makes it 7% smaller. 0.85 until P13
+ * made digs longer (up to 11 steps): at 0.85 the 11th zone was a sliver. Tuned with
+ * `npm run sim` together with DIG_SPEED_GROWTH and DIG_MIN_REACTION_DISTANCE.
+ */
+export const DIG_TARGET_SHRINK = 0.93;
 
 /** The first step's cursor speed, in laps of the dial per second (0.7 goes round in 1.4 s). */
 export const DIG_FIRST_SPEED = 0.7;
 
-/** Each step's cursor is this times faster than the last: 1.15 = 15% faster. */
-export const DIG_SPEED_GROWTH = 1.15;
+/**
+ * Each step's cursor is this times faster than the last: 1.07 = 7% faster (1.15 until P13,
+ * see DIG_TARGET_SHRINK). Digs are harder through more steps and less time to aim, not
+ * through a last step nobody can hit.
+ */
+export const DIG_SPEED_GROWTH = 1.07;
 
 /**
  * A new target appears at least this far ahead of the cursor (in laps of travel), so there's
- * always time to react.
+ * always time to react. 0.5 until P13: less time to aim makes digs harder, and keeps the
+ * longer digs from eating the whole run.
  */
-export const DIG_MIN_REACTION_DISTANCE = 0.5;
+export const DIG_MIN_REACTION_DISTANCE = 0.4;
 
 /**
  * Grace window for a press, in ms: it's a hit if the cursor was inside the zone at any

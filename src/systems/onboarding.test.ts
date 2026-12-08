@@ -328,8 +328,8 @@ describe('the first find', () => {
 
   it("can't be broken by a bad dig", () => {
     const rng = createRng(1);
-    const tools = { targetWidthMultiplier: 1, speedMultiplier: 1 };
-    const dig = createDig('uncommon', tools, rng, FIRST_FIND_MIN_CONDITION);
+    const tools = { targetWidthMultiplier: 1, speedMultiplier: 1, stepCut: 0 };
+    const dig = createDig(6, tools, rng, FIRST_FIND_MIN_CONDITION);
     let misses = 0;
     while (currentStep(dig)) {
       dig.cursor = dig.targetStart > 0.5 ? 0 : 0.99;
