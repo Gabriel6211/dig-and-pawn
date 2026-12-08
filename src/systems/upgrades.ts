@@ -33,6 +33,8 @@ export const NO_MODIFIERS: Readonly<Modifiers> = {
   priceTolerance: 0,
   cleaning: 0,
   appraisal: 0,
+  cleanDigSeconds: 0,
+  cleanDigReach: 0,
 };
 
 /**

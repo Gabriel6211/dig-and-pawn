@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { formatTime, moveDirection, runDurationMs, timeIsUp } from './run';
+import {
+  cleanDigBonusSeconds,
+  cleanDigMinRarity,
+  formatTime,
+  moveDirection,
+  runDurationMs,
+  timeIsUp,
+} from './run';
 import { createNewGame } from './state';
 
 describe('runDurationMs', () => {
@@ -14,6 +21,71 @@ describe('runDurationMs', () => {
     expect(runDurationMs(state)).toBe(90_000);
     state.purchasedUpgradeIds = ['battery-1'];
     expect(runDurationMs(state)).toBe(105_000);
+  });
+});
+
+describe('Clean Dig (P12)', () => {
+  const owning = (...ids: string[]) => {
+    const state = createNewGame();
+    state.purchasedUpgradeIds = ids;
+    return state;
+  };
+  const epic = { rarity: 'epic' as const };
+  const rare = { rarity: 'rare' as const };
+  const uncommon = { rarity: 'uncommon' as const };
+  const common = { rarity: 'common' as const };
+
+  it('adds nothing without the perk', () => {
+    expect(cleanDigBonusSeconds(createNewGame(), epic, true)).toBe(0);
+  });
+
+  it('the root counts perfect epic and legendary digs for 3 s', () => {
+    const state = owning('cleandig-1');
+    expect(cleanDigBonusSeconds(state, epic, true)).toBe(3);
+    expect(cleanDigBonusSeconds(state, { rarity: 'legendary' }, true)).toBe(3);
+    expect(cleanDigBonusSeconds(state, rare, true)).toBe(0);
+    expect(cleanDigMinRarity(state)).toBe('epic');
+  });
+
+  it('never counts a dig with a miss', () => {
+    expect(cleanDigBonusSeconds(owning('cleandig-1'), epic, false)).toBe(0);
+  });
+
+  it('Steady Hands raises the bonus to 5 s, then 7 s', () => {
+    expect(
+      cleanDigBonusSeconds(owning('cleandig-1', 'cleantime-1'), epic, true),
+    ).toBe(5);
+    expect(
+      cleanDigBonusSeconds(
+        owning('cleandig-1', 'cleantime-1', 'cleantime-2'),
+        epic,
+        true,
+      ),
+    ).toBe(7);
+  });
+
+  it('Keen Eye lets rare, then uncommon finds count, never commons', () => {
+    const one = owning('cleandig-1', 'cleanreach-1');
+    expect(cleanDigBonusSeconds(one, rare, true)).toBe(3);
+    expect(cleanDigBonusSeconds(one, uncommon, true)).toBe(0);
+    const two = owning('cleandig-1', 'cleanreach-1', 'cleanreach-2');
+    expect(cleanDigMinRarity(two)).toBe('uncommon');
+    expect(cleanDigBonusSeconds(two, uncommon, true)).toBe(3);
+    expect(cleanDigBonusSeconds(two, common, true)).toBe(0);
+  });
+
+  it('both arms maxed: a perfect uncommon adds 7 s; junk never counts', () => {
+    const all = owning(
+      'cleandig-1',
+      'cleantime-1',
+      'cleantime-2',
+      'cleanreach-1',
+      'cleanreach-2',
+    );
+    expect(cleanDigBonusSeconds(all, uncommon, true)).toBe(7);
+    expect(
+      cleanDigBonusSeconds(all, { rarity: 'uncommon', junk: true }, true),
+    ).toBe(0);
   });
 });
 

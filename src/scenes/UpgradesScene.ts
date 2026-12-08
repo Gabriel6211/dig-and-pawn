@@ -11,6 +11,7 @@ import {
   levelId,
   TREE_LABELS,
   TREE_PLACEHOLDERS,
+  TREE_HALF_HEIGHT,
   TREE_ROOT,
   TREE_TAG,
   UPGRADES,
@@ -24,7 +25,7 @@ import { digTools } from '../systems/dig';
 import { gameStore } from '../systems/gameStore';
 import { customerShare } from '../systems/customers';
 import type { HintFacts } from '../systems/onboarding';
-import { runDurationMs } from '../systems/run';
+import { cleanDigMinRarity, runDurationMs } from '../systems/run';
 import { USUAL_CUSTOMERS_PER_DAY } from '../systems/shop';
 import type { GameState } from '../systems/state';
 import {
@@ -63,11 +64,24 @@ import { fadeTo } from './transition';
 
 // Layout in the 960x540 design; p() scales it by the UI scale k.
 const SHEET = { x: 20, y: 54, width: 920, height: 476 };
-/** The tree's middle (START) on the 960x540 design. */
-const CENTRE = { x: MIN_WIDTH / 2, y: SHEET.y + SHEET.height / 2 };
-/** Title and button sit in the gaps above and below START, from the middle. */
-const TITLE = { y: -206, dashes: -182, width: 208 };
-const BACK = { y: 205, width: 200, height: 44, cap: 13 };
+/** The sheet's border, inside which the tree is drawn. */
+const BORDER = 4;
+/**
+ * The title strip pinned to the top of the sheet (P12): the title and its
+ * dashes stay put while the tree slides under them. The tree's window is the
+ * sheet below `bottom`, sized so the whole tree fits in it (TREE_HALF_HEIGHT).
+ */
+const HEADER = {
+  bottom: SHEET.y + SHEET.height - BORDER - 2 * TREE_HALF_HEIGHT,
+  title: 69,
+  dashes: 79,
+  width: 208,
+  cap: 16,
+};
+/** The tree's middle (START) on the 960x540 design: the window's middle. */
+const CENTRE = { x: MIN_WIDTH / 2, y: HEADER.bottom + TREE_HALF_HEIGHT };
+/** The back button stays put in the gap below START. */
+const BACK = { y: 497, width: 200, height: 44, cap: 13 };
 /** A tag's parts: its border, the branch's band and the price strip. */
 const TAG = { border: 2, band: 4, strip: 14 };
 const ROOT = 64;
@@ -183,6 +197,12 @@ function statText(trackId: string, s: Readonly<GameState>): string {
       return `${Math.round(customerShare('collector', getModifiers(s)) * 100)}%`;
     case 'cleaning':
       return `+${getModifiers(s).cleaning}`;
+    // P12 Clean Dig
+    case 'cleandig':
+    case 'cleantime':
+      return `+${getModifiers(s).cleanDigSeconds} s`;
+    case 'cleanreach':
+      return `${t(`rarity.${cleanDigMinRarity(s)}`)}+`;
     default:
       return t(
         APPRAISAL_WORDS[trackLevel(s, trackId)] ?? 'upgrades.appraisal.0',
@@ -321,8 +341,7 @@ export class UpgradesScene extends Phaser.Scene {
       this.screen = { width, height };
       const safe = safeArea(width, height, this.k);
       this.content.setPosition(safe.x, safe.y);
-      const inside = this.sheetInside();
-      window.clear().fillStyle(0xffffff).fillRectShape(inside);
+      window.clear().fillStyle(0xffffff).fillRectShape(this.treeWindow());
       backdrop?.setDisplaySize(width, height);
       dim.setSize(width, height);
       this.redraw();
@@ -348,26 +367,28 @@ export class UpgradesScene extends Phaser.Scene {
     this.tree = this.add.container(p(CENTRE.x), p(CENTRE.y));
     this.content.add(this.tree);
     this.edgeGraphics = this.add.graphics();
+    this.tree.add(this.edgeGraphics);
+    // On the sheet, not in the tree: it doesn't move when the tree is dragged.
     const title = createHeading(
       this,
-      0,
-      p(TITLE.y),
+      p(CENTRE.x),
+      p(HEADER.title),
       t('upgrades.title'),
-      20,
+      HEADER.cap,
       this.k,
       PAPER.red,
     );
     const rule = this.add.graphics();
-    const ruleWidth = p(TITLE.width);
+    const ruleWidth = p(HEADER.width);
     drawDashes(
       rule,
-      -Math.floor(ruleWidth / 2),
-      p(TITLE.dashes),
+      p(CENTRE.x) - Math.floor(ruleWidth / 2),
+      p(HEADER.dashes),
       ruleWidth,
       p(8),
       p(4),
     );
-    this.tree.add([this.edgeGraphics, title, rule]);
+    this.content.add([title, rule]);
 
     for (const label of TREE_LABELS) this.makeLabel(label);
 
@@ -460,18 +481,12 @@ export class UpgradesScene extends Phaser.Scene {
     });
 
     // Stays put while the tree moves under it.
-    this.back = createMenuButton(
-      this,
-      p(CENTRE.x),
-      p(CENTRE.y + BACK.y),
-      this.k,
-      {
-        ...BACK,
-        label: t('upgrades.back'),
-        look: 'paper',
-        onClick: () => fadeTo(this, SceneKey.Shop),
-      },
-    );
+    this.back = createMenuButton(this, p(CENTRE.x), p(BACK.y), this.k, {
+      ...BACK,
+      label: t('upgrades.back'),
+      look: 'paper',
+      onClick: () => fadeTo(this, SceneKey.Shop),
+    });
     this.content.add(this.back);
   }
 
@@ -1005,9 +1020,9 @@ export class UpgradesScene extends Phaser.Scene {
     );
   }
 
-  /** Pans so a keyboard-selected tag is fully on the sheet. */
+  /** Pans so a keyboard-selected tag is fully in the tree's window. */
   private scrollIntoView(item: TreeItem): void {
-    const inside = this.sheetInside();
+    const inside = this.treeWindow();
     const sx = this.content.x + this.tree.x + this.p(item.x);
     const sy = this.content.y + this.tree.y + this.p(item.y);
     const mx = this.p(item.width / 2 + 8);
@@ -1024,7 +1039,7 @@ export class UpgradesScene extends Phaser.Scene {
 
   /** The sheet inside its border, on screen. */
   private sheetInside(): Phaser.Geom.Rectangle {
-    const line = this.p(4);
+    const line = this.p(BORDER);
     return new Phaser.Geom.Rectangle(
       this.content.x + this.p(SHEET.x) + line,
       this.content.y + this.p(SHEET.y) + line,
@@ -1033,9 +1048,24 @@ export class UpgradesScene extends Phaser.Scene {
     );
   }
 
-  /** Tags past the sheet's edge are cut off, so they don't react either. */
+  /**
+   * The part of the sheet the tree shows in: inside the border, under the
+   * title strip. Tags outside it are cut off.
+   */
+  private treeWindow(): Phaser.Geom.Rectangle {
+    const inside = this.sheetInside();
+    const top = this.content.y + this.p(HEADER.bottom);
+    return new Phaser.Geom.Rectangle(
+      inside.x,
+      top,
+      inside.width,
+      inside.bottom - top,
+    );
+  }
+
+  /** Tags cut off by the window's edges (or the title) don't react either. */
   private onSheet(pointer: Phaser.Input.Pointer): boolean {
-    return this.sheetInside().contains(pointer.x, pointer.y);
+    return this.treeWindow().contains(pointer.x, pointer.y);
   }
 
   // ----------------------------------------------------------------- helpers

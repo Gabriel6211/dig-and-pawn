@@ -1,6 +1,8 @@
 /**
  * Pure rules for a detecting run (no Phaser here, so it can be tested).
  */
+import { CLEAN_DIG_LOWEST_RARITY, CLEAN_DIG_MIN_RARITY } from '../data/balance';
+import { RARITIES, type ItemDef, type Rarity } from '../types/items';
 import { equippedDetector } from './detectors';
 import type { GameState } from './state';
 import { getModifiers } from './upgrades';
@@ -13,6 +15,37 @@ import { getModifiers } from './upgrades';
 export function runDurationMs(state: Readonly<GameState>): number {
   const seconds = equippedDetector(state).runSeconds;
   return (seconds + getModifiers(state).runSeconds) * 1000;
+}
+
+/**
+ * The least rare find the Clean Dig perk (P12) counts: epic with the root
+ * alone, one rarity lower per level of the rarity arm, never below
+ * CLEAN_DIG_LOWEST_RARITY.
+ */
+export function cleanDigMinRarity(state: Readonly<GameState>): Rarity {
+  const reach = Math.floor(getModifiers(state).cleanDigReach);
+  return RARITIES[
+    Math.max(
+      RARITIES.indexOf(CLEAN_DIG_LOWEST_RARITY),
+      RARITIES.indexOf(CLEAN_DIG_MIN_RARITY) - reach,
+    )
+  ];
+}
+
+/**
+ * Seconds the Clean Dig perk (P12) adds for a finished dig: the
+ * cleanDigSeconds stat when the dig was perfect (no misses) and the find is
+ * at least cleanDigMinRarity, else 0. Junk never counts.
+ */
+export function cleanDigBonusSeconds(
+  state: Readonly<GameState>,
+  item: Pick<ItemDef, 'rarity' | 'junk'>,
+  perfect: boolean,
+): number {
+  const seconds = getModifiers(state).cleanDigSeconds;
+  if (!perfect || seconds <= 0 || item.junk) return 0;
+  const lowest = RARITIES.indexOf(cleanDigMinRarity(state));
+  return RARITIES.indexOf(item.rarity) >= lowest ? seconds : 0;
 }
 
 /**

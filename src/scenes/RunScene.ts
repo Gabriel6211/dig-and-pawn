@@ -52,6 +52,7 @@ import { createRng } from '../systems/rng';
 import {
   formatTime,
   moveDirection,
+  cleanDigBonusSeconds,
   runDurationMs,
   timeIsUp,
   type Direction,
@@ -79,7 +80,7 @@ import {
 import { Button } from '../ui/Button';
 import { COLORS, RARITY_COLORS } from '../ui/colors';
 import { cardSize, createItemCard } from '../ui/itemCard';
-import type { ItemInstance } from '../types/items';
+import type { ItemDef, ItemInstance } from '../types/items';
 import { PIXEL_FONT, pixelFontSize } from '../ui/pixelFont';
 import {
   DIG_LOOP_FRAMES,
@@ -187,6 +188,8 @@ export class RunScene extends Phaser.Scene {
   private touch!: TouchControls;
   private timerPlaque!: HudPlaque;
   private remainingMs = 0;
+  /** Until when (performance.now()) the clock shows gold after a Clean Dig bonus (P12). */
+  private clockBonusUntil = 0;
   private ended = false;
   /** Last frame's walking direction, to notice when it changes. */
   private lastDir: Direction = { x: 0, y: 0 };
@@ -792,6 +795,7 @@ export class RunScene extends Phaser.Scene {
       this.popUp(t('run.broke', { item: itemName(item) }), COLORS.danger);
       return;
     }
+    this.addCleanDigBonus(item, result.perfect);
     const found = createItemInstance(
       item,
       result.condition,
@@ -1071,10 +1075,27 @@ export class RunScene extends Phaser.Scene {
     });
   }
 
+  /**
+   * Clean Dig (P12): a perfect dig on a rare enough find adds seconds. It
+   * counts even when the clock reached 0:00 during the dig: the run then goes
+   * on for the bonus, a reward for finishing that dig well.
+   */
+  private addCleanDigBonus(item: ItemDef, perfect: boolean): void {
+    const seconds = cleanDigBonusSeconds(gameStore.get(), item, perfect);
+    if (seconds <= 0) return;
+    this.remainingMs = Math.max(0, this.remainingMs) + seconds * 1000;
+    this.clockBonusUntil = performance.now() + 1200;
+    this.popUp(t('run.cleanDig', { seconds }), COLORS.gold);
+  }
+
   private showTime(): void {
-    this.timerPlaque
-      .setText(formatTime(this.remainingMs))
-      .setTint(this.remainingMs <= WARNING_MS ? COLORS.danger : COLORS.text);
+    const tint =
+      performance.now() < this.clockBonusUntil
+        ? COLORS.gold
+        : this.remainingMs <= WARNING_MS
+          ? COLORS.danger
+          : COLORS.text;
+    this.timerPlaque.setText(formatTime(this.remainingMs)).setTint(tint);
     this.placeTimer();
   }
 

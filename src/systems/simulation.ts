@@ -57,7 +57,7 @@ import { rollTarget } from './loot';
 import { getsFirstFind, rollFirstFind } from './onboarding';
 import { createRng, type Rng } from './rng';
 import { locationToday } from './dailyEvents';
-import { runDurationMs } from './run';
+import { cleanDigBonusSeconds, runDurationMs } from './run';
 import { finishRun } from './runSummary';
 import {
   customerArrivals,
@@ -241,7 +241,7 @@ export function playRun(
   const location = locationToday(state, place); // the day's event (P8)
   const modifiers = getModifiers(state);
   const detector = detectorStats(state);
-  const duration = runDurationMs(state) / 1000;
+  let duration = runDurationMs(state) / 1000;
   const searchTime =
     player.searchSeconds * (player.searchRadiusPx / detector.radiusPx);
 
@@ -272,6 +272,9 @@ export function playRun(
     time += dig.seconds;
     lastDigEnd = time;
     if (dig.condition <= 0) continue; // broke: nothing to keep
+    // Clean Dig (P12): a perfect dig adds seconds, also after 0:00 (RunScene).
+    const bonus = cleanDigBonusSeconds(state, def, dig.perfect);
+    if (bonus > 0) duration = Math.max(duration, time) + bonus;
     const found = createItemInstance(
       def,
       dig.condition,
@@ -306,7 +309,7 @@ export function playDig(
   player: PlayerModel = AVERAGE_PLAYER,
   groundHardness = 1,
   minCondition = 0,
-): { condition: number; seconds: number } {
+): { condition: number; seconds: number; perfect: boolean } {
   const dig = createDig(
     def.rarity,
     digTools(state, groundHardness),
@@ -324,7 +327,8 @@ export function playDig(
     dig.cursor = hit ? (start + end) / 2 : start > 0 ? 0 : (end + 1) / 2;
     press(dig, rng);
   }
-  return { condition: digResult(dig).condition, seconds };
+  const { condition, perfect } = digResult(dig);
+  return { condition, seconds, perfect };
 }
 
 /**
@@ -493,8 +497,8 @@ export interface Tier {
 
 /**
  * The tiers whose spacing is checked: upgrade tier N is level N of every
- * track that starts at the hub (a ring of the tree); side tracks that branch
- * off another upgrade (P3's shop upgrades, `after`) aren't in a ring.
+ * full-length track that starts at the hub (a ring of the tree); side tracks
+ * that branch off another upgrade (P3's shop upgrades, `after`) aren't in a ring.
  * Detector tiers are the paid models, cheapest first; location tiers (P4)
  * are the locations you pay for, in tier order.
  */
@@ -503,8 +507,11 @@ export function progressionTiers(): {
   detectors: Tier[];
   locations: Tier[];
 } {
-  const rings = UPGRADE_TRACKS.filter((t) => !t.after);
-  const levels = Math.max(...rings.map((t) => t.costs.length));
+  // A single-node perk off the hub (P12's Clean Dig) isn't a ring either: only
+  // the full-length arms are, or its one price would set ring 1's pace.
+  const hub = UPGRADE_TRACKS.filter((t) => !t.after);
+  const levels = Math.max(...hub.map((t) => t.costs.length));
+  const rings = hub.filter((t) => t.costs.length === levels);
   const upgrades = Array.from({ length: levels }, (_, i) => ({
     name: `Upgrade level ${i + 1}`,
     goalIds: rings

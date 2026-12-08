@@ -347,6 +347,7 @@ export const es: Translation = {
   'run.nothingHere': 'Nada aquí',
   'run.gaveUp': 'Abandonado',
   'run.broke': 'Se rompió: {item}',
+  'run.cleanDig': '¡Excavación limpia! +{seconds} s',
   'run.swapped': '¡Cambiado!',
   'run.leftBehind': 'Descartado',
   'run.endRun': 'Terminar salida',

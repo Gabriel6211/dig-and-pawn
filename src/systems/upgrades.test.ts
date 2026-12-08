@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   TREE_PLACEHOLDERS,
+  TREE_HALF_HEIGHT,
   TREE_ROOT,
   TREE_TAG,
   UPGRADE_TRACKS,
@@ -55,6 +56,9 @@ describe('the C9 upgrade data', () => {
       'cabinet',
       'cleaning',
       'appraisal',
+      'cleandig',
+      'cleantime',
+      'cleanreach',
     ]);
     for (const track of UPGRADE_TRACKS) {
       for (let i = 1; i < track.costs.length; i++) {
@@ -63,11 +67,11 @@ describe('the C9 upgrade data', () => {
     }
   });
 
-  it('hangs the P3 shop upgrades off Extra Shelf, costing more than it', () => {
+  it('hangs side arms off a node of their branch, costing more than it', () => {
     const byId = (id: string) => UPGRADES.find((u) => u.id === id)!;
     for (const track of UPGRADE_TRACKS.filter((t) => t.after)) {
       const first = byId(`${track.id}-1`);
-      expect(first.branch).toBe('shop');
+      expect(first.branch).toBe(byId(track.after!).branch);
       expect(first.prerequisites).toEqual([track.after]);
       // The simulation buys the cheapest thing it can: a cheaper upgrade
       // behind a dearer one would be bought out of order.
@@ -106,7 +110,9 @@ describe('the C9 upgrade data', () => {
     const spots = [...UPGRADES, ...TREE_PLACEHOLDERS];
     spots.forEach((a, i) => {
       expect(Math.abs(a.x)).toBeLessThan(456 - TREE_TAG.width / 2);
-      expect(Math.abs(a.y)).toBeLessThan(234 - TREE_TAG.height / 2);
+      expect(Math.abs(a.y)).toBeLessThanOrEqual(
+        TREE_HALF_HEIGHT - TREE_TAG.height / 2,
+      );
       for (const b of spots.slice(i + 1)) {
         const apart =
           Math.abs(a.x - b.x) >= TREE_TAG.width + 6 ||

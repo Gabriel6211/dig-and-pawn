@@ -28,7 +28,11 @@ export type ModifierStat =
   | 'groundHardness'
   | 'tidalTargets'
   | 'rareFinds'
-  | 'appraisal';
+  | 'appraisal'
+  /** Seconds a perfect dig adds to the run (P12); 0 = perk not owned. */
+  | 'cleanDigSeconds'
+  /** How many rarities below CLEAN_DIG_MIN_RARITY also count for it (P12). */
+  | 'cleanDigReach';
 
 /** One effect of an upgrade, set or daily event: add to a stat, or multiply it. */
 export type Modifier =
