@@ -329,9 +329,13 @@ export class GoalPanel {
     const headlineText = goalFullText(goal);
     const headline = this.text(headlineText, 14, INK).setMaxWidth(column);
     // The price word ("High", "Bargain") in red, as in the design.
+    // Tints count letters without the line breaks wrapping puts in.
+    const wrapped = headline.getTextBounds().wrappedText || headlineText;
     for (const word of [t('shop.quick.high'), t('shop.quick.bargain')]) {
       const at = headlineText.indexOf(word);
-      if (at >= 0) headline.setCharacterTint(at, word.length, true, PAPER.red);
+      if (at < 0) continue;
+      const breaks = wrapped.slice(0, at).split('\n').length - 1;
+      headline.setCharacterTint(at - breaks, word.length, true, PAPER.red);
     }
     headline.setPosition(left, top);
     const how = this.text(t(`goal.how.${goal.kind}`), 10, INK).setMaxWidth(
