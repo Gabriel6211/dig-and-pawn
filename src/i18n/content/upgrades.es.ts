@@ -10,6 +10,8 @@ export interface TrackTextEs {
   perLevel: string;
   /** What level 1 does, when it differs. */
   firstLevel?: string;
+  /** What each level does, when every level differs (Price Guide). */
+  levels?: readonly string[];
 }
 
 export const TRACKS_ES: Record<string, TrackTextEs> = {
@@ -70,10 +72,54 @@ export const TRACKS_ES: Record<string, TrackTextEs> = {
     statName: 'Estado de los hallazgos',
     perLevel: 'Los hallazgos nuevos ganan +15 de estado (no los rotos)',
   },
-  appraisal: {
-    name: 'Tasación',
-    statName: 'Rangos de valor',
-    firstLevel: 'Ver rangos de valor de objetos raros y mejores',
-    perLevel: 'Rangos de valor un 30% más estrechos',
+  'guide-common': {
+    name: 'Guía de precios: Común',
+    statName: 'Valor (común)',
+    perLevel: 'Objetos comunes: valor aproximado, cercano y exacto',
+    levels: [
+      'Rangos de valor aproximados de objetos comunes',
+      'Rangos de valor cercanos de objetos comunes',
+      'Valores exactos de objetos comunes',
+    ],
+  },
+  'guide-uncommon': {
+    name: 'Guía de precios: Poco común',
+    statName: 'Valor (poco común)',
+    perLevel: 'Objetos poco comunes: valor aproximado, cercano y exacto',
+    levels: [
+      'Rangos de valor aproximados de objetos poco comunes',
+      'Rangos de valor cercanos de objetos poco comunes',
+      'Valores exactos de objetos poco comunes',
+    ],
+  },
+  'guide-rare': {
+    name: 'Guía de precios: Raro',
+    statName: 'Valor (raro)',
+    perLevel: 'Objetos raros: valor aproximado, cercano y exacto',
+    levels: [
+      'Rangos de valor aproximados de objetos raros',
+      'Rangos de valor cercanos de objetos raros',
+      'Valores exactos de objetos raros',
+    ],
+  },
+  'guide-epic': {
+    name: 'Guía de precios: Épico',
+    statName: 'Valor (épico)',
+    perLevel: 'Objetos épicos: valor aproximado, cercano y exacto',
+    levels: [
+      'Rangos de valor aproximados de objetos épicos',
+      'Rangos de valor cercanos de objetos épicos',
+      'Valores exactos de objetos épicos',
+    ],
+  },
+  'guide-legendary': {
+    name: 'Guía de precios: Legendario',
+    statName: 'Valor (legendario)',
+    perLevel: 'Objetos legendarios: valor aproximado, cercano y exacto',
+    levels: [
+      'Rangos de valor aproximados de objetos legendarios',
+      'Rangos de valor cercanos de objetos legendarios',
+      'Valores exactos de objetos legendarios',
+    ],
   },
 };

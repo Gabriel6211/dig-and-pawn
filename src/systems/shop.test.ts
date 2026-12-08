@@ -95,8 +95,8 @@ describe('shelves', () => {
     const out = swapOntoShelf(state, 'q', 1);
     expect(out?.uid).toBe('chain');
     expect(state.displaySlots[1]?.item.uid).toBe('q');
-    // The quarter is common: priced at its value ($3).
-    expect(state.displaySlots[1]?.price).toBe(3);
+    // No Price Guide yet (E11): the quarter's value is hidden, so no price.
+    expect(state.displaySlots[1]?.price).toBe(0);
     expect(state.backroom.map((it) => it.uid)).toEqual(['chain']);
     // The chain remembers its price for next time.
     expect(state.priceBook['gold-chain']?.lastPrice).toBe(120);
@@ -193,6 +193,7 @@ describe('customerVisit', () => {
       fairMin: 1,
       fairMax: 1,
       sold: 1, // E5: counts the sale, which narrows the appraisal range
+      lastSold: 100, // E11: shown as "Last sold $100"
     });
   });
 

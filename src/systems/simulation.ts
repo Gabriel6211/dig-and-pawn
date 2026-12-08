@@ -503,7 +503,9 @@ export function progressionTiers(): {
   detectors: Tier[];
   locations: Tier[];
 } {
-  const rings = UPGRADE_TRACKS.filter((t) => !t.after);
+  // E11: each Price Guide level belongs to its ring too, though the rarities
+  // hang off each other on the tree: they are one skill, learned in steps.
+  const rings = UPGRADE_TRACKS.filter((t) => !t.after || t.stacked);
   const levels = Math.max(...rings.map((t) => t.costs.length));
   const upgrades = Array.from({ length: levels }, (_, i) => ({
     name: `Upgrade level ${i + 1}`,

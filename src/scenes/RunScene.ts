@@ -783,7 +783,8 @@ export class RunScene extends Phaser.Scene {
       return;
     }
     this.clockHeld = false;
-    if (target === this.firstFind) this.firstFind = null;
+    const isFirstFind = target === this.firstFind;
+    if (isFirstFind) this.firstFind = null;
     const { item } = target;
     this.stats.targetsDug++;
     // Three misses break the item and it's lost: nothing to count.
@@ -799,6 +800,10 @@ export class RunScene extends Phaser.Scene {
       gameStore.get().day,
       `${this.runSeed.toString(36)}-${++this.finds}`,
     );
+    // E11: no value shows for free any more, but the tutorial's first sale
+    // needs one (Bargain/Fair/High work only on a known value), so the first
+    // find comes home as if an expert had appraised it.
+    if (isFirstFind) found.appraised = true;
     const bag = addItem(this.bag, found);
     if (bag) {
       const filled = becameFull(this.bag, bag);

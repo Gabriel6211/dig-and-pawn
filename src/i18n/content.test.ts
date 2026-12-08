@@ -44,7 +44,10 @@ afterEach(() => setLanguage('en'));
 const ids = (list: readonly { id: string }[]) => list.map((d) => d.id).sort();
 const filled = (record: Record<string, object>) =>
   Object.values(record).every((entry) =>
-    (Object.values(entry) as string[]).every((text) => text.trim().length > 0),
+    // A text, or a list of them (a track's per-level texts, E11).
+    (Object.values(entry) as (string | string[])[])
+      .flat()
+      .every((text) => text.trim().length > 0),
   );
 
 describe('Spanish content', () => {

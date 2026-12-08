@@ -181,12 +181,12 @@ export class RunSummaryScene extends Phaser.Scene {
         conditionText(item.condition),
         PAPER.label,
       );
-      // Rare-or-better values are hidden (C8): show the appraisal range (E5).
+      // Values are hidden until learned (E11): show what the Price Guide knows.
       const estimate = estimateFor(gameStore.get(), item);
       const value = rightAligned(
         LIST_RIGHT,
         y,
-        estimateText(estimate, item),
+        estimateText(estimate),
         estimate.kind === 'exact' ? PAPER.value : PAPER.label,
       );
       const start = Math.ceil(condition.x + condition.width) + s(8);
@@ -372,7 +372,7 @@ export class RunSummaryScene extends Phaser.Scene {
       const value = atRight(
         RIGHT,
         y,
-        estimateText(estimate, item),
+        estimateText(estimate),
         estimate.kind === 'exact' ? PAPER.value : PAPER.label,
       );
       const start = Math.ceil(condition.x + condition.width) + s(6);
