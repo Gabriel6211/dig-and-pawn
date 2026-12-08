@@ -26,7 +26,8 @@ const COUNTER = { x: 57.6, y: 186, width: 148.8, height: 58.8 };
 const KEEPER_X = 118;
 /** The register (16x15 art), on the counter right of the keeper. */
 const REGISTER = { x: 149, width: 38 };
-const CLOCK = { x: 141.6, y: 84, size: 29 };
+/** The clock: its middle, on the wall row of ShopScene (WALL_ROW). */
+const CLOCK = { x: 112, y: 104, size: 29 };
 /** The door (right): its frame's box. */
 const DOOR = { x: 798, y: 100.8, width: 62.4, height: 117.6 };
 /** The OPEN / CLOSED card on the door. */
@@ -169,7 +170,7 @@ export class ShopRoom {
     content.add(
       scene.add
         .image(p(CLOCK.x), p(CLOCK.y), 'shop-clock')
-        .setOrigin(0)
+        .setOrigin(0.5)
         .setScale(clockScale),
     );
 

@@ -28,6 +28,8 @@ export type ModifierStat =
   | 'groundHardness'
   | 'tidalTargets'
   | 'rareFinds'
+  /** Tip chance multiplier (Friendly shop perk, E9). */
+  | 'tipChance'
   /** Steps taken off every dig (Steady Spade, P13). */
   | 'digStepCut'
   /** How much a dig shows of the buried item's tier (Trained Eye, P13; DIG_TIER_REVEAL). */

@@ -12,6 +12,7 @@
  */
 import {
   AVERAGE_PLAYER,
+  FAIR_PLAYER,
   checkPacing,
   median,
   progressionTiers,
@@ -148,6 +149,56 @@ for (const group of [upgrades, detectors, locations]) {
   );
   console.log();
 }
+
+// --- Pricing (E9) -----------------------------------------------------------
+// The average player follows the daily shop goals; compare one who always
+// prices at Fair. Adapting prices must pay clearly; always Fair still works.
+const fairResults = simulateMany(games, { events, player: FAIR_PLAYER });
+const earnedBy = (rs: SimResult[], m: number) =>
+  median(
+    rs.map((r) =>
+      r.days.filter((d) => d.minutes <= m).reduce((s, d) => s + d.earned, 0),
+    ),
+  );
+const reachedAt = (rs: SimResult[], id: string) =>
+  median(rs.map((r) => r.reached[id]?.minutes ?? Infinity));
+const gameLength = (rs: SimResult[]) =>
+  median(rs.map((r) => r.days[r.days.length - 1].minutes));
+const goalsDone = (rs: SimResult[]) => {
+  const days = rs.flatMap((r) => r.days.filter((d) => d.shopGoal));
+  const done = days.filter((d) => d.shopGoal?.done).length;
+  return `${Math.round((100 * done) / Math.max(1, days.length))}%`;
+};
+console.log('PRICING: follows the shop goals vs always Fair (median game)');
+console.log(
+  table(
+    [
+      'Player',
+      'Goals reached',
+      'Earned by 15 min',
+      'By 30 min',
+      'By 45 min',
+      'Tier 2 at',
+      'Everything at',
+    ],
+    [
+      ['Follows goals', results],
+      ['Always Fair', fairResults],
+    ].map(([name, rs]) => {
+      const r = rs as SimResult[];
+      return [
+        name as string,
+        goalsDone(r),
+        dollars(earnedBy(r, 15)),
+        dollars(earnedBy(r, 30)),
+        dollars(earnedBy(r, 45)),
+        minutes(reachedAt(r, 'tier-2')),
+        minutes(gameLength(r)),
+      ];
+    }),
+  ),
+);
+console.log();
 
 // --- Pacing targets ---------------------------------------------------------
 console.log('PACING TARGETS');

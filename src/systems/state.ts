@@ -23,9 +23,11 @@ import { DEFAULT_CHARACTER, type CharacterId } from '../data/characters';
 import type { Language } from '../i18n';
 import { DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME } from './audioSettings';
 import type { StorageSort } from './shop';
+import type { ShopGoal } from './shopGoals';
+import type { PerkPoints } from './shopPerks';
 
 /** The save format version. Bump it whenever GameState's shape changes. */
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 14;
 
 /** An item on a shop shelf, with the price the player chose. */
 export interface DisplayedItem {
@@ -117,6 +119,13 @@ export interface GameState {
   /** The last day the shop was opened. It opens once per day. */
   lastShopDay: number;
   /**
+   * The latest daily shop goal and how far it got (E9). Only today's counts
+   * (see todaysGoal); an older one is kept so tomorrow's is a different kind.
+   */
+  shopGoal: ShopGoal | null;
+  /** Points towards each shop perk (E9), one per goal reached. */
+  perkPoints: PerkPoints;
+  /**
    * Every kind of item ever brought home (ItemDef ids, P6) and its best
    * condition; null = found before the book existed, condition unknown.
    */
@@ -148,6 +157,8 @@ export function createNewGame(): GameState {
     displaySlots: Array.from({ length: STARTING_DISPLAY_SLOTS }, () => null),
     priceBook: {},
     lastShopDay: 0,
+    shopGoal: null,
+    perkPoints: {},
     discovered: {},
     bagSize: STARTING_BAG_SIZE,
     purchasedUpgradeIds: [],
@@ -189,6 +200,7 @@ export function hasProgress(state: Readonly<GameState>): boolean {
       game.equippedDetectorId,
       game.unlockedLocationIds,
       game.stats,
+      game.perkPoints,
     ]);
   return progress(state) !== progress(fresh);
 }

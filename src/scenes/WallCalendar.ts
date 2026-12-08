@@ -1,11 +1,17 @@
 import type Phaser from 'phaser';
 import { t } from '../i18n';
 import { SHOP_THEME } from '../ui/shopTheme';
-import { type Rect, ShopProp, type ShopPropOptions } from './ShopProp';
+import {
+  type Rect,
+  ShopProp,
+  type ShopPropOptions,
+  wallPropScale,
+} from './ShopProp';
 
 /** The calendar's art, in art pixels. */
 const WIDTH = 24;
-const HEIGHT = 27;
+export const CALENDAR_HEIGHT = 27;
+const HEIGHT = CALENDAR_HEIGHT;
 
 const OUTLINE = SHOP_THEME.outline;
 const PAPER = 0xf1e4c8;
@@ -56,7 +62,7 @@ export class WallCalendar extends ShopProp {
       width: WIDTH,
       height: HEIGHT,
       rects: calendarRects(),
-      scale: Math.max(1, Math.round(1.7 * options.k)),
+      scale: wallPropScale(options.k),
     };
     super(scene, x, y, art, {
       ...options,

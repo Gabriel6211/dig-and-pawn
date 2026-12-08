@@ -19,6 +19,19 @@ import {
 } from '../systems/dealer';
 import { calendarDays, todaysEvent } from '../systems/dailyEvents';
 import { gameStore } from '../systems/gameStore';
+import { createRng } from '../systems/rng';
+import {
+  acceptedGoal,
+  answerGoal,
+  ensureTodaysGoal,
+  GOAL_PERK,
+  goalProgressText,
+  goalResult,
+  goalText,
+  isGoalDone,
+  offeredGoal,
+  perkName,
+} from '../systems/shopGoals';
 import { moneyChangeText } from '../systems/juice';
 import type { DisplayedItem } from '../systems/state';
 import { totalVisitors } from '../systems/dayReport';
@@ -98,7 +111,10 @@ import {
 import { captureBackdrop } from './backdrop';
 import { CalendarPanel } from './CalendarPanel';
 import { Lectern } from './Lectern';
-import { WallCalendar } from './WallCalendar';
+import { CALENDAR_HEIGHT, WallCalendar } from './WallCalendar';
+import { BOARD_HEIGHT, GoalBoard } from './GoalBoard';
+import { type ShopProp, wallPropScale } from './ShopProp';
+import { GoalPanel } from './GoalPanel';
 import { type FromBook, SceneKey } from './sceneKeys';
 import { createPauseButton } from '../ui/pauseButton';
 import { usingTouch } from '../ui/touch';
@@ -132,8 +148,13 @@ const FEET_Y = 274;
 const BUBBLE_Y = 66;
 /** The lectern, against the wall left of the counter: its base's middle. */
 const LECTERN = { x: 31, y: 232 };
-/** The wall calendar (P8), over the counter: its bottom's middle. */
-const CALENDAR = { x: 84, y: 124 };
+/**
+ * Calendar (P8), clock and goal board (E9) in one row on the wall, centred on
+ * y (owner's layout: calendar left, clock middle, board right). Below the
+ * day's event strip, which ends at y 69 and grows with its text; the board
+ * ends before the first case even with all six built (x 214).
+ */
+const WALL_ROW = { y: 104, calendarX: 58, boardX: 170 };
 /** The cases' top (brief §3: y 164 at 1600 wide). */
 const CASES_TOP = 98.4;
 /** Case centres are this far apart, centred on the screen (brief: 4 cases). */
@@ -313,6 +334,8 @@ export class ShopScene extends Phaser.Scene {
   private hintPaused = false;
   /** The calendar (P8), while it's open. */
   private calendarPanel: CalendarPanel | null = null;
+  /** Today's goal from the notice board (E9), while it's open. */
+  private goalPanel: GoalPanel | null = null;
   /** The backroom, newest finds first: what the grid shows. */
   private items: ItemInstance[] = [];
 
@@ -351,6 +374,7 @@ export class ShopScene extends Phaser.Scene {
   private lectern!: Lectern;
   /** Opens the calendar (P8). */
   private wallCalendar!: WallCalendar;
+  private goalBoard!: GoalBoard;
   private goButton!: Button;
   /** In its place while customers are in. */
   private closeButton!: Button;
@@ -436,6 +460,7 @@ export class ShopScene extends Phaser.Scene {
     this.hintPaused = false;
     this.reportPanel = null;
     this.calendarPanel = null;
+    this.goalPanel = null;
     this.hoveredShelf = null;
     this.swipe = null;
     this.closePad = null;
@@ -492,6 +517,10 @@ export class ShopScene extends Phaser.Scene {
     // The scene's own keys first, so a typed price's Enter can be claimed
     // before the Menu would press a button with it.
     this.createControls();
+    // Today's shop goal (E9), picked once a day from what's in stock.
+    gameStore.update((state) => {
+      ensureTodaysGoal(state, createRng(Date.now() >>> 0));
+    });
     this.createToday();
     this.createHud();
     new Menu(
@@ -499,6 +528,7 @@ export class ShopScene extends Phaser.Scene {
       [
         ...this.hudButtons,
         this.wallCalendar,
+        this.goalBoard,
         this.lectern,
         this.sortButton,
         ...this.filterChips.map((chip) => chip.button),
@@ -574,6 +604,8 @@ export class ShopScene extends Phaser.Scene {
           : t('shop.status.closed', sold);
       this.redraw();
       this.calendarPanel?.close();
+      this.goalPanel?.close();
+      report.goal = goalResult(gameStore.get());
       this.reportPanel = new DayReportPanel(
         this,
         this.content,
@@ -595,12 +627,17 @@ export class ShopScene extends Phaser.Scene {
       busy:
         this.customers.isOpen ||
         this.reportPanel !== null ||
-        this.calendarPanel !== null,
-      open: this.customers.isOpen && this.calendarPanel === null,
+        this.calendarPanel !== null ||
+        this.goalPanel !== null,
+      open:
+        this.customers.isOpen &&
+        this.calendarPanel === null &&
+        this.goalPanel === null,
       reacted: this.reacted,
       soldJunk: this.soldJunk,
       visitors: totalVisitors(this.customers.report),
       calendar: this.calendarPanel !== null,
+      board: this.goalPanel !== null,
       selected: item
         ? {
             onShelf: this.selection.kind === 'shelf',
@@ -631,7 +668,7 @@ export class ShopScene extends Phaser.Scene {
     const button = (b: Button) =>
       at(b.x - b.width / 2, b.y - b.height / 2, b.width, b.height);
     // x/y is the middle of a prop's base.
-    const prop = (o: Lectern | WallCalendar) =>
+    const prop = (o: ShopProp) =>
       at(o.x - o.width / 2, o.y - o.height, o.width, o.height);
     const [skills, detector, pause] = this.hudButtons;
     switch (name) {
@@ -683,6 +720,8 @@ export class ShopScene extends Phaser.Scene {
         return prop(this.lectern);
       case 'calendar':
         return prop(this.wallCalendar);
+      case 'board':
+        return prop(this.goalBoard);
       default:
         return null;
     }
@@ -699,7 +738,12 @@ export class ShopScene extends Phaser.Scene {
    * is up. Returns true if it restarted.
    */
   private restartIfIdle(): boolean {
-    if (this.customers.isOpen || this.reportPanel || this.calendarPanel) {
+    if (
+      this.customers.isOpen ||
+      this.reportPanel ||
+      this.calendarPanel ||
+      this.goalPanel
+    ) {
       return false;
     }
     this.scene.restart(this.kept());
@@ -1022,10 +1066,13 @@ export class ShopScene extends Phaser.Scene {
       overlay: this.floorText,
       onOpen: () => this.openBook(),
     });
+    // Props stand on their bottom middle: half their height below the row.
+    const wallY = (artHeight: number) =>
+      this.p(WALL_ROW.y) + Math.round((artHeight * wallPropScale(this.k)) / 2);
     this.wallCalendar = new WallCalendar(
       this,
-      this.p(CALENDAR.x),
-      this.p(CALENDAR.y),
+      this.p(WALL_ROW.calendarX),
+      wallY(CALENDAR_HEIGHT),
       {
         k: this.k,
         body: this.body,
@@ -1033,7 +1080,22 @@ export class ShopScene extends Phaser.Scene {
         onOpen: () => this.openCalendar(),
       },
     );
-    this.room.behindCounter.add([this.wallCalendar, this.lectern]);
+    this.goalBoard = new GoalBoard(
+      this,
+      this.p(WALL_ROW.boardX),
+      wallY(BOARD_HEIGHT),
+      {
+        k: this.k,
+        body: this.body,
+        overlay: this.floorText,
+        onOpen: () => this.openGoal(),
+      },
+    );
+    this.room.behindCounter.add([
+      this.wallCalendar,
+      this.goalBoard,
+      this.lectern,
+    ]);
     this.content.add([this.actors, this.floorText]);
     // The floor hint ribbon (brief §3): what's going on, on a dark bar.
     this.ribbon = this.add.graphics();
@@ -1936,7 +1998,7 @@ export class ShopScene extends Phaser.Scene {
     this.input.on(
       'wheel',
       (_p: unknown, _o: unknown, _dx: number, dy: number) => {
-        if (this.calendarPanel) return;
+        if (this.calendarPanel || this.goalPanel) return;
         this.scrollTo(this.scrollRow + Math.sign(dy));
         this.redraw();
       },
@@ -1949,6 +2011,11 @@ export class ShopScene extends Phaser.Scene {
     if (this.calendarPanel) {
       claimKey(event);
       this.calendarPanel.handleKey(event);
+      return;
+    }
+    if (this.goalPanel) {
+      claimKey(event);
+      this.goalPanel.handleKey(event);
       return;
     }
     // The day report takes every key while it's open; these close it.
@@ -2403,6 +2470,27 @@ export class ShopScene extends Phaser.Scene {
     });
   }
 
+  /** Today's goal (E9): offered (accept or decline), or how it's going. */
+  private openGoal(): void {
+    if (this.goalPanel || this.calendarPanel || this.reportPanel) return;
+    this.goalPanel = new GoalPanel(this, this.content, {
+      state: gameStore.get(),
+      k: this.k,
+      onAnswer: (accept) => {
+        gameStore.update((state) => {
+          answerGoal(state, accept);
+        });
+        gameStore.save();
+        const goal = acceptedGoal(gameStore.get());
+        this.status = goal
+          ? t('goal.accepted', { goal: goalText(goal) })
+          : t('goal.declined');
+        this.redraw();
+      },
+      onClose: () => (this.goalPanel = null),
+    });
+  }
+
   private onVisit(visit: Visit | null): void {
     if (visit) this.reacted = true;
     if (visit?.buys) {
@@ -2410,6 +2498,12 @@ export class ShopScene extends Phaser.Scene {
         name: itemName(itemDefOf(visit.item)),
         price: visit.price,
       });
+      // The sale that reaches today's goal (E9) says so instead.
+      if (visit.goal?.justDone) {
+        const perk = GOAL_PERK[visit.goal.goal.kind];
+        this.status = t('goal.toast', { perk: perkName(perk) });
+        playSfx('upgradeBought');
+      }
       this.redraw();
     }
   }
@@ -2559,6 +2653,24 @@ export class ShopScene extends Phaser.Scene {
     this.shelvesStocked.x =
       this.p(TODAY_PANEL.x + TODAY_PANEL.width - PANEL_PAD) -
       this.shelvesStocked.width;
+    this.drawGoal();
+  }
+
+  /**
+   * The goal card (E9): "Sell 2 as steals", "1/2", "Try Bargain", "Reward:
+   * Word of mouth 0/1"; once done, what the perk does instead of the hint.
+   * Without a goal (nothing in stock yet), what gets one.
+   */
+  /** The board's "!" while a goal is offered, its tag once accepted (E9). */
+  private drawGoal(): void {
+    const state = gameStore.get();
+    const goal = acceptedGoal(state);
+    const tag = goal
+      ? isGoalDone(goal)
+        ? t('goal.done')
+        : goalProgressText(goal)
+      : null;
+    this.goalBoard.show(offeredGoal(state) !== null, tag);
   }
 
   private drawShelves(): void {

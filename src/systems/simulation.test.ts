@@ -6,6 +6,7 @@ import { bagSize } from './bag';
 import { createRng } from './rng';
 import {
   AVERAGE_PLAYER,
+  FAIR_PLAYER,
   allGoals,
   checkPacing,
   median,
@@ -19,7 +20,9 @@ import { createNewGame } from './state';
 const beach = LOCATIONS[0];
 const item = (id: string) => ITEMS.find((d) => d.id === id)!;
 
-describe('simulation', () => {
+// Each test plays hundreds of games, and since P10 a game runs until every
+// set is done: on CI some take 30-40 s, over the 30 s default.
+describe('simulation', { timeout: 120_000 }, () => {
   it('is deterministic: the same seed plays the same game', () => {
     expect(simulateGame({ seed: 7 })).toEqual(simulateGame({ seed: 7 }));
   });
@@ -100,5 +103,36 @@ describe('simulation', () => {
     const tier2 = median(games.map((r) => r.reached['tier-2'].minutes));
     expect(tier2).toBeGreaterThanOrEqual(15);
     expect(tier2).toBeLessThanOrEqual(20);
+  });
+
+  // E9: changing prices for the daily goals pays; always Fair still works.
+  it('a player who follows the shop goals out-earns one who always prices at Fair', () => {
+    const follower = simulateMany(200, { events: false });
+    const fair = simulateMany(200, { events: false, player: FAIR_PLAYER });
+    const earnedBy = (results: typeof fair, minutes: number) =>
+      median(
+        results.map((r) =>
+          r.days
+            .filter((d) => d.minutes <= minutes)
+            .reduce((sum, d) => sum + d.earned, 0),
+        ),
+      );
+    // About +8% by 30 min and 2 min sooner overall since RUN-FEEL made runs
+    // pay more; stronger perks would break the pacing targets again.
+    expect(earnedBy(follower, 30)).toBeGreaterThan(1.05 * earnedBy(fair, 30));
+    // Time to buy every upgrade, not the last day: since P10 a game also runs
+    // until every collection set is done, which is down to finds, not money.
+    const length = (results: typeof fair) =>
+      median(
+        results.map((r) =>
+          Math.max(...Object.values(r.reached).map((g) => g.minutes)),
+        ),
+      );
+    expect(length(follower)).toBeLessThan(0.985 * length(fair));
+    // Always Fair still buys everything, only later.
+    expect(fair.every((r) => Object.keys(r.reached).length > 0)).toBe(true);
+    expect(
+      median(fair.map((r) => r.reached['tier-3']?.minutes ?? Infinity)),
+    ).toBeLessThan(Infinity);
   });
 });

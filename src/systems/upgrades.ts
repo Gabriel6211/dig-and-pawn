@@ -10,10 +10,14 @@ import { UPGRADE_TRACKS, UPGRADES, levelId } from '../data/upgrades';
 import type { Modifier, ModifierStat, UpgradeDef } from '../types/upgrades';
 import { completedSetEffects } from './collection';
 import { todaysEvent } from './dailyEvents';
+import { perkEffects } from './shopPerks';
 import { STARTING_DISPLAY_SLOTS } from '../data/balance';
 import type { GameState } from './state';
 
-/** The total bonus for every stat, from upgrades, completed sets (P6) and today's event (P8). */
+/**
+ * The total bonus for every stat, from upgrades, completed sets (P6), shop
+ * perks (E9) and today's event (P8).
+ */
 export type Modifiers = Record<ModifierStat, number>;
 
 /** No bonuses: nothing added (0), nothing multiplied (1). */
@@ -32,6 +36,7 @@ export const NO_MODIFIERS: Readonly<Modifiers> = {
   rareFinds: 1,
   priceTolerance: 0,
   cleaning: 0,
+  tipChance: 1,
   digStepCut: 0,
   tierReveal: 0,
   priceGuideCommon: 0,
@@ -59,6 +64,7 @@ export function getModifiers(
     applyEffects(total, upgrade.effects);
   }
   applyEffects(total, completedSetEffects(state));
+  applyEffects(total, perkEffects(state));
   applyEffects(total, todaysEvent(state)?.effects ?? []);
   return total;
 }

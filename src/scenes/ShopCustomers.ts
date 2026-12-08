@@ -26,6 +26,8 @@ import {
   type Visit,
 } from '../systems/shop';
 import { todaysEvent, withoutEvent } from '../systems/dailyEvents';
+import { perkLevelLines } from '../systems/shopGoals';
+import { withoutPerks } from '../systems/shopPerks';
 import { getModifiers, type Modifiers } from '../systems/upgrades';
 import { COLORS, paletteColor } from '../ui/colors';
 import { drawTicket, PAPER, TIP_WEIGHT } from '../ui/menuStyle';
@@ -185,9 +187,12 @@ export class ShopCustomers {
     );
     this.elapsed = 0;
     this.inside = 0;
+    // The upgrades' bonuses, told apart from today's event and the perks (E9).
+    const state = gameStore.get();
     this.report = createDayReport(
-      getModifiers(withoutEvent(gameStore.get())),
-      todaysEvent(gameStore.get()),
+      getModifiers(withoutPerks(withoutEvent(state))),
+      todaysEvent(state),
+      perkLevelLines(state),
     );
     this.state = 'open';
     return true;

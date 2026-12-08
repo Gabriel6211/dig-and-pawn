@@ -203,7 +203,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     statName: 'Customers/day',
     perLevel: '+2 customers a day',
     effects: [{ stat: 'customersPerDay', add: 2 }],
-    costs: [240, 560, 950],
+    costs: [240, 560, 1140],
   },
   {
     id: 'cleaning',
@@ -214,7 +214,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     statName: 'Find condition',
     perLevel: 'New finds +15 condition (not broken ones)',
     effects: [{ stat: 'cleaning', add: 15 }],
-    costs: [300],
+    costs: [400],
   },
   // Price Guide (E11, the owner's design) replaces Appraisal: no rarity
   // shows its value for free. One stacked tag per rarity, in a row under

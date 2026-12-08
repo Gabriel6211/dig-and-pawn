@@ -17,6 +17,7 @@ import {
 import type { Rng } from './rng';
 import { sortByRarity } from './runSummary';
 import type { DisplayedItem, GameState } from './state';
+import { recordGoalProgress, type GoalProgress } from './shopGoals';
 import { rollTip } from './tips';
 import { getModifiers } from './upgrades';
 
@@ -142,15 +143,17 @@ export interface Visit {
   buys: boolean;
   /** Dollars the customer added on top of the price (E7). 0 = no tip, or no sale. */
   tip: number;
+  /** How the sale moved today's shop goal (E9), or null if it didn't. */
+  goal: GoalProgress | null;
 }
 
 /**
  * A customer of type `customer` looks at one shelf: they react to its price
  * (written in the notebook), are counted as a look (and a pass if they don't
  * buy, E3), and maybe buy it (simulateCustomer), which takes it off the shelf
- * and adds the money, plus a tip if they leave one (E7, rollTip). Returns
- * null if the shelf has nothing
- * priced on it (sold or emptied since they picked it).
+ * and adds the money, plus a tip if they leave one (E7, rollTip). A sale
+ * counts towards today's shop goal (E9). Returns null if the shelf has
+ * nothing priced on it (sold or emptied since they picked it).
  */
 export function customerVisit(
   state: GameState,
@@ -162,7 +165,7 @@ export function customerVisit(
   const shelf = state.displaySlots[slot];
   if (!shelf || shelf.price <= 0) return null;
   const { item, price } = shelf;
-  const { priceTolerance } = getModifiers(state);
+  const { priceTolerance, tipChance } = getModifiers(state);
   const decision = simulateCustomer(
     item,
     price,
@@ -184,12 +187,19 @@ export function customerVisit(
     page.sold = (page.sold ?? 0) + 1;
     page.lastSold = price;
     state.displaySlots[slot] = null;
-    tip = rollTip(item, price, customer, { priceTolerance }, rng, defs);
+    tip = rollTip(
+      item,
+      price,
+      customer,
+      { priceTolerance, chanceMultiplier: tipChance },
+      rng,
+      defs,
+    );
     state.money += price + tip;
     state.stats.totalEarned += price + tip;
     state.stats.totalTips += tip;
   }
-  return {
+  const visit = {
     item,
     price,
     customer,
@@ -197,7 +207,9 @@ export function customerVisit(
     reason: decision.reason,
     buys: decision.buys,
     tip,
+    goal: null,
   };
+  return { ...visit, goal: recordGoalProgress(state, visit) };
 }
 
 /**
