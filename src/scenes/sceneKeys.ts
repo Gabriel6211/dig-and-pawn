@@ -77,6 +77,8 @@ export interface RunSummaryData {
   stats: RunStats;
   /** Names of the collection sets these finds completed (P6). */
   completedSets: string[];
+  /** What those sets give, in the same order (P10), e.g. "Glass Cabinet: ...". */
+  setRewards?: string[];
   /** Time left on the clock when the run ended, in ms; 0 when it ran out (C10). */
   remainingMs: number;
 }

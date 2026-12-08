@@ -17,6 +17,7 @@ import {
   progressionTiers,
   simulateMany,
   summarizeGoals,
+  summarizeSets,
   tierMinutes,
   type SimResult,
 } from '../src/systems/simulation';
@@ -67,7 +68,7 @@ const dayStat = (run: number, pick: (r: SimResult, i: number) => number) =>
     results.filter((r) => r.days.length >= run).map((r) => pick(r, run - 1)),
   );
 console.log(
-  'MONEY OVER TIME (median game; games end once everything is bought)',
+  'MONEY OVER TIME (median game; games end once everything is bought and every set complete)',
 );
 console.log(
   table(
@@ -108,6 +109,23 @@ console.log(
       minutes(s.medianMinutes),
       `${minutes(s.p10Minutes)}-${minutes(s.p90Minutes)}`,
       `${s.reachedIn}/${games}`,
+    ]),
+  ),
+);
+
+// --- Collection sets (P10) -------------------------------------------------
+console.log(
+  '\nWHEN EACH SET IS COMPLETED (its reward: the selling perks are set rewards)',
+);
+console.log(
+  table(
+    ['Set', 'Reward', 'Minutes', '10%-90% of games', 'Completed in'],
+    summarizeSets(results).map((s) => [
+      s.set.name,
+      s.set.rewardText,
+      minutes(s.medianMinutes),
+      `${minutes(s.p10Minutes)}-${minutes(s.p90Minutes)}`,
+      `${s.completedIn}/${games}`,
     ]),
   ),
 );

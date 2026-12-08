@@ -80,6 +80,7 @@ export class RunSummaryScene extends Phaser.Scene {
       items: data.items ?? [],
       stats: data.stats ?? { targetsDug: 0, itemsBroken: 0 },
       completedSets: data.completedSets ?? [],
+      setRewards: data.setRewards ?? [],
       remainingMs: data.remainingMs ?? 0,
     };
   }
@@ -217,7 +218,7 @@ export class RunSummaryScene extends Phaser.Scene {
     if (early) rightAligned(LIST_RIGHT, lineY + 16, early, PAPER.value);
 
     centred(
-      404,
+      384,
       t('summary.stats', {
         dug: stats.targetsDug,
         broken: stats.itemsBroken,
@@ -228,10 +229,14 @@ export class RunSummaryScene extends Phaser.Scene {
     const { completedSets } = this.summary;
     if (completedSets.length > 0) {
       centred(
-        424,
+        404,
         t('summary.setComplete', { sets: completedSets.join(', ') }),
         PAPER.red,
       );
+      // What the set gives (P10): the selling perks are set rewards now, so
+      // the moment you earn one is worth spelling out.
+      const rewards = this.summary.setRewards ?? [];
+      if (rewards.length > 0) centred(424, rewards.join(' / '), PAPER.red);
     }
 
     const back = createMenuButton(this, s(MIN_WIDTH / 2), s(474), k, {

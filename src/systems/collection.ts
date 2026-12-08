@@ -8,7 +8,7 @@
  */
 import { COLLECTION_SETS } from '../data/collections';
 import { ITEMS } from '../data/items';
-import type { CollectionSetDef } from '../types/collections';
+import type { CollectionSetDef, ShopDecor } from '../types/collections';
 import { type ItemDef, type ItemInstance, RARITIES } from '../types/items';
 import type { Modifier } from '../types/upgrades';
 import type { GameState } from './state';
@@ -46,7 +46,7 @@ export function isDiscovered(
   return Object.hasOwn(state.discovered, defId);
 }
 
-/** How many items the shop's Glass Cabinet shows. */
+/** How many items the shop's Glass Cabinet (Lost Jewellery's reward) shows. */
 export const CABINET_ITEMS = 6;
 
 /**
@@ -103,6 +103,14 @@ export function completedSets(
 /** The effects of every completed set, for getModifiers(). */
 export function completedSetEffects(state: Readonly<GameState>): Modifier[] {
   return completedSets(state).flatMap((set) => set.effects);
+}
+
+/** Whether a completed set put this furniture in the shop (P10). */
+export function hasShopDecor(
+  state: Readonly<GameState>,
+  decor: ShopDecor,
+): boolean {
+  return completedSets(state).some((set) => set.shopDecor === decor);
 }
 
 /** The sets that are complete now and weren't in `before`, e.g. after a run. */

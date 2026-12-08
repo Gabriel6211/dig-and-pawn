@@ -107,7 +107,7 @@ describe('sets', () => {
     state.purchasedUpgradeIds = ['bag-1'];
     const loaded = deserialize(serialize(state))!;
     expect(bagSize(loaded)).toBe(6 + 2 + 1);
-    expect(runDurationMs(loaded)).toBe(70_000);
+    expect(runDurationMs(loaded)).toBe(75_000); // 60 s + Bronze Hoard 15 s
   });
 
   it('never need junk or a legendary', () => {

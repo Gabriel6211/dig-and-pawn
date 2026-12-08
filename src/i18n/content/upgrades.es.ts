@@ -57,16 +57,6 @@ export const TRACKS_ES: Record<string, TrackTextEs> = {
     statName: 'Clientes al día',
     perLevel: '+2 clientes al día',
   },
-  velvet: {
-    name: 'Vitrinas de terciopelo',
-    statName: 'Bono de precio',
-    perLevel: 'Los clientes pagan con gusto un 5% más',
-  },
-  cabinet: {
-    name: 'Vitrina de cristal',
-    statName: 'Parte de coleccionistas',
-    perLevel: 'El doble de coleccionistas',
-  },
   expert: {
     name: 'Llamar a un experto',
     statName: 'Tasación experta',

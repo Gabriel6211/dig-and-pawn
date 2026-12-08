@@ -54,8 +54,6 @@ describe('the C9 upgrade data', () => {
       'spade',
       'eye',
       'lights',
-      'velvet',
-      'cabinet',
       'cleaning',
       'guide-common',
       'guide-uncommon',

@@ -4,6 +4,7 @@ import {
   CLEANING_STATION_SIZE,
 } from '../art/cleaningStation';
 import type { PaletteKey } from '../art/palette';
+import { hasShopDecor } from '../systems/collection';
 import type { GameState } from '../systems/state';
 import { trackLevel } from '../systems/upgrades';
 import { paletteColor } from '../ui/colors';
@@ -13,7 +14,8 @@ import { paletteColor } from '../ui/colors';
  * buy them: an extra hanging lamp per Bright Lights level, red velvet on the
  * display cases and a cleaning station by the counter. The lamps and velvet
  * are placeholder rectangles until real art draws them. (Extra Shelf already shows: each level adds a
- * display case. The Glass Cabinet is drawn by GlassCabinet.ts.)
+ * display case. The Glass Cabinet is drawn by GlassCabinet.ts.) Since P10
+ * the velvet and the cabinet come from collection sets, not upgrades.
  */
 
 // Design pixels of the 960x540 safe area (ShopRoom.ts's numbers), scaled
@@ -61,8 +63,9 @@ export function drawShopUpgrades(
     box('y', x - 4, shadeTop + LAMP.shade, 8, LAMP.bulb);
   });
 
-  // Velvet Displays: red velvet along each owned case's top.
-  if (trackLevel(state, 'velvet') > 0) {
+  // Velvet Displays (Dress Uniform's set reward, P10): red velvet along each
+  // owned case's top.
+  if (hasShopDecor(state, 'velvet')) {
     for (const centre of layout.shelfXs) {
       const left = centre - p(layout.caseWidth / 2);
       const top = p(layout.caseTop);

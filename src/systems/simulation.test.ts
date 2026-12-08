@@ -87,8 +87,13 @@ describe('simulation', () => {
   it('daily events make the game at most 12% shorter, tier 2 still on time', () => {
     const games = simulateMany(200);
     const plain = simulateMany(200, { events: false });
+    // Until the last purchase: since P10 a game plays on to finish its sets.
     const length = (results: typeof games) =>
-      median(results.map((r) => r.days[r.days.length - 1].minutes));
+      median(
+        results.map((r) =>
+          Math.max(...Object.values(r.reached).map((h) => h.minutes)),
+        ),
+      );
     const ratio = length(games) / length(plain);
     expect(ratio).toBeLessThan(1);
     expect(ratio).toBeGreaterThan(0.88);
