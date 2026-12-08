@@ -103,13 +103,10 @@ const RISE_MS = 500;
 /** The frame round the buried item while its tier is hidden (P13). */
 const HIDDEN_FRAME_KEY = 'frame-hidden';
 /**
- * Trained Eye 1's ribbon (P13): sand-and-copper shades that match no tier,
- * so "ORDINARY" and "VALUABLE" don't read as a rarity colour.
+ * Trained Eye's "???" ribbon for a tier it can't name yet (P13): sand shades
+ * that match no tier colour.
  */
-const HINT_RAMP: Record<'ordinary' | 'valuable', FrameRamp> = {
-  ordinary: { dark: 'b', base: 't', light: 's' },
-  valuable: { dark: 'r', base: 'c', light: 'u' },
-};
+const UNKNOWN_RAMP: FrameRamp = { dark: 'b', base: 't', light: 's' };
 
 /** The tier's name above the dial (DIGTIER): padding around its text. */
 const BANNER_PAD_X = 8;
@@ -308,19 +305,16 @@ export class DigScene extends Phaser.Scene {
    * ink: every tier colour is light enough to read it. The owner wanted only
    * this as the tier cue: no coloured ring or glow on the dial.
    * Since P13 the tier is hidden: no ribbon at all without Trained Eye,
-   * ORDINARY or VALUABLE with level 1, the tier's name with level 2.
+   * then the tier's name for the tiers Trained Eye has learned and "???"
+   * for the rest.
    */
   private createBanner(): Phaser.GameObjects.Container {
     const { k, a } = this;
     const cue = this.cue;
     if (cue.kind === 'none') return this.add.container(0, 0).setSize(0, 0);
-    const hint = cue.kind === 'hint' && cue.valuable ? 'valuable' : 'ordinary';
-    const ramp =
-      cue.kind === 'exact' ? RARITY_RAMP[cue.rarity] : HINT_RAMP[hint];
+    const ramp = cue.kind === 'exact' ? RARITY_RAMP[cue.rarity] : UNKNOWN_RAMP;
     const label =
-      cue.kind === 'exact'
-        ? t(`dig.tier.${cue.rarity}`)
-        : t(`dig.cue.${hint}`);
+      cue.kind === 'exact' ? t(`dig.tier.${cue.rarity}`) : t('dig.cue.unknown');
     // Body-text size (10 px at 960x540, 14 px at 1440x778), not a heading.
     const font = bodyFontFor(px(10, k));
     const text = this.add
@@ -570,7 +564,7 @@ export class DigScene extends Phaser.Scene {
   }
 
   /**
-   * How hard presses land: by rarity when Trained Eye 2 names the tier,
+   * How hard presses land: by rarity when Trained Eye names the tier,
    * otherwise the same for every find, or the shake would give it away (P13).
    */
   private pressJuice(): DigPressJuice {
@@ -581,7 +575,7 @@ export class DigScene extends Phaser.Scene {
 
   /**
    * The unknown item, centred on the dial: in its rarity frame when Trained
-   * Eye 2 names the tier, in a plain sand frame otherwise (P13).
+   * Eye names the tier, in a plain sand frame otherwise (P13).
    */
   private createSlot(): void {
     const s = itemSlotScale(this.k);

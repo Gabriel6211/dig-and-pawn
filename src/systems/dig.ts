@@ -22,7 +22,6 @@ import {
   DIG_PRESS_GRACE_MS,
   DIG_SPEED_GROWTH,
   DIG_TARGET_SHRINK,
-  DIG_TIER_REVEAL,
 } from '../data/balance';
 import { RARITIES, type Rarity } from '../types/items';
 import type { Rng } from './rng';
@@ -110,23 +109,19 @@ export function digStepCount(itemSteps: number, stepCut: number): number {
 
 /**
  * What the dig shows about the buried item's tier (P13): nothing until the
- * player owns Trained Eye; level 1 says only whether it is rare or better
- * ('valuable') or not ('ordinary'); level 2 names the exact tier.
+ * player owns Trained Eye. Each level teaches one more tier, commonest first
+ * (the owner's design): level 1 names common finds, level 2 uncommon ones too,
+ * up to level 5, which names every tier. A find of a tier not yet learned
+ * shows 'unknown' ("???").
  */
 export type TierCue =
-  | { kind: 'none' }
-  | { kind: 'hint'; valuable: boolean }
-  | { kind: 'exact'; rarity: Rarity };
+  { kind: 'none' } | { kind: 'unknown' } | { kind: 'exact'; rarity: Rarity };
 
 export function tierCue(revealLevel: number, rarity: Rarity): TierCue {
-  if (revealLevel >= DIG_TIER_REVEAL.exact) return { kind: 'exact', rarity };
-  if (revealLevel >= DIG_TIER_REVEAL.hint) {
-    return {
-      kind: 'hint',
-      valuable: RARITIES.indexOf(rarity) >= RARITIES.indexOf('rare'),
-    };
-  }
-  return { kind: 'none' };
+  if (revealLevel <= 0) return { kind: 'none' };
+  return RARITIES.indexOf(rarity) < revealLevel
+    ? { kind: 'exact', rarity }
+    : { kind: 'unknown' };
 }
 
 /**

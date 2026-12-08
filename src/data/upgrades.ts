@@ -135,26 +135,30 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     statName: 'Dig steps',
     perLevel: 'Every dig takes 1 step less',
     effects: [{ stat: 'digStepCut', add: 1 }],
-    // Late-game on purpose: bought mid-game, faster digs squash the later
-    // tiers' pacing (npm run sim, P13).
-    costs: [2500, 6000, 12000],
+    // At the top of the tree's prices on purpose: bought mid-game, faster
+    // digs squash the later tiers' pacing (npm run sim, P13).
+    costs: [2400, 2600, 2800],
   },
   {
     // Digs hide the find's tier (P13); this is the only way to see it before
-    // the find comes out. Levels: see DIG_TIER_REVEAL in balance.ts.
+    // the find comes out. One level per tier, commonest first: see tierCue.
     id: 'eye',
     name: 'Trained Eye',
     branch: 'digging',
     after: 'shovel-1',
+    // Between the Digging arm and Bigger Bag, then a column at the left edge.
     points: [
       { x: -204, y: 64 },
-      { x: -294, y: 106 },
+      { x: -300, y: 96 },
+      { x: -396, y: 70 },
+      { x: -396, y: 136 },
+      { x: -396, y: 200 },
     ],
-    statName: 'Tier while digging',
-    firstLevel: 'Digs show if the find is rare or better',
-    perLevel: "Digs name the find's exact tier",
+    statName: 'Tiers known',
+    firstLevel: 'Digs name common finds; other tiers show ???',
+    perLevel: 'Digs name one more tier, next rarer',
     effects: [{ stat: 'tierReveal', add: 1 }],
-    costs: [300, 1200],
+    costs: [250, 500, 800, 1200, 2400],
   },
   // Shop upgrades (P3) branch off Extra Shelf: Lights in the gap above the
   // Shop arm, Velvet mirrored below, Cabinet and Cleaning off Extra Shelf 2.

@@ -127,7 +127,7 @@ export const FIRST_FIND_MIN_CONDITION = 75;
  * Steps per dig (P13): each item sets its own (`digSteps` in data/items.ts), inside its
  * rarity's band here. Rarer items take a little longer on average, but each band shares
  * its counts with the next ones, so a 7-step dig could be anything from common to rare and
- * counting steps doesn't tell the tier. The Trained Eye perk shows it (see DIG_TIER_REVEAL).
+ * counting steps doesn't tell the tier. The Trained Eye perk shows it (tierCue in systems/dig.ts).
  * A test checks every item sits in its band.
  */
 export const DIG_STEPS_RANGE: Record<
@@ -143,12 +143,6 @@ export const DIG_STEPS_RANGE: Record<
 
 /** The Steady Spade perk (P13) takes steps off every dig, but never below this many. */
 export const DIG_MIN_STEPS = 3;
-
-/**
- * What the Trained Eye perk (P13) shows above the dial, by level: at 0 nothing, at 1 only
- * whether the find is rare or better ("VALUABLE") or not ("ORDINARY"), at 2 the exact tier.
- */
-export const DIG_TIER_REVEAL = { hint: 1, exact: 2 } as const;
 
 /** The first step's target zone, as a fraction of the dial (0.2 = a fifth of it). */
 export const DIG_FIRST_TARGET_WIDTH = 0.2;

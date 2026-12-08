@@ -39,6 +39,7 @@ import {
   type Direction,
   type NodeState,
 } from '../systems/upgrades';
+import { RARITIES } from '../types/items';
 import type { UpgradeBranch, UpgradeDef } from '../types/upgrades';
 import type { Button } from '../ui/Button';
 import { makeClickable } from '../ui/clickable';
@@ -160,9 +161,6 @@ const APPRAISAL_WORDS = [
   'upgrades.appraisal.3',
 ] as const;
 
-/** Trained Eye (P13) has no number either: what a dig shows of the tier. */
-const EYE_WORDS = ['upgrades.eye.0', 'upgrades.eye.1', 'upgrades.eye.2'] as const;
-
 /** A track's stat in words for a state, e.g. "8" bag slots or "75 s". */
 function statText(trackId: string, s: Readonly<GameState>): string {
   switch (trackId) {
@@ -192,7 +190,7 @@ function statText(trackId: string, s: Readonly<GameState>): string {
       return cut === 0 ? '0' : `-${cut}`;
     }
     case 'eye':
-      return t(EYE_WORDS[trackLevel(s, trackId)] ?? 'upgrades.eye.0');
+      return `${trackLevel(s, trackId)}/${RARITIES.length}`;
     default:
       return t(
         APPRAISAL_WORDS[trackLevel(s, trackId)] ?? 'upgrades.appraisal.0',

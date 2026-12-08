@@ -40,9 +40,10 @@ export const TRACKS_ES: Record<string, TrackTextEs> = {
   },
   eye: {
     name: 'Ojo entrenado',
-    statName: 'Rareza al excavar',
-    firstLevel: 'Las excavaciones muestran si es raro o mejor',
-    perLevel: 'Las excavaciones dicen la rareza exacta',
+    statName: 'Rarezas conocidas',
+    firstLevel:
+      'Las excavaciones nombran los hallazgos comunes; el resto muestra ???',
+    perLevel: 'Las excavaciones nombran una rareza más, la siguiente',
   },
   shelf: {
     name: 'Estante extra',

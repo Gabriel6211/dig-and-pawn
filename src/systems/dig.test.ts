@@ -29,7 +29,8 @@ import { createNewGame } from './state';
 import { getModifiers } from './upgrades';
 
 const tools = { targetWidthMultiplier: 1, speedMultiplier: 1, stepCut: 0 };
-const newDig = (steps = 5, seed = 1) => createDig(steps, tools, createRng(seed));
+const newDig = (steps = 5, seed = 1) =>
+  createDig(steps, tools, createRng(seed));
 
 /** Moves the cursor in 10 ms frames until it's inside the target. Returns ms taken. */
 function waitForTarget(dig: Dig): number {
@@ -291,17 +292,22 @@ describe('tierCue (P13, Trained Eye)', () => {
     }
   });
 
-  it('level 1 only says whether it is rare or better', () => {
-    expect(RARITIES.map((r) => tierCue(1, r))).toEqual(
-      [false, false, true, true, true].map((valuable) => ({
-        kind: 'hint',
-        valuable,
-      })),
-    );
+  it('names one more tier per level, commonest first, and hides the rest', () => {
+    for (let level = 1; level <= RARITIES.length; level++) {
+      RARITIES.forEach((rarity, i) => {
+        expect(tierCue(level, rarity)).toEqual(
+          i < level ? { kind: 'exact', rarity } : { kind: 'unknown' },
+        );
+      });
+    }
   });
 
-  it('level 2 names the exact tier', () => {
-    expect(tierCue(2, 'epic')).toEqual({ kind: 'exact', rarity: 'epic' });
+  it('names every tier at the top level', () => {
+    expect(tierCue(5, 'legendary')).toEqual({
+      kind: 'exact',
+      rarity: 'legendary',
+    });
+    expect(tierCue(1, 'legendary')).toEqual({ kind: 'unknown' });
   });
 
   it('reads the level from the Trained Eye upgrades', () => {
