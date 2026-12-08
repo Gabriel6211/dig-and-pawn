@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   TREE_PLACEHOLDERS,
-  TREE_TITLE,
+  TREE_HALF_HEIGHT,
   TREE_ROOT,
   TREE_TAG,
   UPGRADE_TRACKS,
@@ -110,7 +110,9 @@ describe('the C9 upgrade data', () => {
     const spots = [...UPGRADES, ...TREE_PLACEHOLDERS];
     spots.forEach((a, i) => {
       expect(Math.abs(a.x)).toBeLessThan(456 - TREE_TAG.width / 2);
-      expect(Math.abs(a.y)).toBeLessThan(234 - TREE_TAG.height / 2);
+      expect(Math.abs(a.y)).toBeLessThanOrEqual(
+        TREE_HALF_HEIGHT - TREE_TAG.height / 2,
+      );
       for (const b of spots.slice(i + 1)) {
         const apart =
           Math.abs(a.x - b.x) >= TREE_TAG.width + 6 ||
@@ -118,17 +120,6 @@ describe('the C9 upgrade data', () => {
         if (!apart) throw new Error(`crowded: ${a.x},${a.y} and ${b.x},${b.y}`);
       }
     });
-  });
-
-  it('keeps every tag clear of the title', () => {
-    for (const a of [...UPGRADES, ...TREE_PLACEHOLDERS]) {
-      const besideTitle =
-        Math.abs(a.x) - TREE_TAG.width / 2 >= TREE_TITLE.width / 2 + 2;
-      const belowRule = a.y - TREE_TAG.height / 2 >= TREE_TITLE.dashes + 6;
-      if (!besideTitle && !belowRule) {
-        throw new Error(`under the title: ${a.x},${a.y}`);
-      }
-    }
   });
 
   it('keeps the hub cell free', () => {

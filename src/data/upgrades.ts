@@ -190,8 +190,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     costs: [60, 210, 1890],
   },
   // Clean Dig (P12, the owner's design): a dig with no misses adds run time.
-  // The root sits on the free spot above START; two arms fork from it, wide
-  // enough to clear the title (TREE_TITLE, a test checks it), and
+  // The root sits on the free spot above START; two arms fork from it and
   // stack: Steady Hands adds seconds, Keen Eye lets rarer-than-common finds
   // below epic count too (never commons: see CLEAN_DIG_LOWEST_RARITY).
   {
@@ -299,10 +298,12 @@ export const TREE_LABELS: readonly (TreeCell & {
 ];
 
 /**
- * The tree's title and the dashed rule under it, centred above START: a box
- * from its top to the rule (`dashes`), `width` wide. No tag may reach into it.
+ * Half the height of the tree's window (P12): the sheet minus the title strip
+ * pinned at its top. Every tag fits in it with the tree centred (a test checks
+ * it), so the whole tree shows when the screen opens; dragging slides the
+ * tags under the title.
  */
-export const TREE_TITLE = { y: -206, dashes: -182, width: 208 };
+export const TREE_HALF_HEIGHT = 220;
 
 /** Free spots for future branches, shown as dashed "?" nodes hanging off START. */
 export const TREE_PLACEHOLDERS: readonly TreeCell[] = [{ x: 0, y: 110 }];
