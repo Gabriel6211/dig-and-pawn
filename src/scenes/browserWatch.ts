@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { gameStore } from '../systems/gameStore';
 import { LocalStorageAdapter } from '../systems/storage';
 import { claimSave, newTabId, takenByOtherTab } from '../systems/tabGuard';
-import { isTouchDevice, needsRotate, usingTouch } from '../ui/touch';
+import { isTouchDevice, needsRotate } from '../ui/touch';
 import { togglePause } from './PauseScene';
 import { SceneKey } from './sceneKeys';
 
@@ -18,8 +18,11 @@ import { SceneKey } from './sceneKeys';
  *   'pagehide' when switching apps, so the save can't wait for that.
  * - iPhone audio: after an app switch or a call, iOS can leave the sound
  *   "interrupted"; it's resumed when the page shows and on the next touch.
- * - No long-press menu on the canvas while playing by touch, and no pinch
- *   zoom on iOS (it ignores the viewport tag's no-zoom; style.css does the rest).
+ * - No browser menu on the canvas: not the long-press one by touch, and not
+ *   the right-click one. While that menu is open the page misses key-ups, so
+ *   a walk key let go then stayed held and the player ran off on his own.
+ *   No pinch zoom on iOS either (it ignores the viewport tag's no-zoom;
+ *   style.css does the rest).
  * - Another tab of the game: the newest one owns the save, the older ones
  *   stop saving and say so (systems/tabGuard.ts).
  */
@@ -57,9 +60,9 @@ export function watchBrowser(game: Phaser.Game): void {
     passive: true,
   });
 
-  game.canvas.addEventListener('contextmenu', (event) => {
-    if (usingTouch()) event.preventDefault();
-  });
+  game.canvas.addEventListener('contextmenu', (event) =>
+    event.preventDefault(),
+  );
   // Safari's own pinch event; preventing it stops the page zooming.
   document.addEventListener('gesturestart', (event) => event.preventDefault());
 }

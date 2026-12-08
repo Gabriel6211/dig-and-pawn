@@ -598,6 +598,8 @@ export class RunScene extends Phaser.Scene {
         ) {
           return;
         }
+        // Only the main button digs: a right or middle click does nothing.
+        if (pointer.button !== 0) return;
         if (!free(pointer.event?.timeStamp ?? performance.now())) return;
         // With touch a tap on the beach doesn't dig (the Dig button does):
         // it's where the left thumb starts the joystick. Mouse clicks dig.
