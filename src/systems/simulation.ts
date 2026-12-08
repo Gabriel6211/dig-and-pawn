@@ -25,7 +25,12 @@ import {
 } from '../data/balance';
 import { DETECTORS } from '../data/detectors';
 import { LOCATIONS } from '../data/locations';
-import { UPGRADE_TRACKS, UPGRADES, levelId } from '../data/upgrades';
+import {
+  UPGRADE_TRACKS,
+  UPGRADES,
+  levelId,
+  upgradeLevel,
+} from '../data/upgrades';
 import type { ItemDef, ItemInstance } from '../types/items';
 import type { LocationDef } from '../types/locations';
 import {
@@ -123,17 +128,28 @@ const DETECTOR_PREFIX = 'detector:';
 const TIER_PREFIX = 'tier-';
 
 /**
- * Upgrades the simulated player never buys because they do nothing for it.
- * Call an Expert only reveals values, and the simulation already knows every
- * value, so buying it would only delay the next detector. Real players can
- * skip it too.
+ * Upgrade tracks the simulated player never buys because they do nothing for
+ * it: the Price Guide (E11) and Call an Expert only reveal values, and the
+ * simulation already prices every item from its true value. Buying them would
+ * only delay the next location or detector (E11 pushed tier 2 to 21+ min).
+ * Real players can put that money elsewhere too, so the economy is paced
+ * without them; blind early pricing is for playtests (e11-blind-early-pricing).
  */
-export const SIM_SKIPPED_UPGRADES: ReadonlySet<string> = new Set(['expert-1']);
+export const SIM_SKIPPED_TRACKS: ReadonlySet<string> = new Set([
+  ...UPGRADE_TRACKS.filter((t) => t.rarity !== undefined).map((t) => t.id),
+  'expert',
+]);
+
+/** True for an upgrade level the simulation never buys (SIM_SKIPPED_TRACKS). */
+function simSkips(upgradeId: string): boolean {
+  const track = upgradeLevel(upgradeId)?.track;
+  return track !== undefined && SIM_SKIPPED_TRACKS.has(track.id);
+}
 
 /** Every goal in the game, cheapest first. */
 export function allGoals(): Goal[] {
   const goals: Goal[] = [
-    ...UPGRADES.filter((u) => !SIM_SKIPPED_UPGRADES.has(u.id)).map((u) => ({
+    ...UPGRADES.filter((u) => !simSkips(u.id)).map((u) => ({
       id: u.id,
       name: u.name,
       kind: 'upgrade' as const,
@@ -511,9 +527,11 @@ export function progressionTiers(): {
   detectors: Tier[];
   locations: Tier[];
 } {
-  // E11: each Price Guide level belongs to its ring too, though the rarities
-  // hang off each other on the tree: they are one skill, learned in steps.
-  const rings = UPGRADE_TRACKS.filter((t) => !t.after || t.stacked);
+  // Tracks the simulation skips (Price Guide, Call an Expert) are never
+  // reached, so they can't be in a ring.
+  const rings = UPGRADE_TRACKS.filter(
+    (t) => !t.after && !SIM_SKIPPED_TRACKS.has(t.id),
+  );
   const levels = Math.max(...rings.map((t) => t.costs.length));
   const upgrades = Array.from({ length: levels }, (_, i) => ({
     name: `Upgrade level ${i + 1}`,
