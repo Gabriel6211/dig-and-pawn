@@ -144,7 +144,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
     statName: 'Shop shelves',
     perLevel: '+1 shelf in the shop',
     effects: [{ stat: 'displaySlots', add: 1 }],
-    costs: [80, 260, 2310],
+    costs: [80, 260, 2150],
   },
   // Dig perks (P13) branch off Better Shovel 1, mirroring the shop's off
   // Extra Shelf 1: Steady Spade above the Digging arm, Trained Eye below it.
@@ -251,7 +251,7 @@ export const UPGRADE_TRACKS: readonly UpgradeTrack[] = [
   // Rare 1, right of the Back button (x -100..100, y 183..227 in
   // UpgradesScene's BACK, which covered it at x 96). $1000
   // (owner's pick): a late, luxury skill. The pacing simulation skips it
-  // (SIM_SKIPPED_UPGRADES).
+  // (SIM_SKIPPED_TRACKS).
   {
     id: 'expert',
     name: 'Call an Expert',
