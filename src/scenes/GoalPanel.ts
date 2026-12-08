@@ -629,9 +629,12 @@ export class GoalPanel {
     objects.push(...row.objects);
     const { have, need } = levelProgress(points);
     const count = this.text(`${have}/${need}`, 10, MUTED);
+    // Centre the digits themselves on the pips: the text box has empty
+    // line space under the glyphs, so centring the box sits them high.
+    const glyphs = count.getTextBounds(true).local;
     count.setPosition(
       left + row.width + p(8),
-      at + Math.floor((row.height - count.height) / 2),
+      Math.round(at + row.height / 2 - glyphs.y - glyphs.height / 2),
     );
     objects.push(count);
     at += row.height + p(8);
